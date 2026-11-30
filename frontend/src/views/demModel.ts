@@ -16,6 +16,10 @@ export type DemReplay = NonNullable<DemSimulation['replay']>;
 export type DemAttempt = DemSimulation['attempts'][number];
 export type DemVerdictCell = DemPoint['verdicts']['simulation_vs_measured']['throughput'];
 export type DemBasis = NonNullable<DemVerdictCell['basis']>;
+/** The run of the second case at a point: the simulation block without a replay. */
+export type DemSecondRun = DemPoint['second_case'];
+/** What the two runs of a point share: the run without its replay (the calibration has none). */
+export type DemRunBlock = Omit<DemSimulation, 'replay'>;
 
 export const QUANTITIES = ['throughput', 'net_power', 'reduction_ratio'] as const;
 export type Quantity = (typeof QUANTITIES)[number];
@@ -26,6 +30,9 @@ export type Side = (typeof SIDES)[number];
 /** The quantities of the comparison charts: the product P80 stands for the reduction ratio, whose band the document states (F80 over P80). */
 export const CHART_QUANTITIES = ['throughput', 'net_power', 'p80'] as const;
 export type ChartQuantity = (typeof CHART_QUANTITIES)[number];
+
+/** The pair key of the second case's verdict group, kept apart from `PAIRS` so no count of the product's case reads it. */
+export const SECOND_PAIR = 'second_case_vs_measured' as const;
 
 /** The names of the three sides, in the reader's words. */
 export const SIDE_NAME: Record<Side, Text> = {
@@ -324,8 +331,8 @@ export function calloutState(s: VerdictState): 'normal' | 'warning' | 'alarm' | 
 // Runs: the final attempt, where it stopped and why.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export const finalAttempt = (s: DemSimulation): DemAttempt => s.attempts[s.attempts.length - 1];
-export const isComplete = (s: DemSimulation): boolean => s.status === 'complete';
+export const finalAttempt = (s: DemRunBlock): DemAttempt => s.attempts[s.attempts.length - 1];
+export const isComplete = (s: DemRunBlock): boolean => s.status === 'complete';
 
 const STATUS_WORD: Record<DemSimulation['status'], Text> = {
   complete: { en: 'completed', es: 'completó' },
@@ -374,14 +381,18 @@ export function runStateText(s: DemSimulation, short = false): Text {
   return { en: `stopped${at === null ? '' : ` in stroke ${at}`}`, es: `detenida${at === null ? '' : ` en el golpe ${at}`}` };
 }
 
-/** Why a verdict is not compared, in words: the basis the document gives. */
-export function basisText(basis: DemBasis | null, point: DemPoint | null): Text {
+/** Which run a basis speaks of: the product's case, or the calibration (the second case). */
+export type RunOf = 'simulation' | 'second_case';
+
+/** Why a verdict is not compared, in words: the basis the document gives, for the run of the product's case or the calibration's. */
+export function basisText(basis: DemBasis | null, point: DemPoint | null, of: RunOf = 'simulation'): Text {
+  const calib = of === 'second_case';
   switch (basis) {
     case 'run_incomplete': {
-      const at = point ? finalAttempt(point.simulation).stopped_during_stroke : null;
+      const at = point ? finalAttempt(point[of]).stopped_during_stroke : null;
       return {
-        en: `the particle run did not complete${at === null ? '' : ` (it stopped during stroke ${at})`}, so it has no steady window`,
-        es: `la corrida de partículas no se completó${at === null ? '' : ` (se detuvo durante el golpe ${at})`}, así que no tiene ventana estacionaria`,
+        en: `the ${calib ? 'calibration' : 'particle'} run did not complete${at === null ? '' : ` (it stopped during stroke ${at})`}, so it has no steady window`,
+        es: `la corrida ${calib ? 'de la calibración' : 'de partículas'} no se completó${at === null ? '' : ` (se detuvo durante el golpe ${at})`}, así que no tiene ventana estacionaria`,
       };
     }
     case 'no_window':
@@ -412,7 +423,7 @@ export function sideP80(p: DemPoint, side: Side): number | null {
 }
 
 /** The verdict cell of a pair and a quantity. */
-export const cellOf = (p: DemPoint, pair: PairKey, q: Quantity): DemVerdictCell => p.verdicts[pair][q];
+export const cellOf = (p: DemPoint, pair: PairKey | typeof SECOND_PAIR, q: Quantity): DemVerdictCell => p.verdicts[pair][q];
 
 /** The relative error of the first against the second [fraction], null when either value is absent. */
 export const relativeError = (first: number | null, second: number | null): number | null => (first === null || second === null || second === 0 ? null : (first - second) / second);
@@ -563,6 +574,8 @@ export interface SeriesPoint {
   measurement: SideMark;
   simulation: SideMark;
   population_balance: SideMark;
+  /** The calibration (the second case): its value, one standard error where the block has one, and the reason where it has no value. */
+  second_case: SideMark;
   /** The paper's own simulation of this quantity at this point (throughput and net power only), or null. */
   paper: { value: number; source: string } | null;
   /** The relative band of the measurement for this quantity [fraction] (the reduction ratio's for P80). */
@@ -573,6 +586,8 @@ export interface QuantitySeries {
   quantity: ChartQuantity;
   unit: Text;
   name: Text;
+  /** The short name of the calibration, for a key and a note: it says that it is one and what it read. */
+  calibration: Text;
   points: SeriesPoint[];
 }
 
@@ -636,11 +651,35 @@ export function comparisonSeries(run: DemRun, q: ChartQuantity, num: Num = plain
       const v = sideValue(p, 'population_balance', vq);
       population_balance = v === null ? { ...NO_MARK, reason: basisText(pbCell.basis, p) } : { value: v, lo: null, hi: null, reason: null, stopped: false };
     }
+    // the calibration, built like the particle simulation's mark, from the second case's own block and verdict group
+    const scCell = cellOf(p, SECOND_PAIR, vq);
+    let second_case: SideMark;
+    if (q === 'p80') {
+      const v = p.second_case.p80_mm;
+      const stopped = !isComplete(p.second_case);
+      second_case = {
+        value: v,
+        lo: null,
+        hi: null,
+        stopped,
+        reason: stopped && v !== null ? { en: `the product of the ${num(finalAttempt(p.second_case).mass_passed_kg, { digits: 3 })} kg passed before the stop`, es: `el producto de los ${num(finalAttempt(p.second_case).mass_passed_kg, { digits: 3 })} kg pasados antes de la detención` } : v === null ? basisText(scCell.basis, p, 'second_case') : null,
+      };
+    } else {
+      const v = q === 'throughput' ? p.second_case.throughput_kg_h : p.second_case.net_power_kw;
+      const se = q === 'throughput' ? p.second_case.throughput_se_kg_h : p.second_case.net_power_se_kw;
+      second_case = {
+        value: v,
+        lo: v === null || se === null ? null : v - se,
+        hi: v === null || se === null ? null : v + se,
+        reason: v === null ? basisText(scCell.basis, p, 'second_case') : null,
+        stopped: false,
+      };
+    }
     const ps = paperSimulation(p);
     const pv = q === 'throughput' ? ps?.throughput : q === 'net_power' ? ps?.netPower : null;
-    return { id: p.id, feedClass: p.feed_class, x: p.feed_mean_mm, measurement, simulation, population_balance, paper: pv ? { value: pv.value, source: pv.source } : null, band };
+    return { id: p.id, feedClass: p.feed_class, x: p.feed_mean_mm, measurement, simulation, population_balance, second_case, paper: pv ? { value: pv.value, source: pv.source } : null, band };
   });
-  return { quantity: q, unit: CHART_UNIT[q], name: CHART_NAME[q], points };
+  return { quantity: q, unit: CHART_UNIT[q], name: CHART_NAME[q], calibration: secondCaseName(run, true, num), points };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -649,15 +688,16 @@ export function comparisonSeries(run: DemRun, q: ChartQuantity, num: Num = plain
 
 /** The sides that state no value, as the sentence under the axis: each side named in words with the feed classes where it states none. Null when every side states a value. */
 export function noValueNote(series: QuantitySeries, num: Num): Text | null {
-  const bySide = (side: 'simulation' | 'population_balance') => series.points.filter((p) => p[side].value === null && p[side].reason !== null).map((p) => `${feedClassText(p.feedClass, num)} mm`);
-  const parts = (['simulation', 'population_balance'] as const).flatMap((side) => {
+  const bySide = (side: 'simulation' | 'population_balance' | 'second_case') => series.points.filter((p) => p[side].value === null && p[side].reason !== null).map((p) => `${feedClassText(p.feedClass, num)} mm`);
+  const name = (side: 'simulation' | 'population_balance' | 'second_case'): Text => (side === 'second_case' ? series.calibration : SIDE_NAME[side]);
+  const parts = (['simulation', 'population_balance', 'second_case'] as const).flatMap((side) => {
     const at = bySide(side);
     return at.length === 0 ? [] : [{ side, at }];
   });
   if (!parts.length) return null;
   return {
-    en: `No value: ${parts.map((p) => `${SIDE_NAME[p.side].en} at ${p.at.join(', ')}`).join('; ')}`,
-    es: `Sin valor: ${parts.map((p) => `${SIDE_NAME[p.side].es} en ${p.at.join(', ')}`).join('; ')}`,
+    en: `No value: ${parts.map((p) => `${name(p.side).en} at ${p.at.join(', ')}`).join('; ')}`,
+    es: `Sin valor: ${parts.map((p) => `${name(p.side).es} en ${p.at.join(', ')}`).join('; ')}`,
   };
 }
 
@@ -946,3 +986,255 @@ export function passedAt(s: DemSimulation, cursor: number): number | null {
   const i = s.series.stroke.indexOf(stroke);
   return i < 0 ? null : s.series.passed_kg[i];
 }
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The second case, a calibration: the open side read from one observation of the measured product. It is named so wherever it is drawn or
+// judged, it is never counted with the product's case, and its one verdict that is not held out is marked.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** The name of the calibration, with what it read, from the document: the full name, or the short one for a key. */
+export function secondCaseName(run: DemRun, short = false, num: Num = plain): Text {
+  const x = num(run.second_case.read.open_side_mm, { digits: 3 });
+  return short
+    ? { en: `Calibration (open side ${x} mm)`, es: `Calibración (lado abierto ${x} mm)` }
+    : { en: `Calibration: open side ${x} mm, read from the measured product`, es: `Calibración: lado abierto de ${x} mm, leído del producto medido` };
+}
+
+/** Why the one verdict that is not held out is not: the open side was read from the product's top size. */
+export const NOT_HELD_OUT_NOTE: Text = {
+  en: 'not held out: the open side was read from this product’s top size',
+  es: 'no reservado: el lado abierto se leyó del tamaño máximo de este producto',
+};
+export const HELD_OUT_WORD: Text = { en: 'held out', es: 'reservado' };
+
+/** The words of a verdict's `held_out`: a word, never a colour alone; the one not held out carries its reason. */
+export const heldOutWord = (heldOut: boolean): Text => (heldOut ? HELD_OUT_WORD : NOT_HELD_OUT_NOTE);
+
+export interface SecondCaseRow extends Omit<VerdictRow, 'pair'> {
+  pair: typeof SECOND_PAIR;
+  heldOut: boolean;
+}
+
+/** The three verdict rows of the calibration at a point, each with its `held_out` from the document. */
+export function secondCaseRows(p: DemPoint): SecondCaseRow[] {
+  return QUANTITIES.map((q): SecondCaseRow => {
+    const c = cellOf(p, SECOND_PAIR, q);
+    return {
+      pair: SECOND_PAIR,
+      quantity: q,
+      first: c.first,
+      second: c.second,
+      relativeError: c.relative_error,
+      band: c.band,
+      state: verdictState(c),
+      resolved: c.resolved,
+      basis: c.verdict === 'not compared' ? basisText(c.basis, p, 'second_case') : null,
+      heldOut: c.held_out,
+    };
+  });
+}
+
+export interface SecondCaseCounts {
+  met: number;
+  unresolved: number;
+  notMet: number;
+  notCompared: number;
+  total: number;
+  /** How many of the total rest on a quantity no input of the calibration read. */
+  heldOut: number;
+}
+
+/** The counts of the calibration's own verdicts (never added to the product's). */
+export function secondCaseCounts(run: DemRun): SecondCaseCounts {
+  const out: SecondCaseCounts = { met: 0, unresolved: 0, notMet: 0, notCompared: 0, total: 0, heldOut: 0 };
+  for (const p of run.points) for (const q of QUANTITIES) {
+    const c = cellOf(p, SECOND_PAIR, q);
+    out.total++;
+    if (c.held_out) out.heldOut++;
+    if (c.verdict === 'met') {
+      out.met++;
+      if (c.resolved === false) out.unresolved++;
+    } else if (c.verdict === 'not met') out.notMet++;
+    else out.notCompared++;
+  }
+  return out;
+}
+
+/** The quantities the calibration's inputs read (`informed`), in the reader's words. */
+const informedNames = (run: DemRun, lang: Lang): string => run.second_case.informed.map((q) => QUANTITY_NAME[q][lang].toLowerCase()).join(lang === 'es' ? ' y ' : ' and ');
+
+/** The summary of the calibration's verdicts: its own counts, how many are held out, and which are not. */
+export function secondCaseSummary(run: DemRun, num: Num = plain): Text {
+  const c = secondCaseCounts(run);
+  const name = secondCaseName(run, false, num);
+  const un: Text = c.unresolved ? { en: ` (${c.unresolved} of them not resolved by the package’s rule)`, es: ` (${c.unresolved} de ellos sin resolver por la regla del paquete)` } : { en: '', es: '' };
+  return {
+    en: `${name.en}. Of its ${c.total} verdicts, ${c.met} met${un.en}, ${c.notMet} not met and ${c.notCompared} not compared; ${c.heldOut} of them are held out. Not held out: ${informedNames(run, 'en')} (${NOT_HELD_OUT_NOTE.en.replace(/^not held out: /, '')}). These counts are the calibration’s own and are not added to those of the product’s case.`,
+    es: `${name.es}. De sus ${c.total} veredictos, ${c.met} se cumplen${un.es}, ${c.notMet} no se cumplen y ${c.notCompared} no se comparan; ${c.heldOut} de ellos son reservados. No reservado: ${informedNames(run, 'es')} (${NOT_HELD_OUT_NOTE.es.replace(/^no reservado: /, '')}). Estas cuentas son las propias de la calibración y no se suman a las del caso del producto.`,
+  };
+}
+
+/** The sentence of the calibration at a point and a chart quantity: its value, its relative error, its verdict's state in words, held out or not. Never agreement for a verdict that is not met or not compared. */
+export function secondCaseSentence(run: DemRun, pointIndex: number, q: ChartQuantity, num: Num = plain): Text {
+  const p = run.points[pointIndex];
+  const vq = CHART_VERDICT_QUANTITY[q];
+  const cell = cellOf(p, SECOND_PAIR, vq);
+  const name = secondCaseName(run, true, num);
+  const feed = feedClassText(p.feed_class, num);
+  const unit = CHART_UNIT[q];
+  const sc = p.second_case;
+  const value = q === 'p80' ? sc.p80_mm : q === 'throughput' ? sc.throughput_kg_h : sc.net_power_kw;
+  const stopped = !isComplete(sc);
+  const rel = stopped ? null : q === 'p80' ? relativeError(value, p.measured.p80_mm) : cell.relative_error;
+  const st = verdictState(cell);
+  const band = num(cell.band * 100, { digits: 2 });
+  const bandName: Text = q === 'p80' ? { en: `${band} percent band of the reduction ratio F80/P80`, es: `banda de ${band} por ciento de la razón de reducción F80/P80` } : { en: `${band} percent band`, es: `banda de ${band} por ciento` };
+  const state: Text = st === 'not-compared' ? { en: `${STATE_CLAUSE[st].en} (${basisText(cell.basis, p, 'second_case').en})`, es: `${STATE_CLAUSE[st].es} (${basisText(cell.basis, p, 'second_case').es})` } : STATE_CLAUSE[st];
+  const held = heldOutWord(cell.held_out);
+  const v = value === null ? '' : num(value, { digits: 3 });
+  const lead: Text =
+    value === null
+      ? { en: `At ${feed} mm the ${name.en} states no value to compare.`, es: `Con ${feed} mm la ${name.es} no entrega valor que comparar.` }
+      : rel === null
+        ? { en: `At ${feed} mm the ${name.en} states ${v} ${unit.en}${stopped ? ' (the product of the mass passed before the stop)' : ''}, with no relative difference computed.`, es: `Con ${feed} mm la ${name.es} entrega ${v} ${unit.es}${stopped ? ' (el producto de la masa pasada antes de la detención)' : ''}, sin diferencia relativa calculada.` }
+        : { en: `At ${feed} mm the ${name.en} states ${v} ${unit.en}, ${num(Math.abs(rel) * 100, { digits: 3 })} percent from the measurement.`, es: `Con ${feed} mm la ${name.es} entrega ${v} ${unit.es}, a ${num(Math.abs(rel) * 100, { digits: 3 })} por ciento de la medición.` };
+  return {
+    en: `${lead.en} Against the ${bandName.en}: ${state.en}; ${held.en}.`,
+    es: `${lead.es} Frente a la ${bandName.es}: ${state.es}; ${held.es}.`,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The model of each case: the package's settings of the two cases, side by side, every value from the document.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export type ModelId = 'package_settings' | 'contact' | 'retained_load_fraction' | 'failure_overlap' | 'throw_mm' | 'open_side_mm' | 'nip_angle_deg' | 'time_step_s' | 'service_interval_s';
+
+export interface ModelCell {
+  /** The value as the document holds it (what two cells are compared by). */
+  raw: unknown;
+  /** The value in the reader's words, with its unit. */
+  text: Text;
+  /** The package's setting name: shown as code. */
+  code: boolean;
+  /** The document's own English words that go with the value (its source, its assumption): quoted verbatim by the view. */
+  quoted: string[];
+}
+
+export interface ModelRow {
+  id: ModelId;
+  name: Text;
+  product: ModelCell;
+  calibration: ModelCell;
+  /** The two cases differ in this row. */
+  differs: boolean;
+}
+
+const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+const bi = (en: string, es: string = en): Text => ({ en, es });
+
+/** The rows of the model of each case (the product's case, then the calibration), read from `run.model` and `run.second_case.model`. */
+export function modelRows(run: DemRun, num: Num = plain): ModelRow[] {
+  type M = DemRun['model'];
+  const cell = (raw: unknown, text: Text, quoted: string[] = [], code = false): ModelCell => ({ raw, text, quoted, code });
+  const PA_PER_GPA = 1e9;
+  const gpa = (pa: number) => num(pa / PA_PER_GPA, { digits: 3 });
+  const row = (id: ModelId, name: Text, make: (m: M) => ModelCell, raw: (m: M) => unknown): ModelRow => ({
+    id,
+    name,
+    product: make(run.model),
+    calibration: make(run.second_case.model),
+    differs: !same(raw(run.model), raw(run.second_case.model)),
+  });
+  const mm = (v: number) => bi(`${num(v, { digits: 3 })} mm`);
+  const micro = (v: number) => bi(`${num(v * 1e6, { digits: 3 })} µs`);
+  return [
+    row('package_settings', bi('The package’s settings', 'Ajustes del paquete'), (m) => cell(m.package_settings, bi(m.package_settings), [], true), (m) => m.package_settings),
+    row('contact', bi('Contact: effective modulus, ore on steel and ore on ore', 'Contacto: módulo efectivo, mineral con acero y mineral con mineral'), (m) => cell(m.contact, bi(`${gpa(m.contact.e_star_ore_steel_pa)} GPa, ${gpa(m.contact.e_star_ore_ore_pa)} GPa`), [m.contact.source]), (m) => m.contact),
+    row(
+      'retained_load_fraction',
+      bi('Fraction of the parent’s load the pieces may keep', 'Fracción de la carga del padre que pueden conservar los trozos'),
+      (m) => cell(m.retained_load_fraction, bi(num(m.retained_load_fraction, { digits: 3 })), [m.retained_load_source]),
+      (m) => [m.retained_load_fraction, m.retained_load_source],
+    ),
+    row(
+      'failure_overlap',
+      bi('Failure overlap, as a percent of the radius, with the tests it rests on', 'Traslape de falla, en porcentaje del radio, con los ensayos que lo sustentan'),
+      (m) => cell(m.failure_overlap, bi(`${num(m.failure_overlap.value * 100, { digits: 3 })} % of the radius, from ${m.failure_overlap.n_tests} tests`, `${num(m.failure_overlap.value * 100, { digits: 3 })} % del radio, de ${m.failure_overlap.n_tests} ensayos`), [m.failure_overlap.source, m.failure_overlap.assumption]),
+      (m) => m.failure_overlap,
+    ),
+    row('throw_mm', bi('Throw', 'Carrera'), (m) => cell(m.throw_mm, mm(m.throw_mm)), (m) => m.throw_mm),
+    row('open_side_mm', bi('Open side', 'Lado abierto'), (m) => cell(m.open_side_mm, mm(m.open_side_mm)), (m) => m.open_side_mm),
+    row('nip_angle_deg', bi('Nip angle', 'Ángulo de mordida'), (m) => cell(m.nip_angle_deg, bi(`${num(m.nip_angle_deg, { digits: 3 })} degrees`, `${num(m.nip_angle_deg, { digits: 3 })} grados`)), (m) => m.nip_angle_deg),
+    row('time_step_s', bi('Time step', 'Paso de tiempo'), (m) => cell(m.time_step_s, micro(m.time_step_s)), (m) => m.time_step_s),
+    row('service_interval_s', bi('Service interval', 'Intervalo de servicio'), (m) => cell(m.service_interval_s, micro(m.service_interval_s)), (m) => m.service_interval_s),
+  ];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// What the two breakage rules did in each of a point's two runs.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export type RuleId = 'kept_load' | 'kept_load_energy_j' | 'forced_breaks' | 'forced_fines' | 'forced_refused';
+
+export interface RuleRow {
+  id: RuleId;
+  name: Text;
+  unit: Text;
+  /** The counter of the product's case run and of the calibration run. */
+  product: number;
+  calibration: number;
+}
+
+/** The counters of the two rules at a point, from the `breakage` blocks of its two runs. */
+export function ruleRows(p: DemPoint): RuleRow[] {
+  const a = p.simulation.breakage;
+  const b = p.second_case.breakage;
+  const mk = (id: RuleId, name: Text, unit: Text = bi('')): RuleRow => ({ id, name, unit, product: a[id], calibration: b[id] });
+  return [
+    mk('kept_load', bi('Replacements that kept the parent’s load', 'Reemplazos que conservaron la carga del padre')),
+    mk('kept_load_energy_j', bi('Energy those replacements kept', 'Energía que conservaron esos reemplazos'), bi('J')),
+    mk('forced_breaks', bi('Spheres broken at the failure overlap', 'Esferas quebradas en el traslape de falla')),
+    mk('forced_fines', bi('Of those, spheres that left as fines', 'De ellas, esferas que salieron como finos')),
+    mk('forced_refused', bi('Services in which such a sphere could not be replaced', 'Servicios en que una de esas esferas no pudo reemplazarse')),
+  ];
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// What the comparison cannot settle: the sentence of each code of the closed set is the view's, the source is the document's.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export type LimitCode = DemRun['limits'][number]['code'];
+
+export const LIMIT_SENTENCE: Record<LimitCode, Text> = {
+  feed_protocol_not_stated: {
+    en: 'How the batch was fed is not stated. The simulation feeds the whole batch at once, so its chamber is choked; the paper does not say how its batch was fed, and its measured power has moments with nothing between the plates. The throughput verdict therefore compares a choked chamber with a measurement whose feeding is unknown.',
+    es: 'No se indica cómo se alimentó el lote. La simulación alimenta todo el lote de una vez, así que su cámara está atorada; el artículo no dice cómo alimentó su lote, y su potencia medida tiene momentos sin nada entre las placas. El veredicto de capacidad compara entonces una cámara atorada con una medición cuya alimentación se desconoce.',
+  },
+  plates_toothed_modelled_flat: {
+    en: 'The plates of the machine are toothed and the simulation models them flat.',
+    es: 'Las placas de la máquina tienen dientes y la simulación las modela planas.',
+  },
+  throw_reference_not_stated: {
+    en: 'Where the throw is measured is not stated.',
+    es: 'No se indica dónde se mide la carrera.',
+  },
+  nip_angle_assumed: {
+    en: 'The nip angle is not given in the paper: the simulation assumes one.',
+    es: 'El artículo no da el ángulo de mordida: la simulación supone uno.',
+  },
+  spheres: {
+    en: 'The particles are spheres, and a sphere passes a sieve when its diameter is below the aperture.',
+    es: 'Las partículas son esferas, y una esfera pasa un tamiz cuando su diámetro es menor que la abertura.',
+  },
+};
+
+export interface LimitRow {
+  code: LimitCode;
+  sentence: Text;
+  /** The document's own words, in English: shown as written. */
+  source: string;
+}
+
+/** One row per limit of the document, in its order: the view's sentence of the code and the document's source. */
+export const limitRows = (run: DemRun): LimitRow[] => run.limits.map((l) => ({ code: l.code, sentence: LIMIT_SENTENCE[l.code], source: l.source }));

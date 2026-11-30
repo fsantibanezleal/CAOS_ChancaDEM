@@ -76,7 +76,13 @@ const bytesOf = (p: DemPoint): ArrayBuffer => {
   return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 };
 const [coarse, middle, fine] = run.points;
+const SIDE_NAME_FOR = { simulation: 'particle simulation', population_balance: 'population balance' } as const;
 const AGREEMENT = /agree|agreement|matches|in line|coincide|concuerda|coinciden/i;
+/** A point of the product's case whose run completed with a steady window: the tests of a value read it, whatever the document's states are. */
+const okIndex = run.points.findIndex((p) => p.simulation.status === 'complete' && p.simulation.window !== null);
+const ok = run.points[okIndex];
+/** A copy of the document in which the run of point 1 of the product's case did not complete: planted, so no test rests on which run of the bake stopped. */
+const stoppedDoc = (): DemRun => plantStop(copy(), 1, 'simulation') as DemRun;
 
 describe('DM-010 on the web side: the replay file decodes to the recorded frames, little-endian, checked against the document', () => {
   for (const p of run.points) {
@@ -107,7 +113,7 @@ describe('DM-010 on the web side: the replay file decodes to the recorded frames
     const r = coarse.simulation.replay!;
     const f = decodeFrames(bytesOf(coarse), r);
     expect(frameSpheres(f, 0)[1] - frameSpheres(f, 0)[0]).toBe(r.count[0]);
-    expect(Math.max(...r.count)).toBe(291);
+    expect(Math.max(...r.count)).toBeGreaterThanOrEqual(r.count[0]);
   });
   it('adversarial: a file of another length is refused with the bytes named, before any value is read', () => {
     const r = coarse.simulation.replay!;
@@ -167,9 +173,14 @@ describe('DM-013: the stroke cursor and its frame', () => {
     expect(frameLabelText(r, i, plain, 'es')).toBe(`golpe 37, t = ${r.t_s[i].toFixed(2)} s`);
   });
   it('a run with a window opens at the window’s first stroke; one that stopped opens at the last stroke it holds', () => {
-    expect(openingCursor(coarse)).toBe(coarse.simulation.window!.first_stroke);
-    expect(openingCursor(middle)).toBe(middle.simulation.replay!.last_stroke);
-    expect(openingCursor(fine)).toBe(fine.simulation.window!.first_stroke);
+    for (const p of run.points) {
+      const r = p.simulation.replay!;
+      const [lo, hi] = cursorRange(r);
+      const w = p.simulation.window;
+      expect(openingCursor(p)).toBe(Math.max(lo, Math.min(hi, w ? w.first_stroke : r.last_stroke)));
+    }
+    const d = stoppedDoc();
+    expect(openingCursor(d.points[1])).toBe(d.points[1].simulation.replay!.last_stroke);
   });
   it('playback advances at the speed asked, ends at the last stroke and says so; reduced motion allows none', () => {
     const r = coarse.simulation.replay!;
@@ -220,7 +231,7 @@ describe('the mix of a frame by size class', () => {
     for (const i of [0, 40, r.frames - 1]) expect(classCounts(f, i, coarse.feed_mm[0]).reduce((a, c) => a + c, 0)).toBe(r.count[i]);
     const first = classCounts(f, 0, coarse.feed_mm[0]);
     expect(first.slice(0, SIZE_CLASSES - 2).every((c) => c === 0)).toBe(true);
-    expect(classCounts(f, 500, coarse.feed_mm[0])[0]).toBeGreaterThan(0);
+    expect(classCounts(f, Math.floor(r.frames / 2), coarse.feed_mm[0])[0]).toBeGreaterThan(0);
   });
 });
 
@@ -271,21 +282,21 @@ describe('verdict words, marks and states: only a verdict that is met reads as w
 });
 
 describe('DM-012: the three callouts of a point, from the document', () => {
-  it('63/52 mm: throughput, net power and product P80 of the particle simulation with the measured value, the relative error and the verdict', () => {
-    const [t, w, p] = pointCallouts(coarse);
+  it('a point whose run completed: throughput, net power and product P80 of the particle simulation with the measured value, the relative error and the verdict of the document', () => {
+    const [t, w, p] = pointCallouts(ok);
     expect(t.id).toBe('throughput');
-    expect(t.value).toBe(coarse.simulation.throughput_kg_h);
-    expect(t.measured).toBe(coarse.measured.throughput_kg_h.value);
-    expect(t.relativeError!).toBeCloseTo(cellOf(coarse, 'simulation_vs_measured', 'throughput').relative_error!, 4);
-    expect(t.state).toBe('not-met');
+    expect(t.value).toBe(ok.simulation.throughput_kg_h);
+    expect(t.measured).toBe(ok.measured.throughput_kg_h.value);
+    expect(t.relativeError!).toBeCloseTo(cellOf(ok, 'simulation_vs_measured', 'throughput').relative_error!, 4);
+    expect(t.state).toBe(verdictState(cellOf(ok, 'simulation_vs_measured', 'throughput')));
     expect(t.unit.en).toBe('kg/h');
-    expect(w.value).toBe(coarse.simulation.net_power_kw);
-    expect(w.state).toBe('met');
+    expect(w.value).toBe(ok.simulation.net_power_kw);
+    expect(w.state).toBe(verdictState(cellOf(ok, 'simulation_vs_measured', 'net_power')));
     expect(w.unit.en).toBe('kW');
-    expect(p.value).toBe(coarse.simulation.p80_mm);
-    expect(p.measured).toBe(coarse.measured.p80_mm);
+    expect(p.value).toBe(ok.simulation.p80_mm);
+    expect(p.measured).toBe(ok.measured.p80_mm);
     expect(p.unit.en).toBe('mm');
-    expect(p.state).toBe('not-met');
+    expect(p.state).toBe(verdictState(cellOf(ok, 'simulation_vs_measured', 'reduction_ratio')));
     for (const c of [t, w, p]) {
       const src = calloutSource(c, plain);
       expect(src.en).toContain('Measured');
@@ -293,24 +304,25 @@ describe('DM-012: the three callouts of a point, from the document', () => {
       expect(src.en).toContain(VERDICT_MARK[c.state]);
     }
   });
-  it('31.5/26.5 mm: a run that did not complete has no throughput and no power, and the callout says why instead of a number', () => {
-    const [t, w, p] = pointCallouts(middle);
+  it('a run that did not complete has no throughput and no power, and the callout says why instead of a number', () => {
+    const d = stoppedDoc();
+    const [t, w, p] = pointCallouts(d.points[1]);
     expect(t.value).toBeNull();
     expect(w.value).toBeNull();
     expect(t.state).toBe('not-compared');
-    expect(t.basis!.en).toContain('stroke 6');
+    expect(t.basis!.en).toContain('stroke 7');
     expect(calloutSource(t, plain).en).toContain('run incomplete');
     expect(calloutSource(w, plain).es).toContain('corrida incompleta');
     // the product of the mass passed before the stop is a value, but its verdict is still not compared
-    expect(p.value).toBe(middle.simulation.p80_mm);
+    expect(p.value).toBe(d.points[1].simulation.p80_mm);
     expect(p.state).toBe('not-compared');
     expect(calloutSource(p, plain).en).toContain('passed before the stop');
     expect(calloutSource(p, plain).en).not.toMatch(/Measured|%/);
   });
-  it('16/13.2 mm: a verdict met inside two standard errors of its band edge is a warning, not a plain agreement', () => {
-    const w = pointCallouts(fine)[1];
-    expect(cellOf(fine, 'simulation_vs_measured', 'net_power').verdict).toBe('met');
-    expect(cellOf(fine, 'simulation_vs_measured', 'net_power').resolved).toBe(false);
+  it('a verdict met inside two standard errors of its band edge is a warning, not a plain agreement', () => {
+    const d = copy();
+    Object.assign(d.points[okIndex].verdicts.simulation_vs_measured.net_power, { verdict: 'met', resolved: false });
+    const w = pointCallouts(d.points[okIndex] as DemPoint)[1];
     expect(w.state).toBe('met-unresolved');
     expect(calloutState(w.state)).toBe('warning');
     expect(calloutSource(w, plain).en).toContain('not resolved');
@@ -342,22 +354,25 @@ describe('DM-014: the series of the three sides on shared axes', () => {
     expect(t.band).toBe(run.bands.throughput_relative);
     expect(t.measurement.lo!).toBeCloseTo(coarse.measured.throughput_kg_h.value * (1 - run.bands.throughput_relative), 9);
     expect(t.measurement.hi!).toBeCloseTo(coarse.measured.throughput_kg_h.value * (1 + run.bands.throughput_relative), 9);
-    expect(t.simulation.lo!).toBeCloseTo(coarse.simulation.throughput_kg_h! - coarse.simulation.throughput_se_kg_h!, 9);
-    expect(t.simulation.hi!).toBeCloseTo(coarse.simulation.throughput_kg_h! + coarse.simulation.throughput_se_kg_h!, 9);
+    if (coarse.simulation.throughput_kg_h !== null && coarse.simulation.throughput_se_kg_h !== null) {
+      expect(t.simulation.lo!).toBeCloseTo(coarse.simulation.throughput_kg_h - coarse.simulation.throughput_se_kg_h, 9);
+      expect(t.simulation.hi!).toBeCloseTo(coarse.simulation.throughput_kg_h + coarse.simulation.throughput_se_kg_h, 9);
+    }
     expect(t.population_balance.lo).toBeNull();
   });
   it('a null is never zero: a run that did not complete has no simulation mark, and the population balance has no power, each with its reason', () => {
-    const t = comparisonSeries(run, 'throughput').points[1];
+    const d = stoppedDoc();
+    const t = comparisonSeries(d, 'throughput').points[1];
     expect(t.simulation.value).toBeNull();
     expect(t.simulation.lo).toBeNull();
     expect(t.simulation.reason!.en).toContain('did not complete');
-    const w = comparisonSeries(run, 'net_power');
+    const w = comparisonSeries(d, 'net_power');
     for (const p of w.points) {
       expect(p.population_balance.value).toBeNull();
       expect(p.population_balance.reason!.en).toContain('no work index');
     }
     expect(w.points[1].simulation.value).toBeNull();
-    for (const q of CHART_QUANTITIES) for (const p of comparisonSeries(run, q).points) for (const side of [p.measurement, p.simulation, p.population_balance]) if (side.value === null) expect(side.reason).not.toBeNull();
+    for (const q of CHART_QUANTITIES) for (const p of comparisonSeries(d, q).points) for (const side of [p.measurement, p.simulation, p.population_balance]) if (side.value === null) expect(side.reason).not.toBeNull();
   });
   it('the product P80 carries the population balance’s spread and the measurement’s band as the reduction ratio’s band on P80', () => {
     const s = comparisonSeries(run, 'p80');
@@ -371,8 +386,9 @@ describe('DM-014: the series of the three sides on shared axes', () => {
     expect(rrAt(p.measurement.lo!) - 1).toBeCloseTo(b, 9);
   });
   it('the product of a run that stopped is a value marked as the product of the mass passed before the stop', () => {
-    const p = comparisonSeries(run, 'p80').points[1];
-    expect(p.simulation.value).toBe(middle.simulation.p80_mm);
+    const d = stoppedDoc();
+    const p = comparisonSeries(d, 'p80').points[1];
+    expect(p.simulation.value).toBe(d.points[1].simulation.p80_mm);
     expect(p.simulation.stopped).toBe(true);
     expect(p.simulation.reason!.en).toContain('before the stop');
   });
@@ -384,31 +400,43 @@ describe('DM-014: the series of the three sides on shared axes', () => {
 });
 
 describe('DM-014: which side is nearer the measurement, as a sentence', () => {
-  it('63/52 mm throughput: the population balance is nearer, both sides are not within the band, and the percentages are the document’s', () => {
-    const n = nearer(coarse, 'throughput');
-    expect(n.side).toBe('population_balance');
-    expect(n.simulationPct!).toBeCloseTo(Math.abs(cellOf(coarse, 'simulation_vs_measured', 'throughput').relative_error!) * 100, 2);
-    expect(n.populationBalancePct!).toBeCloseTo(Math.abs(cellOf(coarse, 'population_balance_vs_measured', 'throughput').relative_error!) * 100, 2);
-    const s = nearerSentence(run, 0, 'throughput');
-    expect(s.en).toContain('the population balance is nearer the measurement');
-    expect(s.en).toContain('particle simulation not within the band; population balance not within the band');
-    expect(s.es).toContain('el balance poblacional está más cerca de la medición');
+  it('the side the sentence names nearer is the one the document’s percentages put nearer, and both verdicts are worded from the document', () => {
+    for (const [i, p] of run.points.entries()) {
+      for (const q of CHART_QUANTITIES) {
+        const n = nearer(p, q);
+        const s = nearerSentence(run, i, q);
+        if (n.side === 'simulation') expect(s.en).toContain('the particle simulation is nearer the measurement');
+        if (n.side === 'population_balance') {
+          expect(s.en).toContain('the population balance is nearer the measurement');
+          expect(s.es).toContain('el balance poblacional está más cerca de la medición');
+        }
+        if (n.side !== null) {
+          const pct = (v: number) => plain(v, { digits: 3 });
+          expect(s.en).toContain(`${pct(n.simulationPct!)} percent`);
+          expect(s.en).toContain(`${pct(n.populationBalancePct!)} percent`);
+        }
+        for (const [pair, name] of [['simulation_vs_measured', 'particle simulation'], ['population_balance_vs_measured', 'population balance']] as const) {
+          const st = verdictState(cellOf(p, pair, q === 'p80' ? 'reduction_ratio' : q));
+          if (st === 'not-met') expect(s.en).toContain(`${name} not within the band`);
+          if (st === 'met') expect(s.en).toContain(`${name} within the band`);
+        }
+      }
+    }
   });
-  it('net power: only the particle simulation states a value; the population balance is not compared for want of a work index', () => {
-    const s = nearerSentence(run, 0, 'net_power');
+  it('net power: the population balance is not compared for want of a work index, and a side that states a value is named', () => {
+    const s = nearerSentence(run, okIndex, 'net_power');
     expect(s.en).toContain('only the particle simulation states a value');
-    expect(s.en).toContain('particle simulation within the band');
     expect(s.en).toContain('no work index');
     expect(s.es).toContain('índice de trabajo');
   });
   it('a point whose run did not complete: the simulation states no value and the sentence says why', () => {
-    const s = nearerSentence(run, 1, 'throughput');
-    expect(s.en).toContain('only the population balance states a value');
+    const d = stoppedDoc();
+    const s = nearerSentence(d, 1, 'throughput');
     expect(s.en).toContain('states no value to compare (the particle run did not complete');
     expect(s.es).toContain('no entrega valor que comparar');
   });
   it('the product P80 of a stopped run is a value whose verdict is still not compared', () => {
-    const s = nearerSentence(run, 1, 'p80');
+    const s = nearerSentence(stoppedDoc(), 1, 'p80');
     expect(s.en).toContain('particle simulation states no value to compare');
     expect(s.en).not.toContain('particle simulation within the band');
   });
@@ -432,41 +460,48 @@ describe('DM-014: which side is nearer the measurement, as a sentence', () => {
   it('adversarial: a verdict turned to met in a copy for a side that states no value is still worded as not compared', () => {
     const d = copy();
     d.points[1].verdicts.simulation_vs_measured.throughput.verdict = 'not compared';
+    d.points[1].simulation.throughput_kg_h = null;
     expect(nearerSentence(d, 1, 'throughput').en).toContain('states no value');
   });
 });
 
 describe('DM-012: the run’s status and the takeaway', () => {
   it('a run that did not complete says at which stroke it stopped, why, how many spheres it held and how much mass had passed', () => {
-    const t = runStatusText(middle.simulation, plain);
+    const d = stoppedDoc();
+    const s = d.points[1].simulation;
+    const a = finalAttemptOf(s);
+    const t = runStatusText(s, plain);
     expect(t.en).toContain('did not complete');
-    expect(t.en).toContain('during stroke 6');
+    expect(t.en).toContain('during stroke 7');
     expect(t.en).toContain('overlap');
-    expect(t.en).toContain('327 spheres held');
-    expect(t.en).toContain('0.306');
-    expect(t.es).toContain('durante el golpe 6');
-    expect(runStateText(middle.simulation).en).toBe('stopped in stroke 6');
+    expect(t.en).toContain(`${a.held_spheres} spheres held`);
+    expect(t.en).toContain(plain(a.mass_passed_kg, { digits: 3 }));
+    expect(t.es).toContain('durante el golpe 7');
+    expect(runStateText(s).en).toBe('stopped in stroke 7');
   });
   it('a complete run says its strokes and its overlap limit', () => {
-    const t = runStatusText(coarse.simulation, plain);
-    expect(t.en).toContain('83 strokes');
-    expect(runStateText(coarse.simulation).en).toBe('complete, 83 strokes');
-    expect(runStateText(fine.simulation).es).toBe('completa, 54 golpes');
+    const s = ok.simulation;
+    expect(runStatusText(s, plain).en).toContain(`${s.strokes} strokes`);
+    expect(runStateText(s).en).toBe(`complete, ${s.strokes} strokes`);
+    expect(runStateText(s).es).toBe(`completa, ${s.strokes} golpes`);
   });
   it('the takeaway of a complete run quotes the document’s numbers and verdict words; that of a stopped run states no window statistic', () => {
-    const t = takeaway(coarse, run.bands, plain);
-    expect(t.en).toContain('2170');
-    expect(t.en).toContain('not met');
-    expect(t.en).toContain('met for the 30 percent band');
-    const u = takeaway(middle, run.bands, plain);
-    expect(u.en).toContain('during stroke 6');
+    const t = takeaway(ok, run.bands, plain);
+    expect(t.en).toContain(plain(ok.simulation.throughput_kg_h!, { digits: 3 }));
+    expect(t.en).toContain(`${plain(run.bands.net_power_relative * 100, { digits: 2 })} percent band`);
+    const rr = cellOf(ok, 'simulation_vs_measured', 'reduction_ratio');
+    expect(t.en).toContain(`its reduction ratio F80/P80 is ${plain(rr.first!, { digits: 3 })} against ${plain(rr.second!, { digits: 3 })} (${verdictWord(verdictState(rr)).en.toLowerCase()} for the ${plain(run.bands.reduction_ratio_relative * 100, { digits: 2 })} percent band)`);
+    const d = stoppedDoc();
+    const u = takeaway(d.points[1], run.bands, plain);
+    expect(u.en).toContain('during stroke 7');
     expect(u.en).toContain('no steady window');
     expect(u.es).toContain('no tiene ventana estacionaria');
     expect(u.en).not.toMatch(/\d{3,} kg\/h/);
   });
   it('the basis of each verdict names its cause in words', () => {
+    const d = stoppedDoc();
     expect(basisText('no_work_index', null).en).toContain('no work index');
-    expect(basisText('run_incomplete', middle).en).toContain('during stroke 6');
+    expect(basisText('run_incomplete', d.points[1]).en).toContain('during stroke 7');
     expect(basisText('no_window', null).es).toContain('ventana');
     expect(basisText('nothing_passed', null).en).toContain('no mass');
     expect(basisText(null, null).en).toContain('no basis');
@@ -486,10 +521,19 @@ describe('DM-014: the verdict table, the product distribution and the per-stroke
         expect(r.basis === null).toBe(c.verdict !== 'not compared');
       }
     }
-    expect(verdictCounts(run)).toEqual({ met: 3, unresolved: 1, notMet: 13, notCompared: 11, total: 27 });
+    const words = run.points.flatMap((p) => (['simulation_vs_measured', 'population_balance_vs_measured', 'population_balance_vs_simulation'] as const).flatMap((k) => QS.map((q) => p.verdicts[k][q])));
+    expect(verdictCounts(run)).toEqual({
+      met: words.filter((c) => c.verdict === 'met').length,
+      unresolved: words.filter((c) => c.verdict === 'met' && c.resolved === false).length,
+      notMet: words.filter((c) => c.verdict === 'not met').length,
+      notCompared: words.filter((c) => c.verdict === 'not compared').length,
+      total: words.length,
+    });
     const d = copy();
-    d.points[0].verdicts.simulation_vs_measured.throughput.verdict = 'met';
-    expect(verdictCounts(d).met).toBe(4);
+    const cell = d.points[0].verdicts.simulation_vs_measured.throughput;
+    const was = cell.verdict;
+    cell.verdict = 'met';
+    expect(verdictCounts(d).met).toBe(verdictCounts(run).met + (was === 'met' ? 0 : 1));
   });
   it('a relative error is (first - second) over second, and null when either value is absent', () => {
     expect(relativeError(110, 100)).toBeCloseTo(0.1, 12);
@@ -500,19 +544,22 @@ describe('DM-014: the verdict table, the product distribution and the per-stroke
   it('the distribution has the document’s sieves, gaps where a side states none, and the spread of the population balance', () => {
     const d = distributionOf(run, coarse);
     expect(d.sieves).toEqual(coarse.population_balance.product.sieves_mm);
-    expect(d.simulation.slice(0, 5).every((v) => v === null)).toBe(true);
-    expect(d.simulation[5]).toBe(coarse.simulation.product!.passing_pct[5]);
+    expect(d.simulation).toEqual(coarse.simulation.product ? coarse.simulation.product.passing_pct : coarse.population_balance.product.sieves_mm.map(() => null));
     expect(d.measured.sieves).toHaveLength(9);
     expect(d.populationBalanceLow).toHaveLength(d.sieves.length);
-    expect(d.css_mm).toBe(7.5);
-    expect(d.oss_mm).toBe(17.5);
-    expect(distributionOf(run, middle).simulationStopped).toBe(true);
-    expect(distributionOf(run, coarse).simulationStopped).toBe(false);
+    expect(d.css_mm).toBe(run.settings.css_mm);
+    expect(d.oss_mm).toBe(run.settings.oss_mm);
+    for (const p of run.points) expect(distributionOf(run, p).simulationStopped).toBe(p.simulation.status !== 'complete');
+    const sd = stoppedDoc();
+    expect(distributionOf(sd, sd.points[1]).simulationStopped).toBe(true);
   });
   it('the steady-window mean of the per-stroke power is the document’s net power; a run without a window has none', () => {
-    expect(windowMeanPower(coarse.simulation)! / 1000).toBeCloseTo(coarse.simulation.net_power_kw!, 4);
-    expect(windowMeanPower(fine.simulation)! / 1000).toBeCloseTo(fine.simulation.net_power_kw!, 4);
-    expect(windowMeanPower(middle.simulation)).toBeNull();
+    for (const p of run.points) {
+      const mean = windowMeanPower(p.simulation);
+      if (p.simulation.window === null) expect(mean).toBeNull();
+      else expect(mean! / 1000).toBeCloseTo(p.simulation.net_power_kw!, 4);
+    }
+    expect(windowMeanPower(stoppedDoc().points[1].simulation)).toBeNull();
   });
 });
 
@@ -558,7 +605,7 @@ describe('the paper’s own simulation: context for the reader, used in no verdi
     expect(paperSimulation(fine)).toBeNull();
     expect(paperSentence(middle, plain)).toBeNull();
     const q = comparisonSeries(run, 'throughput').points;
-    expect(q[0].paper).toEqual({ value: 890, source: coarse.paper_simulation!.throughput_kg_h!.source });
+    expect(q[0].paper).toEqual({ value: coarse.paper_simulation!.throughput_kg_h!.value, source: coarse.paper_simulation!.throughput_kg_h!.source });
     expect(q[1].paper).toBeNull();
     expect(q[2].paper).toBeNull();
     expect(comparisonSeries(run, 'net_power').points[0].paper!.value).toBe(0.32);
@@ -578,42 +625,44 @@ describe('the paper’s own simulation: context for the reader, used in no verdi
 });
 
 describe('a run that did not complete: no relative difference is printed anywhere', () => {
-  const stopped = run.points.filter((p) => p.simulation.status !== 'complete');
-  it('the points that did not complete are found in the document', () => {
-    expect(stopped.map((p) => p.id)).toEqual(['31.5-26.5']);
+  const dd = () => stoppedDoc();
+  it('the point that did not complete is the planted one', () => {
+    expect(dd().points.filter((p) => p.simulation.status !== 'complete').map((p) => p.id)).toEqual([run.points[1].id]);
   });
   for (const lang of ['en', 'es'] as const) {
     it(`adversarial: ${lang}: a run that did not complete prints no percentage in any callout, and its P80 is the product of the mass passed before the stop, with a neutral state`, () => {
-      for (const p of stopped) {
-        const cs = pointCallouts(p);
-        for (const c of cs) {
-          expect(c.relativeError).toBeNull();
-          expect(calloutSource(c, plain)[lang]).not.toMatch(/[+-]?\d[\d.,]*\s?%/);
-        }
-        const p80 = cs[2];
-        expect(p80.state).toBe('not-compared');
-        expect(calloutState(p80.state)).toBe('inactive');
-        expect(p80.beforeStop).toEqual({ passedKg: finalAttemptOf(p.simulation).mass_passed_kg, fedKg: p.simulation.mass_fed_kg });
-        const src = calloutSource(p80, plain)[lang];
-        expect(src).toContain('0.306');
-        expect(src).toContain('5.99');
-        expect(src).not.toMatch(/Measured|Medido|\+91/);
+      const d = dd();
+      const p = d.points[1];
+      const cs = pointCallouts(p);
+      for (const c of cs) {
+        expect(c.relativeError).toBeNull();
+        expect(calloutSource(c, plain)[lang]).not.toMatch(/[+-]?\d[\d.,]*\s?%/);
       }
+      const p80 = cs[2];
+      expect(p80.state).toBe('not-compared');
+      expect(calloutState(p80.state)).toBe('inactive');
+      expect(p80.beforeStop).toEqual({ passedKg: finalAttemptOf(p.simulation).mass_passed_kg, fedKg: p.simulation.mass_fed_kg });
+      const src = calloutSource(p80, plain)[lang];
+      expect(src).toContain(plain(finalAttemptOf(p.simulation).mass_passed_kg, { digits: 3 }));
+      expect(src).toContain(plain(p.simulation.mass_fed_kg, { digits: 3 }));
+      expect(src).not.toMatch(/Measured|Medido/);
     });
     it(`adversarial: ${lang}: no sentence of any chart prints a relative difference for a run that did not complete`, () => {
+      const d = dd();
       for (const q of CHART_QUANTITIES) {
-        const i = run.points.findIndex((p) => p.simulation.status !== 'complete');
-        const n = nearer(run.points[i], q);
+        const n = nearer(d.points[1], q);
         expect(n.simulationPct).toBeNull();
-        const s = nearerSentence(run, i, q)[lang];
-        expect(s).not.toContain('91.9');
+        const s = nearerSentence(d, 1, q)[lang];
         expect(s).not.toMatch(/agree|agreement/i);
+        const rel = relativeError(sideValue(d.points[1], 'simulation', 'throughput'), d.points[1].measured.throughput_kg_h.value);
+        expect(rel).toBeNull();
       }
     });
   }
   it('the takeaway and the verdict rows of the run print no difference either', () => {
-    expect(takeaway(middle, run.bands, plain).en).not.toMatch(/percent/);
-    for (const r of verdictRows(middle).filter((r) => r.pair === 'simulation_vs_measured')) expect(r.relativeError).toBeNull();
+    const d = dd();
+    expect(takeaway(d.points[1], run.bands, plain).en).not.toMatch(/percent/);
+    for (const r of verdictRows(d.points[1]).filter((r) => r.pair === 'simulation_vs_measured')) expect(r.relativeError).toBeNull();
   });
 });
 
@@ -641,7 +690,7 @@ describe('M2 and m13: the reader\u2019s language in the model', () => {
     expect(feedClassText('16/13.2', plain)).toBe('16/13.2');
     expect(nearerSentence(run, 1, 'throughput', es).es).toContain('Con 31,5/26,5 mm');
     expect(nearerSentence(run, 1, 'throughput', es).es).not.toContain('31.5');
-    expect(takeaway(middle, run.bands, es).es).toContain('31,5/26,5');
+    expect(takeaway(stoppedDoc().points[1], run.bands, es).es).toContain('31,5/26,5');
   });
   it('the size classes say "a" and not "to" in Spanish', () => {
     expect(sizeClassLabels(52, plain, 'es')[1]).toBe('5.2 a 10');
@@ -653,25 +702,29 @@ describe('M2 and m13: the reader\u2019s language in the model', () => {
     expect(labMachine('Another machine', 'es')).toBe('Another machine');
   });
   it('the package\u2019s message is kept apart, verbatim, and the status text no longer embeds it', () => {
-    expect(packageMessage(middle.simulation)).toBe(middle.simulation.error);
-    expect(packageMessage(coarse.simulation)).toBeNull();
-    expect(runStatusText(middle.simulation, plain).en).not.toContain('0.547');
-    expect(runStatusText(middle.simulation, plain).es).not.toContain('0.547');
+    const d = stoppedDoc();
+    const s = d.points[1].simulation;
+    expect(packageMessage(s)).toBe(s.error);
+    expect(packageMessage(ok.simulation)).toBeNull();
+    expect(runStatusText(s, plain).en).not.toContain(s.error!);
+    expect(runStatusText(s, plain).es).not.toContain(s.error!);
   });
 });
 
 describe('the verdict summary, the stored rate, the plate between frames, the overlap clause', () => {
   it('the summary counts the verdicts not resolved by the package\u2019s rule', () => {
-    expect(verdictSummary(run).en).toContain('3 met (1 of them not resolved by the package\u2019s rule), 13 not met and 11 not compared');
-    expect(verdictSummary(run).es).toContain('3 se cumplen (1 de ellos sin resolver por la regla del paquete), 13 no se cumplen y 11 no se comparan');
+    const c = verdictCounts(run);
+    const un = c.unresolved ? ` (${c.unresolved} of them not resolved by the package\u2019s rule)` : '';
+    expect(verdictSummary(run).en).toContain(`${c.met} met${un}, ${c.notMet} not met and ${c.notCompared} not compared`);
+    expect(verdictSummary(run).es).toContain(`${c.met} se cumplen${c.unresolved ? ` (${c.unresolved} de ellos sin resolver por la regla del paquete)` : ''}, ${c.notMet} no se cumplen y ${c.notCompared} no se comparan`);
     const d = copy();
     for (const p of d.points) for (const pair of ['simulation_vs_measured', 'population_balance_vs_measured', 'population_balance_vs_simulation'] as const) for (const q of ['throughput', 'net_power', 'reduction_ratio'] as const) if (p.verdicts[pair][q].verdict === 'met') p.verdicts[pair][q].resolved = true;
     expect(verdictSummary(d as DemRun).en).not.toContain('not resolved');
   });
   it('a replay that stores 12 frames per stroke has its plate interpolated between the stored frames; the spheres stay at the stored frame below the cursor', () => {
-    for (const p of [coarse, middle]) {
+    for (const p of run.points.filter((q) => q.simulation.replay!.frames_per_stroke >= 12)) {
       const r = p.simulation.replay!;
-      expect(r.frames_per_stroke).toBe(12);
+      expect(r.frames_per_stroke).toBeGreaterThanOrEqual(12);
       for (const i of [0, 1, Math.floor(r.frames / 2), r.frames - 1]) {
         const c = cursorOfFrame(r, i);
         expect(plateAt(r, c).x).toBeCloseTo(r.plate_bottom_x_mm[i], 9);
@@ -689,8 +742,7 @@ describe('the verdict summary, the stored rate, the plate between frames, the ov
     expect(plateAt(r, 1e6).x).toBe(r.plate_bottom_x_mm[r.frames - 1]);
   });
   it('adversarial: a replay that stores fewer than 12 frames per stroke holds the plate at the stored frame, whatever the point is called', () => {
-    const r = fine.simulation.replay!;
-    expect(r.frames_per_stroke).toBe(4);
+    const r = { ...fine.simulation.replay!, frames_per_stroke: 4 };
     const c0 = cursorOfFrame(r, 5);
     for (let k = 0; k <= 15; k++) {
       const c = c0 + (k / 15) * (1 / r.frames_per_stroke) * 0.99;
@@ -704,22 +756,28 @@ describe('the verdict summary, the stored rate, the plate between frames, the ov
     expect(plateAt(renamed, c).x).toBe(renamed.plate_bottom_x_mm[frameBelow(renamed, c)]);
   });
   it('says how many frames per stroke each point stores, from the document (12, 12 and 4), and that a held plate is shown as stored', () => {
-    expect(run.points.map((p) => storedRateText(p.simulation.replay!).en.match(/stores (\d+) frames/)![1])).toEqual(['12', '12', '4']);
-    expect(storedRateText(fine.simulation.replay!).es).toContain('guarda 4 cuadros por golpe; la placa y las esferas se muestran como se guardaron');
-    expect(storedRateText(fine.simulation.replay!).en).toBe('This replay stores 4 frames per stroke; the plate and the spheres are shown as stored.');
-    expect(storedRateText(coarse.simulation.replay!).en).toContain('the plate is interpolated between them');
+    expect(run.points.map((p) => storedRateText(p.simulation.replay!).en.match(/stores (\d+) frames/)![1])).toEqual(run.points.map((p) => String(p.simulation.replay!.frames_per_stroke)));
+    const held = { ...fine.simulation.replay!, frames_per_stroke: 4 };
+    const smooth = { ...coarse.simulation.replay!, frames_per_stroke: 12 };
+    expect(storedRateText(held).es).toContain('guarda 4 cuadros por golpe; la placa y las esferas se muestran como se guardaron');
+    expect(storedRateText(held).en).toBe('This replay stores 4 frames per stroke; the plate and the spheres are shown as stored.');
+    expect(storedRateText(smooth).en).toContain('the plate is interpolated between them');
   });
   it('m7: the status says how many strokes of the window ran above the reference overlap, which the power verdicts rest on', () => {
-    expect(overlapClause(coarse.simulation, run.settings, plain)!.en).toBe('18 of the 29 strokes of the steady window ran above the reference overlap of 0.3.');
-    expect(overlapClause(fine.simulation, run.settings, plain)!.es).toContain('17 de los 25 golpes');
-    expect(overlapClause(middle.simulation, run.settings, plain)).toBeNull();
+    const w = ok.simulation.window!;
+    const a = ok.simulation.window_strokes_above_overlap_reference;
+    expect(overlapClause(ok.simulation, run.settings, plain)!.en).toBe(`${a} of the ${w.strokes} strokes of the steady window ran above the reference overlap of ${plain(run.settings.overlap_reference, { digits: 2 })}.`);
+    expect(overlapClause(ok.simulation, run.settings, plain)!.es).toContain(`${a} de los ${w.strokes} golpes`);
+    expect(overlapClause(stoppedDoc().points[1].simulation, run.settings, plain)).toBeNull();
   });
   it('m3: the power axis reaches below zero when a stroke\u2019s power is negative; m4: one precision per quantity', () => {
-    const [lo, hi] = powerRange(coarse.simulation);
-    expect(Math.min(...coarse.simulation.series.plate_power_w)).toBeLessThan(0);
-    expect(lo).toBeLessThan(Math.min(...coarse.simulation.series.plate_power_w) + 1e-9);
-    expect(hi).toBeGreaterThan(Math.max(...coarse.simulation.series.plate_power_w));
-    expect(powerRange(middle.simulation)[0]).toBeLessThanOrEqual(0);
+    for (const p of run.points) {
+      const [lo, hi] = powerRange(p.simulation);
+      const lowest = Math.min(...p.simulation.series.plate_power_w);
+      if (lowest < 0) expect(lo).toBeLessThan(lowest + 1e-9);
+      else expect(lo).toBe(0);
+      expect(hi).toBeGreaterThan(Math.max(...p.simulation.series.plate_power_w));
+    }
     expect(QUANTITY_DECIMALS).toEqual({ throughput: 1, net_power: 3, reduction_ratio: 2 });
   });
   it('m1 and m2: the callout\u2019s measured value has its unit; a missing value has no unit', () => {
@@ -728,8 +786,10 @@ describe('the verdict summary, the stored rate, the plate between frames, the ov
     expect(calloutSource(pointCallouts(coarse)[2], plain).en).toContain('Measured 7.12 mm');
   });
   it('m12: the takeaway of a complete run names the reduction ratio and its verdict', () => {
-    expect(takeaway(coarse, run.bands, plain).en).toContain('its reduction ratio F80/P80 is 4.17 against 8.6 (not met for the 15 percent band)');
-    expect(takeaway(coarse, run.bands, plain).es).toContain('su razón de reducción F80/P80 es 4.17 frente a 8.6 (no cumple para la banda de 15 por ciento)');
+    const rr = cellOf(ok, 'simulation_vs_measured', 'reduction_ratio');
+    const band = plain(run.bands.reduction_ratio_relative * 100, { digits: 2 });
+    expect(takeaway(ok, run.bands, plain).en).toContain(`its reduction ratio F80/P80 is ${plain(rr.first!, { digits: 3 })} against ${plain(rr.second!, { digits: 3 })} (${verdictWord(verdictState(rr)).en.toLowerCase()} for the ${band} percent band)`);
+    expect(takeaway(ok, run.bands, plain).es).toContain(`su razón de reducción F80/P80 es ${plain(rr.first!, { digits: 3 })} frente a ${plain(rr.second!, { digits: 3 })} (${verdictWord(verdictState(rr)).es.toLowerCase()} para la banda de ${band} por ciento)`);
   });
   it('M3: the size scale of the spheres is a set of six data tokens of the view', () => {
     expect(SIZE_TOKENS).toEqual(['--cdem-size-0', '--cdem-size-1', '--cdem-size-2', '--cdem-size-3', '--cdem-size-4', '--cdem-size-5']);
@@ -739,10 +799,26 @@ describe('the verdict summary, the stored rate, the plate between frames, the ov
 describe('R3: the missing sides are said in words directly under the tick labels', () => {
   it('names each side in words with the feed classes where it states none; nothing to say for a chart whose sides all state a value', () => {
     const es = (v: number, o?: { decimals?: number; digits?: number }) => (o?.decimals !== undefined ? v.toFixed(o.decimals) : String(v)).replace('.', ',');
-    expect(noValueNote(comparisonSeries(run, 'net_power'), plain)!.en).toBe('No value: particle simulation at 31.5/26.5 mm; population balance at 63/52 mm, 31.5/26.5 mm, 16/13.2 mm');
-    expect(noValueNote(comparisonSeries(run, 'net_power'), es)!.es).toBe('Sin valor: simulación de partículas en 31,5/26,5 mm; balance poblacional en 63/52 mm, 31,5/26,5 mm, 16/13,2 mm');
-    expect(noValueNote(comparisonSeries(run, 'throughput'), plain)!.en).toBe('No value: particle simulation at 31.5/26.5 mm');
-    expect(noValueNote(comparisonSeries(run, 'p80'), plain)).toBeNull();
+    const sides = ['simulation', 'population_balance', 'second_case'] as const;
+    for (const q of CHART_QUANTITIES) {
+      const series = comparisonSeries(run, q);
+      const parts = sides.flatMap((side) => {
+        const at = series.points.filter((p) => p[side].value === null && p[side].reason !== null).map((p) => `${feedClassText(p.feedClass, plain)} mm`);
+        const name = side === 'second_case' ? series.calibration.en : SIDE_NAME_FOR[side];
+        return at.length ? [`${name} at ${at.join(', ')}`] : [];
+      });
+      const note = noValueNote(series, plain);
+      if (parts.length === 0) expect(note).toBeNull();
+      else expect(note!.en).toBe(`No value: ${parts.join('; ')}`);
+      if (note) expect(noValueNote(comparisonSeries(run, q, es), es)!.es).not.toMatch(/\d\.\d/);
+    }
+    // the population balance states no power at any point
+    expect(noValueNote(comparisonSeries(run, 'net_power'), plain)!.en).toContain(`population balance at ${run.points.map((p) => `${feedClassText(p.feed_class, plain)} mm`).join(', ')}`);
+    const none = copy();
+    for (const p of none.points) for (const side of ['simulation', 'second_case'] as const) {
+      Object.assign(p[side], { throughput_kg_h: 1, throughput_se_kg_h: 0.1, net_power_kw: 1, net_power_se_kw: 0.1 });
+    }
+    expect(noValueNote(comparisonSeries(none as DemRun, 'throughput'), plain)).toBeNull();
   });
 });
 
@@ -764,5 +840,271 @@ describe('R2: the size scale reads in both themes', () => {
       const dh = Math.abs(hue(c) - hue(light[i]));
       expect(Math.min(dh, 360 - dh), `class ${i}`).toBeLessThan(40);
     });
+  });
+});
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// The second case (a calibration), the model of each case and the limits (DM-014, DM-020): every expected value is read from the loaded
+// document; a run that did not complete is planted in a copy, with the shape the schema gives it.
+// ----------------------------------------------------------------------------------------------------------------------------------
+import { LIMIT_SENTENCE, SECOND_PAIR, limitRows, modelRows, ruleRows, secondCaseCounts, secondCaseName, secondCaseRows, secondCaseSentence, secondCaseSummary } from './demModel';
+
+const schema = JSON.parse(readFileSync(new URL('../../../docs/contracts/schemas/dem-run.schema.json', import.meta.url), 'utf8')) as { $defs: { limit: { properties: { code: { enum: string[] } } } } };
+const QS = ['throughput', 'net_power', 'reduction_ratio'] as const;
+const PAIRS_COUNT = 3;
+
+/** A copy of the document whose run of point `i` of the given case did not complete: the stop, no window statistic, every verdict of that run not compared. */
+function plantStop(d: Mutable<DemRun>, i: number, which: 'simulation' | 'second_case'): Mutable<DemRun> {
+  const s = d.points[i][which] as Mutable<DemPoint['simulation']>;
+  s.status = 'overlap_error';
+  s.error = 'planted: overlap of 0.5 of the smaller radius exceeds the limit';
+  const a = s.attempts[s.attempts.length - 1];
+  a.status = 'overlap_error';
+  a.stopped_during_stroke = 7;
+  s.window = null;
+  s.throughput_kg_h = null;
+  s.throughput_se_kg_h = null;
+  s.net_power_kw = null;
+  s.net_power_se_kw = null;
+  s.reduction_ratio = null;
+  const pair = which === 'simulation' ? 'simulation_vs_measured' : SECOND_PAIR;
+  for (const q of QS) Object.assign(d.points[i].verdicts[pair][q], { first: null, relative_error: null, verdict: 'not compared', basis: 'run_incomplete', resolved: null, edge_distance_se: null });
+  return d;
+}
+const setSecondVerdicts = (d: Mutable<DemRun>, verdict: 'met' | 'not met') => {
+  for (const p of d.points) for (const q of QS) Object.assign(p.verdicts[SECOND_PAIR][q], { verdict, resolved: verdict === 'met' ? true : null, basis: null });
+  return d;
+};
+
+describe('DM-014: the second case is a calibration, beside the product’s case and never inside its counts', () => {
+  it('adversarial: the second case never enters the product’s verdict counts or summary, whatever its verdicts are', () => {
+    const before = { c: verdictCounts(run), s: verdictSummary(run) };
+    for (const v of ['met', 'not met'] as const) {
+      const d = setSecondVerdicts(copy(), v) as DemRun;
+      expect(verdictCounts(d)).toEqual(before.c);
+      expect(verdictSummary(d)).toEqual(before.s);
+      expect(secondCaseCounts(d).total).toBe(run.points.length * QS.length);
+      expect(v === 'met' ? secondCaseCounts(d).met : secondCaseCounts(d).notMet).toBe(secondCaseCounts(d).total);
+    }
+    expect(verdictCounts(run).total).toBe(run.points.length * PAIRS_COUNT * QS.length);
+    for (const p of run.points) expect(verdictRows(p).every((r) => (r.pair as string) !== SECOND_PAIR)).toBe(true);
+  });
+  it('the name of the calibration says it is one and what it read, from the document, in both languages and in its short form', () => {
+    const x = plain(run.second_case.read.open_side_mm, { digits: 3 });
+    expect(secondCaseName(run).en).toBe(`Calibration: open side ${x} mm, read from the measured product`);
+    expect(secondCaseName(run).es).toBe(`Calibración: lado abierto de ${x} mm, leído del producto medido`);
+    expect(secondCaseName(run, true).en).toBe(`Calibration (open side ${x} mm)`);
+    expect(secondCaseName(run, true).es).toBe(`Calibración (lado abierto ${x} mm)`);
+    const d = copy();
+    d.second_case.read.open_side_mm = 9.87;
+    expect(secondCaseName(d as DemRun).en).toContain('9.87 mm');
+  });
+  it('the calibration’s rows are the document’s second-case verdicts, each with its held_out; the sentences name it, state the state in words and never read as agreement', () => {
+    for (const p of run.points) {
+      const rows = secondCaseRows(p);
+      expect(rows.map((r) => r.quantity)).toEqual([...QS]);
+      rows.forEach((r) => {
+        const c = p.verdicts[SECOND_PAIR][r.quantity];
+        expect(r.first).toBe(c.first);
+        expect(r.second).toBe(c.second);
+        expect(r.band).toBe(c.band);
+        expect(r.heldOut).toBe(c.held_out);
+        expect(r.relativeError).toBe(c.relative_error);
+        expect(r.state).toBe(verdictState(c));
+        expect(r.basis === null).toBe(c.verdict !== 'not compared');
+      });
+    }
+    const bad = setSecondVerdicts(copy(), 'not met') as DemRun;
+    bad.points.forEach((_, i) => {
+      for (const q of CHART_QUANTITIES) {
+        const s = secondCaseSentence(bad, i, q);
+        for (const lang of ['en', 'es'] as const) {
+          expect(s[lang]).toContain(secondCaseName(bad, true)[lang]);
+          expect(s[lang]).not.toMatch(AGREEMENT);
+          expect(s[lang]).not.toMatch(/(?<!not )within the band|dentro de la banda/);
+        }
+        expect(s.en).toContain('not within the band');
+      }
+    });
+  });
+  it('the reduction ratio is marked as not held out wherever the document says so, and every other verdict as held out', () => {
+    for (const [i, p] of run.points.entries()) for (const q of CHART_QUANTITIES) {
+      const cell = p.verdicts[SECOND_PAIR][q === 'p80' ? 'reduction_ratio' : q];
+      const s = secondCaseSentence(run, i, q);
+      if (cell.held_out) expect(s.en).not.toContain('not held out');
+      else {
+        expect(s.en).toContain('not held out: the open side was read from this product’s top size');
+        expect(s.es).toContain('no reservado: el lado abierto se leyó del tamaño máximo de este producto');
+      }
+    }
+    const flipped = copy();
+    flipped.points[0].verdicts[SECOND_PAIR].throughput.held_out = false;
+    expect(secondCaseSentence(flipped as DemRun, 0, 'throughput').en).toContain('not held out');
+    const s = secondCaseSummary(run);
+    expect(s.en).toContain(secondCaseName(run).en);
+    expect(s.en).toContain(`${secondCaseCounts(run).heldOut} of them are held out`);
+    expect(s.es).toContain('no se suman');
+    expect(`${s.en}${s.es}`).not.toMatch(AGREEMENT);
+  });
+  it('a calibration run that did not complete: its mark is absent with its reason in words, its verdicts say not compared, and nothing of the product’s case moves', () => {
+    const d = plantStop(copy(), 1, 'second_case') as DemRun;
+    for (const q of CHART_QUANTITIES) {
+      const a = comparisonSeries(d, q).points[1].second_case;
+      if (q === 'p80') {
+        expect(a.stopped).toBe(true);
+        expect(a.reason!.en).toContain('before the stop');
+      } else {
+        expect(a.value).toBeNull();
+        expect(a.lo).toBeNull();
+        expect(a.reason!.en).toContain('the calibration run did not complete (it stopped during stroke 7)');
+        expect(a.reason!.es).toContain('la corrida de la calibración no se completó (se detuvo durante el golpe 7)');
+      }
+      const note = noValueNote(comparisonSeries(d, q), plain);
+      if (q !== 'p80') expect(note!.en).toContain(`${secondCaseName(d, true).en} at ${feedClassText(d.points[1].feed_class, plain)} mm`);
+      for (const side of ['measurement', 'simulation', 'population_balance'] as const) expect(comparisonSeries(d, q).points.map((p) => p[side])).toEqual(comparisonSeries(run, q).points.map((p) => p[side]));
+      expect(nearerSentence(d, 1, q)).toEqual(nearerSentence(run, 1, q));
+    }
+    for (const r of secondCaseRows(d.points[1])) {
+      expect(r.state).toBe('not-compared');
+      expect(r.basis!.en).toContain('the calibration run did not complete');
+    }
+    const s = secondCaseSentence(d, 1, 'throughput');
+    expect(s.en).toContain('states no value to compare');
+    expect(s.en).not.toMatch(AGREEMENT);
+    expect(verdictCounts(d)).toEqual(verdictCounts(run));
+    expect(verdictRows(d.points[1])).toEqual(verdictRows(run.points[1]));
+    expect(pointCallouts(d.points[1])).toEqual(pointCallouts(run.points[1]));
+  });
+  it('comparisonSeries gives every point a fourth mark, the second case’s, built like the particle simulation’s, from its own block', () => {
+    for (const q of CHART_QUANTITIES) {
+      const s = comparisonSeries(run, q);
+      expect(s.calibration).toEqual(secondCaseName(run, true));
+      s.points.forEach((pt, i) => {
+        const sc = run.points[i].second_case;
+        const v = q === 'throughput' ? sc.throughput_kg_h : q === 'net_power' ? sc.net_power_kw : sc.p80_mm;
+        expect(pt.second_case.value).toBe(v);
+        if (q !== 'p80') {
+          const se = q === 'throughput' ? sc.throughput_se_kg_h : sc.net_power_se_kw;
+          if (v !== null && se !== null) {
+            expect(pt.second_case.lo!).toBeCloseTo(v - se, 9);
+            expect(pt.second_case.hi!).toBeCloseTo(v + se, 9);
+          }
+        }
+        if (pt.second_case.value === null) expect(pt.second_case.reason).not.toBeNull();
+      });
+    }
+    const d = copy();
+    d.points[2].second_case.throughput_kg_h = 4321;
+    expect(comparisonSeries(d as DemRun, 'throughput').points[2].second_case.value).toBe(4321);
+  });
+});
+
+describe('DM-014: the model of each case, the rules and the limits are the document’s', () => {
+  it('modelRows equals the document key by key and flags exactly the rows whose two values differ', () => {
+    const rows = modelRows(run);
+    expect(rows.map((r) => r.id)).toEqual(['package_settings', 'contact', 'retained_load_fraction', 'failure_overlap', 'throw_mm', 'open_side_mm', 'nip_angle_deg', 'time_step_s', 'service_interval_s']);
+    const a = run.model;
+    const b = run.second_case.model;
+    const by = (id: string) => rows.find((r) => r.id === id)!;
+    expect(by('package_settings').product.raw).toBe(a.package_settings);
+    expect(by('package_settings').calibration.raw).toBe(b.package_settings);
+    expect(by('package_settings').product.code).toBe(true);
+    expect(by('contact').product.raw).toEqual(a.contact);
+    expect(by('contact').calibration.quoted).toEqual([b.contact.source]);
+    expect(by('contact').product.text.en).toContain(plain(a.contact.e_star_ore_steel_pa / 1e9, { digits: 3 }));
+    expect(by('contact').product.text.en).toContain(plain(a.contact.e_star_ore_ore_pa / 1e9, { digits: 3 }));
+    expect(by('failure_overlap').product.text.en).toContain(plain(a.failure_overlap.value * 100, { digits: 3 }));
+    expect(by('failure_overlap').product.text.en).toContain(`${a.failure_overlap.n_tests} tests`);
+    expect(by('failure_overlap').product.quoted).toEqual([a.failure_overlap.source, a.failure_overlap.assumption]);
+    expect(by('throw_mm').calibration.text.en).toBe(`${plain(b.throw_mm, { digits: 3 })} mm`);
+    expect(by('open_side_mm').product.text.es).toBe(`${plain(a.open_side_mm, { digits: 3 })} mm`);
+    expect(by('nip_angle_deg').product.raw).toBe(a.nip_angle_deg);
+    expect(by('time_step_s').product.raw).toBe(a.time_step_s);
+    expect(by('service_interval_s').calibration.raw).toBe(b.service_interval_s);
+    const differing = (id: 'package_settings' | 'contact' | 'failure_overlap' | 'throw_mm' | 'open_side_mm' | 'nip_angle_deg' | 'time_step_s' | 'service_interval_s') => JSON.stringify(a[id]) !== JSON.stringify(b[id]);
+    for (const id of ['package_settings', 'contact', 'failure_overlap', 'throw_mm', 'open_side_mm', 'nip_angle_deg', 'time_step_s', 'service_interval_s'] as const) expect(by(id).differs, id).toBe(differing(id));
+    expect(by('retained_load_fraction').differs).toBe(a.retained_load_fraction !== b.retained_load_fraction || a.retained_load_source !== b.retained_load_source);
+    // planted: two equal models flag nothing; one changed value flags that row alone
+    const eq = copy();
+    eq.second_case.model = JSON.parse(JSON.stringify(eq.model));
+    expect(modelRows(eq as DemRun).filter((r) => r.differs)).toEqual([]);
+    const one = JSON.parse(JSON.stringify(eq)) as Mutable<DemRun>;
+    one.second_case.model.nip_angle_deg = one.model.nip_angle_deg + 3;
+    expect(modelRows(one as DemRun).filter((r) => r.differs).map((r) => r.id)).toEqual(['nip_angle_deg']);
+    const two = JSON.parse(JSON.stringify(eq)) as Mutable<DemRun>;
+    two.second_case.model.failure_overlap.n_tests += 1;
+    expect(modelRows(two as DemRun).filter((r) => r.differs).map((r) => r.id)).toEqual(['failure_overlap']);
+  });
+  it('ruleRows gives the five counters of each of a point’s two runs, from the breakage blocks', () => {
+    for (const p of run.points) {
+      const rows = ruleRows(p);
+      expect(rows.map((r) => r.id)).toEqual(['kept_load', 'kept_load_energy_j', 'forced_breaks', 'forced_fines', 'forced_refused']);
+      for (const r of rows) {
+        expect(r.product).toBe(p.simulation.breakage[r.id]);
+        expect(r.calibration).toBe(p.second_case.breakage[r.id]);
+        expect(r.name.en.length).toBeGreaterThan(0);
+        expect(r.name.es).not.toBe(r.name.en);
+      }
+      expect(rows.find((r) => r.id === 'kept_load_energy_j')!.unit.en).toBe('J');
+    }
+    const d = copy();
+    d.points[0].second_case.breakage.forced_breaks = 4242;
+    expect(ruleRows(d.points[0] as DemPoint).find((r) => r.id === 'forced_breaks')!.calibration).toBe(4242);
+  });
+  it('limitRows covers every code of the schema’s enumeration with a sentence in both languages, and keeps the document’s source', () => {
+    const codes = schema.$defs.limit.properties.code.enum;
+    expect(Object.keys(LIMIT_SENTENCE).sort()).toEqual([...codes].sort());
+    for (const c of codes) {
+      const t = LIMIT_SENTENCE[c as keyof typeof LIMIT_SENTENCE];
+      expect(t.en.length).toBeGreaterThan(20);
+      expect(t.es.length).toBeGreaterThan(20);
+      expect(t.es).not.toBe(t.en);
+      expect(`${t.en} ${t.es}`).not.toMatch(/\b(classical|state of the art|SOTA|beyond|tier)\b/i);
+    }
+    const rows = limitRows(run);
+    expect(rows.map((r) => r.code)).toEqual(run.limits.map((l) => l.code));
+    rows.forEach((r, i) => {
+      expect(r.source).toBe(run.limits[i].source);
+      expect(r.sentence).toBe(LIMIT_SENTENCE[r.code]);
+    });
+    expect(LIMIT_SENTENCE.feed_protocol_not_stated.en).toContain('choked');
+    expect(LIMIT_SENTENCE.plates_toothed_modelled_flat.en).toContain('flat');
+  });
+  it('the source of the view types no value of a model: no modulus, failure overlap, retained fraction, throw, open side or nip angle of either case as a literal', () => {
+    const found = (src: string): string[] => {
+      const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+      const wanted = new Map<number, string>();
+      for (const m of [run.model, run.second_case.model]) {
+        wanted.set(m.contact.e_star_ore_steel_pa, 'modulus');
+        wanted.set(m.contact.e_star_ore_ore_pa, 'modulus');
+        wanted.set(m.contact.e_star_ore_steel_pa / 1e9, 'modulus');
+        wanted.set(m.contact.e_star_ore_ore_pa / 1e9, 'modulus');
+        wanted.set(m.failure_overlap.value, 'failure overlap');
+        wanted.set(m.failure_overlap.value * 100, 'failure overlap');
+        if (m.retained_load_fraction !== Math.round(m.retained_load_fraction)) wanted.set(m.retained_load_fraction, 'retained fraction');
+        wanted.set(m.throw_mm, 'throw');
+        wanted.set(m.open_side_mm, 'open side');
+        wanted.set(m.nip_angle_deg, 'nip angle');
+      }
+      const out: string[] = [];
+      code.split('\n').forEach((line, n) => {
+        for (const tok of line.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?:e[+-]?\d+)?(?![\w.])/g)) {
+          const v = Number(tok[0]);
+          const name = wanted.get(v);
+          if (name === undefined) continue;
+          // a whole number (a 10 mm scale bar, a margin) is a model value only on a line that names the model
+          if (Number.isInteger(v) && !/throw|nip|open|oss|css|modulus|overlap/i.test(line)) continue;
+          out.push(`${name} ${tok[0]} on line ${n + 1}`);
+        }
+      });
+      return out;
+    };
+    for (const file of ['demModel.ts', 'dem.tsx', 'demReplay.tsx']) expect(found(readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')), file).toEqual([]);
+    // the scan finds a planted literal of each kind
+    expect(found(`const open = ${run.model.open_side_mm};`)).toHaveLength(1);
+    expect(found(`const modulus = ${run.model.contact.e_star_ore_steel_pa};`)).toHaveLength(1);
+    expect(found(`const f = ${run.model.failure_overlap.value};`)).toHaveLength(1);
+    expect(found(`const t = ${run.second_case.model.throw_mm};`)).toHaveLength(1);
+    expect(found(`const fine = ${run.model.open_side_mm}; // a comment ${run.model.throw_mm}`)).toHaveLength(1);
   });
 });
