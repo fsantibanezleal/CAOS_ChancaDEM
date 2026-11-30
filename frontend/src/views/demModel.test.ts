@@ -847,7 +847,7 @@ describe('R2: the size scale reads in both themes', () => {
 // The second case (a calibration), the model of each case and the limits (DM-014, DM-020): every expected value is read from the loaded
 // document; a run that did not complete is planted in a copy, with the shape the schema gives it.
 // ----------------------------------------------------------------------------------------------------------------------------------
-import { LIMIT_SENTENCE, SECOND_PAIR, limitRows, modelRows, ruleRows, secondCaseCounts, secondCaseName, secondCaseRows, secondCaseSentence, secondCaseSummary } from './demModel';
+import { LIMIT_SENTENCE, QUANTITY_NAME, SECOND_PAIR, limitRows, modelRows, ruleRows, secondCaseCounts, secondCaseName, secondCaseRows, secondCaseSentence, secondCaseSummary } from './demModel';
 
 const schema = JSON.parse(readFileSync(new URL('../../../docs/contracts/schemas/dem-run.schema.json', import.meta.url), 'utf8')) as { $defs: { limit: { properties: { code: { enum: string[] } } } } };
 const QS = ['throughput', 'net_power', 'reduction_ratio'] as const;
@@ -945,6 +945,15 @@ describe('DM-014: the second case is a calibration, beside the product’s case 
     expect(s.en).toContain(`${secondCaseCounts(run).heldOut} of them are held out`);
     expect(s.es).toContain('no se suman');
     expect(`${s.en}${s.es}`).not.toMatch(AGREEMENT);
+    // a quantity named inside a sentence keeps the case of its symbols: F80/P80, never f80/p80
+    for (const q of run.second_case.informed) {
+      const symbols = QUANTITY_NAME[q].en.match(/[A-Z]\d+(?:\/[A-Z]\d+)*/g) ?? [];
+      for (const sym of symbols) {
+        expect(s.en).toContain(sym);
+        expect(s.es).toContain(sym);
+      }
+    }
+    expect(`${s.en}${s.es}`).not.toMatch(/\b[fp]\d{2}\b/);
   });
   it('adversarial: a calibration run that did not complete: its mark is absent with its reason in words, its verdicts say not compared, and nothing of the product’s case moves', () => {
     const d = plantStop(copy(), 1, 'second_case') as DemRun;

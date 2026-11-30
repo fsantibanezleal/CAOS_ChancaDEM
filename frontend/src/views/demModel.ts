@@ -1067,7 +1067,12 @@ export function secondCaseCounts(run: DemRun): SecondCaseCounts {
 }
 
 /** The quantities the calibration's inputs read (`informed`), in the reader's words. */
-const informedNames = (run: DemRun, lang: Lang): string => run.second_case.informed.map((q) => QUANTITY_NAME[q][lang].toLowerCase()).join(lang === 'es' ? ' y ' : ' and ');
+const informedNames = (run: DemRun, lang: Lang): string => run.second_case.informed.map((q) => lowerFirst(QUANTITY_NAME[q][lang])).join(lang === 'es' ? ' y ' : ' and ');
+
+/** A name set inside a sentence: its first letter in lower case, the rest as written (a symbol such as F80/P80 keeps its case). */
+function lowerFirst(s: string): string {
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}
 
 /** The summary of the calibration's verdicts: its own counts, how many are held out, and which are not. */
 export function secondCaseSummary(run: DemRun, num: Num = plain): Text {
