@@ -946,7 +946,7 @@ describe('DM-014: the second case is a calibration, beside the product’s case 
     expect(s.es).toContain('no se suman');
     expect(`${s.en}${s.es}`).not.toMatch(AGREEMENT);
   });
-  it('a calibration run that did not complete: its mark is absent with its reason in words, its verdicts say not compared, and nothing of the product’s case moves', () => {
+  it('adversarial: a calibration run that did not complete: its mark is absent with its reason in words, its verdicts say not compared, and nothing of the product’s case moves', () => {
     const d = plantStop(copy(), 1, 'second_case') as DemRun;
     for (const q of CHART_QUANTITIES) {
       const a = comparisonSeries(d, q).points[1].second_case;
@@ -1051,7 +1051,7 @@ describe('DM-014: the model of each case, the rules and the limits are the docum
     d.points[0].second_case.breakage.forced_breaks = 4242;
     expect(ruleRows(d.points[0] as DemPoint).find((r) => r.id === 'forced_breaks')!.calibration).toBe(4242);
   });
-  it('limitRows covers every code of the schema’s enumeration with a sentence in both languages, and keeps the document’s source', () => {
+  it('adversarial: limitRows covers every code of the schema’s enumeration with a sentence in both languages, and keeps the document’s source', () => {
     const codes = schema.$defs.limit.properties.code.enum;
     expect(Object.keys(LIMIT_SENTENCE).sort()).toEqual([...codes].sort());
     for (const c of codes) {
