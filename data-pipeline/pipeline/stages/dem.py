@@ -42,7 +42,7 @@ def runs_folder(option: str | Path | None, environ: dict | None = None) -> Path 
 
 
 def run(paths, seed: int = SEED, runs_dir: str | Path | None = None, jobs: int = 3, settings: RunSettings | None = None,
-        log: Callable[[str], None] = print, only: Sequence[str] | None = None) -> dict | None:
+        log: Callable[[str], None] = print, only: Sequence[str] | None = None, threads: int = 1) -> dict | None:
     """Run (or load) the six runs, build and gate the document, and write it with its replay files under ``paths.root``; with ``only``,
     run and store the named runs and write nothing else (the return value is None)."""
     runs.require_package()
@@ -50,10 +50,10 @@ def run(paths, seed: int = SEED, runs_dir: str | Path | None = None, jobs: int =
     if only:
         for rid in only:
             runs.split_run_id(rid)                                                  # a name outside the six is refused before any run
-        outcome = runs.run_points(POINTS, settings, runs_dir, jobs, log, CASES, only=list(only))
+        outcome = runs.run_points(POINTS, settings, runs_dir, jobs, log, CASES, only=list(only), threads=threads)
         log(f"dem: stored the records of {', '.join(outcome.runs)}; no document written")
         return None
-    outcome = runs.run_points(POINTS, settings, runs_dir, jobs, log)
+    outcome = runs.run_points(POINTS, settings, runs_dir, jobs, log, threads=threads)
     blocks: dict[str, dict] = {}
     files: dict[str, bytes] = {}
     for p in POINTS:

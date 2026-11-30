@@ -20,6 +20,8 @@ import hashlib
 import importlib.util
 import json
 import multiprocessing
+import os
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,7 +29,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from .points import CASES, DEFAULT_SETTINGS, POINTS, PRODUCT_CASE, ROLE, RUN_IDS, Point, RunSettings, check_serial, run_id, split_run_id
+from .points import CASES, DEFAULT_SETTINGS, POINTS, PRODUCT_CASE, ROLE, RUN_IDS, Point, RunSettings, run_id, split_run_id
 
 MISSING_PACKAGE = ("the package crushdem is not installed: the discrete element runs need it. Install the precompute environment, "
                    "`uv pip install --python .venv-pipeline/Scripts/python.exe -r requirements-precompute.txt` "
@@ -153,9 +155,6 @@ def run_point(point: Point, settings: RunSettings = DEFAULT_SETTINGS, case_name:
         from crushdem.cases import barrios2020 as case
     except ImportError as exc:
         raise PackageMissing(MISSING_PACKAGE) from exc
-    from crushdem.backends.numba_cpu import PARALLEL_MIN_SPHERES
-
-    check_serial(point.capacity, PARALLEL_MIN_SPHERES)                      # the serial kernels: the record does not depend on the thread count
     named = package_settings(case_name)
     frames_wanted = settings.frames is not None and case_name == PRODUCT_CASE      # the second case records no frames and has no replay
     frame_spec = case.FrameSpec(*settings.frames) if frames_wanted else None
@@ -222,8 +221,25 @@ def load_raw(runs_dir: Path, point: Point, key: str, case_name: str = PRODUCT_CA
         return None
 
 
-def _worker(rid: str, settings: dict, runs_dir: str | None) -> RawRun:
+def limit_threads(threads: int) -> int:
+    """Bound the threads the package's compiled kernels may use in this process to ``threads`` (at least one, at most what the
+    machine gives) and return the bound. Only a run whose pool reaches the package's threaded kernels uses more than one core,
+    and its result is the serial one bit for bit, so the bound changes the cores a run takes and nothing of its record. Before
+    numba is imported the bound goes through the variable numba reads at import; after, through numba itself."""
+    n = max(1, int(threads))
+    if "numba" in sys.modules:
+        import numba
+
+        n = min(n, int(numba.config.NUMBA_NUM_THREADS))
+        numba.set_num_threads(n)
+    else:
+        os.environ["NUMBA_NUM_THREADS"] = str(n)
+    return n
+
+
+def _worker(rid: str, settings: dict, runs_dir: str | None, threads: int = 1) -> RawRun:
     """The process of one run: the run, then its record saved at once, before anything is encoded."""
+    limit_threads(threads)
     st = RunSettings(**{**settings, "overlaps": None if settings["overlaps"] is None else tuple(settings["overlaps"]),
                         "frames": None if settings["frames"] is None else tuple(settings["frames"])})
     case_name, point = split_run_id(rid)
@@ -234,10 +250,10 @@ def _worker(rid: str, settings: dict, runs_dir: str | None) -> RawRun:
 
 
 def run_points(points=POINTS, settings: RunSettings = DEFAULT_SETTINGS, runs_dir: str | Path | None = None, jobs: int = 3,
-               log: Callable[[str], None] = print, cases=CASES, only=None) -> Outcome:
+               log: Callable[[str], None] = print, cases=CASES, only=None, threads: int = 1) -> Outcome:
     """Every run's raw record, for the ``cases`` at the ``points`` (or only the runs ``only`` names): loaded from ``runs_dir`` when a
-    record exists under the same key, run otherwise (in at most ``jobs`` spawned processes, each saved as soon as it ends). The log
-    says which runs ran and which were loaded."""
+    record exists under the same key, run otherwise (in at most ``jobs`` spawned processes of at most ``threads`` threads each, each
+    saved as soon as it ends). The log says which runs ran and which were loaded."""
     folder = Path(runs_dir) if runs_dir else None
     wanted = [run_id(c, p) for c in cases for p in points]
     if only is not None:
@@ -259,7 +275,7 @@ def run_points(points=POINTS, settings: RunSettings = DEFAULT_SETTINGS, runs_dir
         ctx = multiprocessing.get_context("spawn")
         sdict = dataclasses.asdict(settings)
         with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, min(jobs, len(todo))), mp_context=ctx) as pool:
-            futures = {pool.submit(_worker, rid, sdict, str(folder) if folder else None): rid for rid in todo}
+            futures = {pool.submit(_worker, rid, sdict, str(folder) if folder else None, threads): rid for rid in todo}
             for fut in concurrent.futures.as_completed(futures):
                 rid = futures[fut]
                 out.runs[rid] = fut.result()

@@ -181,27 +181,39 @@ def test_adversarial_no_model_setting_is_restated_in_the_product():
     assert restated_findings({**src, "x.py": "ladder = OVERLAP_REFERENCE\nthrow = package.throw_m\n"}) == []         # a name given a value read elsewhere is fine
 
 
-def test_adversarial_every_run_uses_the_serial_kernels_of_the_package():
-    """DM-005: a raw record is a function of the point, the settings, the seed and the package alone. The package's numba path
-    switches to threaded kernels at a pool of ``PARALLEL_MIN_SPHERES`` slots, and a threaded run adds its per-thread sums in an
-    order that follows the number of threads of the machine, which the record's key does not hold: every pool stays below it."""
+def test_adversarial_the_cores_of_a_bake_are_chosen_never_taken():
+    """The pool of the finest point is at the size of the package's threaded kernels, which give the serial result bit for bit
+    (the package's own tests/test_determinism.py), so the key of a raw record needs no thread count; but such a run takes every
+    core unless it is bounded. The bake bounds each run to ``threads`` threads, one by default, in the process of the run."""
+    import inspect
+
     pytest.importorskip("crushdem")
     from crushdem.backends.numba_cpu import PARALLEL_MIN_SPHERES
 
-    assert all(p.capacity < PARALLEL_MIN_SPHERES for p in points.POINTS), [(p.id, p.capacity) for p in points.POINTS]
-    with pytest.raises(ValueError, match="serial"):
-        points.check_serial(PARALLEL_MIN_SPHERES, PARALLEL_MIN_SPHERES)
-    points.check_serial(PARALLEL_MIN_SPHERES - 1, PARALLEL_MIN_SPHERES)
-    # the production path refuses such a pool before it runs anything
-    big = dataclasses.replace(points.POINTS[0], capacity=PARALLEL_MIN_SPHERES)
-    with pytest.raises(ValueError, match="serial"):
-        runs.run_point(big, points.DEFAULT_SETTINGS, points.PRODUCT_CASE)
+    assert [p.capacity >= PARALLEL_MIN_SPHERES for p in points.POINTS] == [False, False, True]
+    assert inspect.signature(runs.run_points).parameters["threads"].default == 1
+    assert inspect.signature(stage.run).parameters["threads"].default == 1
+    assert "threads" not in dataclasses.asdict(points.DEFAULT_SETTINGS), "the thread count is no part of a record's key: the result does not depend on it"
+    numba = pytest.importorskip("numba")
+    before = numba.get_num_threads()
+    try:
+        assert runs.limit_threads(1) == 1 and numba.get_num_threads() == 1
+        assert runs.limit_threads(0) == 1, "never fewer than one"
+        asked = runs.limit_threads(10**6)
+        assert asked == numba.config.NUMBA_NUM_THREADS == numba.get_num_threads(), "never more than the machine gives"
+    finally:
+        numba.set_num_threads(before)
+    # a process that has not imported numba yet gets the bound through the variable numba reads when it is imported
+    code = ("import os, sys; sys.path.insert(0, sys.argv[1]); from pipeline.dem import runs; assert 'numba' not in sys.modules; "
+            "assert runs.limit_threads(3) == 3 and os.environ['NUMBA_NUM_THREADS'] == '3'")
+    done = subprocess.run([sys.executable, "-c", code, str(ROOT / "data-pipeline")], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
 
 
 def test_the_points_and_settings_are_the_definitions_and_read_no_measurement():
     """DM-007: nothing in the points, the settings or the preset texts reads a measured throughput, power or product."""
     assert [(p.id, p.feed_class, p.capacity) for p in points.POINTS] == [("63-52", "63/52", 2000), ("31.5-26.5", "31.5/26.5", 2000),
-                                                                           ("16-13.2", "16/13.2", 3000)]
+                                                                           ("16-13.2", "16/13.2", 4000)]
     assert points.CASES == ("single_particle", "open_side_from_product") and len(points.RUN_IDS) == 6
     assert points.RUN_IDS[0] == "single_particle/63-52" and points.RUN_IDS[-1] == "open_side_from_product/16-13.2"
     s = points.DEFAULT_SETTINGS

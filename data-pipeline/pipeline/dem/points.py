@@ -63,24 +63,14 @@ class Point:
     feed_class: str    # the package's key of the feed class, upper over lower sieve [mm]
     lower_mm: float    # the lower limit of the feed class [mm]
     upper_mm: float    # the upper limit of the feed class [mm]
-    capacity: int      # the particle slots of the pool [spheres]: 2000 for the two coarser classes, 3000 for the finest (peaks of 479 and 1,435 alive measured in screens); always below the package's threaded-kernel threshold (check_serial)
+    capacity: int      # the particle slots of the pool [spheres]: 2000 for the two coarser classes, 4000 for the finest (peaks of 479 and 1,435 alive measured in screens). At 4000 the package uses its threaded kernels, equal to the serial ones bit for bit: the bake bounds the threads of a run (runs.limit_threads)
 
 
 POINTS = (
     Point("63-52", "63/52", 52.0, 63.0, 2000),
     Point("31.5-26.5", "31.5/26.5", 26.5, 31.5, 2000),
-    Point("16-13.2", "16/13.2", 13.2, 16.0, 3000),
+    Point("16-13.2", "16/13.2", 13.2, 16.0, 4000),
 )
-
-
-def check_serial(capacity: int, parallel_min: int) -> None:
-    """Refuse a pool at or above the size at which the package's numba path switches to its threaded kernels (``parallel_min``,
-    the package's ``PARALLEL_MIN_SPHERES``): a threaded run adds its per-thread sums in an order that follows the number of
-    threads of the machine, which the key of a raw record does not hold, so its record would not be a function of the point, the
-    settings, the seed and the package alone."""
-    if capacity >= parallel_min:
-        raise ValueError(f"a pool of {capacity} slots would run the package's threaded kernels (from {parallel_min} slots): "
-                         "every run of the bake uses the serial kernels, so its record does not depend on the number of threads")
 RUN_IDS = tuple(f"{c}/{p.id}" for c in CASES for p in POINTS)   # the six runs, named <package settings>/<point id>
 
 

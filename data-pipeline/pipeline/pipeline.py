@@ -331,6 +331,9 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=None, help=f"the seed (default {SEED}; {DEM_SEED} for dem)")
     ap.add_argument("--runs", type=Path, help="dem: the folder of the raw particle-run records (default <CAOS_DATA_ROOT>/chancadem/dem-runs)")
     ap.add_argument("--jobs", type=int, default=3, help="dem: the runs that go in parallel, one process each (default 3)")
+    ap.add_argument("--threads", type=int, default=1,
+                    help="dem: the threads each run may use (default 1). Only the 16/13.2 mm runs, whose pool reaches the package's "
+                         "threaded kernels, use more than one; the result does not depend on it, the cores taken (jobs times threads) do")
     ap.add_argument("--only", action="append", metavar="SETTINGS/POINT",
                     help="dem: run and store only this run, named <package settings>/<point id> (for example single_particle/31.5-26.5); "
                          "repeatable; no document is written")
@@ -370,7 +373,8 @@ def main() -> None:
         from .stages import dem as dem_stage
 
         try:
-            doc = dem_stage.run(paths, seed=args.seed, runs_dir=dem_stage.runs_folder(args.runs), jobs=args.jobs, only=args.only)
+            doc = dem_stage.run(paths, seed=args.seed, runs_dir=dem_stage.runs_folder(args.runs), jobs=args.jobs, only=args.only,
+                                threads=args.threads)
         except dem_stage.PackageMissing as exc:
             raise SystemExit(f"dem: {exc}") from exc
         except ValueError as exc:                                  # a run named outside the six
