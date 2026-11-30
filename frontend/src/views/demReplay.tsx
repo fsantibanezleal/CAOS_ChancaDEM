@@ -481,18 +481,49 @@ export interface CalloutTarget {
  * discharge level to the left of the fixed plate for the P80 (arriving from below), so the two lowest leaders run on tracks 24 px apart and end
  * 30 mm apart on the level.
  */
-export function calloutTargets(tf: StageTransform, g: DemReplay['geometry'], plate: { x: number; z: number }, closed: { x: number; z: number }): CalloutTarget[] {
+export function calloutTargets(tf: StageTransform, g: DemReplay['geometry'], plate: { x: number; z: number }, closed: { x: number; z: number }, product: { frames: DemFrames; frame: number } | null = null): CalloutTarget[] {
   const gapL = tf.px(g.fixed_plate_x_mm, g.discharge_z_mm);
   const gapR = tf.px(closed.x, g.discharge_z_mm);
   const pivot = tf.px(g.swing_pivot_mm[0], g.swing_pivot_mm[1]);
   const tip = tf.px(plate.x, plate.z);
   const mid = { x: (pivot.x + tip.x) / 2, y: (pivot.y + tip.y) / 2 };
-  const level = { x: tf.px(g.fixed_plate_x_mm - 45, 0).x, y: gapL.y };
+  // the P80 names the product: its leader ends on a sphere of the frame below the discharge level when the frame holds one, else on the level
+  const sphere = product ? productSphere(product.frames, product.frame, g, closed, tf) : null;
+  const level = sphere ? { x: sphere.x, y: sphere.y } : { x: tf.px(g.fixed_plate_x_mm - 45, 0).x, y: gapL.y };
+  const levelBox = sphere ? { left: sphere.x - sphere.r, right: sphere.x + sphere.r, top: sphere.y - sphere.r, bottom: sphere.y + sphere.r } : { left: level.x - 12, right: level.x + 12, top: gapL.y - 6, bottom: gapL.y + 6 };
   return [
     { id: 'throughput', end: { x: (gapL.x + gapR.x) / 2, y: gapL.y }, approachY: gapL.y - 12, box: { left: gapL.x - 4, right: gapR.x + 4, top: gapL.y - 8, bottom: gapL.y + 8 } },
     { id: 'net_power', end: mid, approachY: mid.y, box: { left: Math.min(pivot.x, tip.x) - 5, right: Math.max(pivot.x, tip.x) + 5, top: Math.min(pivot.y, tip.y) - 5, bottom: Math.max(pivot.y, tip.y) + 5 } },
-    { id: 'p80', end: level, approachY: gapL.y + 12, box: { left: level.x - 12, right: level.x + 12, top: gapL.y - 6, bottom: gapL.y + 6 } },
+    { id: 'p80', end: level, approachY: gapL.y + 12, box: levelBox },
   ];
+}
+
+/**
+ * The sphere the P80 leader ends on [px of the section's canvas, with its drawn radius]: of the spheres of the frame whose centre is below the
+ * discharge level and inside the drawn bounds, the one nearest the centre line of the discharge gap, so the end moves little from frame to
+ * frame; null when the frame holds none. Its centre is inside the drawing, and inside the circle the canvas draws for it.
+ */
+export function productSphere(frames: DemFrames, frame: number, g: DemReplay['geometry'], closed: { x: number; z: number }, tf: StageTransform): { x: number; y: number; r: number } | null {
+  const [s0, s1] = frameSpheres(frames, frame);
+  const d = frames.data;
+  const b = tf.bounds;
+  const centre = (g.fixed_plate_x_mm + closed.x) / 2;
+  let best = -1;
+  let gap = Infinity;
+  for (let s = s0; s < s1; s++) {
+    const x = d[s * 4];
+    const z = d[s * 4 + 2];
+    if (z >= g.discharge_z_mm || z < b.zMin || x < b.xMin || x > b.xMax) continue;
+    const off = Math.abs(x - centre);
+    if (off < gap) {
+      gap = off;
+      best = s;
+    }
+  }
+  if (best < 0) return null;
+  const c = tf.px(d[best * 4], d[best * 4 + 2]);
+  // the radius the canvas draws (a sphere under a pixel is drawn at 1.2 px)
+  return { x: Math.round(c.x * 10) / 10, y: Math.round(c.y * 10) / 10, r: Math.max(1.2, d[best * 4 + 3] * tf.scale) };
 }
 
 export interface LeaderPath {
@@ -671,7 +702,7 @@ function StageBody({ run, point, frames, cursor, callouts }: StageProps) {
         const cardsH = callouts.every((c) => cards[c.id]) ? Math.round(Math.max(...callouts.map((c) => cards[c.id].box.bottom)) + 8) : 300;
         const rect = stageRects(width, height, cardsH);
         const tf = stageTransform(r.geometry, rect.chamber.w, rect.chamber.h, 8, bounds);
-        const targets = calloutTargets(tf, r.geometry, plate, plateExtremes(r).closed);
+        const targets = calloutTargets(tf, r.geometry, plate, plateExtremes(r).closed, frames ? { frames, frame } : null);
         // the column's edge the leaders cross: its right edge beside the section, its left edge (the gutter side) over it
         const edge = rect.wide ? rect.callouts.x + rect.callouts.w : rect.callouts.x;
         const origin = rect.chamber.x;

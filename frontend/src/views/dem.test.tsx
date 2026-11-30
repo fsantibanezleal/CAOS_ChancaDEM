@@ -11,6 +11,7 @@ import type { DemRun, Readiness } from '../lib/contract.types';
 import { toCallout } from './callouts';
 import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay, cursorMark, DemBody, DemUnavailable, DemUnreadable, LabNote, StopMark, pointStages, Q, sideOffset, Sources, VerdictTable } from './dem';
 import { calloutState, cellOf, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
+import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
 import { axisNoteProblems, chartOverlapProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
@@ -1474,5 +1475,95 @@ describe('DM-014: the model of each case, the rules of the chosen point and the 
       expect(svg).toContain('fill="var(--color-surface)"');
       if (withValue && q !== 'p80') expect(svg).toContain(`stroke="var(${sc})"`);
     }
+  });
+});
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// BL-037: the leader of the P80 callout ends on drawn product when the frame holds any (DM-012).
+// ----------------------------------------------------------------------------------------------------------------------------------
+describe('DM-012: the leader of the P80 callout ends on the product', () => {
+  const width = 420;
+  const height = 560;
+  /** What the stage draws for a frame: the transform of the section and the leader's target, exactly as the stage builds them. */
+  const target = (p: DemPoint, frames: DemFrames, frame: number) => {
+    const r = p.simulation.replay!;
+    const g = r.geometry;
+    const tf = stageTransform(g, width, height, 8, stageBounds(g, sphereTop(frames)));
+    const closed = plateExtremes(r).closed;
+    const plate = { x: r.plate_bottom_x_mm[frame], z: r.plate_bottom_z_mm[frame] };
+    return { tf, g, closed, plate, t: calloutTargets(tf, g, plate, closed, { frames, frame }).find((x) => x.id === 'p80')!, fallback: calloutTargets(tf, g, plate, closed).find((x) => x.id === 'p80')! };
+  };
+  it('adversarial: the P80 leader ends on drawn product when the frame holds any', () => {
+    let withProduct = 0;
+    let without = 0;
+    for (const p of run.points) {
+      const r = p.simulation.replay!;
+      const frames = (framesOf(p) as { data: DemFrames }).data;
+      const step = Math.max(1, Math.floor(r.frames / 80));
+      for (let i = 0; i < r.frames; i += step) {
+        const { tf, g, closed, plate, t, fallback } = target(p, frames, i);
+        const shapes = replayShapes(tf, g, frames, i, plate);
+        const b = tf.bounds;
+        // an independent reading of the frame: the spheres whose centre is below the discharge level and inside the drawn bounds
+        const [s0, s1] = frameSpheres(frames, i);
+        const cands: { x: number; z: number; k: number }[] = [];
+        for (let s = s0; s < s1; s++) {
+          const x = frames.data[s * 4];
+          const z = frames.data[s * 4 + 2];
+          if (z < g.discharge_z_mm && z >= b.zMin && x >= b.xMin && x <= b.xMax) cands.push({ x, z, k: s - s0 });
+        }
+        // the end never leaves the drawing
+        expect(t.end.x).toBeGreaterThanOrEqual(0);
+        expect(t.end.x).toBeLessThanOrEqual(width);
+        expect(t.end.y).toBeGreaterThanOrEqual(0);
+        expect(t.end.y).toBeLessThanOrEqual(height);
+        if (cands.length === 0) {
+          without += 1;
+          // no product below the discharge level: the end is where it is without a frame
+          expect(t.end).toEqual(fallback.end);
+          expect(t.box).toEqual(fallback.box);
+          continue;
+        }
+        withProduct += 1;
+        const inside = shapes.circles.filter(([cx, cy, cr]) => Math.hypot(t.end.x - cx, t.end.y - cy) <= cr + 1e-6);
+        expect(inside.length, `frame ${i} of ${p.id}`).toBeGreaterThan(0);
+        // the one nearest the centre line of the discharge gap, so the end moves little from frame to frame
+        const xc = (g.fixed_plate_x_mm + closed.x) / 2;
+        const nearest = Math.min(...cands.map((c) => Math.abs(c.x - xc)));
+        const chosen = inside.some(([cx, cy]) => cands.some((c) => Math.abs(Math.abs(c.x - xc) - nearest) < 1e-3 && Math.hypot(tf.px(c.x, c.z).x - cx, tf.px(c.x, c.z).y - cy) < 0.2));
+        expect(chosen, `frame ${i} of ${p.id}`).toBe(true);
+        // the subject's box is where the leader ends, so the leader still reaches its subject
+        expect(t.end.x).toBeGreaterThanOrEqual(t.box.left);
+        expect(t.end.x).toBeLessThanOrEqual(t.box.right);
+        expect(t.end.y).toBeGreaterThanOrEqual(t.box.top);
+        expect(t.end.y).toBeLessThanOrEqual(t.box.bottom);
+        // its track stays where it was
+        expect(t.approachY).toBe(fallback.approachY);
+      }
+    }
+    expect(withProduct).toBeGreaterThan(0);
+    expect(without).toBeGreaterThan(0);
+  });
+  it('the end is that of the frame at the cursor, also under reduced motion, and the stage passes the frame to the targets', () => {
+    const src = readFileSync(new URL('./demReplay.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/calloutTargets\(tf, r\.geometry, plate, plateExtremes\(r\)\.closed, frames \? \{ frames, frame \} : null\)/);
+    expect(src).toMatch(/const frame = frameBelow\(r, cursor\)/);
+    const p = run.points[0];
+    const frames = (framesOf(p) as { data: DemFrames }).data;
+    const r = p.simulation.replay!;
+    const { tf, g, closed, plate } = target(p, frames, 0);
+    // a frame that moved the nearest sphere moves the end by less than the section's width
+    const ends = [0, 1, 2].map((k) => calloutTargets(tf, g, plate, closed, { frames, frame: Math.min(r.frames - 1, Math.floor(r.frames / 2) + k) }).find((x) => x.id === 'p80')!.end);
+    for (const e of ends) expect(Math.hypot(e.x - ends[0].x, e.y - ends[0].y)).toBeLessThan(width);
+  });
+  it('the leaders keep their tracks: the callouts without a frame are those they were, and the other two leaders do not move with the frame', () => {
+    const p = run.points[0];
+    const frames = (framesOf(p) as { data: DemFrames }).data;
+    const r = p.simulation.replay!;
+    const { tf, g, closed, plate } = target(p, frames, 0);
+    const base = calloutTargets(tf, g, plate, closed);
+    const withFrame = calloutTargets(tf, g, plate, closed, { frames, frame: Math.floor(r.frames / 2) });
+    expect(withFrame.filter((t) => t.id !== 'p80')).toEqual(base.filter((t) => t.id !== 'p80'));
+    expect(withFrame.find((t) => t.id === 'p80')!.approachY).toBe(base.find((t) => t.id === 'p80')!.approachY);
   });
 });
