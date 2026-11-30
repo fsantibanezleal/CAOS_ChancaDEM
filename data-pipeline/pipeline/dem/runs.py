@@ -27,7 +27,7 @@ from typing import Any, Callable
 
 import numpy as np
 
-from .points import CASES, DEFAULT_SETTINGS, POINTS, PRODUCT_CASE, ROLE, RUN_IDS, Point, RunSettings, run_id, split_run_id
+from .points import CASES, DEFAULT_SETTINGS, POINTS, PRODUCT_CASE, ROLE, RUN_IDS, Point, RunSettings, check_serial, run_id, split_run_id
 
 MISSING_PACKAGE = ("the package crushdem is not installed: the discrete element runs need it. Install the precompute environment, "
                    "`uv pip install --python .venv-pipeline/Scripts/python.exe -r requirements-precompute.txt` "
@@ -153,6 +153,9 @@ def run_point(point: Point, settings: RunSettings = DEFAULT_SETTINGS, case_name:
         from crushdem.cases import barrios2020 as case
     except ImportError as exc:
         raise PackageMissing(MISSING_PACKAGE) from exc
+    from crushdem.backends.numba_cpu import PARALLEL_MIN_SPHERES
+
+    check_serial(point.capacity, PARALLEL_MIN_SPHERES)                      # the serial kernels: the record does not depend on the thread count
     named = package_settings(case_name)
     frames_wanted = settings.frames is not None and case_name == PRODUCT_CASE      # the second case records no frames and has no replay
     frame_spec = case.FrameSpec(*settings.frames) if frames_wanted else None
