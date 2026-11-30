@@ -1,10 +1,13 @@
-"""The three operating points of the laboratory jaw crusher and the run settings (DM-001, DM-007), fixed as frozen data.
+"""The three operating points of the laboratory jaw crusher, the two cases and the run settings (DM-001, DM-002, DM-007), fixed as frozen data.
 
 Nothing here reads a measured throughput, net power or product size of the jaw: the feed classes, the closed-side setting, the
 frequency and the batch are the paper's experimental conditions (Barrios et al. 2020, Minerals 10(8):717,
 https://doi.org/10.3390/min10080717, Table 2 p. 3 and section 2.2), and the bands were set before any run of the product (plan of
-2026-10-27). The run controls (the overlap ladder, the stall rule, the stroke limit, the particle slots) are the package's own
-defaults of its validation case and are never changed to make a run complete. A test holds the points to the package's feed classes.
+2026-10-27). The run controls (the stall rule, the stroke limit, the particle slots) are never changed to make a run complete.
+
+The two cases are the package's named settings, chosen by name only: the product holds no contact, stiffness, failure overlap,
+retained fraction, throw or overlap ladder of its own (DM-002); the stage and the document read each from the package's settings
+(``crushdem.cases.barrios2020.SETTINGS``). A test holds the points to the package's feed classes.
 """
 from __future__ import annotations
 
@@ -14,13 +17,13 @@ SEED = 1                          # the seed of every run [dimensionless]
 ORE = "paper"                     # the package's ore derived from the paper's single-particle tests (crushdem.cases.barrios2020.paper_ore)
 BACKEND = "numba"                 # the package's compiled CPU backend
 ROLE = "chancadem dem-run"        # the label of the run in the package's record
+PRODUCT_CASE = "single_particle"            # the package's settings of the product's case (a key of crushdem.cases.barrios2020.SETTINGS)
+SECOND_CASE = "open_side_from_product"      # the package's settings of the second case, a calibration named as one
+CASES = (PRODUCT_CASE, SECOND_CASE)         # the cases, the product's first
 CSS_MM = 7.5                      # closed-side setting of every point [mm] (Table 2, p. 3)
-THROW_MM = 10.0                   # swing jaw throw [mm] (Table 2, p. 3)
-OSS_MM = CSS_MM + THROW_MM        # open-side setting, the closed side plus the throw [mm] (the package's reading of the throw)
 FREQUENCY_HZ = 6.0                # stroke frequency [Hz] (the paper's experiments)
 SPEED_RPM = 60.0 * FREQUENCY_HZ   # the same frequency in strokes per minute [1/min]
 BATCH_KG = 6.0                    # batch fed at each point [kg] (section 2.2: about 6 kg)
-OVERLAP_LADDER = (0.3, 0.5)       # the overlap limits tried in turn [fraction of the smaller radius]; the package's OVERLAP_LADDER
 OVERLAP_REFERENCE = 0.3           # the limit of the package's contact model that the window overlap is counted against [fraction]; the package's
 STALL_STROKES = 40                # strokes without 0.1 percent of the batch passing after which a run is stalled [strokes]
 MAX_STROKES = 400                 # the stroke limit of a run [strokes]
@@ -60,14 +63,15 @@ class Point:
     feed_class: str    # the package's key of the feed class, upper over lower sieve [mm]
     lower_mm: float    # the lower limit of the feed class [mm]
     upper_mm: float    # the upper limit of the feed class [mm]
-    capacity: int      # the particle slots of the pool [spheres]: 1500 for the two coarser classes, 3000 for the finest (about 1,300 spheres alive)
+    capacity: int      # the particle slots of the pool [spheres]: 2000 for the two coarser classes, 4000 for the finest (the stiff contact and the smaller open side keep more spheres alive: peaks of 479 and 1,435 measured in screens)
 
 
 POINTS = (
-    Point("63-52", "63/52", 52.0, 63.0, 1500),
-    Point("31.5-26.5", "31.5/26.5", 26.5, 31.5, 1500),
-    Point("16-13.2", "16/13.2", 13.2, 16.0, 3000),
+    Point("63-52", "63/52", 52.0, 63.0, 2000),
+    Point("31.5-26.5", "31.5/26.5", 26.5, 31.5, 2000),
+    Point("16-13.2", "16/13.2", 13.2, 16.0, 4000),
 )
+RUN_IDS = tuple(f"{c}/{p.id}" for c in CASES for p in POINTS)   # the six runs, named <package settings>/<point id>
 
 
 @dataclass(frozen=True)
@@ -80,7 +84,7 @@ class RunSettings:
     mass_kg: float = BATCH_KG
     frequency_hz: float = FREQUENCY_HZ
     closed_side_setting_m: float = CSS_MM / 1000.0
-    overlaps: tuple = OVERLAP_LADDER
+    overlaps: tuple | None = None    # None: the ladder of each case's package settings (Settings.overlap_ladder), read from the package
     max_strokes: int = MAX_STROKES
     max_wall_s: float = MAX_WALL_S
     stall_strokes: int = STALL_STROKES
@@ -92,3 +96,16 @@ DEFAULT_SETTINGS = RunSettings()
 
 def by_id(point_id: str) -> Point:
     return next(p for p in POINTS if p.id == point_id)
+
+
+def run_id(case: str, point: Point | str) -> str:
+    """The name of a run: ``<package settings>/<point id>``."""
+    return f"{case}/{point if isinstance(point, str) else point.id}"
+
+
+def split_run_id(rid: str) -> tuple[str, Point]:
+    """The case and the point a run id names; a name outside the six is a ``ValueError`` that lists them."""
+    if rid not in RUN_IDS:
+        raise ValueError(f"unknown run {rid!r}: the runs are {', '.join(RUN_IDS)}")
+    case, pid = rid.split("/", 1)
+    return case, by_id(pid)

@@ -1,11 +1,14 @@
-"""Catalog row dem-run 1.0.0 (producer side and swap): the document of the discrete element runs of the laboratory jaw crusher,
+"""Catalog row dem-run 2.0.0 (producer side and swap): the document of the discrete element runs of the laboratory jaw crusher,
 ``data/derived/dem/jaw-lab.json``, and the replay file of each point. The same assertions run on the provider tree
-(``docs/contracts/fixtures/data/derived/dem/``, the released document copied) and, when present, on the committed bake. The
-simulation is never run here (DM-018): these tests read documents; the stage's own tests are ``tests/test_dem_stage.py``.
+(``docs/contracts/fixtures/data/derived/dem/``, the released document copied), on the committed bake when present, and on a document
+built here from records in the package's own shape (``built sample``: the builder of the stage on six records made without a
+simulation, so the rules are tested on the new shape before the real bake exists). The simulation is never run here (DM-018): these
+tests read documents; the stage's own tests are ``tests/test_dem_stage.py``.
 
-The rules a schema cannot state: every verdict follows its band; a verdict is ``not compared`` exactly when its basis says so; the
-population-balance block is the laboratory-jaw module at the point's operating values; the replay file is the file the document names,
-by its byte count and sha256 digest.
+The rules a schema cannot state: every verdict follows its band; a verdict is ``not compared`` exactly when its basis says so; each
+verdict says whether its quantity is held out; the population-balance block is the laboratory-jaw module at the point's operating
+values; the model of each case is what the installed package returns for its settings; the limits are the five coded items, each with
+its source; the replay file is the file the document names, by its byte count and sha256 digest.
 """
 from __future__ import annotations
 
@@ -14,6 +17,7 @@ import hashlib
 import importlib.util
 import json
 import math
+import sys
 from pathlib import Path
 
 import pytest
@@ -21,16 +25,34 @@ import pytest
 import contract_schemas as cs
 
 DOC_REL = "dem/jaw-lab.json"
-ROOTS = {"committed bake": cs.DERIVED_ROOTS["bake"], "provider tree": cs.DERIVED_ROOTS["fixture"]}
+BUILT = "built sample"
+ROOTS = {"committed bake": cs.DERIVED_ROOTS["bake"], "provider tree": cs.DERIVED_ROOTS["fixture"], BUILT: Path("/no-such-root-the-sample-is-built-in-memory")}
 POINT_IDS = ["63-52", "31.5-26.5", "16-13.2"]
-PAIRS = ("simulation_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation")
+PRODUCT, SECOND = "single_particle", "open_side_from_product"
+PAIRS = ("simulation_vs_measured", "second_case_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation")
+SIM_PAIRS = {"simulation_vs_measured": "simulation", "second_case_vs_measured": "second_case"}      # the pairs that rest on a particle run, and its block
 QUANTITIES = ("throughput", "net_power", "reduction_ratio")
-# the laboratory-jaw module's values at the three points, reviewed before the bake (throughput kg/h, P80 mm, reduction ratio)
-REVIEWED = {"63-52": (547.0, 5.88, 10.41), "31.5-26.5": (826.2, 6.99, 4.39), "16-13.2": (876.7, 10.34, 1.50)}
+LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
+# the laboratory-jaw module's values at the three points, recomputed for 2.0.0 with the ore of the product's case (the contact of the paper's
+# Fig. 6a): throughput kg/h, P80 mm, reduction ratio. The values of 1.1.1 (the ore of the paper's Table 3 contact) were
+# 547.0, 5.88, 10.41 at 63-52; 826.2, 6.99, 4.39 at 31.5-26.5; 876.7, 10.34, 1.50 at 16-13.2: only the ore's energies moved them.
+REVIEWED = {"63-52": (547.0, 5.80, 10.56), "31.5-26.5": (826.2, 5.81, 5.28), "16-13.2": (876.7, 9.50, 1.64)}
 ROUNDING = 2e-5   # six significant digits: the relative error a rounded document can show
 
 
+def built_sample() -> dict:
+    """The builder of the stage on six records made without a simulation (``tests/test_dem_stage.py``)."""
+    if importlib.util.find_spec("crushdem") is None:
+        pytest.skip("crushdem is not installed: the sample is built through the package's own settings")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from test_dem_stage import fake_document
+
+    return fake_document()
+
+
 def load(label: str) -> tuple[Path, dict]:
+    if label == BUILT:
+        return ROOTS[label], built_sample()
     root = ROOTS[label]
     path = root / DOC_REL
     if not path.is_file():
@@ -50,16 +72,21 @@ def point(doc: dict, pid: str) -> dict:
 
 
 def verdict_errors(doc: dict) -> list[str]:
-    """Every verdict against its band and its basis, and against the values of the blocks it compares."""
+    """Every verdict against its band and its basis, against the values of the blocks it compares, and against what the document says is
+    held out."""
     out: list[str] = []
     bands = {"throughput": doc["bands"]["throughput_relative"], "net_power": doc["bands"]["net_power_relative"],
              "reduction_ratio": doc["bands"]["reduction_ratio_relative"]}
+    informed = doc["second_case"]["informed"]
     for p in doc["points"]:
-        s, pb, m = p["simulation"], p["population_balance"], p["measured"]
+        s, s2, pb, m = p["simulation"], p["second_case"], p["population_balance"], p["measured"]
         values = {
             "simulation_vs_measured": {"throughput": (s["throughput_kg_h"], m["throughput_kg_h"]["value"]),
                                        "net_power": (s["net_power_kw"], m["net_power_kw"]["value"]),
                                        "reduction_ratio": (s["reduction_ratio"], m["reduction_ratio"])},
+            "second_case_vs_measured": {"throughput": (s2["throughput_kg_h"], m["throughput_kg_h"]["value"]),
+                                        "net_power": (s2["net_power_kw"], m["net_power_kw"]["value"]),
+                                        "reduction_ratio": (s2["reduction_ratio"], m["reduction_ratio"])},
             "population_balance_vs_measured": {"throughput": (pb["throughput_kg_h"], m["throughput_kg_h"]["value"]),
                                                "net_power": (None, m["net_power_kw"]["value"]),
                                                "reduction_ratio": (pb["reduction_ratio"], m["reduction_ratio"])},
@@ -68,21 +95,24 @@ def verdict_errors(doc: dict) -> list[str]:
                                                  "reduction_ratio": (pb["reduction_ratio"], s["reduction_ratio"])},
         }
         for pair in PAIRS:
+            block = p[SIM_PAIRS.get(pair, "simulation")]
             for q in QUANTITIES:
                 v, where = p["verdicts"][pair][q], f"{p['id']} {pair} {q}"
                 first, second = values[pair][q]
                 if v["band"] != bands[q]:
                     out.append(f"{where}: band {v['band']} is not the document's {bands[q]}")
+                if v["held_out"] is not (not (pair == "second_case_vs_measured" and q in informed)):
+                    out.append(f"{where}: held_out {v['held_out']!r} does not follow what the second case says it is informed by")
                 if v["basis"] is not None:
                     if v["verdict"] != "not compared" or v["relative_error"] is not None or v["resolved"] is not None or v["edge_distance_se"] is not None:
                         out.append(f"{where}: basis {v['basis']} but the verdict is {v['verdict']} with a number")
                     if v["first"] is not None and v["second"] is not None:
                         out.append(f"{where}: not compared although both values are present")
-                    if q == "net_power" and pair != "simulation_vs_measured" and v["basis"] != "no_work_index":
+                    if q == "net_power" and pair not in SIM_PAIRS and v["basis"] != "no_work_index":
                         out.append(f"{where}: a population-balance power verdict must say no_work_index, not {v['basis']}")
-                    if pair != "simulation_vs_measured" and q == "net_power" and v["first"] is not None:
+                    if pair not in SIM_PAIRS and q == "net_power" and v["first"] is not None:
                         out.append(f"{where}: the population balance states no power")
-                    if v["basis"] == "run_incomplete" and s["status"] == "complete":
+                    if v["basis"] == "run_incomplete" and block["status"] == "complete":
                         out.append(f"{where}: run_incomplete for a complete run")
                     continue
                 if v["verdict"] not in ("met", "not met") or v["first"] is None or v["second"] is None:
@@ -95,32 +125,41 @@ def verdict_errors(doc: dict) -> list[str]:
                     out.append(f"{where}: relative_error {v['relative_error']} is not {rel}")
                 if abs(abs(rel) - v["band"]) > 1e-4 and v["verdict"] != ("met" if abs(rel) <= v["band"] else "not met"):
                     out.append(f"{where}: {v['verdict']} against |{rel:.4f}| and band {v['band']}")
-                window_based = pair == "simulation_vs_measured" and q in ("throughput", "net_power")
+                window_based = pair in SIM_PAIRS and q in ("throughput", "net_power")
                 if window_based != isinstance(v["resolved"], bool) or (window_based and v["edge_distance_se"] is None):
                     out.append(f"{where}: resolved {v['resolved']!r} and edge {v['edge_distance_se']!r} do not match a window-based verdict")
-            if s["status"] != "complete" and pair != "population_balance_vs_measured":
+            if block["status"] != "complete" and pair != "population_balance_vs_measured":
                 for q in QUANTITIES:
                     if p["verdicts"][pair][q]["verdict"] != "not compared":
                         out.append(f"{p['id']} {pair} {q}: a verdict rests on a run that did not complete")
     return out
 
 
+def runs_that_stopped(doc: dict) -> list[str]:
+    """The runs of either case whose final attempt did not complete, named <package settings>/<point id>, sorted."""
+    return sorted(f"{name}/{p['id']}" for p in doc["points"] for name, block in ((PRODUCT, "simulation"), (SECOND, "second_case"))
+                  if p[block]["status"] != "complete")
+
+
 def incomplete_errors(doc: dict) -> list[str]:
-    """DM-003: a run that did not complete states no window statistic, and the document names it and says ``partial``."""
+    """DM-003: a run of either case that did not complete states no window statistic, and the document names it by case and point and
+    says ``partial``."""
     out: list[str] = []
-    stopped = [p["id"] for p in doc["points"] if p["simulation"]["status"] != "complete"]
+    stopped = runs_that_stopped(doc)
     if doc["incomplete"] != stopped:
         out.append(f"incomplete {doc['incomplete']} is not the runs that did not complete {stopped}")
     if doc["state"] != ("partial" if stopped else "available"):
         out.append(f"state {doc['state']} with {len(stopped)} runs that did not complete")
     for p in doc["points"]:
-        s = p["simulation"]
-        if s["status"] == "complete":
-            continue
-        for key in ("window", "throughput_kg_h", "throughput_se_kg_h", "net_power_kw", "net_power_se_kw", "specific_energy_j_kg",
-                    "specific_energy_kwh_t"):
-            if s[key] is not None:
-                out.append(f"{p['id']}: {key} is stated for a run that ended with {s['status']}")
+        for block in ("simulation", "second_case"):
+            s = p[block]
+            if s["status"] == "complete":
+                continue
+            prefix = p["id"] if block == "simulation" else f"{p['id']} second_case"
+            for key in ("window", "throughput_kg_h", "throughput_se_kg_h", "net_power_kw", "net_power_se_kw", "specific_energy_j_kg",
+                        "specific_energy_kwh_t"):
+                if s[key] is not None:
+                    out.append(f"{prefix}: {key} is stated for a run that ended with {s['status']}")
     return out
 
 
@@ -157,11 +196,11 @@ def replay_errors(root: Path, doc: dict, index_files: list[str] | None = None) -
 def test_dem_run_validates(doc_root):
     root, doc = doc_root
     assert cs.errors("dem-run", doc) == []
-    assert doc["schema"] == "chancadem.dem.run/v1" and [p["id"] for p in doc["points"]] == POINT_IDS
+    assert doc["schema"] == "chancadem.dem.run/v2" and [p["id"] for p in doc["points"]] == POINT_IDS
     assert doc["state"] == ("partial" if doc["incomplete"] else "available")
-    assert doc["incomplete"] == [p["id"] for p in doc["points"] if p["simulation"]["status"] != "complete"]
+    assert doc["incomplete"] == runs_that_stopped(doc)
     assert doc["package"]["name"] == "crushdem" and doc["seed"] == 1 and doc["settings"]["speed_rpm"] == 60.0 * doc["settings"]["frequency_hz"]
-    assert doc["settings"]["oss_mm"] == doc["settings"]["css_mm"] + doc["machine"]["throw_mm"]
+    assert doc["settings"]["oss_mm"] == doc["settings"]["css_mm"] + doc["machine"]["throw_mm"] == doc["model"]["open_side_mm"]
     assert doc["settings"]["sieves_mm"] == sorted(doc["settings"]["sieves_mm"])
     text = json.dumps(doc)
     assert "wall" not in text and "2026-11" not in text and "\\\\" not in text      # no wall time, no date, no path
@@ -186,15 +225,19 @@ def assert_three_sides(doc: dict) -> None:
         assert m["specific_energy_j_kg"] == pytest.approx(m["net_power_kw"]["value"] * 1e3 * 3600 / m["throughput_kg_h"]["value"], rel=ROUNDING * 3)
         assert m["implied_work_index_kwh_t"] == pytest.approx(m["specific_energy_kwh_t"] / m["bond_kwh_t_per_wi"], rel=ROUNDING * 3)
         assert m["reduction_ratio"] == pytest.approx(p["feed_f80_mm"] / m["p80_mm"], rel=ROUNDING * 3)
-        series = s["series"]
-        assert {len(v) for v in series.values()} == {s["strokes"]}, p["id"]
-        assert s["product"] is None or (s["product"]["sieves_mm"] == sieves and len(s["product"]["passing_pct"]) == len(sieves))
-        assert s["status"] == s["attempts"][-1]["status"] and s["attempts"][-1]["strokes"] == s["strokes"]
-        assert (s["window"] is None) == (s["throughput_kg_h"] is None) == (s["net_power_kw"] is None)
-        if s["status"] != "complete":
-            assert s["window"] is None and s["net_power_se_kw"] is None and s["specific_energy_j_kg"] is None
-            assert s["attempts"][-1]["stopped_during_stroke"] is not None or s["status"] != "overlap_error"
-        assert abs(s["mass_balance_residual_kg"]) < 1e-3
+        for block in ("simulation", "second_case"):                              # the same quantities for each case, each in its own block
+            s = p[block]
+            series = s["series"]
+            assert {len(v) for v in series.values()} == {s["strokes"]}, (p["id"], block)
+            assert s["product"] is None or (s["product"]["sieves_mm"] == sieves and len(s["product"]["passing_pct"]) == len(sieves))
+            assert s["status"] == s["attempts"][-1]["status"] and s["attempts"][-1]["strokes"] == s["strokes"]
+            assert (s["window"] is None) == (s["throughput_kg_h"] is None) == (s["net_power_kw"] is None)
+            if s["status"] != "complete":
+                assert s["window"] is None and s["net_power_se_kw"] is None and s["specific_energy_j_kg"] is None
+                assert s["attempts"][-1]["stopped_during_stroke"] is not None or s["status"] != "overlap_error"
+            assert abs(s["mass_balance_residual_kg"]) < 1e-3
+            assert s["breakage"]["forced_fines"] <= s["breakage"]["forced_breaks"]
+        s = p["simulation"]
         assert pb["product"]["sieves_mm"] == sieves and len(pb["product"]["passing_pct"]) == len(sieves)
         assert len(pb["band"]["passing_low_pct"]) == len(pb["band"]["passing_high_pct"]) == len(sieves)
         assert pb["band"]["p80_mm"][0] <= pb["p80_mm"] <= pb["band"]["p80_mm"][1]
@@ -208,6 +251,7 @@ def assert_three_sides(doc: dict) -> None:
             assert ps["net_power_kw"]["value"] not in used and ps["throughput_kg_h"]["value"] not in used
         assert pb["mass_closure"] == pytest.approx(1.0, abs=1e-5) and pb["f80_mm"] == p["feed_f80_mm"]
         assert set(p["verdicts"]) == set(PAIRS) and all(set(p["verdicts"][pair]) == set(QUANTITIES) for pair in PAIRS)
+        assert "replay" in p["simulation"] and "replay" not in p["second_case"]
 
 
 def test_every_verdict_follows_its_band(doc_root):
@@ -259,7 +303,8 @@ def assert_engine_block(doc: dict) -> None:
 
 
 def test_the_population_balance_block_shows_the_values_reviewed_before_the_bake(doc_root):
-    """A difference from these values means the stage called the module with other inputs."""
+    """A difference from these values means the stage called the module with other inputs (the values moved from 1.1.1 only through the
+    ore's energies: see ``REVIEWED``)."""
     _, doc = doc_root
     for pid, (q, p80, rr) in REVIEWED.items():
         pb = point(doc, pid)["population_balance"]
@@ -359,9 +404,21 @@ def test_adversarial_a_statistic_or_a_verdict_on_a_run_that_did_not_complete_is_
     assert {e.split(":")[0] for e in resting} >= {f"{pid} simulation_vs_measured throughput", f"{pid} simulation_vs_measured net_power",
                                                  f"{pid} population_balance_vs_simulation throughput"}
     named = copy.deepcopy(bad)                                                                # naming it is not enough: the statistics stay refused
-    named["incomplete"] = [p["id"] for p in named["points"] if p["simulation"]["status"] != "complete"]
+    named["incomplete"] = runs_that_stopped(named)
     named["state"] = "partial"
     assert any("window is stated" in e for e in incomplete_errors(named)) and not any("incomplete" in e for e in incomplete_errors(named))
+    second = next(i for i, p in enumerate(doc["points"]) if p["second_case"]["status"] == "complete" and p["second_case"]["window"] is not None)
+    other = copy.deepcopy(doc)                                                                # the same for a run of the second case
+    block = other["points"][second]["second_case"]
+    block["status"] = block["attempts"][-1]["status"] = "stalled"
+    pid2 = other["points"][second]["id"]
+    found = incomplete_errors(other)
+    assert any("incomplete" in e for e in found) and any(f"{pid2} second_case: window is stated" in e for e in found)
+    resting = {e.split(":")[0] for e in verdict_errors(other) if "rests on a run that did not complete" in e}
+    assert resting >= {f"{pid2} second_case_vs_measured throughput", f"{pid2} second_case_vs_measured net_power"}
+    other["incomplete"] = runs_that_stopped(other)
+    other["state"] = "partial"
+    assert other["incomplete"] == [f"{SECOND}/{pid2}"] and not any("incomplete" in e for e in incomplete_errors(other))   # named by case and point
     silent = copy.deepcopy(doc)                                                               # a partial document that says available
     if silent["incomplete"]:
         silent["state"] = "available"
@@ -426,6 +483,199 @@ def test_adversarial_a_population_balance_block_that_is_not_the_engines_is_found
 def test_the_package_is_not_needed_to_read_the_document():
     """The document-level tests run without crushdem: the stage's tests that need it skip with a reason (tests/test_dem_stage.py)."""
     assert importlib.util.find_spec("pipeline") is not None
+
+
+# --- DM-004, DM-005, DM-019, DM-020 at 2.0.0 -----------------------------------------------------------------------------------------
+
+def second_case_errors(doc: dict) -> list[str]:
+    """DM-004: each point carries the second case in a block of its own, the same quantities as the product's case, no replay; the document
+    names the observation the second case reads and what it takes from it."""
+    out: list[str] = []
+    sc = doc["second_case"]
+    if sc["model"]["package_settings"] != SECOND or doc["model"]["package_settings"] != PRODUCT:
+        out.append("the two models are not the product's case and the second case")
+    obs = sc["observation"]
+    if obs["quantity"] != "largest_sieve_with_product" or not obs["source"] or obs["sieve_mm"] != sc["read"]["open_side_mm"]:
+        out.append("the observation is not the one sieve the open side is read from, with its source")
+    if sc["read"]["open_side_mm"] != sc["model"]["open_side_mm"] or sc["read"]["throw_mm"] != sc["model"]["throw_mm"]:
+        out.append("what the second case reads is not the open side and the throw of its model")
+    if sc["model"]["open_side_mm"] >= doc["model"]["open_side_mm"]:
+        out.append("the second case's open side is not the smaller one the observation gives")
+    for p in doc["points"]:
+        a, b = p["simulation"], p["second_case"]
+        if b is a or b == a:
+            out.append(f"{p['id']}: the second case is the product's block")
+        if "replay" in b:
+            out.append(f"{p['id']}: the second case has a replay (no replay file is written for it)")
+        if set(a) - {"replay"} != set(b):
+            out.append(f"{p['id']}: the second case's block does not hold the product's keys {sorted(set(a) - {'replay'} ^ set(b))}")
+        if b["capacity_slots"] != a["capacity_slots"]:
+            out.append(f"{p['id']}: the two cases ran with other particle slots")
+    return out
+
+
+def test_adversarial_every_point_carries_the_second_case_in_its_own_block(doc_root):
+    """DM-004: the same quantities of the second case in a block of its own per point; a second case folded into the product's block, given a
+    replay, or left without its observation is found."""
+    _, doc = doc_root
+    assert second_case_errors(doc) == []
+    for change, part in ((lambda d: d["points"][1].update(second_case=copy.deepcopy(d["points"][1]["simulation"])), "second case"),
+                         (lambda d: d["points"][0]["second_case"].update(replay=None), "replay"),
+                         (lambda d: d["points"][2]["second_case"].pop("breakage"), "keys"),
+                         (lambda d: d["second_case"]["observation"].update(source=""), "observation"),
+                         (lambda d: d["second_case"]["observation"].update(quantity="the_throw"), "observation"),
+                         (lambda d: d["second_case"]["read"].update(open_side_mm=d["model"]["open_side_mm"] + 1), "reads"),
+                         (lambda d: d["second_case"]["model"].update(package_settings=PRODUCT), "two models"),
+                         (lambda d: d["second_case"]["model"].update(open_side_mm=d["model"]["open_side_mm"]), "smaller one")):
+        bad = copy.deepcopy(doc)
+        change(bad)
+        found = second_case_errors(bad)
+        assert found and any(part in e for e in found), (part, found)
+    assert {len(p["second_case"]["series"]["stroke"]) for p in doc["points"]} and all(set(p["second_case"]) >= {"status", "throughput_kg_h", "net_power_kw", "p80_mm"}
+                                                                                   for p in doc["points"])
+
+
+def test_adversarial_a_verdict_of_the_second_case_says_what_is_held_out(doc_root):
+    """DM-005: every verdict says whether its quantity is held out: true everywhere but the reduction ratio of the second case; a flipped
+    flag, a missing one and a second case that names another informed quantity are each found."""
+    _, doc = doc_root
+    assert verdict_errors(doc) == []
+    assert doc["second_case"]["held_out"] == ["throughput", "net_power"] and doc["second_case"]["informed"] == ["reduction_ratio"]
+    for p in doc["points"]:
+        for pair in PAIRS:
+            for q, v in p["verdicts"][pair].items():
+                assert v["held_out"] is not (pair == "second_case_vs_measured" and q == "reduction_ratio"), (p["id"], pair, q)
+    for pid in range(3):
+        for pair, q in (("second_case_vs_measured", "reduction_ratio"), ("second_case_vs_measured", "throughput"), ("simulation_vs_measured", "net_power"),
+                        ("population_balance_vs_measured", "throughput")):
+            bad = copy.deepcopy(doc)
+            v = bad["points"][pid]["verdicts"][pair][q]
+            v["held_out"] = not v["held_out"]
+            assert any("held_out" in e for e in verdict_errors(bad)), (pid, pair, q)
+    bad = copy.deepcopy(doc)
+    bad["second_case"]["informed"] = ["throughput"]                                               # the observation informs another quantity
+    assert any("held_out" in e for e in verdict_errors(bad))
+    for p in doc["points"]:                                                                       # the second case's verdicts rest on its own run
+        s2 = p["second_case"]
+        v = p["verdicts"]["second_case_vs_measured"]
+        if s2["status"] == "complete" and s2["window"] is not None:
+            assert v["throughput"]["first"] == s2["throughput_kg_h"] and v["net_power"]["first"] == s2["net_power_kw"]
+
+
+def model_errors(doc: dict) -> list[str]:
+    """DM-019: the model block of each case equals what the installed package returns for its settings (``Settings.describe()``, the failure
+    overlap of its tests, the effective moduli of its contact), and the time step and the service interval are those of the case's runs."""
+    from crushdem.cases import barrios2020 as case
+    from crushdem.core.materials import effective_modulus
+
+    def close(a, b) -> bool:
+        return a == b if not isinstance(a, float) or not isinstance(b, float) else math.isclose(a, b, rel_tol=ROUNDING * 3)
+
+    out: list[str] = []
+    for where, block, runs_of in (("model", doc["model"], "simulation"), ("second_case.model", doc["second_case"]["model"], "second_case")):
+        s = case.SETTINGS[block["package_settings"]]
+        d, fo = s.describe(), case.tests_failure_overlap(s.contact)
+        ore = case.contact_table(s.contact).materials[0]
+        sources = dict(s.sources)
+        want = {"role": d["role"], "retained_load_fraction": d["retained_load_fraction"], "retained_load_source": sources["retained_load_fraction"],
+                "throw_mm": d["throw_m"] * 1e3, "open_side_mm": d["open_side_mm"], "nip_angle_deg": d["nip_angle_deg"]}
+        for k, v in want.items():
+            if not close(block[k], v):
+                out.append(f"{where}.{k}: {block[k]!r} is not the package's {v!r}")
+        c = block["contact"]
+        for k, v in (("name", d["contact"]), ("e_star_ore_steel_pa", effective_modulus(ore, case.STEEL_MATERIAL)),
+                     ("e_star_ore_ore_pa", effective_modulus(ore, ore)), ("source", sources["contact"])):
+            if not close(c[k], v):
+                out.append(f"{where}.contact.{k}: {c[k]!r} is not the package's {v!r}")
+        f = block["failure_overlap"]
+        for k, v in (("value", d["failure_overlap_value"]), ("n_tests", fo["n_tests"]), ("source", fo["source"]), ("assumption", fo["assumption"])):
+            if not close(f[k], v):
+                out.append(f"{where}.failure_overlap.{k}: {f[k]!r} is not the package's {v!r}")
+        classes = [(k, v["diameter_m"] * 1e3, v["max"], v["median"]) for k, v in fo["per_class"].items()]
+        got = [(r["size_class"], r["diameter_mm"], r["largest"], r["median"]) for r in f["per_class"]]
+        if len(got) != len(classes) or not all(a[0] == b[0] and all(close(x, y) for x, y in zip(a[1:], b[1:])) for a, b in zip(got, classes)):
+            out.append(f"{where}.failure_overlap.per_class: {got} is not the package's {classes}")
+        if not close(f["value"], max(r["largest"] for r in f["per_class"])):
+            out.append(f"{where}.failure_overlap.value is not the largest of its classes")
+        steps = {p[runs_of]["time_step_s"] for p in doc["points"]}
+        if steps != {block["time_step_s"]} and not all(close(x, block["time_step_s"]) for x in steps):
+            out.append(f"{where}.time_step_s {block['time_step_s']} is not the runs' {sorted(steps)}")
+        ratio = block["service_interval_s"] / block["time_step_s"]
+        if ratio < 1 or abs(ratio - round(ratio)) > 1e-3:
+            out.append(f"{where}.service_interval_s is not a whole number of time steps")
+    if doc["settings"]["oss_mm"] != doc["model"]["open_side_mm"]:
+        out.append("settings.oss_mm is not the open side of the product's case")
+    return out
+
+
+@pytest.fixture
+def needs_package():
+    if importlib.util.find_spec("crushdem") is None:
+        pytest.skip("crushdem is not installed: the model blocks are compared with what the package returns")
+
+
+def test_adversarial_the_model_of_each_case_is_the_packages_settings(doc_root, needs_package):
+    """DM-019: the model blocks are recomputed from the installed package; one value of either block changed is found, and the counters of
+    the two rules are present in both cases' runs."""
+    _, doc = doc_root
+    assert model_errors(doc) == []
+    changes = {
+        "a modulus": lambda d: d["model"]["contact"].update(e_star_ore_steel_pa=d["model"]["contact"]["e_star_ore_steel_pa"] * 1.01),
+        "the ore-ore modulus": lambda d: d["second_case"]["model"]["contact"].update(e_star_ore_ore_pa=1.0e9),
+        "a contact name": lambda d: d["model"]["contact"].update(name="table3"),
+        "the failure overlap": lambda d: d["model"]["failure_overlap"].update(value=d["model"]["failure_overlap"]["value"] * 1.02),
+        "a class median": lambda d: d["second_case"]["model"]["failure_overlap"]["per_class"][0].update(median=0.5),
+        "the test count": lambda d: d["model"]["failure_overlap"].update(n_tests=89),
+        "the retained fraction": lambda d: d["model"].update(retained_load_fraction=0.9),
+        "the throw": lambda d: d["model"].update(throw_mm=11.0),
+        "the second throw": lambda d: d["second_case"]["model"].update(throw_mm=6.0),
+        "the open side": lambda d: d["second_case"]["model"].update(open_side_mm=14.0),
+        "the nip angle": lambda d: d["model"].update(nip_angle_deg=25.0),
+        "a role": lambda d: d["model"].update(role="another role"),
+        "a source": lambda d: d["second_case"]["model"].update(retained_load_source="a made-up source"),
+        "the time step": lambda d: d["model"].update(time_step_s=d["model"]["time_step_s"] * 2),
+        "the service interval": lambda d: d["second_case"]["model"].update(service_interval_s=d["second_case"]["model"]["time_step_s"] * 1.5),
+        "the settings' open side": lambda d: d["settings"].update(oss_mm=18.0),
+    }
+    for what, change in changes.items():
+        bad = copy.deepcopy(doc)
+        change(bad)
+        assert model_errors(bad), what
+    for p in doc["points"]:
+        for block in ("simulation", "second_case"):
+            assert all(isinstance(p[block]["breakage"][k], (int, float)) for k in ("kept_load", "kept_load_energy_j", "forced_breaks", "forced_fines", "forced_refused"))
+
+
+def limit_errors(doc: dict) -> list[str]:
+    """DM-020: the five coded limits, each once and in the schema's order, each with a source text that is more than a label."""
+    out: list[str] = []
+    codes = [x["code"] for x in doc["limits"]]
+    if codes != list(LIMIT_CODES):
+        out.append(f"the codes {codes} are not the five, each once, in order")
+    for x in doc["limits"]:
+        if not isinstance(x["source"], str) or len(x["source"].split()) < 6:
+            out.append(f"{x['code']}: no source text")
+    text = " ".join(x["source"] for x in doc["limits"]).lower()
+    for word in ("classical", "state of the art", "sota", "beyond", "tier"):
+        if word in text:
+            out.append(f"a limit source holds the internal word {word!r}")
+    return out
+
+
+def test_adversarial_every_limit_of_the_comparison_has_its_code_and_its_source(doc_root):
+    """DM-020: the document lists the five limits as coded items with their sources; a missing code, a repeated one, an unknown one, an
+    empty source and a reordered list are each found (the schema refuses them too)."""
+    _, doc = doc_root
+    assert limit_errors(doc) == []
+    for what, change in {"a missing code": lambda d: d["limits"].pop(3), "a repeated code": lambda d: d["limits"].__setitem__(1, copy.deepcopy(d["limits"][0])),
+                         "an unknown code": lambda d: d["limits"][2].update(code="throw_is_vague"), "an empty source": lambda d: d["limits"][4].update(source=""),
+                         "a label for a source": lambda d: d["limits"][0].update(source="Fig. 12"),
+                         "a reordered list": lambda d: d["limits"].reverse(), "an internal word": lambda d: d["limits"][1].update(source="the plates are toothed, the state of the art models them flat")}.items():
+        bad = copy.deepcopy(doc)
+        change(bad)
+        assert limit_errors(bad), what
+        if what in ("a missing code", "a repeated code", "an unknown code", "an empty source"):
+            assert cs.errors("dem-run", bad), what                                                  # the schema refuses these on its own
 
 
 # --- the schema at 2.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------

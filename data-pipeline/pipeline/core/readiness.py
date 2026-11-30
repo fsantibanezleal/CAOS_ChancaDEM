@@ -204,7 +204,9 @@ def _rule(row: dict[str, str], f: _Facts) -> dict:
     if rid in (*hp500, "model-metrics", "dem-run") and isinstance(doc, dict) and _engine_version(doc) != f.version:
         return _entry(row, "stale", "real", _fill(T_STALE, engine_version=_engine_version(doc), version=f.version))
     if rid == "dem-run" and f.dem.get("state") == "partial":
-        return _entry(row, "partial", "real", _fill(T_DEM_PARTIAL, n=len(f.dem.get("incomplete", [])), total=len(f.dem.get("points", []))),
+        points = f.dem.get("points", [])
+        total = sum(1 + ("second_case" in p) for p in points)      # one run of the product's case per point, one of the second case
+        return _entry(row, "partial", "real", _fill(T_DEM_PARTIAL, n=len(f.dem.get("incomplete", [])), total=total),
                       [str(i) for i in f.dem.get("incomplete", [])])
     if rid == "surrogate-model" and not f.slots["surrogate-model"]:
         return _entry(row, "training", "baseline", _fill(T_NO_SURROGATE))
