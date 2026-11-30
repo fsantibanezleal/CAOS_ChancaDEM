@@ -319,11 +319,15 @@ def _limits(case, product_settings, second_settings) -> list[dict]:
     nip = _source_of(case.SETTINGS["nip_15"], "nip_angle_deg")
     return [
         {"code": "feed_protocol_not_stated",
-         "source": f"{paper['batch_p3']}; the paper does not say how the batch was fed, and the package feeds the whole batch to the chamber "
-                   f"from the start; {paper['averaging_window']}"},
+         "source": f"{paper['batch_p3']}; the paper does not say how the batch was fed. Its measured net power falls to about zero for "
+                   "seconds inside a test (Fig. 12a, p. 10: 'the low values represent lack of particles being compressed by the crusher "
+                   "plates in those moments in time'), and its own simulations of the mixed feed ran 'in partially choke and non-choke feed "
+                   "condition' (section 3.3, p. 12). The package offers the whole batch at the inlet from the start and a sphere enters as "
+                   "soon as the inlet has room for it, so its chamber is choked until the batch is nearly through"},
         {"code": "plates_toothed_modelled_flat",
-         "source": f"the paper's description of the laboratory jaw (Table 2, p. 3: {machine['feed_opening_mm'][0]:g} by {machine['feed_opening_mm'][1]:g} mm "
-                   "feed opening): its plates are toothed; the package models both plates as flat planes (crushdem.machines.jaw)"},
+         "source": "Fig. 9, pp. 8 and 9: the photographs of the chamber show a row of teeth along the plates, and the geometry of the paper's "
+                   "own simulation came from the maker's manual and measurements of the wear surfaces (section 2.4, p. 6); the package models "
+                   "both plates as flat planes (crushdem.machines.jaw)"},
         {"code": "throw_reference_not_stated", "source": f"Table 2, p. 3: {machine['throw_interpretation']}"},
         {"code": "nip_angle_assumed", "source": f"{nip} (crushdem.machines.jaw: the nip angle fixes the height of the plates)"},
         {"code": "spheres", "source": "the package's statement of its assumption: every particle is a sphere, and a sphere passes a sieve when its "
