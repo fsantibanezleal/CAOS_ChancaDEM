@@ -343,7 +343,7 @@ const STATUS_WORD: Record<DemSimulation['status'], Text> = {
 };
 
 /** Where and why a run ended, in the reader's words: complete with its strokes, or the stop with its stroke, the mass it had passed and the spheres held. */
-export function runStatusText(s: DemSimulation, num: Num): Text {
+export function runStatusText(s: DemRunBlock, num: Num, withReplay = true): Text {
   const a = finalAttempt(s);
   if (isComplete(s)) {
     return {
@@ -354,16 +354,16 @@ export function runStatusText(s: DemSimulation, num: Num): Text {
   const at = a.stopped_during_stroke;
   const where = at === null ? { en: `after ${s.strokes} strokes`, es: `tras ${s.strokes} golpes` } : { en: `during stroke ${at}`, es: `durante el golpe ${at}` };
   return {
-    en: `The run did not complete: it ${STATUS_WORD[s.status].en} ${where.en}, with ${a.held_spheres} spheres held and ${num(a.mass_passed_kg, { digits: 3 })} of ${num(s.mass_fed_kg, { digits: 3 })} kg passed. The replay runs to the stop.`,
-    es: `La corrida no se completó: ${STATUS_WORD[s.status].es} ${where.es}, con ${a.held_spheres} esferas retenidas y ${num(a.mass_passed_kg, { digits: 3 })} de ${num(s.mass_fed_kg, { digits: 3 })} kg pasados. La repetición llega hasta la detención.`,
+    en: `The run did not complete: it ${STATUS_WORD[s.status].en} ${where.en}, with ${a.held_spheres} spheres held and ${num(a.mass_passed_kg, { digits: 3 })} of ${num(s.mass_fed_kg, { digits: 3 })} kg passed.${withReplay ? ' The replay runs to the stop.' : ''}`,
+    es: `La corrida no se completó: ${STATUS_WORD[s.status].es} ${where.es}, con ${a.held_spheres} esferas retenidas y ${num(a.mass_passed_kg, { digits: 3 })} de ${num(s.mass_fed_kg, { digits: 3 })} kg pasados.${withReplay ? ' La repetición llega hasta la detención.' : ''}`,
   };
 }
 
 /** The package's own message of a run that did not complete (English, verbatim), or null. */
-export const packageMessage = (s: DemSimulation): string | null => (isComplete(s) ? null : s.error);
+export const packageMessage = (s: DemRunBlock): string | null => (isComplete(s) ? null : s.error);
 
 /** How many strokes of the steady window ran above the reference overlap, which both "met" power verdicts rest on; null for a run without a window. */
-export function overlapClause(s: DemSimulation, settings: DemRun['settings'], num: Num): Text | null {
+export function overlapClause(s: DemRunBlock, settings: DemRun['settings'], num: Num): Text | null {
   if (!s.window || s.window_strokes_above_overlap_reference === null) return null;
   const a = s.window_strokes_above_overlap_reference;
   const ref = num(settings.overlap_reference, { digits: 2 });
@@ -852,6 +852,10 @@ export interface DistributionSeries {
   populationBalance: (number | null)[];
   populationBalanceLow: (number | null)[];
   populationBalanceHigh: (number | null)[];
+  /** The calibration's product (its own run); a gap where it states none. */
+  secondCase: (number | null)[];
+  /** The calibration's run did not complete: its curve is the product of the mass passed before the stop. */
+  secondCaseStopped: boolean;
   measured: { sieves: number[]; passing: (number | null)[] };
   css_mm: number;
   oss_mm: number;
@@ -863,6 +867,8 @@ export function distributionOf(run: DemRun, p: DemPoint): DistributionSeries {
     sieves: [...p.population_balance.product.sieves_mm],
     simulation: sim ? [...sim.passing_pct] : p.population_balance.product.sieves_mm.map(() => null),
     simulationStopped: !isComplete(p.simulation),
+    secondCase: p.second_case.product ? [...p.second_case.product.passing_pct] : p.population_balance.product.sieves_mm.map(() => null),
+    secondCaseStopped: !isComplete(p.second_case),
     populationBalance: [...p.population_balance.product.passing_pct],
     populationBalanceLow: [...p.population_balance.band.passing_low_pct],
     populationBalanceHigh: [...p.population_balance.band.passing_high_pct],

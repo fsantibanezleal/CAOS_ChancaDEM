@@ -10,7 +10,7 @@ import type { Loaded } from '../api/artifacts';
 import type { DemRun, Readiness } from '../lib/contract.types';
 import { toCallout } from './callouts';
 import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay, cursorMark, DemBody, DemUnavailable, DemUnreadable, LabNote, StopMark, pointStages, Q, sideOffset, Sources, VerdictTable } from './dem';
-import { comparisonSeries, decodeFrames, frameAt, frameLabelText, nearerSentence, openingCursor, plain, sizeClassLabels, type DemFrames, type DemPoint } from './demModel';
+import { calloutState, cellOf, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
 import { axisNoteProblems, chartOverlapProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
@@ -27,6 +27,11 @@ const framesOf = (p: DemPoint): Loaded<DemFrames> => {
   const b = readFileSync(new URL(`dem/${r.file.slice('dem/'.length)}`, provider));
   return { state: 'ready', data: decodeFrames(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, r) };
 };
+const QS3 = ['throughput', 'net_power', 'reduction_ratio'] as const;
+/** The first point whose run of the product's case completed with a steady window: the tests of a value read it, whatever states the document holds. */
+const okPoint = run.points.find((p) => p.simulation.status === 'complete' && p.simulation.window !== null)!;
+/** A copy in which the run of point 1 of the product's case did not complete: planted, so no test rests on which run of the bake stopped. */
+const stoppedDoc = (): DemRun => plantStop(copy(run), 1, 'simulation') as DemRun;
 const setLang = (lang: 'en' | 'es') => {
   Object.assign(useLangStore.getInitialState(), { lang });
   useLangStore.setState({ lang });
@@ -87,9 +92,7 @@ describe('DM-012: the view with the provider document', () => {
     expect(html).toContain('data-lab-note');
     const text = textOf(html);
     expect(text).toContain('a machine of published tests, not the machine of the case selected in the workbench');
-    expect(text).toContain('63/52 mm: complete');
-    expect(text).toContain('31.5/26.5 mm: stopped');
-    expect(text).toContain('16/13.2 mm: complete');
+    for (const p of run.points) expect(text).toContain(`${feedClassText(p.feed_class, plain)} mm: ${runStateText(p.simulation, true).en}`);
     expect((html.match(/data-point-choice/g) ?? []).length).toBe(1);
     expect(html).toContain('data-frames="ready"');
   });
@@ -97,8 +100,7 @@ describe('DM-012: the view with the provider document', () => {
     setLang('es');
     const text = textOf(render());
     expect(text).toContain('no la máquina del caso elegido en el panel');
-    expect(text).toContain('63/52 mm: completa');
-    expect(text).toContain('31,5/26,5 mm: detenida');
+    for (const p of run.points) expect(text).toContain(`${feedClassText(p.feed_class, numEs)} mm: ${runStateText(p.simulation, true).es}`);
     expect(text).toContain('Reproducir');
     expect(text).toContain('Veredictos');
     expect(text).toContain('No cumple');
@@ -116,12 +118,12 @@ describe('DM-012: the view with the provider document', () => {
         expect(s.source.en).toContain(s.id === 'p80' && p.simulation.status !== 'complete' ? 'passed before the stop' : 'Measured');
       }
     }
-    const coarse = calloutSpecs(run.points[0], plain);
-    expect(coarse[0].value).toBe(String(Number(run.points[0].simulation.throughput_kg_h!.toPrecision(3))));
-    expect(coarse[0].state).toBe('alarm');
-    expect(coarse[1].state).toBe('normal');
+    const coarse = calloutSpecs(okPoint, plain);
+    expect(coarse[0].value).toBe(String(Number(okPoint.simulation.throughput_kg_h!.toPrecision(3))));
+    expect(coarse[0].state).toBe(calloutState(verdictState(cellOf(okPoint, 'simulation_vs_measured', 'throughput'))));
+    expect(coarse[1].state).toBe(calloutState(verdictState(cellOf(okPoint, 'simulation_vs_measured', 'net_power'))));
     // the shell's callout carries value, unit, state and source for each; a missing value says not available with its reason
-    const card = toCallout(calloutSpecs(run.points[1], plain)[0], { x: 0.5, y: 0.5 }, 'en');
+    const card = toCallout(calloutSpecs(stoppedDoc().points[1], plain)[0], { x: 0.5, y: 0.5 }, 'en');
     expect(card.value).toBe('not available');
     expect(card.state).toBe('inactive');
     expect((card.source as { en: string }).en).toContain('run incomplete');
@@ -139,8 +141,8 @@ describe('DM-012: the view with the provider document', () => {
     expect(specs[1].source.en).toContain('Not met');
   });
   it('the takeaway line is the document’s numbers in the problem’s terms', () => {
-    const text = textOf(render());
-    expect(text).toContain(`At the 63/52 mm feed the particle simulation passes ${en(run.points[0].simulation.throughput_kg_h!)} kg/h against ${en(run.points[0].measured.throughput_kg_h.value)} measured`);
+    const text = textOf(render({ initialPoint: okPoint.id }));
+    expect(text).toContain(`At the ${feedClassText(okPoint.feed_class, plain)} mm feed the particle simulation passes ${en(okPoint.simulation.throughput_kg_h!)} kg/h against ${en(okPoint.measured.throughput_kg_h.value)} measured`);
   });
 });
 
@@ -185,7 +187,7 @@ describe('DM-013: one stroke cursor for the stage and the charts, and reduced mo
     expect(html).toMatch(/<button[^>]*disabled[^>]*>Play<\/button>/);
     expect(textOf(html)).toContain('Reduced motion is on: the replay does not play; step with the slider or the arrow keys.');
     expect(html).toContain('data-cursor-stroke="40.5"');
-    expect(textOf(html)).toContain('stroke 41, t = ');
+    expect(textOf(html)).toContain(frameLabelText(run.points[0].simulation.replay!, frameAt(run.points[0].simulation.replay!, 40.5), (v, o) => formatNumber(v, 'en', o), 'en'));
     const normal = render({ reducedMotion: false });
     expect(normal).toContain('data-reduced-motion="false"');
     expect(normal).not.toMatch(/<button[^>]*disabled[^>]*>Play<\/button>/);
@@ -194,14 +196,16 @@ describe('DM-013: one stroke cursor for the stage and the charts, and reduced mo
 });
 
 describe('DM-012: a point whose run did not complete', () => {
-  const html = render({ initialPoint: '31.5-26.5' });
+  const sd = stoppedDoc();
+  const stoppedId = sd.points[1].id;
+  const html = render({ initialPoint: stoppedId }, sd);
   const text = textOf(html);
   it('says at which stroke and why it stopped, with the spheres held and the mass passed, and shows no window statistic', () => {
-    expect(html).toContain('data-point="31.5-26.5"');
+    expect(html).toContain(`data-point="${stoppedId}"`);
     expect(text).toContain('The run did not complete');
-    expect(text).toContain('during stroke 6');
+    expect(text).toContain('during stroke 7');
     expect(text).toContain('overlap');
-    expect(text).toContain('327 spheres held');
+    expect(text).toContain(`${finalAttemptOf(sd.points[1].simulation).held_spheres} spheres held`);
     expect(html).toContain('data-run-status="overlap_error"');
     expect(html).toContain('data-window=""');
     expect(html).not.toContain('data-window-band');
@@ -209,11 +213,11 @@ describe('DM-012: a point whose run did not complete', () => {
     expect(text).toContain('it has no steady window, so it states no throughput, power or reduction ratio to set against the measurement');
   });
   it('its callouts state no throughput or power, and its verdict table says not compared with the basis, never a number or an agreement', () => {
-    const specs = calloutSpecs(run.points[1], plain);
+    const specs = calloutSpecs(sd.points[1], plain);
     expect(specs[0].value).toBeNull();
     expect(specs[1].value).toBeNull();
     expect(text).toContain('Not compared');
-    expect(text).toContain('the particle run did not complete (it stopped during stroke 6), so it has no steady window');
+    expect(text).toContain('the particle run did not complete (it stopped during stroke 7), so it has no steady window');
     expect(text).toContain('no value');
     expect(text).not.toMatch(/agree|agreement/i);
   });
@@ -222,9 +226,9 @@ describe('DM-012: a point whose run did not complete', () => {
   });
   it('in Spanish the stop and its stroke are said in the reader’s words', () => {
     setLang('es');
-    const es = textOf(render({ initialPoint: '31.5-26.5' }));
+    const es = textOf(render({ initialPoint: stoppedId }, sd));
     expect(es).toContain('La corrida no se completó');
-    expect(es).toContain('durante el golpe 6');
+    expect(es).toContain('durante el golpe 7');
   });
 });
 
@@ -236,7 +240,7 @@ describe('DM-014: the comparison, the distribution, the verdicts and the sources
       expect(html).toContain(`data-comparison="${q}"`);
       run.points.forEach((_, i) => expect(text).toContain(nearerSentence(run, i, q, (v, o) => formatNumber(v, 'en', o)).en));
     }
-    expect(text).toContain('Shaded: the measurement plus or minus the 10 percent band.');
+    expect(text).toContain(`Shaded: the measurement plus or minus the ${plain(run.bands.throughput_relative * 100, { digits: 2 })} percent band.`);
     expect(text).toContain('a sensitivity band and not a confidence interval');
     expect(text).toContain('No value (the line under the chart):');
   });
@@ -253,14 +257,14 @@ describe('DM-014: the comparison, the distribution, the verdicts and the sources
   });
   it('the verdict table has the nine rows of the chosen point with the words, the marks and the bands of the document', () => {
     expect((html.match(/data-pair=/g) ?? []).length).toBeGreaterThanOrEqual(9);
-    expect(html).toContain('data-verdict-table="63-52"');
+    expect(html).toContain(`data-verdict-table="${run.points[0].id}"`);
     expect(text).toContain('Particle simulation against measurement');
     expect(text).toContain('Population balance against particle simulation');
     expect(text).toContain('Met');
     expect(text).toContain('Not met');
-    expect(text).toContain('±10 %');
+    expect(text).toContain(`±${plain(run.bands.throughput_relative * 100, { digits: 2 })} %`);
     expect(text).toContain('A verdict that is met is within the band; one that is not met or not compared is outside it or not judged.');
-    expect(text).toContain('Of the 27 verdicts of the document, 3 met (1 of them not resolved by the package\u2019s rule), 13 not met and 11 not compared.');
+    expect(text).toContain(verdictSummary(run).en);
     expect(html).toMatch(/data-verdict="not-met"/);
     expect(html).toMatch(/data-verdict="not-compared"/);
   });
@@ -326,7 +330,7 @@ describe('the paper’s own simulation, the scope of the verdicts and the spread
     const none = copy(run);
     for (const p of none.points) p.paper_simulation = null;
     const text = textOf(render({}, none as DemRun));
-    expect(text).not.toContain('own simulation');
+    expect(text).not.toContain('The paper’s own simulation');
     expect(text).not.toContain('Magenta mark');
     expect(text).not.toContain('published study');
   });
@@ -360,14 +364,18 @@ describe('the paper’s own simulation, the scope of the verdicts and the spread
 
 describe('DM-015: the states of the row', () => {
   it('partial: the reason is shown in the reader’s language and what the document holds is drawn', () => {
-    const html = render({ readiness });
-    expect(textOf(html)).toContain('Partial build: 1 of 3 particle runs did not complete.');
+    const doc = copy(readiness);
+    const row = doc.contracts.find((c) => c.id === 'dem-run')!;
+    row.state = 'partial';
+    row.reason = { en: '2 of 6 particle runs (two cases at three points) did not complete.', es: 'Hay 2 de 6 corridas de partículas (dos casos en tres puntos) sin completar.' };
+    const html = render({ readiness: doc as Readiness });
+    expect(textOf(html)).toContain('Partial build: 2 of 6 particle runs (two cases at three points) did not complete.');
     expect(html).toContain('data-readiness="partial"');
     expect(html).toContain('data-frames="ready"');
     setLang('es');
-    const es = textOf(render({ readiness }));
+    const es = textOf(render({ readiness: doc as Readiness }));
     expect(es).toContain('Versión parcial:');
-    expect(es).toContain('1 de 3');
+    expect(es).toContain('2 de 6');
   });
   it('adversarial: a stale bake says so with its reason, and nothing the document does not hold is drawn', () => {
     const doc = copy(readiness);
@@ -501,7 +509,7 @@ describe('B1: the verdict table keeps its summary and its verdict in view', () =
   const table = html.slice(html.indexOf('data-verdict-table'));
   it('the summary is a paragraph outside the table and its scroller, with the count of verdicts not resolved by the package\u2019s rule', () => {
     const summary = table.slice(table.indexOf('<p class="cdem-vt-summary"'), table.indexOf('</p>', table.indexOf('<p class="cdem-vt-summary"')));
-    expect(summary).toContain('3 met (1 of them not resolved by the package');
+    expect(summary).toContain(verdictSummary(run).en.slice(verdictSummary(run).en.indexOf(' met'), verdictSummary(run).en.indexOf(' not compared')));
     expect(table.indexOf('cdem-vt-summary')).toBeLessThan(table.indexOf('class="cdem-tablewrap"'));
     expect(table).not.toContain('<caption');
   });
@@ -509,7 +517,7 @@ describe('B1: the verdict table keeps its summary and its verdict in view', () =
     const heads = [...table.slice(0, table.indexOf('</thead>')).matchAll(/<th>(.*?)<\/th>/g)].map((m) => m[1]);
     expect(heads.slice(0, 3)).toEqual(['Comparison', 'Quantity', 'Verdict']);
     expect(heads).not.toContain('Basis');
-    const stopped = render({ initialPoint: '31.5-26.5' });
+    const stopped = render({ initialPoint: stoppedDoc().points[1].id }, stoppedDoc());
     const cell = stopped.slice(stopped.indexOf('cdem-vt-verdict'));
     expect(cell.slice(0, cell.indexOf('</td>'))).toContain('class="cdem-basis"');
   });
@@ -532,7 +540,9 @@ describe('B2: a side with no value has no mark inside the plotting range', () =>
     for (const q of ['throughput', 'net_power', 'p80'] as const) {
       const svg = overlay(q);
       expect(svg).not.toContain('data-no-value');
-      expect(svg).not.toContain('<circle');
+      // the only circles are the rings of the calibration, one for each value it states: none for a side with no value
+      expect((svg.match(/<circle/g) ?? []).length).toBe(comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null && !p.second_case.stopped).length);
+      expect((svg.match(/<circle/g) ?? []).length).toBe((svg.match(/data-calibration-mark=/g) ?? []).length);
       expect(svg).not.toContain('<text');
     }
     // the bands and bars of the sides that do state a value are still drawn
@@ -570,19 +580,23 @@ describe('B3: the three feed classes are equally spaced categories labelled with
 describe('M2: the Spanish page', () => {
   it('feed classes go through the formatter wherever they are written, and the page\u2019s own text holds no decimal point', () => {
     setLang('es');
-    const html = render({ initialPoint: '31.5-26.5' });
+    const sd = stoppedDoc();
+    const html = render({ initialPoint: sd.points[1].id }, sd);
     const text = textOf(html);
-    expect(text).toContain('31,5/26,5 mm: detenida');
-    expect(text).toContain('Con 31,5/26,5 mm');
-    expect(text).toContain('Veredictos del punto de 31,5/26,5 mm');
+    const f = feedClassText(sd.points[1].feed_class, numEs);
+    expect(text).toContain(`${f} mm: ${runStateText(sd.points[1].simulation, true).es}`);
+    expect(text).toContain(`Con ${f} mm`);
+    expect(text).toContain(`Veredictos del punto de ${f} mm`);
     const outside = html.replace(/<q [^>]*translate="no"[^>]*>.*?<\/q>/gs, '').replace(/<[^>]+>/g, ' ').replace(/<!-- -->/g, '');
-    expect((outside.match(/\S*\d\.\d\S*/g) ?? []).filter((tok) => !/\d\.\d+\.\d/.test(tok) && !tok.includes('/min'))).toEqual([]);
+    // a thousands group ("2.167 kg/h") is not a decimal point; a number that starts with 0. is
+    expect((outside.match(/\S*\d\.\d\S*/g) ?? []).filter((tok) => !/\d\.\d+\.\d/.test(tok) && !tok.includes('/min') && !/^[^\d]*[1-9]\d{0,2}(\.\d{3})+(?!\d)/.test(tok))).toEqual([]);
   });
   it('the package\u2019s message and the document\u2019s words are quoted blocks marked as English, verbatim', () => {
     setLang('es');
-    const html = render({ initialPoint: '31.5-26.5' });
+    const sd = stoppedDoc();
+    const html = render({ initialPoint: sd.points[1].id }, sd);
     expect(html).toContain('translate="no" lang="en"');
-    expect(html).toMatch(/Mensaje del paquete, en inglés: <q[^>]*translate="no"[^>]*>overlap of 0\.547 of the smaller radius at sphere 621 exceeds the limit 0\.500/);
+    expect(html).toMatch(/Mensaje del paquete, en inglés: <q[^>]*translate="no"[^>]*>planted: overlap of 0\.5 of the smaller radius exceeds the limit/);
     const sources = render();
     expect(sources).toContain(`<q class="cdem-quote" translate="no" lang="en">${run.points[0].measured.throughput_kg_h.source}</q>`);
     expect(sources).toContain(`<q class="cdem-quote" translate="no" lang="en">${run.source.license}</q>`);
@@ -664,8 +678,7 @@ describe('M5: a change of operating point is a staged transition, instant under 
 
 describe('M4, m9 and the small findings', () => {
   it('states under the controls how many frames per stroke the point stores', () => {
-    expect(textOf(render())).toContain('This replay stores 12 frames per stroke; the spheres are shown as stored and the plate is interpolated between them.');
-    expect(textOf(render({ initialPoint: '16-13.2' }))).toContain('stores 4 frames per stroke');
+    for (const p of run.points) expect(textOf(render({ initialPoint: p.id }))).toContain(`This replay stores ${p.simulation.replay!.frames_per_stroke} frames per stroke;`);
   });
   it('m9: under reduced motion Play is disabled and the reason is said beside it in both languages', () => {
     expect(textOf(render({ reducedMotion: true }))).toContain('Reduced motion is on: the replay does not play; step with the slider or the arrow keys.');
@@ -715,11 +728,15 @@ describe('M4, m9 and the small findings', () => {
     expect(readFileSync(new URL('./demReplay.tsx', import.meta.url), 'utf8')).toMatch(/fontVariantNumeric: 'tabular-nums'/);
   });
   it('m4: the verdict table writes one precision per column', () => {
-    const t = textOf(renderToStaticMarkup(<VerdictTable run={run} point={run.points[0]} />));
-    expect(t).toContain('2,167.1 kg/h');
-    expect(t).toContain('798.7 kg/h');
-    expect(t).toContain('4.17');
-    expect(t).toContain('8.60');
+    const t = textOf(renderToStaticMarkup(<VerdictTable run={run} point={okPoint} />));
+    const cell = cellOf(okPoint, 'simulation_vs_measured', 'throughput');
+    expect(t).toContain(`${formatNumber(cell.first!, 'en', { decimals: QUANTITY_DECIMALS.throughput })} kg/h`);
+    expect(t).toContain(`${formatNumber(cell.second!, 'en', { decimals: QUANTITY_DECIMALS.throughput })} kg/h`);
+    const rr = cellOf(okPoint, 'simulation_vs_measured', 'reduction_ratio');
+    expect(t).toContain(formatNumber(rr.first!, 'en', { decimals: QUANTITY_DECIMALS.reduction_ratio }));
+    expect(t).toContain(formatNumber(rr.second!, 'en', { decimals: QUANTITY_DECIMALS.reduction_ratio }));
+    expect(productRows(okPoint)).toHaveLength(9);
+    expect(productCounts(run).total).toBe(run.points.length * 9);
   });
   it('the sources give the digitisation noise with its unit', () => {
     expect(textOf(renderToStaticMarkup(<Sources run={run} point={run.points[0]} />))).toContain('digitisation noise 0.48 kg/h');
@@ -855,7 +872,7 @@ describe('F3: the quantity cell is left aligned in every row', () => {
   it('every quantity cell carries the class the stylesheet aligns left', () => {
     const html = render();
     const table = html.slice(html.indexOf('data-verdict-table'));
-    expect((table.match(/class="cdem-vt-qty"/g) ?? []).length).toBe(9);
+    expect((table.slice(0, table.indexOf('data-second-case-table')).match(/class="cdem-vt-qty"/g) ?? []).length).toBe(9);
     expect(css).toMatch(/\.cdem-vt \.caos-table td\.cdem-vt-qty \{\s*text-align: left;/);
   });
 });
@@ -1185,5 +1202,277 @@ describe('R4 and R9: the verdict table headers and the size panel sign', () => {
   it('the top class of the size panel is written with the greater-than-or-equal sign', () => {
     expect(sizeClassLabels(52, plain, 'en')[5].charCodeAt(0)).toBe(0x2265);
     expect(sizeClassLabels(52, plain, 'es')[5]).toBe(`${String.fromCharCode(0x2265)} 52`);
+  });
+});
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// The second case (a calibration), the model card, the limits and the zero line (DM-014, DM-020, BL-036): every expected value is read from
+// the loaded document; a run that did not complete is planted in a copy with the shape the schema gives it.
+// ----------------------------------------------------------------------------------------------------------------------------------
+import { finalAttempt as finalAttemptOf, SECOND_PAIR, heldOutWord, limitRows, modelRows, noValueNote, ruleRows, secondCaseName, secondCaseSummary, verdictState, verdictSummary, verdictWord } from './demModel';
+import { distributionSeries, ModelCard, SecondCaseTable } from './dem';
+
+const limitSchema = JSON.parse(readFileSync(new URL('../../../docs/contracts/schemas/dem-run.schema.json', import.meta.url), 'utf8')) as { $defs: { limit: { properties: { code: { enum: string[] } } } } };
+
+/** A copy of the document in which the run of point `i` of the given case did not complete (planted values, the schema's shape). */
+function plantStop(d: Mutable<DemRun>, i: number, which: 'simulation' | 'second_case'): Mutable<DemRun> {
+  const s = d.points[i][which] as Mutable<DemPoint['simulation']>;
+  s.status = 'overlap_error';
+  s.error = 'planted: overlap of 0.5 of the smaller radius exceeds the limit';
+  const a = s.attempts[s.attempts.length - 1];
+  a.status = 'overlap_error';
+  a.stopped_during_stroke = 7;
+  s.window = null;
+  s.throughput_kg_h = null;
+  s.throughput_se_kg_h = null;
+  s.net_power_kw = null;
+  s.net_power_se_kw = null;
+  s.reduction_ratio = null;
+  const pair = which === 'simulation' ? 'simulation_vs_measured' : SECOND_PAIR;
+  for (const q of QS3) Object.assign(d.points[i].verdicts[pair][q], { first: null, relative_error: null, verdict: 'not compared', basis: 'run_incomplete', resolved: null, edge_distance_se: null });
+  return d;
+}
+const setSecond = (d: Mutable<DemRun>, verdict: 'met' | 'not met') => {
+  for (const p of d.points) for (const q of QS3) Object.assign(p.verdicts[SECOND_PAIR][q], { verdict, resolved: verdict === 'met' ? true : null, basis: null });
+  return d;
+};
+const numEs = (v: number, o?: { decimals?: number; digits?: number }) => (o?.decimals !== undefined ? v.toFixed(o.decimals) : String(Number(v.toPrecision(o?.digits ?? 3)))).replace('.', ',');
+
+describe('BL-036: the three comparison charts stand on one zero line', () => {
+  const html = render();
+  const charts = ['throughput', 'net_power', 'p80'].map((q) => {
+    const a = html.indexOf(`data-comparison="${q}"`);
+    return html.slice(a, html.indexOf('</figure>', a));
+  });
+  it('every chart has the slot of its note, whether the note has text or not', () => {
+    for (const c of charts) expect((c.match(/data-axis-note/g) ?? []).length).toBe(1);
+    const all = copy(run);
+    for (const p of all.points) for (const side of ['simulation', 'second_case'] as const) Object.assign(p[side], { throughput_kg_h: 1, throughput_se_kg_h: 0.1, net_power_kw: 1, net_power_se_kw: 0.1 });
+    const bare = render({}, all as DemRun);
+    const first = bare.slice(bare.indexOf('data-comparison="throughput"'));
+    expect(first.slice(0, first.indexOf('</figure>'))).toContain('data-axis-note');
+    expect(bare.match(/data-axis-note/g)?.length).toBe(3);
+  });
+  it('adversarial: the three comparison charts share their zero line', () => {
+    const slots = charts.map((c) => c.match(/<p class="([^"]*)" data-axis-note="[^"]*"/)![1]);
+    expect(new Set(slots).size).toBe(1);
+    const rule = css.match(/\.cdem-axis-note \{([^}]*)\}/)![1];
+    expect(rule).toMatch(/(^|[\s;])height: calc\(/);
+    expect(rule).not.toMatch(/(^|[\s;])(min-|max-)height/);
+    expect(rule).toMatch(/overflow: hidden|overflow-y: hidden|overflow: clip/);
+    // the longest note of the three, in the reader's two languages, is written for the whole slot: the lines it takes are fewer than the slot holds
+    const lines = Number(rule.match(/--cdem-note-lines: (\d+)/)?.[1] ?? css.match(/--cdem-note-lines: (\d+)/)![1]);
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const f = lang === 'es' ? numEs : plain;
+      for (const q of ['throughput', 'net_power', 'p80'] as const) {
+        const note = noValueNoteOf(f, q);
+        if (note) expect(Math.ceil(note[lang].length / 40), `${lang} ${q}`).toBeLessThanOrEqual(lines);
+      }
+    }
+  });
+});
+
+function noValueNoteOf(f: typeof plain, q: 'throughput' | 'net_power' | 'p80') {
+  const worst = copy(run);
+  // the longest case: every side without a value at the three points
+  for (const p of worst.points) for (const side of ['simulation', 'second_case'] as const) Object.assign(p[side], { throughput_kg_h: null, net_power_kw: null, p80_mm: null, status: 'overlap_error' });
+  for (const p of worst.points) for (const pair of ['simulation_vs_measured', SECOND_PAIR] as const) for (const k of QS3) Object.assign(p.verdicts[pair][k], { verdict: 'not compared', basis: 'run_incomplete' });
+  return noValueNote(comparisonSeries(worst as DemRun, q, f), f);
+}
+
+describe('DM-014: the second case is a calibration, in the page, in both languages', () => {
+  it('adversarial: the second case is named a calibration wherever it is drawn and is never counted with the first', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const f = lang === 'es' ? numEs : plain;
+      const html = render();
+      const full = secondCaseName(run, false, (v, o) => formatNumber(v, lang, o))[lang];
+      const short = secondCaseName(run, true, (v, o) => formatNumber(v, lang, o))[lang];
+      const named = [...html.matchAll(/data-second-case="([^"]*)"/g)].map((m) => m[1].replace(/&#x27;/g, "'"));
+      expect(named.length).toBeGreaterThanOrEqual(8);
+      for (const n of named) expect([full, short]).toContain(n);
+      // the places: the verdict group, its summary, the three sentences lists, the notes of the three charts, the model card, the rules, the status line
+      for (const where of ['data-second-case-table', 'data-second-case-summary', 'data-calibration-sentences="throughput"', 'data-calibration-sentences="net_power"', 'data-calibration-sentences="p80"', 'data-calibration-note', 'data-model-card', 'data-rules-table']) expect(html, where).toContain(where);
+      // the chart's key entry is the short name
+      const sc = distributionSeries(run, run.points[0], (v, o) => formatNumber(v, lang, o)).find((s) => s.id === 'second-case')!;
+      expect((sc.label as { en: string; es: string })[lang]).toContain(short);
+      expect(sc.dash).toBeDefined();
+      const noCalib = comparisonSeries(run, 'p80', f);
+      expect(noCalib.calibration[lang]).toBe(secondCaseName(run, true, f)[lang]);
+      // the row of the reduction ratio is marked not held out, in words, wherever the document says so
+      for (const p of run.points) {
+        const rows = [...html.matchAll(/<tr[^>]*data-pair="second_case_vs_measured"[^>]*data-quantity="(\w+)"[^>]*data-held-out="(\w+)"[^>]*>(.*?)<\/tr>/gs)];
+        expect(rows.length).toBe(QS3.length);
+        for (const [, q, held, body] of rows) {
+          const cell = p.verdicts[SECOND_PAIR][q as (typeof QS3)[number]];
+          expect(held).toBe(String(cell.held_out));
+          expect(textOf(body)).toContain(heldOutWord(cell.held_out)[lang]);
+        }
+        break;
+      }
+    }
+    setLang('en');
+  });
+  it('the product’s summary and counts are those of a document whose second-case verdicts were changed, and the calibration’s sentence has its own counts', () => {
+    const summaryOf = (d: DemRun) => {
+      const html = render({}, d);
+      const a = html.indexOf('data-verdict-summary');
+      return textOf(html.slice(a, html.indexOf('</p>', a)));
+    };
+    const base = summaryOf(run);
+    for (const v of ['met', 'not met'] as const) expect(summaryOf(setSecond(copy(run), v) as DemRun)).toBe(base);
+    expect(base).toContain(verdictSummary(run).en);
+    const page = textOf(render());
+    expect(page).toContain(secondCaseSummary(run).en);
+    const ds = [...render().matchAll(/data-verdict-summary/g)];
+    expect(ds.length).toBe(1);
+    // no sentence, total or accessible name adds the two
+    expect(page).not.toMatch(new RegExp(`${run.points.length * QS3.length * 4} verdicts`));
+    const moved = textOf(render({}, setSecond(copy(run), 'met') as DemRun));
+    expect(moved).toContain(secondCaseSummary(setSecond(copy(run), 'met') as DemRun).en);
+  });
+  it('a verdict of the calibration that is not met or not compared never reads as agreement in any sentence of the page, in both languages', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const d = setSecond(copy(run), 'not met') as DemRun;
+      const sentences = [...render({}, d).matchAll(/<ul class="cdem-sentences cdem-calibration"[^>]*>(.*?)<\/ul>/gs)].map((m) => textOf(m[1])).join(' ');
+      expect(sentences.length).toBeGreaterThan(300);
+      expect(sentences).not.toMatch(AGREE);
+      expect(sentences).not.toMatch(/(?<!not )within the band|(?<!fuera de la banda; )dentro de la banda/);
+    }
+  });
+  it('the calibration table has the three rows of the chosen point, each with the verdict, the held-out word and, on the reduction ratio when the document says so, the reason', () => {
+    const point = run.points[0];
+    const html = renderToStaticMarkup(<SecondCaseTable run={run} point={point} />);
+    expect((html.match(/data-quantity=/g) ?? []).length).toBe(3);
+    expect(html).toContain(`data-second-case="${secondCaseName(run).en}"`);
+    for (const q of QS3) {
+      const c = point.verdicts[SECOND_PAIR][q];
+      const row = html.match(new RegExp(`<tr[^>]*data-quantity="${q}"[^>]*>(.*?)</tr>`, 's'))![1];
+      expect(textOf(row)).toContain(heldOutWord(c.held_out).en);
+      expect(textOf(row)).toContain(verdictWord(verdictState(c)).en);
+    }
+  });
+});
+const AGREE = /agree|agreement|matches|in line|coincide|concuerda|coinciden/i;
+
+describe('DM-020: the limits of the comparison are shown beside the verdicts', () => {
+  it('adversarial: every limit of the comparison is shown in both languages', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const other = lang === 'en' ? 'es' : 'en';
+      const html = render();
+      const text = textOf(html);
+      const codes = limitSchema.$defs.limit.properties.code.enum;
+      expect(run.limits.map((l) => l.code).sort()).toEqual([...codes].sort());
+      for (const row of limitRows(run)) {
+        expect(html).toContain(`data-limit="${row.code}"`);
+        expect(text).toContain(row.sentence[lang]);
+        expect(text).not.toContain(row.sentence[other]);
+        expect(text).toContain(row.source.replace(/'/g, "'"));
+      }
+      expect(text).toContain(lang === 'es' ? 'Lo que esta comparación no puede zanjar' : 'What this comparison cannot settle');
+      expect(text).not.toContain(lang === 'es' ? 'What this comparison cannot settle' : 'Lo que esta comparación no puede zanjar');
+    }
+    setLang('en');
+  });
+  it('the limits stand in the verdict card, so a reader of a verdict sees them without leaving it, and a limit removed from a copy is absent', () => {
+    const html = render();
+    const card = html.slice(html.indexOf('data-verdict-table'), html.indexOf('data-model-card'));
+    expect(card).toContain('data-limits');
+    const d = copy(run);
+    d.limits = d.limits.slice(1);
+    expect(render({}, d as DemRun)).not.toContain(`data-limit="${run.limits[0].code}"`);
+  });
+});
+
+describe('DM-014: the model of each case, the rules of the chosen point and the status of both runs', () => {
+  it('the model card has one row per model setting with the two cases side by side, quoted sources as written, and the rows that differ marked in words', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = renderToStaticMarkup(
+        <ViewContext.Provider value={ctx}>
+          <ModelCard run={run} point={run.points[0]} />
+        </ViewContext.Provider>,
+      );
+      const f = (v: number, o?: { decimals?: number; digits?: number }) => formatNumber(v, lang, o);
+      expect(textOf(html)).toContain(lang === 'es' ? 'El modelo de cada caso' : 'The model of each case');
+      for (const r of modelRows(run, f)) {
+        expect(html).toContain(`data-model-row="${r.id}"`);
+        expect(html).toContain(`data-differs="${r.differs}"`);
+        expect(textOf(html)).toContain(r.product.text[lang]);
+        expect(textOf(html)).toContain(r.calibration.text[lang]);
+        for (const q of [...r.product.quoted, ...r.calibration.quoted]) expect(textOf(html)).toContain(q);
+      }
+      expect(html).toContain(`<code>${run.model.package_settings}</code>`);
+      for (const r of ruleRows(run.points[0])) {
+        expect(html).toContain(`data-rule="${r.id}"`);
+        expect(textOf(html)).toContain(r.name[lang]);
+      }
+    }
+  });
+  it('adversarial: a model with one setting changed in a copy flags that row alone, and the rules follow the chosen point', () => {
+    const d = copy(run);
+    d.second_case.model = JSON.parse(JSON.stringify(d.model));
+    d.second_case.model.nip_angle_deg = d.model.nip_angle_deg + 2;
+    const html = render({}, d as DemRun);
+    expect([...html.matchAll(/data-model-row="(\w+)" data-differs="true"/g)].map((m) => m[1])).toEqual(['nip_angle_deg']);
+    for (const p of run.points) {
+      const text = textOf(render({ initialPoint: p.id }));
+      for (const r of ruleRows(p)) expect(html).toContain(`data-rule="${r.id}"`);
+      expect(text).toContain(`Replacements that kept the parent’s load`);
+    }
+  });
+  it('the status line says the state of both runs of the chosen point when either did not complete, and a run of the calibration that stopped does not change the product’s line', () => {
+    const calib = plantStop(copy(run), 1, 'second_case') as DemRun;
+    const id = calib.points[1].id;
+    const before = textOf(render({ initialPoint: id }, run));
+    const html = render({ initialPoint: id }, calib);
+    const status = [...html.matchAll(/<p class="cdem-status"[^>]*data-second-case-status[^>]*>(.*?)<\/p>/gs)].map((m) => textOf(m[1])).join(' ');
+    expect(status).toContain(secondCaseName(calib, true).en);
+    expect(status).toContain('The run did not complete');
+    expect(status).toContain('during stroke 7');
+    expect(status).not.toContain('The replay runs to the stop');
+    const productLine = (h: string) => textOf(h.slice(h.indexOf('data-state-run'), h.indexOf('</p>', h.indexOf('data-state-run'))));
+    expect(productLine(html)).toBe(productLine(render({ initialPoint: id }, run)));
+    // both did not complete: both are said
+    const both = plantStop(plantStop(copy(run), 1, 'second_case'), 1, 'simulation') as DemRun;
+    const hb = render({ initialPoint: id }, both);
+    expect(hb).toContain('data-second-case-status');
+    expect(textOf(hb)).toContain('The run did not complete');
+    // neither stopped: no second line
+    const clean = copy(run);
+    for (const p of clean.points) for (const side of ['simulation', 'second_case'] as const) p[side].status = 'complete';
+    expect(render({ initialPoint: run.points[0].id }, clean as DemRun)).not.toContain('data-second-case-status');
+    void before;
+  });
+  it('the product distribution draws the calibration’s product as a labelled dashed series, named with its short name; a run that stopped says so in the key', () => {
+    const list = distributionSeries(run, run.points[0], plain);
+    const sc = list.find((s) => s.id === 'second-case')!;
+    expect(sc.values).toEqual(run.points[0].second_case.product ? [...run.points[0].second_case.product.passing_pct] : run.points[0].population_balance.product.sieves_mm.map(() => null));
+    expect((sc.label as { en: string }).en).toContain(secondCaseName(run, true).en);
+    expect(sc.dash).toBeTruthy();
+    const keys = new Set(list.map((s) => s.color));
+    expect(list.filter((s) => s.color === sc.color).length).toBe(1);
+    expect(keys.has(sc.color)).toBe(true);
+    const d = plantStop(copy(run), 0, 'second_case') as DemRun;
+    expect((distributionSeries(d, d.points[0], plain).find((s) => s.id === 'second-case')!.label as { en: string }).en).toContain('before the stop');
+  });
+  it('the second case is a series of its own in the three charts: its own position, a token of the shell no other side uses, a ring and not a disc, its standard-error bar', () => {
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    expect(sideOffset('second_case', CATEGORY.dx)).toBe(2 * CATEGORY.dx);
+    const used = [...src.matchAll(/(measurement|simulation|population_balance|stopped|paper|second_case): '(--color-[a-z0-9-]+)'/g)].map((m) => [m[1], m[2]]);
+    const sc = used.find((u) => u[0] === 'second_case')![1];
+    expect(used.filter((u) => u[1] === sc)).toHaveLength(1);
+    expect(sc).toMatch(/^--color-/);
+    const overlay = (q: 'throughput' | 'net_power' | 'p80') => renderToStaticMarkup(<svg><ComparisonOverlay series={comparisonSeries(run, q)} at={(p) => ({ x: 60 + p.x * 100, y: 300 - p.y * 0.2 })} /></svg>);
+    for (const q of ['throughput', 'net_power', 'p80'] as const) {
+      const svg = overlay(q);
+      const withValue = comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null && !p.second_case.stopped).length;
+      expect((svg.match(/data-calibration-mark=/g) ?? []).length).toBe(withValue);
+      expect(svg).toContain('fill="var(--color-surface)"');
+      if (withValue && q !== 'p80') expect(svg).toContain(`stroke="var(${sc})"`);
+    }
   });
 });
