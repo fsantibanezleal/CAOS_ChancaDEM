@@ -51,7 +51,7 @@ export const SCHEMAS = {
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
-  demRun: 'chancadem.dem.run/v1',
+  demRun: 'chancadem.dem.run/v2',
 } as const satisfies {
   trace: Trace['schema'];
   manifest: CaseManifest['schema'];
@@ -576,6 +576,7 @@ const DEM_VERDICT = {
     basis: { nullable: { enum: ['run_incomplete', 'no_window', 'no_work_index', 'nothing_passed'] } },
     resolved: { nullable: 'boolean' },
     edge_distance_se: NULLABLE_NUMBER,
+    held_out: 'boolean',
   },
 } as const;
 const DEM_VERDICT_SET = { object: { throughput: DEM_VERDICT, net_power: DEM_VERDICT, reduction_ratio: DEM_VERDICT } } as const;
@@ -624,8 +625,8 @@ const DEM_REPLAY = {
     },
   },
 } as const;
-const DEM_SIMULATION = {
-  object: {
+/** The members of the simulation block of a case; the product's case adds the replay, the second case has none. */
+const DEM_SIMULATION_MEMBERS = {
     status: DEM_STATUS,
     error: { nullable: 'string' },
     attempts: { array: DEM_ATTEMPT },
@@ -656,7 +657,21 @@ const DEM_SIMULATION = {
     fines_below_minimum_pct: NULLABLE_NUMBER,
     largest_product_mm: NULLABLE_NUMBER,
     spheres_above_open_side: { nullable: 'integer' },
-    breakage: { object: { events: 'integer', progeny: 'integer', peak_particles: 'integer', deferred_placements: 'integer', injected_energy_j: 'number', absorbed_energy_j: 'number' } },
+    breakage: {
+      object: {
+        events: 'integer',
+        progeny: 'integer',
+        peak_particles: 'integer',
+        deferred_placements: 'integer',
+        injected_energy_j: 'number',
+        absorbed_energy_j: 'number',
+        kept_load: 'integer',
+        kept_load_energy_j: 'number',
+        forced_breaks: 'integer',
+        forced_fines: 'integer',
+        forced_refused: 'integer',
+      },
+    },
     mass_balance_residual_kg: 'number',
     window_strokes_above_overlap_reference: { nullable: 'integer' },
     series: {
@@ -671,9 +686,9 @@ const DEM_SIMULATION = {
         max_overlap: { array: 'number' },
       },
     },
-    replay: { nullable: DEM_REPLAY },
-  },
 } as const;
+const DEM_SIMULATION = { object: { ...DEM_SIMULATION_MEMBERS, replay: { nullable: DEM_REPLAY } } } as const;
+const DEM_SECOND_SIMULATION = { object: DEM_SIMULATION_MEMBERS } as const;
 const DEM_POPULATION_BALANCE = {
   object: {
     classification: { object: { k1_mm: 'number', k2_mm: 'number', k3: 'number' } },
@@ -723,10 +738,44 @@ const DEM_MEASURED = {
   },
 } as const;
 const DEM_POINT_IDS = ['63-52', '31.5-26.5', '16-13.2'] as const;
+/** The runs a document can name as not completed: <package settings>/<point id>, sorted. */
+const DEM_RUN_IDS = [
+  'open_side_from_product/16-13.2',
+  'open_side_from_product/31.5-26.5',
+  'open_side_from_product/63-52',
+  'single_particle/16-13.2',
+  'single_particle/31.5-26.5',
+  'single_particle/63-52',
+] as const;
+const DEM_CASE_MODEL = {
+  object: {
+    package_settings: 'string',
+    role: 'string',
+    contact: { object: { name: 'string', e_star_ore_steel_pa: 'number', e_star_ore_ore_pa: 'number', source: 'string' } },
+    retained_load_fraction: 'number',
+    retained_load_source: 'string',
+    failure_overlap: {
+      object: {
+        value: 'number',
+        n_tests: 'integer',
+        per_class: { array: { object: { size_class: 'string', diameter_mm: 'number', largest: 'number', median: 'number' } } },
+        source: 'string',
+        assumption: 'string',
+      },
+    },
+    throw_mm: 'number',
+    open_side_mm: 'number',
+    nip_angle_deg: 'number',
+    time_step_s: 'number',
+    service_interval_s: 'number',
+  },
+} as const;
+/** The coded limits of the comparison, in the order the schema fixes, each once. */
+export const DEM_LIMIT_CODES = ['feed_protocol_not_stated', 'plates_toothed_modelled_flat', 'throw_reference_not_stated', 'nip_angle_assumed', 'spheres'] as const;
 
-/** dem-run: the discrete element method with particle-replacement breakage on the laboratory jaw crusher at three operating points, beside the measurement and the population balance, with nine verdicts per point and a replay of particle frames per point. */
+/** dem-run: the discrete element method with particle-replacement breakage on the laboratory jaw crusher at three operating points, beside the measurement and the population balance, with the model of each case as the package returns it, a second case named a calibration, the limits of the comparison, twelve verdicts per point and a replay of particle frames per point. */
 export const DEM_RUN = {
-  schema: { enum: ['chancadem.dem.run/v1'] },
+  schema: { enum: ['chancadem.dem.run/v2'] },
   engine_version: 'string',
   machine: { object: { name: 'string', gape_mm: 'number', width_mm: 'number', throw_mm: 'number', source: 'string' } },
   source: { object: { paper: 'string', doi: 'string', license: 'string', digitised: 'string' } },
@@ -767,8 +816,19 @@ export const DEM_RUN = {
       power: 'string',
     },
   },
+  model: DEM_CASE_MODEL,
+  second_case: {
+    object: {
+      model: DEM_CASE_MODEL,
+      observation: { object: { quantity: { enum: ['largest_sieve_with_product'] }, sieve_mm: 'number', source: 'string' } },
+      read: { object: { open_side_mm: 'number', throw_mm: 'number' } },
+      held_out: { array: { enum: ['throughput', 'net_power'] } },
+      informed: { array: { enum: ['reduction_ratio'] } },
+    },
+  },
+  limits: { array: { object: { code: { enum: DEM_LIMIT_CODES }, source: 'string' } } },
   state: { enum: ['available', 'partial'] },
-  incomplete: { array: { enum: DEM_POINT_IDS } },
+  incomplete: { array: { enum: DEM_RUN_IDS } },
   points: {
     array: {
       object: {
@@ -780,8 +840,16 @@ export const DEM_RUN = {
         measured: DEM_MEASURED,
         paper_simulation: { nullable: { object: { net_power_kw: { nullable: DEM_PAPER_VALUE }, throughput_kg_h: { nullable: DEM_PAPER_VALUE } } } },
         simulation: DEM_SIMULATION,
+        second_case: DEM_SECOND_SIMULATION,
         population_balance: DEM_POPULATION_BALANCE,
-        verdicts: { object: { simulation_vs_measured: DEM_VERDICT_SET, population_balance_vs_measured: DEM_VERDICT_SET, population_balance_vs_simulation: DEM_VERDICT_SET } },
+        verdicts: {
+          object: {
+            simulation_vs_measured: DEM_VERDICT_SET,
+            second_case_vs_measured: DEM_VERDICT_SET,
+            population_balance_vs_measured: DEM_VERDICT_SET,
+            population_balance_vs_simulation: DEM_VERDICT_SET,
+          },
+        },
       },
     },
   },

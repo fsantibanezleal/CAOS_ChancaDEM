@@ -426,3 +426,94 @@ def test_adversarial_a_population_balance_block_that_is_not_the_engines_is_found
 def test_the_package_is_not_needed_to_read_the_document():
     """The document-level tests run without crushdem: the stage's tests that need it skip with a reason (tests/test_dem_stage.py)."""
     assert importlib.util.find_spec("pipeline") is not None
+
+
+# --- the schema at 2.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------
+
+SETTINGS_NAMES = ("single_particle", "open_side_from_product")
+LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
+
+
+def written_model(name: str, open_side_mm: float, throw_mm: float) -> dict:
+    """A model block as the schema states it, written by hand for the schema tests (the producer test compares the real block with the package)."""
+    return {"package_settings": name, "role": "the role of the settings", "contact": {"name": "fig6a", "e_star_ore_steel_pa": 3.0e8,
+            "e_star_ore_ore_pa": 2.0e8, "source": "Fig. 6a, p. 7"}, "retained_load_fraction": 1.0, "retained_load_source": "the package's requirement",
+            "failure_overlap": {"value": 0.1, "n_tests": 90, "per_class": [{"size_class": "63/53", "diameter_mm": 57.5, "largest": 0.1, "median": 0.05}],
+                                "source": "Fig. 6b, p. 7", "assumption": "taken for every size"},
+            "throw_mm": throw_mm, "open_side_mm": open_side_mm, "nip_angle_deg": 20.0, "time_step_s": 1.0e-6, "service_interval_s": 5.0e-5}
+
+
+def written_limits() -> list[dict]:
+    return [{"code": c, "source": f"the source of {c}"} for c in LIMIT_CODES]
+
+
+def upgraded(doc: dict) -> dict:
+    """A document of the shape of 2.0.0 written by hand from a document of 1.1.1 (or a copy of one already at 2.0.0): the new keys with
+    plausible values, for the tests of the schema alone."""
+    d = copy.deepcopy(doc)
+    if d["schema"].endswith("/v2"):
+        return d
+    d["schema"] = "chancadem.dem.run/v2"
+    d["model"] = written_model("single_particle", 17.5, 10.0)
+    d["second_case"] = {"model": written_model("open_side_from_product", 13.2, 5.7),
+                        "observation": {"quantity": "largest_sieve_with_product", "sieve_mm": 13.2, "source": "Fig. 7a, p. 7"},
+                        "read": {"open_side_mm": 13.2, "throw_mm": 5.7}, "held_out": ["throughput", "net_power"], "informed": ["reduction_ratio"]}
+    d["limits"] = written_limits()
+    d["incomplete"] = sorted(f"single_particle/{i}" for i in d["incomplete"])
+    for p in d["points"]:
+        p["simulation"]["breakage"].update(kept_load=3, kept_load_energy_j=1.5, forced_breaks=2, forced_fines=1, forced_refused=0)
+        second = copy.deepcopy(p["simulation"])
+        second.pop("replay")
+        p["second_case"] = second
+        p["verdicts"]["second_case_vs_measured"] = copy.deepcopy(p["verdicts"]["simulation_vs_measured"])
+        for pair, group in p["verdicts"].items():
+            for q, v in group.items():
+                v["held_out"] = not (pair == "second_case_vs_measured" and q == "reduction_ratio")
+    return d
+
+
+def new_shape_sample() -> dict:
+    """The shape of 2.0.0 on the provider tree's document (the released 1.1.1 one until the main session bakes the real one)."""
+    path = cs.DERIVED_ROOTS["fixture"] / DOC_REL
+    if not path.is_file():
+        pytest.fail(f"missing {path}: the provider tree copies the released document (run.py fixtures)")
+    return upgraded(cs.load_json(path))
+
+
+def test_the_schema_at_2_0_0_accepts_the_new_shape_and_states_its_version():
+    schema = cs.load_json(cs.SCHEMAS / "dem-run.schema.json")
+    assert "dem-run 2.0.0" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v2"
+    assert {"model", "second_case", "limits"} <= set(schema["required"])
+    assert cs.errors("dem-run", new_shape_sample()) == []
+
+
+def test_adversarial_the_schema_refuses_a_document_that_lacks_a_block_of_the_new_shape_or_breaks_one():
+    good = new_shape_sample()
+    assert cs.errors("dem-run", good) == []
+
+    def refused(change, part: str):
+        bad = copy.deepcopy(good)
+        change(bad)
+        problems = cs.errors("dem-run", bad)
+        assert problems and any(part in e for e in problems), (part, problems[:3])
+
+    refused(lambda d: d.pop("model"), "model")
+    refused(lambda d: d.pop("second_case"), "second_case")
+    refused(lambda d: d.pop("limits"), "limits")
+    refused(lambda d: d["points"][1].pop("second_case"), "second_case")
+    refused(lambda d: d["points"][0]["verdicts"].pop("second_case_vs_measured"), "second_case_vs_measured")
+    refused(lambda d: d["points"][2]["verdicts"]["simulation_vs_measured"]["throughput"].pop("held_out"), "held_out")
+    refused(lambda d: d["points"][0]["verdicts"]["second_case_vs_measured"]["net_power"].update(held_out="yes"), "held_out")
+    refused(lambda d: d["limits"][2].update(code="throw_is_vague"), "code")                         # a code outside the set
+    refused(lambda d: d["limits"].pop(), "limits")                                                    # a missing code
+    refused(lambda d: d["limits"].append(copy.deepcopy(d["limits"][0])), "limits")                  # a code twice
+    refused(lambda d: d["limits"][1].update(source=""), "source")                                     # an empty source
+    refused(lambda d: d["model"].pop("failure_overlap"), "failure_overlap")
+    refused(lambda d: d["second_case"]["model"]["contact"].pop("e_star_ore_steel_pa"), "e_star_ore_steel_pa")
+    refused(lambda d: d["second_case"].update(held_out=["throughput"]), "held_out")
+    refused(lambda d: d["second_case"]["observation"].update(quantity="the_throw"), "quantity")
+    refused(lambda d: d["points"][0]["second_case"].update(replay=None), "replay")                  # the second case has no replay file
+    refused(lambda d: d["points"][0]["simulation"]["breakage"].pop("forced_breaks"), "forced_breaks")
+    refused(lambda d: d["points"][0]["second_case"]["breakage"].pop("kept_load"), "kept_load")
+    refused(lambda d: d.update(incomplete=["63-52"]), "incomplete")                                  # the runs are named by case and point
+    refused(lambda d: d["model"].update(package_settings="open_side_from_product"), "package_settings")
