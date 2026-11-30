@@ -15,9 +15,14 @@
 //             gutter to its subject, crosses no other callout card and no label box, shares no line with another leader, and ends on a painted pixel; classes: the six size classes are at 3 to 1 or more against the stage's background in the theme (R2); note: the
 //             sentence that says which sides state no value stands on a line of its own under the axis title, which stays "Feed class", and overlaps none (R3, T3); staged: a change of
 //             operating point shows the stage, the series and the rest at three times, 200 ms apart at least (R5);
+//   zero      where the three comparison cards share a row, the zero tick of their three plots is at one y, within a pixel (BL-036);
+//   calibration the marks of the second case lie inside their chart's plotting range, a side without a value has no mark, and the calibration's
+//             group of the verdict table stands inside its card like the product's (DM-014);
+//   product   the end of the P80 leader lies inside a drawn sphere whenever the frame shows product below the discharge level (BL-037);
+//   limits    the limits list and the model card are on the page, inside their cards, and the Spanish page holds no English limit sentence (DM-020);
 //   decimals  on the Spanish page no number is written with a decimal point outside the blocks marked lang="en" (M2).
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, chartOverlapProblems, classContrastProblems, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -75,10 +80,38 @@ async function measure(page) {
           stacked,
         }
       : null;
+    // the calibration's group of the verdict card: the same measures as the product's table
+    const sec = document.querySelector('[data-second-case-table]');
+    const secWrapper = sec?.querySelector('.cdem-tablewrap');
+    const secSummary = sec?.querySelector('[data-second-case-summary]');
+    const secCells = stacked ? [...(sec?.querySelectorAll('tbody td') ?? [])] : [...(sec?.querySelectorAll('thead th') ?? [])];
+    const second = sec && card && secWrapper && secSummary
+      ? {
+          card: box(card.getBoundingClientRect()),
+          columns: secCells.map((c, i) => ({ name: (stacked ? c.getAttribute('data-label') : c.textContent) ?? String(i), left: c.getBoundingClientRect().left, right: c.getBoundingClientRect().right })),
+          wrapper: { scrollWidth: secWrapper.scrollWidth, clientWidth: secWrapper.clientWidth },
+          summary: { ...box(secSummary.getBoundingClientRect()), scrollWidth: secSummary.scrollWidth, clientWidth: secSummary.clientWidth, text: secSummary.textContent ?? '' },
+          stacked,
+        }
+      : null;
+    // the limits list and the model card, each with its own card
+    const limitsEl = document.querySelector('[data-limits]');
+    const modelEl = document.querySelector('[data-model-card]');
+    const modelWrap = modelEl?.querySelector('.cdem-tablewrap');
+    const limits = limitsEl && limitsEl.closest('figure.caos-plot')
+      ? { box: box(limitsEl.getBoundingClientRect()), card: box(limitsEl.closest('figure.caos-plot').getBoundingClientRect()), items: limitsEl.querySelectorAll('[data-limit]').length, scrollWidth: limitsEl.scrollWidth, clientWidth: limitsEl.clientWidth }
+      : null;
+    const model = modelEl && modelEl.closest('figure.caos-plot') && modelWrap
+      ? { box: box(modelEl.getBoundingClientRect()), card: box(modelEl.closest('figure.caos-plot').getBoundingClientRect()), scrollWidth: modelWrap.scrollWidth, clientWidth: modelWrap.clientWidth }
+      : null;
+    const limitItems = [...document.querySelectorAll('[data-limit]')].map((li) => ({ code: li.getAttribute('data-limit'), text: li.querySelector('span')?.textContent ?? '' }));
     const charts = [...document.querySelectorAll('[data-comparison]')].map((root) => {
       const plot = root.querySelector('.u-over');
-      // a side with no value has no mark at all: no element of the chart's overlay stands for one
-      const nullMarks = root.querySelectorAll('[data-no-value], [data-comparison-overlay] circle').length;
+      // a side with no value has no mark at all: no element of the chart's overlay stands for one (the calibration's rings are its marks, counted apart)
+      const nullMarks = root.querySelectorAll('[data-no-value], [data-comparison-overlay] circle:not([data-calibration-mark])').length;
+      const rings = [...root.querySelectorAll('[data-calibration-mark]')].map((c) => ({ id: c.getAttribute('data-calibration-mark'), box: box(c.getBoundingClientRect()) }));
+      const cardEl = root.closest('figure.caos-plot');
+      const cardBox = cardEl ? cardEl.getBoundingClientRect() : null;
       // the tick labels of the x axis: the canvas texts below the plot that end in "mm" (the feed classes), as boxes in page pixels
       const labels = [];
       for (const canvas of root.querySelectorAll('canvas')) {
@@ -106,7 +139,9 @@ async function measure(page) {
       const noteEl = root.querySelector('[data-axis-note]');
       const note = noteEl ? box(noteEl.getBoundingClientRect()) : null;
       const title = below.find((t) => /^(Feed class|Clase de alimentación)$/.test(t.text)) ?? null;
-      return { q: root.getAttribute('data-comparison'), plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, labels, below, note, title };
+      const keyHeight = root.querySelector('.caos-chart-legend')?.getBoundingClientRect().height ?? 0;
+      const slot = noteEl ? { height: noteEl.getBoundingClientRect().height, scrollHeight: noteEl.scrollHeight, clientHeight: noteEl.clientHeight } : null;
+      return { q: root.getAttribute('data-comparison'), keyHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
     });
     // every chart root of the view, each with its plot, tick labels, axis title, key and hint
     const roots = [...document.querySelectorAll('.cdem-dem .uplot')].map((el, i) => ({ id: `${el.closest('[data-stroke-series]') ? 'series' : el.closest('[data-comparison]') ? 'comparison' : el.closest('[data-distribution]') ? 'distribution' : 'chart'}#${i}`, box: box(el.getBoundingClientRect()) }));
@@ -145,7 +180,12 @@ async function measure(page) {
     if (mainCanvas?.getAttribute('data-shapes')) {
       const cr = mainCanvas.getBoundingClientRect();
       const raw = JSON.parse(mainCanvas.getAttribute('data-shapes'));
-      shapes = { circles: raw.circles.map(([x, y, r]) => [cr.left + x, cr.top + y, r]), plates: raw.plates.map(([a, b, c, d]) => [cr.left + a, cr.top + b, cr.left + c, cr.top + d]) };
+      shapes = {
+        circles: raw.circles.map(([x, y, r]) => [cr.left + x, cr.top + y, r]),
+        plates: raw.plates.map(([a, b, c, d]) => [cr.left + a, cr.top + b, cr.left + c, cr.top + d]),
+        level: cr.top + raw.level,
+        area: { left: cr.left + raw.area[0], top: cr.top + raw.area[1], right: cr.left + raw.area[2], bottom: cr.top + raw.area[3] },
+      };
     }
     const stopLabels = [...document.querySelectorAll('[data-stop-label]')].map((el) => box(el.getBoundingClientRect()));
     const css = getComputedStyle(document.documentElement);
@@ -173,6 +213,10 @@ async function measure(page) {
     }
     return {
       verdict,
+      second,
+      limits,
+      model,
+      limitItems,
       charts,
       roots,
       leaders,
@@ -190,6 +234,41 @@ async function measure(page) {
       viewport: { width: window.innerWidth, height: window.innerHeight },
     };
   });
+}
+
+/** The P80 leader's end and the stage's shapes (page pixels) with the stroke cursor at the given fractions of its range: the opening frame of a point may hold no product below the discharge level, so the check walks the replay. */
+async function leaderFrames(page, fractions) {
+  const out = [];
+  for (const f of fractions) {
+    await page.evaluate((frac) => {
+      const el = document.querySelector('.cdem-controls input[type="range"]');
+      if (!el) return;
+      const lo = Number(el.min);
+      const hi = Number(el.max);
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      set.call(el, String(lo + frac * (hi - lo)));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, f);
+    await page.waitForTimeout(350);
+    out.push(
+      await page.evaluate(() => {
+        const svg = document.querySelector('[data-chart="dem-callout-leaders"]');
+        const sv = svg ? svg.getBoundingClientRect() : null;
+        const leader = svg?.querySelector('[data-callout-leader="p80"]');
+        const canvas = document.querySelector('canvas[data-chart="dem-replay"]');
+        if (!sv || !leader || !canvas?.getAttribute('data-shapes')) return null;
+        const cr = canvas.getBoundingClientRect();
+        const raw = JSON.parse(canvas.getAttribute('data-shapes'));
+        return {
+          end: { x: sv.left + Number(leader.getAttribute('data-end-x')), y: sv.top + Number(leader.getAttribute('data-end-y')) },
+          circles: raw.circles.map(([x, y, r]) => [cr.left + x, cr.top + y, r]),
+          level: cr.top + raw.level,
+          area: { left: cr.left + raw.area[0], top: cr.top + raw.area[1], right: cr.left + raw.area[2], bottom: cr.top + raw.area[3] },
+        };
+      }),
+    );
+  }
+  return out;
 }
 
 /** R5: the time, from the click, at which the stage, the series and the rest are shown after a change of operating point (motion allowed). */
@@ -238,9 +317,15 @@ export async function demChecks({ browser, base, ok }) {
   const paths = [];
   const shapeCounts = [];
   const contrasts = [];
+  const zeros = [];
+  const rings = [];
+  const ends = [];
+  const limitCounts = [];
   let combos = 0;
   for (const size of SIZES) {
     for (const theme of ['dark', 'light']) {
+      // the English limit sentences of this size and theme, read from the English page, against which the Spanish page is held
+      let english = null;
       for (const lang of ['en', 'es']) {
         const ctx = await openContext(browser, { size, lang, theme });
         try {
@@ -257,6 +342,17 @@ export async function demChecks({ browser, base, ok }) {
             combos += 1;
             ok(m.verdict !== null, `${where}: the verdict table is on the page`);
             if (m.verdict) for (const p of verdictLayoutProblems(m.verdict)) ok(false, `${where}: ${p}`);
+            ok(m.second !== null, `${where}: the calibration's group of the verdict table is on the page`);
+            if (m.second) for (const p of verdictLayoutProblems(m.second)) ok(false, `${where}, calibration: ${p}`);
+            for (const p of limitsLayoutProblems({ limits: m.limits, model: m.model })) ok(false, `${where}: ${p}`);
+            if (lang === 'en') english = Object.fromEntries(m.limitItems.map((i) => [i.code, i.text]));
+            for (const p of limitLanguageProblems({ lang, items: m.limitItems, english })) ok(false, `${where}: ${p}`);
+            limitCounts.push({ where, items: m.limits ? m.limits.items : 0 });
+            // BL-036: the zero tick of the three plots, where the three cards share a row
+            ok(m.charts.every((c) => c.zeroY !== null && c.card !== null), `${where}: the zero line of every comparison plot is measured`);
+            const zeroed = m.charts.filter((c) => c.zeroY !== null && c.card !== null).map((c) => ({ id: c.q, zeroY: c.zeroY, card: c.card }));
+            for (const p of zeroLineProblems(zeroed)) ok(false, `${where}: ${p}`);
+            zeros.push({ where, zeros: zeroed.map((z) => [z.id, Math.round(z.zeroY * 10) / 10, Math.round(z.card.top)]) });
             ok(m.charts.length === 3, `${where}: three comparison charts`);
             ok(m.roots.length >= 6, `${where}: the charts of the view are on the page (${m.roots.length})`);
             for (const p of chartOverlapProblems(m.roots)) ok(false, `${where}: ${p}`);
@@ -264,11 +360,14 @@ export async function demChecks({ browser, base, ok }) {
             for (const c of m.charts) {
               ok(c.plot !== null, `${where}: the ${c.q} chart has its plot`);
               ok(c.nullMarks === 0, `${where}, ${c.q}: a side with no value has no mark (${c.nullMarks} found)`);
+              if (c.plot) for (const p of calibrationMarkProblems(c.rings, c.plot)) ok(false, `${where}, ${c.q}: ${p}`);
+              rings.push({ where, q: c.q, marks: c.rings.length });
+              ok(c.slot !== null && c.slot.scrollHeight <= c.slot.clientHeight + 1, `${where}, ${c.q}: the note's slot holds its text (${c.slot ? `${c.slot.scrollHeight} px of text in ${c.slot.clientHeight} px` : 'no slot'})`);
               const missing = c.q !== 'p80';
               ok(!missing || c.note !== null || c.q === 'throughput' || c.q === 'net_power', `${where}, ${c.q}: the note of the missing sides is on the chart`);
               if (c.note) {
                 ok(c.title !== null, `${where}, ${c.q}: the axis title stays "Feed class"`);
-                for (const p of axisNoteProblems(c.note, c.labels.map((l) => ({ text: l.text, box: l })), 110, c.title))  ok(false, `${where}, ${c.q}: ${p}`);
+                for (const p of axisNoteProblems(c.note, c.labels.map((l) => ({ text: l.text, box: l })), 110 + c.keyHeight, c.title))  ok(false, `${where}, ${c.q}: ${p}`);
                 gaps.push(Math.round(c.note.top - (c.title ? c.title.box.bottom : Math.max(...c.labels.map((l) => l.bottom)))));
               }
               ok(c.labels.length >= 3, `${where}, ${c.q}: the three feed classes are labelled on the axis (${c.labels.length} labels read)`);
@@ -290,8 +389,18 @@ export async function demChecks({ browser, base, ok }) {
               if (m.shapes) for (const p of labelShapeProblems(m.stageLabels, m.shapes.circles, m.shapes.plates)) ok(false, `${where}: ${p}`);
               shapeCounts.push({ where, spheres: m.shapes ? m.shapes.circles.length : 0, labels: m.stageLabels.length, covered: m.shapes ? labelShapeProblems(m.stageLabels, m.shapes.circles, m.shapes.plates).length : -1 });
               for (const l of m.leaders) ok(l.painted === true, `${where}: the leader of "${l.id}" ends on something drawn`);
+              // BL-037: the P80 leader ends on a drawn sphere whenever the frame shows product below the discharge level (checked along the replay below)
               paths.push({ where, leaders: m.leaders.map((l) => ({ id: l.id, points: l.points.map((q) => [Math.round(q.x), Math.round(q.y)]), painted: l.painted })) });
               reach.push(m.leaders.map((l) => ({ id: l.id, inside: l.box ? l.end.x >= l.box.left - 4 && l.end.x <= l.box.right + 4 && l.end.y >= l.box.top - 4 && l.end.y <= l.box.bottom + 4 : false, ends: [Math.round(l.end.x), Math.round(l.end.y)] })));
+            }
+            // BL-037 along the replay: the cursor at six places of its range, the leader's end against the spheres of each frame
+            for (const f of await leaderFrames(page, [0.15, 0.3, 0.45, 0.6, 0.8, 1])) {
+              if (!f) {
+                ok(false, `${where}: the P80 leader and the stage's shapes could not be read`);
+                continue;
+              }
+              for (const p of leaderProductProblems(f)) ok(false, `${where}: ${p}`);
+              ends.push({ where, end: [Math.round(f.end.x), Math.round(f.end.y)], product: f.circles.filter(([x, y]) => y > f.level && x >= f.area.left && x <= f.area.right && y >= f.area.top && y <= f.area.bottom).length });
             }
             if (theme === 'dark' || theme === 'light') contrasts.push({ theme, ratios: m.classes.map((c) => c) });
             if (lang === 'es') for (const p of decimalProblems(m.texts)) ok(false, `${where}: ${p}`);
@@ -303,7 +412,7 @@ export async function demChecks({ browser, base, ok }) {
     }
   }
   const times = await stagedTimes(browser, base, ok);
-  return { combos, shares, boxes, gaps, reach, paths, shapeCounts, contrasts, times };
+  return { combos, shares, boxes, gaps, reach, paths, shapeCounts, contrasts, times, zeros, rings, ends, limitCounts };
 }
 
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) {
@@ -320,9 +429,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   try {
     const out = await demChecks({ browser, base, ok });
     for (const f of failures) console.log(`FAIL ${f}`);
-    if (process.env.DEM_BOXES === '1') console.log(JSON.stringify({ boxes: out.boxes, gaps: out.gaps, reach: out.reach.slice(0, 4), paths: out.paths, shapeCounts: out.shapeCounts, contrasts: out.contrasts.slice(0, 2), times: out.times }));
+    if (process.env.DEM_BOXES === '1') console.log(JSON.stringify({ zeros: out.zeros, rings: out.rings, ends: out.ends, limitCounts: out.limitCounts, boxes: out.boxes, gaps: out.gaps, reach: out.reach.slice(0, 4), paths: out.paths, shapeCounts: out.shapeCounts, contrasts: out.contrasts.slice(0, 2), times: out.times }));
     const range = (key) => `${Math.min(...out.shares.map((x) => x[key])).toFixed(key === 'card' || key === 'drawing' ? 3 : 0)} to ${Math.max(...out.shares.map((x) => x[key])).toFixed(key === 'card' || key === 'drawing' ? 3 : 0)}`;
-    console.log(`dem.browser: ${checks} checks over ${out.combos} measured pages, ${failures.length} failed; at 1280 by 800 the stage card is ${range('card')}, the drawing region ${range('drawing')} of the viewport, the section ${range('section')} px and the magnified zone ${range('zone')} px high`);
+    const sameRow = out.zeros.filter((z) => Math.max(...z.zeros.map((a) => a[2])) - Math.min(...z.zeros.map((a) => a[2])) <= 1);
+    const zeroSpread = Math.max(0, ...sameRow.map((z) => Math.max(...z.zeros.map((a) => a[1])) - Math.min(...z.zeros.map((a) => a[1]))));
+    const onProduct = out.ends.filter((e) => e.product > 0).length;
+    console.log(`dem.browser: ${checks} checks over ${out.combos} measured pages, ${failures.length} failed; the zero lines of the three plots differ by at most ${zeroSpread.toFixed(1)} px, ${out.rings.reduce((a, r) => a + r.marks, 0)} calibration marks inside their plots, the P80 leader checked on ${onProduct} frames with product, ${Math.min(...out.limitCounts.map((l) => l.items))} limits listed; at 1280 by 800 the stage card is ${range('card')}, the drawing region ${range('drawing')} of the viewport, the section ${range('section')} px and the magnified zone ${range('zone')} px high`);
     if (failures.length) process.exitCode = 1;
   } finally {
     await browser.close();

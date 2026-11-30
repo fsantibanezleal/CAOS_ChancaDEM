@@ -513,6 +513,7 @@
 .cdem-comparison {
   /* the lines the slot of the note under a chart holds: the longest note of the three (every side without a value at the three points, in either language) fits */
   --cdem-note-lines: 6;
+  --cdem-key-lines: 6;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -522,7 +523,7 @@
 .cdem-comparison-chart {
   position: relative;
   min-width: 0;
-  height: 380px;
+  height: 440px;
   display: flex;
   flex-direction: column;
 }
@@ -535,6 +536,12 @@
 }
 
 /* The slot of the note under a chart's axis (BL-036): a box of one height in the three charts, empty or full, so the three plots have one height and their zero lines stand at one y. */
+/* The key under a chart takes as many lines as its entries need, which moved the plot of one chart against the others (BL-036): the three keep one slot of the lines the longest key of the three needs. */
+.cdem-axis-chart .caos-chart-legend {
+  min-height: calc(var(--cdem-key-lines) * 1.35 * 0.74rem + 0.25rem);
+  align-content: flex-start;
+}
+
 .cdem-axis-note {
   flex: none;
   box-sizing: border-box;
@@ -896,6 +903,21 @@
   }
   .cdem-vt .caos-table td.cdem-held-out {
     max-width: none;
+  }
+  /* a cell of the model card holds a value and the document's own words: they wrap under the label instead of widening the card */
+  .cdem-model td {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+  .cdem-model .cdem-basis {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: none;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .cdem-model code {
+    min-width: 0;
   }
 }
 

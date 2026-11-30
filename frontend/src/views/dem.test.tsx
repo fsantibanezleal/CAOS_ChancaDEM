@@ -1567,3 +1567,86 @@ describe('DM-012: the leader of the P80 callout ends on the product', () => {
     expect(withFrame.find((t) => t.id === 'p80')!.approachY).toBe(base.find((t) => t.id === 'p80')!.approachY);
   });
 });
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// DM-017, the new measures of the browser check: the zero line of the three comparison plots (BL-036), the calibration's marks, the end of the
+// P80 leader (BL-037), the limits list and the model card. Each rule is run on a planted violation and on a clean input.
+// ----------------------------------------------------------------------------------------------------------------------------------
+import { calibrationMarkProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
+
+describe('DM-017: the rules of the new measures decide from measured boxes and strings', () => {
+  const row = (zeros: number[], top = 300) => zeros.map((z, i) => ({ id: ['throughput', 'net_power', 'p80'][i], zeroY: z, card: { left: 100 + i * 400, top } }));
+  it('adversarial: three plots whose zero lines differ by more than a pixel in a row are reported, with the charts named', () => {
+    expect(zeroLineProblems(row([512, 512, 512]))).toEqual([]);
+    expect(zeroLineProblems(row([512, 512.6, 512.2]))).toEqual([]);
+    const p = zeroLineProblems(row([512, 512, 540]));
+    expect(p).toHaveLength(2);
+    expect(p[0]).toContain('throughput');
+    expect(p[0]).toContain('p80');
+    expect(p[0]).toContain('28');
+  });
+  it('charts on different rows (a phone stacks the cards) are not compared; a row of two compares the two', () => {
+    const stacked = [{ id: 'throughput', zeroY: 400, card: { left: 16, top: 300 } }, { id: 'net_power', zeroY: 900, card: { left: 16, top: 800 } }, { id: 'p80', zeroY: 1500, card: { left: 16, top: 1400 } }];
+    expect(zeroLineProblems(stacked)).toEqual([]);
+    const two = [{ id: 'throughput', zeroY: 400, card: { left: 16, top: 300 } }, { id: 'net_power', zeroY: 430, card: { left: 600, top: 300 } }, { id: 'p80', zeroY: 1500, card: { left: 16, top: 1400 } }];
+    expect(zeroLineProblems(two)).toHaveLength(1);
+  });
+  it('adversarial: a mark of the calibration outside the plotting range is reported, and one inside passes', () => {
+    const plot = { left: 60, right: 340, top: 40, bottom: 260 };
+    expect(calibrationMarkProblems([{ id: '63-52', box: { left: 100, right: 107, top: 100, bottom: 107 } }], plot)).toEqual([]);
+    const p = calibrationMarkProblems([{ id: '63-52', box: { left: 100, right: 107, top: 300, bottom: 307 } }, { id: '16-13.2', box: { left: 330, right: 350, top: 100, bottom: 107 } }], plot);
+    expect(p).toHaveLength(2);
+    expect(p[0]).toContain('"63-52"');
+    expect(p[0]).toContain('outside the plotting range');
+  });
+  it('adversarial: a P80 leader that ends on empty ground while the frame shows product below the discharge level is reported', () => {
+    const area = { left: 0, right: 300, top: 0, bottom: 400 };
+    const circles = [[150, 260, 4], [90, 300, 3]];
+    expect(leaderProductProblems({ end: { x: 150, y: 260 }, circles, level: 240, area })).toEqual([]);
+    expect(leaderProductProblems({ end: { x: 151, y: 262 }, circles, level: 240, area })).toEqual([]);
+    const p = leaderProductProblems({ end: { x: 60, y: 240 }, circles, level: 240, area });
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('empty ground');
+    // a frame without product below the level: the end is wherever it is
+    expect(leaderProductProblems({ end: { x: 60, y: 240 }, circles: [[150, 100, 4]], level: 240, area })).toEqual([]);
+    // a sphere outside the drawn area is not product the leader could end on
+    expect(leaderProductProblems({ end: { x: 60, y: 240 }, circles: [[150, 500, 4]], level: 240, area })).toEqual([]);
+    // the end outside the drawing is reported
+    expect(leaderProductProblems({ end: { x: 350, y: 260 }, circles: [[350, 260, 4]], level: 240, area })[0]).toContain('leaves the drawing');
+  });
+  const card = { left: 20, right: 1260, top: 100, bottom: 900 };
+  const good = { limits: { box: { left: 40, right: 1240, top: 300, bottom: 600 }, card, items: 5, scrollWidth: 1200, clientWidth: 1200 }, model: { box: { left: 40, right: 1240, top: 100, bottom: 400 }, card, scrollWidth: 1200, clientWidth: 1200 } };
+  it('adversarial: a limits list or a model card that is missing, outside its card, scrolling sideways or empty is reported', () => {
+    expect(limitsLayoutProblems(good)).toEqual([]);
+    expect(limitsLayoutProblems({ ...good, limits: null })[0]).toContain('limits list is not on the page');
+    expect(limitsLayoutProblems({ ...good, model: null })[0]).toContain('model card is not on the page');
+    expect(limitsLayoutProblems({ ...good, limits: { ...good.limits, box: { ...good.limits.box, right: 1500 } } })[0]).toContain('limits list lies outside its card');
+    expect(limitsLayoutProblems({ ...good, model: { ...good.model, scrollWidth: 1800 } })[0]).toContain('model card scrolls sideways');
+    expect(limitsLayoutProblems({ ...good, limits: { ...good.limits, items: 0 } })[0]).toContain('no item');
+  });
+  it('adversarial: an English limit sentence on the Spanish page is reported; the English page and a translated page pass', () => {
+    const english = { feed: 'How the batch was fed is not stated.', spheres: 'The particles are spheres.' };
+    expect(limitLanguageProblems({ lang: 'en', items: [{ code: 'feed', text: english.feed }], english })).toEqual([]);
+    expect(limitLanguageProblems({ lang: 'es', items: [{ code: 'feed', text: 'No se indica cómo se alimentó el lote.' }, { code: 'spheres', text: 'Las partículas son esferas.' }], english })).toEqual([]);
+    const p = limitLanguageProblems({ lang: 'es', items: [{ code: 'feed', text: 'No se indica. How the batch was fed is not stated.' }], english });
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('feed');
+    expect(limitLanguageProblems({ lang: 'es', items: [], english })[0]).toContain('no limit');
+  });
+  it('the browser script hands the new measurements to these rules', () => {
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    for (const rule of ['zeroLineProblems', 'calibrationMarkProblems', 'leaderProductProblems', 'limitsLayoutProblems', 'limitLanguageProblems']) expect(b).toContain(rule);
+    expect(b).toContain('data-calibration-mark');
+    expect(b).toContain('[data-limits]');
+    expect(b).toContain('[data-model-card]');
+  });
+  it('the stage exposes the discharge level and the drawn area beside its shapes, for the check of the leader', () => {
+    const p = run.points[0];
+    const r = p.simulation.replay!;
+    const tf = stageTransform(r.geometry, 400, 500, 8, stageBounds(r.geometry));
+    const shapes = replayShapes(tf, r.geometry, null, 0, { x: r.plate_bottom_x_mm[0], z: r.plate_bottom_z_mm[0] });
+    expect(shapes.level).toBeCloseTo(tf.px(0, r.geometry.discharge_z_mm).y, 1);
+    expect(shapes.area[0]).toBeLessThan(shapes.area[2]);
+    expect(shapes.area[1]).toBeLessThan(shapes.area[3]);
+  });
+});

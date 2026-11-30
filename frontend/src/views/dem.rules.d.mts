@@ -39,3 +39,8 @@ export function segmentHitsBox(a: Pt, b: Pt, box: Box, inset?: number): boolean;
 export function pathConflicts(paths: LeaderPath[], cards?: { id: string; box: Box }[], labels?: { text: string; box: Box }[]): number;
 export function leaderPathProblems(paths: LeaderPath[], cards: { id: string; box: Box }[], labels: { text: string; box: Box }[], skipShared?: boolean): string[];
 export function labelShapeProblems(labels: { text: string; box: Box }[], circles: number[][], plates: number[][], plateWidth?: number): string[];
+export function zeroLineProblems(charts: { id: string; zeroY: number; card: { left: number; top: number } }[], tol?: number): string[];
+export function calibrationMarkProblems(marks: { id: string; box: Box }[], plot: Box): string[];
+export function leaderProductProblems(m: { end: { x: number; y: number }; circles: number[][]; level: number; area: Box }): string[];
+export function limitsLayoutProblems(m: { limits: { box: Box; card: Box; items: number; scrollWidth: number; clientWidth: number } | null; model: { box: Box; card: Box; scrollWidth: number; clientWidth: number } | null }): string[];
+export function limitLanguageProblems(m: { lang: string; items: { code: string; text: string }[]; english: Record<string, string> | null }): string[];

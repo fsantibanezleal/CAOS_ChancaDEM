@@ -299,11 +299,7 @@ function StatusLine({ run, point }: { run: DemRun; point: DemPoint }) {
   const status = runStatusText(point.simulation, num);
   const clause = overlapClause(point.simulation, run.settings, num);
   const message = packageMessage(point.simulation);
-  // the calibration's run is said whenever either of the two did not complete
-  const second = !isComplete(point.simulation) || !isComplete(point.second_case);
-  const calib = pick(secondCaseName(run, true, num), lang);
   return (
-    <>
     <p className="cdem-status" data-run-status={point.simulation.status} data-state-run={isComplete(point.simulation) ? 'complete' : 'stopped'}>
       {pick(status, lang)}
       {clause ? ` ${pick(clause, lang)}` : ''}
@@ -315,19 +311,28 @@ function StatusLine({ run, point }: { run: DemRun; point: DemPoint }) {
         </>
       )}
     </p>
-    {second && (
-      <p className="cdem-status" data-second-case-status="" data-second-case={calib} data-run-status={point.second_case.status}>
-        {calib}: {pick(runStatusText(point.second_case, num, false), lang)}
-        {packageMessage(point.second_case) && (
-          <>
-            {' '}
-            {t('The package’s message, in English: ', 'Mensaje del paquete, en inglés: ')}
-            <Q>{packageMessage(point.second_case) as string}</Q>
-          </>
-        )}
-      </p>
-    )}
-    </>
+  );
+}
+
+/** The state of the calibration's run at the chosen point, said whenever either of the point's two runs did not complete; it stands under the stage card so the stage keeps its measured shares. */
+function SecondCaseStatus({ run, point }: { run: DemRun; point: DemPoint }) {
+  const lang = useShellLang();
+  const num = useNum();
+  const t = useT();
+  if (isComplete(point.simulation) && isComplete(point.second_case)) return null;
+  const calib = pick(secondCaseName(run, true, num), lang);
+  const message = packageMessage(point.second_case);
+  return (
+    <p className="cdem-status" data-second-case-status="" data-second-case={calib} data-run-status={point.second_case.status}>
+      {calib}: {pick(runStatusText(point.second_case, num, false), lang)}
+      {message && (
+        <>
+          {' '}
+          {t('The package’s message, in English: ', 'Mensaje del paquete, en inglés: ')}
+          <Q>{message}</Q>
+        </>
+      )}
+    </p>
   );
 }
 
@@ -378,6 +383,7 @@ function AfterStage({ run, point, readiness }: { run: DemRun; point: DemPoint; r
       <p className="cdem-takeaway" data-takeaway="">
         {pick(takeaway(point, run.bands, num), lang)}
       </p>
+      <SecondCaseStatus run={run} point={point} />
       {readiness}
     </div>
   );

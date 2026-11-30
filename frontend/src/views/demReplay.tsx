@@ -102,7 +102,7 @@ export function plateExtremes(r: Pick<DemReplay, 'plate_bottom_x_mm' | 'plate_bo
  * The shapes a frame draws that a label must not cover, in the canvas's CSS pixels: the circle of every sphere of the frame and the two plate
  * lines (the fixed plate, and the swing plate from its pivot to its end). The check reads them from the canvas's `data-shapes`, never from pixels.
  */
-export function replayShapes(tf: StageTransform, g: DemReplay['geometry'], frames: DemFrames | null, frame: number, plate: { x: number; z: number }): { circles: number[][]; plates: number[][] } {
+export function replayShapes(tf: StageTransform, g: DemReplay['geometry'], frames: DemFrames | null, frame: number, plate: { x: number; z: number }): { circles: number[][]; plates: number[][]; level: number; area: number[] } {
   const circles: number[][] = [];
   if (frames) {
     const [s0, s1] = frameSpheres(frames, frame);
@@ -117,7 +117,10 @@ export function replayShapes(tf: StageTransform, g: DemReplay['geometry'], frame
   const pivot = tf.px(g.swing_pivot_mm[0], g.swing_pivot_mm[1]);
   const e = tf.px(plate.x, plate.z);
   const r1 = (v: number) => Math.round(v * 10) / 10;
-  return { circles, plates: [[r1(f0.x), r1(f0.y), r1(f1.x), r1(f1.y)], [r1(pivot.x), r1(pivot.y), r1(e.x), r1(e.y)]] };
+  // the discharge level and the drawn area (left, top, right, bottom), for the browser check of where the P80 leader ends
+  const topLeft = tf.px(tf.bounds.xMin, tf.bounds.zMax);
+  const bottomRight = tf.px(tf.bounds.xMax, tf.bounds.zMin);
+  return { circles, plates: [[r1(f0.x), r1(f0.y), r1(f1.x), r1(f1.y)], [r1(pivot.x), r1(pivot.y), r1(e.x), r1(e.y)]], level: r1(tf.px(0, g.discharge_z_mm).y), area: [r1(topLeft.x), r1(topLeft.y), r1(bottomRight.x), r1(bottomRight.y)] };
 }
 
 export function drawReplay(ctx: CanvasRenderingContext2D, a: DrawArgs, size: { width: number; height: number }): number[] {

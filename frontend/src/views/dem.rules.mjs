@@ -393,3 +393,96 @@ export function labelShapeProblems(labels, circles, plates, plateWidth = 5) {
   }
   return out;
 }
+
+/**
+ * BL-036: the three comparison plots stand on one zero line wherever their cards share a row. `zeroY` is the page y of the plot's zero tick (the
+ * bottom of its plotting area, the axis starts at zero); two charts share a row when their cards' tops are within a pixel. A phone stacks the
+ * cards, so nothing is compared there.
+ * @param {{ id: string, zeroY: number, card: { left: number, top: number } }[]} charts
+ * @param {number} [tol] the difference allowed [px]
+ * @returns {string[]}
+ */
+export function zeroLineProblems(charts, tol = 1) {
+  const out = [];
+  for (let i = 0; i < charts.length; i++) {
+    for (let j = i + 1; j < charts.length; j++) {
+      const a = charts[i];
+      const b = charts[j];
+      if (Math.abs(a.card.top - b.card.top) > TOL) continue;
+      const d = Math.abs(a.zeroY - b.zeroY);
+      if (d > tol + 1e-9) out.push(`the zero lines of the "${a.id}" and "${b.id}" charts differ by ${d.toFixed(1)} px (${a.zeroY.toFixed(1)} and ${b.zeroY.toFixed(1)}) where their cards share a row`);
+    }
+  }
+  return out;
+}
+
+/**
+ * The marks of the calibration (the second case) lie inside the plotting range of their chart: each ring's box between the plot's edges.
+ * @param {{ id: string, box: Box }[]} marks
+ * @param {Box} plot
+ * @returns {string[]}
+ */
+export function calibrationMarkProblems(marks, plot) {
+  const out = [];
+  for (const m of marks) {
+    const inside = m.box.left >= plot.left - TOL && m.box.right <= plot.right + TOL && m.box.top >= plot.top - TOL && m.box.bottom <= plot.bottom + TOL;
+    if (!inside) out.push(`the calibration mark of "${m.id}" lies outside the plotting range (${Math.round(m.box.left)} to ${Math.round(m.box.right)} by ${Math.round(m.box.top)} to ${Math.round(m.box.bottom)} px against the plot ${Math.round(plot.left)} to ${Math.round(plot.right)} by ${Math.round(plot.top)} to ${Math.round(plot.bottom)} px)`);
+  }
+  return out;
+}
+
+/**
+ * BL-037: the end of the P80 leader lies inside a sphere the stage draws whenever the frame shows product below the discharge level inside
+ * the drawn area, and never outside the drawing. `circles` are the spheres of the frame as `[x, y, r]` and `level` the discharge level, in page pixels
+ * (a larger y is lower); a sphere counts as product when its centre is below the level and inside the area.
+ * @param {{ end: { x: number, y: number }, circles: number[][], level: number, area: Box }} m
+ * @returns {string[]}
+ */
+export function leaderProductProblems(m) {
+  const out = [];
+  const a = m.area;
+  if (m.end.x < a.left - TOL || m.end.x > a.right + TOL || m.end.y < a.top - TOL || m.end.y > a.bottom + TOL) out.push(`the end of the P80 leader (${Math.round(m.end.x)}, ${Math.round(m.end.y)}) leaves the drawing`);
+  const product = m.circles.filter(([x, y]) => y > m.level && x >= a.left && x <= a.right && y >= a.top && y <= a.bottom);
+  if (product.length === 0) return out;
+  const on = product.some(([x, y, r]) => Math.hypot(m.end.x - x, m.end.y - y) <= r + TOL);
+  if (!on) out.push(`the P80 leader ends on empty ground (${Math.round(m.end.x)}, ${Math.round(m.end.y)}) while the frame shows ${product.length} sphere${product.length === 1 ? '' : 's'} of product below the discharge level`);
+  return out;
+}
+
+/**
+ * DM-020: the limits list and the model card are on the page, each inside its card, neither scrolling sideways, the list holding its items.
+ * @param {{ limits: { box: Box, card: Box, items: number, scrollWidth: number, clientWidth: number } | null, model: { box: Box, card: Box, scrollWidth: number, clientWidth: number } | null }} m
+ * @returns {string[]}
+ */
+export function limitsLayoutProblems(m) {
+  const out = [];
+  const check = (name, v) => {
+    if (v.box.left < v.card.left - TOL || v.box.right > v.card.right + TOL) out.push(`the ${name} lies outside its card (${Math.round(v.box.left)} to ${Math.round(v.box.right)} px, the card ${Math.round(v.card.left)} to ${Math.round(v.card.right)} px)`);
+    if (v.scrollWidth > v.clientWidth + TOL) out.push(`the ${name} scrolls sideways (${v.scrollWidth} px of content in ${v.clientWidth} px)`);
+  };
+  if (!m.limits) out.push('the limits list is not on the page');
+  else {
+    check('limits list', m.limits);
+    if (m.limits.items < 1) out.push('the limits list holds no item');
+  }
+  if (!m.model) out.push('the model card is not on the page');
+  else check('model card', m.model);
+  return out;
+}
+
+/**
+ * DM-020: on the Spanish page no limit sentence is the English one (the sentence of a code in `english`, read from the English page): no item
+ * holds it, whole or inside its text.
+ * @param {{ lang: string, items: { code: string, text: string }[], english: Record<string, string> | null }} m
+ * @returns {string[]}
+ */
+export function limitLanguageProblems(m) {
+  const out = [];
+  if (m.items.length === 0) out.push('no limit sentence is on the page');
+  if (m.lang !== 'es' || !m.english) return out;
+  for (const it of m.items) {
+    const en = m.english[it.code];
+    if (en && it.text.includes(en)) out.push(`the limit "${it.code}" is written in English on the Spanish page`);
+  }
+  return out;
+}
