@@ -11,10 +11,12 @@ plus 10 percent (a control value, not a claim) and one reference line, the 45 h 
 
 The engine gives the P80 of the product as a function of the closed-side setting, rising with it. The opening a target allows is
 
-$$\Delta\mathrm{CSS} = \mathrm{CSS}^{*} - \mathrm{CSS}_0, \qquad P_{80}(\mathrm{CSS}^{*}) = P_{80}^{\mathrm{target}}, \qquad t_{\mathrm{out}} = \frac{\Delta\mathrm{CSS}}{d}$$
+```math
+\Delta\mathrm{CSS} = \mathrm{CSS}^{*} - \mathrm{CSS}_0, \qquad P_{80}(\mathrm{CSS}^{*}) = P_{80}^{\mathrm{target}}, \qquad t_{\mathrm{out}} = \frac{\Delta\mathrm{CSS}}{d}
+```
 
-with $\mathrm{CSS}_0$ the current setting, $d$ the drift rate of the setting in mm/h and $t_{out}$ the operating hours.
-`css_at_p80_target(op, p80_target_mm, css_max_mm)` finds $\mathrm{CSS}^{*}$ and `hours_to_target(delta_css_mm, drift_mm_per_h)` divides.
+with $`\mathrm{CSS}_0`$ the current setting, $`d`$ the drift rate of the setting in mm/h and $`t_{out}`$ the operating hours.
+`css_at_p80_target(op, p80_target_mm, css_max_mm)` finds $`\mathrm{CSS}^{*}`$ and `hours_to_target(delta_css_mm, drift_mm_per_h)` divides.
 
 ## The functions, as the code has them
 

@@ -12,19 +12,20 @@ bundle is released, is the engine itself.
 
 `model/surrogate.py`, a 11-64-64-32-10 network with GELU activations:
 
-$$\mathrm{Linear}(11,64) \to \mathrm{GELU} \to \mathrm{Linear}(64,64) \to \mathrm{GELU} \to \mathrm{Linear}(64,32) \to \mathrm{GELU} \to \mathrm{Linear}(32,10)$$
+```math
+\mathrm{Linear}(11,64) \to \mathrm{GELU} \to \mathrm{Linear}(64,64) \to \mathrm{GELU} \to \mathrm{Linear}(64,32) \to \mathrm{GELU} \to \mathrm{Linear}(32,10)
+```
 
 (layers applied left to right). Input: five machine one-hot columns in the order cone-sec, cone-tert, jaw,
-cone-short-head, gyratory, then six standardised continuous columns (CSS, throw, speed, feed $x_{63}$, feed $m$,
-$A \times b$). Output, in order: `p80_mm`, `p50_mm`, `p20_mm`, `pass_1`, `pass_4`, `pass_8`, `pass_16`, `pass_32`,
-`throughput_tph`, `power_kw`; the three sizes are fitted in $\log_{10}$ and raised to the power of ten when read.
+cone-short-head, gyratory, then six standardised continuous columns (CSS, throw, speed, feed $`x_{63}`$, feed $`m`$,
+$`A \times b`$). Output, in order: `p80_mm`, `p50_mm`, `p20_mm`, `pass_1`, `pass_4`, `pass_8`, `pass_16`, `pass_32`,
+`throughput_tph`, `power_kw`; the three sizes are fitted in $`\log_{10}`$ and raised to the power of ten when read.
 
 Training (`stages/train.py`, see the [PyTorch card](../02_pytorch/pytorch.md)): Latin-hypercube sweep of the canonical
 engine, 1400 points per machine over that machine's own ranges (a gyratory never runs a 6 mm setting), degenerate draws
 dropped (a setting at or above the feed top, an ill-conditioned matrix, a reduction ratio under 1.02, a non-positive
-$P_{80}$), 6430 training points; Adam at $2 \times 10^{-3}$, weight decay $10^{-5}$, 500 full-batch epochs, mean squared
-error in standardised space, seed 12345. The Bond work index of a sweep point follows the ore: $W_i = \mathrm{clamp}(8 +
-(120 - A \times b) \times 0.09,\, 8,\, 20)$, so the model keeps six continuous inputs.
+$`P_{80}`$), 6430 training points; Adam at $`2 \times 10^{-3}`$, weight decay $`10^{-5}`$, 500 full-batch epochs, mean squared
+error in standardised space, seed 12345. The Bond work index of a sweep point follows the ore: $`W_i = \mathrm{clamp}(8 + (120 - A \times b) \times 0.09,\, 8,\, 20)`$, so the model keeps six continuous inputs.
 
 ## Held-out evaluation
 
@@ -45,9 +46,9 @@ the training draw. Every number is computed through onnxruntime on the shipped f
 | `throughput_tph` | 0.9984 | 5.017 | 5.434 |
 | `power_kw` | 0.9792 | 6.466 | 6.431 |
 
-Also: $P_{80}$ does not fall by more than 0.001 mm as the setting opens, on 15 curves (16 settings across each machine's
+Also: $`P_{80}`$ does not fall by more than 0.001 mm as the setting opens, on 15 curves (16 settings across each machine's
 range at 25, 50 and 75 percent of its other inputs): `p80_monotone_vs_css` is true. Export parity, the maximum absolute
-difference of the standardised outputs: torch against float32 graph $1.7 \times 10^{-6}$, float32 against int8 0.235.
+difference of the standardised outputs: torch against float32 graph $`1.7 \times 10^{-6}`$, float32 against int8 0.235.
 
 ## Where it runs
 

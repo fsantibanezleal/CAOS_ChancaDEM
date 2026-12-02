@@ -17,7 +17,9 @@ CI or in the browser.
 **Contact.** A Hertz normal spring with the Tsuji damping fitted to the coefficient of restitution, a Mindlin tangential
 spring with history capped by Coulomb sliding, and a constant rolling-resistance torque (the contact document of `crushdem`):
 
-$$F_n = \tfrac{4}{3}E^{*}\sqrt{R^{*}}\,\delta^{3/2} + \eta_n v_n,\qquad \eta_n = \alpha(e)\sqrt{m^{*}k_{nd}},\qquad k_t = 8G^{*}\sqrt{R^{*}\delta},\quad |\mathbf F_t| \le \mu\max(F_n,0)$$
+```math
+F_n = \tfrac{4}{3}E^{*}\sqrt{R^{*}}\,\delta^{3/2} + \eta_n v_n,\qquad \eta_n = \alpha(e)\sqrt{m^{*}k_{nd}},\qquad k_t = 8G^{*}\sqrt{R^{*}\delta},\quad |\mathbf F_t| \le \mu\max(F_n,0)
+```
 
 Tsuji, Tanaka and Ishida 1992 ([doi:10.1016/0032-5910(92)88030-L](https://doi.org/10.1016/0032-5910(92)88030-L)) for the
 damping, Mindlin 1949 ([doi:10.1115/1.4009973](https://doi.org/10.1115/1.4009973)) for the tangential force, Cundall and
@@ -29,11 +31,13 @@ Table 3 are about six times softer (an effective modulus of 2.63e8 Pa against 1.
 the STUDY document of the package, section 1), which the paper's own Fig. 6a contradicts.
 
 **Breakage.** The single-particle model of Tavares 2022 ([doi:10.14356/kona.2022012](https://doi.org/10.14356/kona.2022012),
-equation numbers of that paper): the specific fracture energy $E$ (J/kg) is an upper-truncated lognormal with median
-$E_{50}(d)$ (equations 7, 8 and 10), damage accumulates below it (equations 11 and 12), and the progeny follow the t10 family
+equation numbers of that paper): the specific fracture energy $`E`$ (J/kg) is an upper-truncated lognormal with median
+$`E_{50}(d)`$ (equations 7, 8 and 10), damage accumulates below it (equations 11 and 12), and the progeny follow the t10 family
 (equations 16 and 20):
 
-$$P(E) = \tfrac12\!\left[1+\operatorname{erf}\frac{\ln E^{*}-\ln E_{50}}{\sqrt{2\sigma^{2}}}\right],\quad E_{50}(d) = E_\infty\!\left[1+(d_0/d)^{\varphi}\right],\quad t_{10} = A\!\left[1-\exp\!\left(-b'\frac{e\,E_k}{E_{50b}}\right)\right]$$
+```math
+P(E) = \tfrac12\!\left[1+\operatorname{erf}\frac{\ln E^{*}-\ln E_{50}}{\sqrt{2\sigma^{2}}}\right],\quad E_{50}(d) = E_\infty\!\left[1+(d_0/d)^{\varphi}\right],\quad t_{10} = A\!\left[1-\exp\!\left(-b'\frac{e\,E_k}{E_{50b}}\right)\right]
+```
 
 Each sphere draws one uniform number when it appears, which fixes its fracture energy. The loading event of a sphere in a bed is
 the compressive work of its contacts divided by its mass. The replacement conserves the parent's mass (the part below the
@@ -45,8 +49,8 @@ what the replacement injects, and it stays under its bound. Second, a sphere pre
 single-particle tests survived (0.238 of its radius with the contact in use) breaks whatever its drawn fracture energy.
 
 **The ore.** Derived from the paper's single-particle tests (the sample median force of 30 particles per class, digitised) with
-the contact in use, and not calibrated to the jaw: $E_\infty$ and $d_0$ are fitted to the two coarse classes (the finest class is
-left out and its misfit reported), and $\varphi$, $\sigma^2$, $\gamma$, $A$ and $b'$ are assumptions, most of them taken from one
+the contact in use, and not calibrated to the jaw: $`E_\infty`$ and $`d_0`$ are fitted to the two coarse classes (the finest class is
+left out and its misfit reported), and $`\varphi`$, $`\sigma^2`$, $`\gamma`$, $`A`$ and $`b'`$ are assumptions, most of them taken from one
 rock of Tavares 2022 (the variance is limited to the upper end of the range of that paper); the document's `ore.derivation`
 states each. No ore property was tuned to reach a band. The three changes of the model were made after the jaw results of
 0.15.000 were known, as the package's study discloses (the STUDY document of the package, section 2); each takes its value from the paper's

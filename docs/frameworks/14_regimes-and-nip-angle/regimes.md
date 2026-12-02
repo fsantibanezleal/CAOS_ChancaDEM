@@ -7,20 +7,20 @@ invalid) and the nip angle against its grip limit.
 
 ## Rules, as `engine.py` applies them
 
-Let $F_{80}$ be the engine's feed 80 percent passing size and $e_0 = 256$ mm the top edge of the grid.
+Let $`F_{80}`$ be the engine's feed 80 percent passing size and $`e_0 = 256`$ mm the top edge of the grid.
 
-- If $\mathrm{CSS} \ge F_{80}$: regime `pass-through`, flag `CSS ≥ F80, little size reduction (pass-through regime)`
-  (stable code `pass_through`). If also $\mathrm{CSS} \ge e_0$: the point is marked invalid, flag `css_ge_feed_top`.
-- If the reduction ratio $F_{80}/P_{80}$ is below 1.05 and the point is still valid: regime `pass-through` (when it was
+- If $`\mathrm{CSS} \ge F_{80}`$: regime `pass-through`, flag `CSS ≥ F80, little size reduction (pass-through regime)`
+  (stable code `pass_through`). If also $`\mathrm{CSS} \ge e_0`$: the point is marked invalid, flag `css_ge_feed_top`.
+- If the reduction ratio $`F_{80}/P_{80}`$ is below 1.05 and the point is still valid: regime `pass-through` (when it was
   `choke`) and flag `negligible_reduction`.
-- If the conditioning proxy is not finite or exceeds $10^6$: invalid, flag `ill_conditioned`.
-- If $\mathrm{CSS} \ge e_0$: regime `invalid`.
+- If the conditioning proxy is not finite or exceeds $`10^6`$: invalid, flag `ill_conditioned`.
+- If $`\mathrm{CSS} \ge e_0`$: regime `invalid`.
 - Two sourced warnings never change the regime or `valid`: `css_below_vendor_minimum` (the setting is below the vendor
-  minimum of the machine type) and `reduction_ratio_above_typical` ($F_{80}/P_{80}$ above the typical ceiling of one
+  minimum of the machine type) and `reduction_ratio_above_typical` ($`F_{80}/P_{80}`$ above the typical ceiling of one
   stage). Their bounds and sources are in the [envelope card](../15_envelope-gate/envelope.md).
 
-The nip angle (`nip_angle`) is $\alpha = \alpha_0 + 6\,(\mathrm{CSS}/g_{ref} - 1)/2$ degrees with $\alpha_0 = 22$ (19 for
-the jaw), rising modestly with the setting. The grip limit is $2\arctan\mu$ with $\mu = 0.35$, that is 38.58 degrees
+The nip angle (`nip_angle`) is $`\alpha = \alpha_0 + 6\,(\mathrm{CSS}/g_{ref} - 1)/2`$ degrees with $`\alpha_0 = 22`$ (19 for
+the jaw), rising modestly with the setting. The grip limit is $`2\arctan\mu`$ with $`\mu = 0.35`$, that is 38.58 degrees
 (`nip_limit`); a particle is nipped when the nip angle is at or below it. The code reports both and draws them in the
 chamber geometry view (the chamber view, `frontend/src/views/`); the nip angle does not set the regime.
 
@@ -43,7 +43,7 @@ carries the flags as stable codes (`core/manifest.py`, `FLAG_CODES`); the web ma
 ## What it is not
 
 - Not a choke-feed model: "choke" is the default regime label when no guard fires.
-- Not a safety check of a real machine. The constants (22 degrees, $\mu$ = 0.35) are typical values, not a vendor's.
+- Not a safety check of a real machine. The constants (22 degrees, $`\mu`$ = 0.35) are typical values, not a vendor's.
 
 ## References
 

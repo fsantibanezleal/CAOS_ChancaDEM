@@ -10,17 +10,19 @@ that would drop it was written before the run (SDD, `## Beyond the state of the 
 
 ## Method
 
-The engine is its own simulator (about 1.3 ms to 3 ms per evaluation, so no emulator). For survey $i$ and target $t$
-(throughput in t/h, power in kW; $P_{80}$ is not measured and is never a target):
+The engine is its own simulator (about 1.3 ms to 3 ms per evaluation, so no emulator). For survey $`i`$ and target $`t`$
+(throughput in t/h, power in kW; $`P_{80}`$ is not measured and is never a target):
 
-$$y_{t,i} = f_t(\theta;\,\mathrm{CSS}_i, f_{80,i}) + \delta_t(z_i) + \varepsilon_{t,i}, \qquad \delta_t(z) = d_{t0} + d_{t1}\,z_{\mathrm{CSS}} + d_{t2}\,z_{f_{80}}, \qquad \varepsilon \sim N(0, \sigma_t^2)$$
+```math
+y_{t,i} = f_t(\theta;\,\mathrm{CSS}_i, f_{80,i}) + \delta_t(z_i) + \varepsilon_{t,i}, \qquad \delta_t(z) = d_{t0} + d_{t1}\,z_{\mathrm{CSS}} + d_{t2}\,z_{f_{80}}, \qquad \varepsilon \sim N(0, \sigma_t^2)
+```
 
-with $z$ the setting and the feed $f_{80}$ standardized on the training surveys, $d_{tj} \sim N(0, \tau_t^2)$ the discrepancy in
+with $`z`$ the setting and the feed $`f_{80}`$ standardized on the training surveys, $`d_{tj} \sim N(0, \tau_t^2)`$ the discrepancy in
 the low-order form of Kennedy and O'Hagan (2001,
-[doi:10.1111/1467-9868.00294](https://doi.org/10.1111/1467-9868.00294)), $\tau$ = 140 t/h and 36 kW (about 12 percent of the typical
-level), and $\theta$ the engine scalars below. The discrepancy and the noise are Gaussian given $\theta$, so the discrepancy is
-integrated out exactly, $y_t \sim N\!\left(f_t(\theta),\ \sigma_t^2 I + \tau_t^2 Z Z^\top\right)$, and the sampler explores the eight
-engine scalars and the two noise scales (ten dimensions); the coefficients $d$ are drawn afterwards from their exact Gaussian
+[doi:10.1111/1467-9868.00294](https://doi.org/10.1111/1467-9868.00294)), $`\tau`$ = 140 t/h and 36 kW (about 12 percent of the typical
+level), and $`\theta`$ the engine scalars below. The discrepancy and the noise are Gaussian given $`\theta`$, so the discrepancy is
+integrated out exactly, $`y_t \sim N\!\left(f_t(\theta),\ \sigma_t^2 I + \tau_t^2 Z Z^\top\right)`$, and the sampler explores the eight
+engine scalars and the two noise scales (ten dimensions); the coefficients $`d`$ are drawn afterwards from their exact Gaussian
 conditional (`test_the_discrepancy_marginal_is_the_exact_gaussian` checks the marginal against a Monte Carlo of the model).
 
 Sampler: the differential-evolution moves of ter Braak 2006
@@ -37,16 +39,16 @@ the shipped values; the TypeScript port and the shared reference are untouched.
 |---|---|---|---|---|
 | `q_ref_tph` (capacity base QT) | t/h | 647 | log sd 0.25 | Rocha et al. 2024, Table 4 |
 | `wi_kwh_t` (Bond work index of the blend) | kWh/t | 9.0 | log sd 0.17 | blend of the compact (7.2) and supercompact (10.6) itabirite bands, Rocha et al. 2024, Table 1 |
-| `zeta` (slope of $P_c = \zeta P_d + P_n$) | - | 1.30 | log sd 0.23 | Rocha et al. 2024, Table 5 |
+| `zeta` (slope of $`P_c = \zeta P_d + P_n`$) | - | 1.30 | log sd 0.23 | Rocha et al. 2024, Table 5 |
 | `pn_kw` (no-load power) | kW | 110 | sd 50 | Rocha et al. 2024, Table 5 |
-| `k1_scale` (multiplier of $K_1$) | - | 1.0 | log sd 0.15 | $K_1 = 0.23\,\mathrm{CSS} + 0.30\,f_{80}$, Table 5 |
-| `k2_scale` (multiplier of $K_2$) | - | 1.0 | log sd 0.15 | $K_2 = 12.0 + 0.55\,\mathrm{CSS} + 0.40\,f_{80}$, Table 5 |
+| `k1_scale` (multiplier of $`K_1`$) | - | 1.0 | log sd 0.15 | $`K_1 = 0.23\,\mathrm{CSS} + 0.30\,f_{80}`$, Table 5 |
+| `k2_scale` (multiplier of $`K_2`$) | - | 1.0 | log sd 0.15 | $`K_2 = 12.0 + 0.55\,\mathrm{CSS} + 0.40\,f_{80}`$, Table 5 |
 | `k3` | - | 2.3 | sd 0.5 | Table 5; the cone models of the engine run 2.0 to 2.7 (Napier-Munn et al. 1996) |
-| `t10_shift_pct` (shift of the constant 64) | t10 points | 0 | sd 4 | $t_{10} = 64 - 0.12\,\mathrm{CSS} - 0.23\,f_{80}$, Table 5 |
+| `t10_shift_pct` (shift of the constant 64) | t10 points | 0 | sd 4 | $`t_{10} = 64 - 0.12\,\mathrm{CSS} - 0.23\,f_{80}`$, Table 5 |
 
 The nominal values are the paper's. The widths are weakly informative choices that bracket the quoted spans; no published
 range of these fitted scalars for this ore was found (UNVERIFIED), so the widths are the author's, stated here and in the
-document's `priors`. The noise has $\ln\sigma_t \sim N(\ln 60\ \mathrm{t/h},\ 1)$ and $N(\ln 15\ \mathrm{kW},\ 1)$ (5 percent of the
+document's `priors`. The noise has $`\ln\sigma_t \sim N(\ln 60\ \mathrm{t/h},\ 1)`$ and $`N(\ln 15\ \mathrm{kW},\ 1)`$ (5 percent of the
 typical level).
 
 ## Evaluation
@@ -64,7 +66,7 @@ backbone M0 (whose nested band is the CrusherCal band) and the free-form M2.
 | power MAPE (percent) | 14.31 | 25.94 | 12.78 | 14.03 |
 | power coverage, mean width (kW) | 0.90, 117.7 | 0.90, 209.8 | 0.80, 119.6 | 0.80, 129.8 |
 
-Read with $n = 10$, where a difference below about 3 points is noise: on throughput CrusherBayes ties the backbone; on power it
+Read with $`n = 10`$, where a difference below about 3 points is noise: on throughput CrusherBayes ties the backbone; on power it
 is far better than the Bond backbone and about 1.5 points worse than the setting-only line, which is within the noise and
 not a gain. Its power band is 44 percent narrower than the CrusherCal band at the same coverage and equals B-lin's.
 
@@ -83,8 +85,8 @@ Posterior over prior standard deviation on the fit to all ten surveys (`contract
 | Parameter | Contraction | Reading |
 |---|---|---|
 | `q_ref_tph` | 0.45 | identified by the measured throughput |
-| noise $\sigma$ (t/h, kW) | 0.30, 0.33 | identified |
-| discrepancy slopes on CSS and on $f_{80}$ | 0.34 to 0.38 | identified; the CSS slopes are large (+101 t/h and -57 kW per standardized unit) |
+| noise $`\sigma`$ (t/h, kW) | 0.30, 0.33 | identified |
+| discrepancy slopes on CSS and on $`f_{80}`$ | 0.34 to 0.38 | identified; the CSS slopes are large (+101 t/h and -57 kW per standardized unit) |
 | `zeta`, `wi_kwh_t`, `pn_kw` | 0.73, 0.85, 0.80 | weakly; `zeta` and `wi_kwh_t` enter power only as a product |
 | `k1_scale`, `k2_scale`, `k3`, `t10_shift_pct`, discrepancy constants | 0.88 to 1.03 | not identified: they stay at their prior |
 

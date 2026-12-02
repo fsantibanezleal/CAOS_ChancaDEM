@@ -31,7 +31,7 @@ table, `data/examples/params.csv` and `data/examples/hp500-surveys.csv`. Values 
 coerced. A row is **rejected with its reason** when a column is missing, a cell is empty, non-numeric, NaN or infinite, a
 value is outside its bounds, the machine is unknown, the case id is malformed or duplicated, or (surveys) a survey number is
 repeated or the numbers are not 1 to n without a gap. A physically unusual but plausible row is **accepted and flagged** with
-the engine's own code (`pass_through` when the setting is at or above the feed's $F_{80}$, `css_ge_feed_top` when it is
+the engine's own code (`pass_through` when the setting is at or above the feed's $`F_{80}`$, `css_ge_feed_top` when it is
 at or above the 256 mm top size), so the controls CP1 and CI1 are baked and shown, never dropped. The bounds and units of
 every column are in `data/README.md`, and a test holds the schema's bounds equal to the code's. This is the door through
 which a reader's own data enter ([guide 02](../guides/02_bring-your-own-data.md)).

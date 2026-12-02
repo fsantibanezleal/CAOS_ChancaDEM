@@ -16,8 +16,8 @@
 Surrogate: per output the R2 and the MAPE in original units (MAPE only where the truth is not near zero), the MAPE of the
 int8 graph, the parity of the trained torch module against the float32 graph (measured by the train stage right after export
 and carried in the surrogate contract) and of float32 against int8 (maximum absolute difference of the standardised
-outputs), and the monotonicity of $P_{80}$ in the closed-side setting: per machine, at the 25, 50 and 75 percent points of the
-other inputs, 16 settings across the range, 15 curves; $P_{80}$ may not fall by more than 0.001 mm as the setting opens.
+outputs), and the monotonicity of $`P_{80}`$ in the closed-side setting: per machine, at the 25, 50 and 75 percent points of the
+other inputs, 16 settings across the range, 15 curves; $`P_{80}`$ may not fall by more than 0.001 mm as the setting opens.
 The values are in the [surrogate card](../frameworks/05_surrogate/surrogate.md).
 
 Autoencoder: the false-alarm rate on the held-out points and the detection rate on planted off-manifold points (one per
