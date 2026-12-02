@@ -326,7 +326,7 @@ def test_the_replay_file_is_the_one_the_document_names(doc_root):
         data = (root / r["file"]).read_bytes()
         e = r["encoding"]
         assert all(len(e[k]) == 2 and e[k][0] < e[k][1] for k in ("x_range_mm", "y_range_mm", "z_range_mm"))
-        # the ranges come from the geometry: one gape beyond the opening, the discharge level and the hopper's top (never the data's extremes)
+        # the ranges come from the geometry: two gapes beyond the opening, the discharge level and the hopper's top (never the data's extremes)
         g = r["geometry"]
         assert e["x_range_mm"][0] <= g["fixed_plate_x_mm"] - 1 and e["z_range_mm"][0] < g["discharge_z_mm"]
         assert e["z_range_mm"][1] == pytest.approx(g["fixed_plate_z_mm"][1] + g["hopper_height_mm"], abs=1e-2)
@@ -418,7 +418,9 @@ def test_adversarial_a_statistic_or_a_verdict_on_a_run_that_did_not_complete_is_
     assert resting >= {f"{pid2} second_case_vs_measured throughput", f"{pid2} second_case_vs_measured net_power"}
     other["incomplete"] = runs_that_stopped(other)
     other["state"] = "partial"
-    assert other["incomplete"] == [f"{SECOND}/{pid2}"] and not any("incomplete" in e for e in incomplete_errors(other))   # named by case and point
+    # named by case and point, beside the runs the document itself already names (a document may hold a run that did not complete)
+    assert f"{SECOND}/{pid2}" in other["incomplete"] and set(other["incomplete"]) == set(doc["incomplete"]) | {f"{SECOND}/{pid2}"}
+    assert not any("incomplete" in e for e in incomplete_errors(other))
     silent = copy.deepcopy(doc)                                                               # a partial document that says available
     if silent["incomplete"]:
         silent["state"] = "available"

@@ -261,8 +261,12 @@ describe('DM-014: the comparison, the distribution, the verdicts and the sources
     expect(html).toContain(`data-verdict-table="${run.points[0].id}"`);
     expect(text).toContain('Particle simulation against measurement');
     expect(text).toContain('Population balance against particle simulation');
-    expect(text).toContain('Met');
-    expect(text).toContain('Not met');
+    // the words are those of the verdicts the document holds at the chosen point (no document is assumed to hold a met one there)
+    const words = { met: 'Met', 'not met': 'Not met', 'not compared': 'Not compared' } as const;
+    const held = new Set((['simulation_vs_measured', 'population_balance_vs_measured', 'population_balance_vs_simulation'] as const)
+      .flatMap((pair) => (['throughput', 'net_power', 'reduction_ratio'] as const).map((q) => run.points[0].verdicts[pair][q].verdict)));
+    expect(held.size).toBeGreaterThan(0);
+    for (const v of held) expect(text).toContain(words[v]);
     expect(text).toContain(`±${plain(run.bands.throughput_relative * 100, { digits: 2 })} %`);
     expect(text).toContain('A verdict that is met is within the band; one that is not met or not compared is outside it or not judged.');
     expect(text).toContain(verdictSummary(run).en);
@@ -687,7 +691,10 @@ describe('M4, m9 and the small findings', () => {
     expect(textOf(render({ reducedMotion: true }))).toContain('Movimiento reducido activo: la repetición no se reproduce; avance con el control deslizante o las flechas.');
   });
   it('m7: the status line of a complete run says how many window strokes ran above the reference overlap', () => {
-    expect(textOf(render())).toContain('18 of the 29 strokes of the steady window ran above the reference overlap of 0.3.');
+    // the count and the window are the document's (0.15.000 held 18 of 29; a run inside the contact law holds none above it)
+    const s = okPoint.simulation;
+    expect(textOf(render({ initialPoint: okPoint.id }))).toContain(
+      `${s.window_strokes_above_overlap_reference} of the ${s.window!.strokes} strokes of the steady window ran above the reference overlap of ${plain(run.settings.overlap_reference, { digits: 2 })}.`);
   });
   it('m10: the missing state reads once and without a path, and a document that cannot be read is one sentence with the cause quoted', () => {
     const reason = { en: 'dem/jaw-lab.json is not available yet: the bake was not run.', es: 'dem/jaw-lab.json aún no está disponible: no se ejecutó la generación.' };

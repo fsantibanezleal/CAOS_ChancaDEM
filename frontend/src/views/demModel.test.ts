@@ -969,7 +969,14 @@ describe('DM-014: the second case is a calibration, beside the product’s case 
         expect(a.reason!.es).toContain('la corrida de la calibración no se completó (se detuvo durante el golpe 7)');
       }
       const note = noValueNote(comparisonSeries(d, q), plain);
-      if (q !== 'p80') expect(note!.en).toContain(`${secondCaseName(d, true).en} at ${feedClassText(d.points[1].feed_class, plain)} mm`);
+      if (q !== 'p80') {
+        // the note names the calibration once and every point at which it states no value: the planted one, beside any the document
+        // itself already holds (a calibration run of the document may not have completed)
+        expect(note!.en).toContain(`${secondCaseName(d, true).en} at `);
+        const without = d.points.filter((p) => comparisonSeries(d, q).points[d.points.indexOf(p)].second_case.value === null);
+        expect(without).toContain(d.points[1]);
+        for (const p of without) expect(note!.en).toContain(`${feedClassText(p.feed_class, plain)} mm`);
+      }
       for (const side of ['measurement', 'simulation', 'population_balance'] as const) expect(comparisonSeries(d, q).points.map((p) => p[side])).toEqual(comparisonSeries(run, q).points.map((p) => p[side]));
       expect(nearerSentence(d, 1, q)).toEqual(nearerSentence(run, 1, q));
     }

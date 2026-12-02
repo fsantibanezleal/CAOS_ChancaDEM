@@ -22,6 +22,8 @@ function stopped(i: number): Mutable<DemRun> {
   s.window = null;
   s.throughput_kg_h = null;
   s.net_power_kw = null;
+  s.specific_energy_j_kg = null;                       // a run without a window states no statistic of one (the contract's rule)
+  s.window_strokes_above_overlap_reference = null;
   s.reduction_ratio = null;
   for (const q of QUANTITIES) Object.assign(d.points[i].verdicts.simulation_vs_measured[q], { first: null, relative_error: null, verdict: 'not compared', basis: 'run_incomplete', resolved: null });
   return d;
