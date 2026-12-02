@@ -46,10 +46,10 @@ export const METHODOLOGY: Citation[] = [
   },
   {
     id: 'crushdem',
-    label: 'crushdem 0.6.0',
+    label: 'crushdem 0.7.0',
     citation:
-      'crushdem 0.6.0: a soft-sphere discrete element method for crushers, with Hertz-Mindlin contacts, the Tavares breakage model with t10 progeny and replacement, and a numba CPU reference. Python Package Index (the particle engine of the particle simulation; a separate repository).',
-    url: 'https://pypi.org/project/crushdem/0.6.0/',
+      'crushdem 0.7.0: a soft-sphere discrete element method for crushers, with Hertz-Mindlin contacts, the Tavares breakage model with t10 progeny and replacement, and a numba CPU reference. Python Package Index (the particle engine of the particle simulation; a separate repository).',
+    url: 'https://pypi.org/project/crushdem/0.7.0/',
   },
   {
     id: 'sastri1994',
