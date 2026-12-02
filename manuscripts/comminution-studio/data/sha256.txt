@@ -13,3 +13,4 @@ f295ed4b07c6ebe5a5e32122bb8dcc7d4ef2cd44cfbb725537d7556e25dc152b  data-pipeline/
 51180aea4553ff87cb243bea288e29ce4a56ee1684ab9b9d8d30e48ae79dc17c  data/derived/dem/jaw-lab.json
 e3bd3cf75aadbe98f868f467370cfedacd17bb19cd095c4dd4ce0f8b0f012548  manuscripts/comminution-studio/data/crushdem-jaw-study.json
 c3eece01ed78003fc39c5b7e81c5e6c8f31c0d5749c4e69aa43b117fb24c6b97  manuscripts/comminution-studio/data/dem-jaw-lab-tabulated-contact.json
+a405d24bbee5b0e08774020d857ea93aeeb3591119575bf913e7a00a79f0566f  manuscripts/comminution-studio/data/crushdem-jaw-validation.json

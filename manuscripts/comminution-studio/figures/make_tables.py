@@ -1102,9 +1102,36 @@ STUDY_COPY = "manuscripts/comminution-studio/data/crushdem-jaw-study.json"   # t
 TABULATED_COPY = "manuscripts/comminution-studio/data/dem-jaw-lab-tabulated-contact.json"   # the document of the runs with the contact the paper tabulates
 
 
+VALIDATION_COPY = "manuscripts/comminution-studio/data/crushdem-jaw-validation.json"   # a copy of the package's validation record of its laboratory jaw case
+
+
+def numbers_dem_validation() -> None:
+    """The macros of the runs of the package's validation record of its laboratory jaw case (the coarse feed, the contact the
+    paper tabulates, the replacement without the two rules), read from the archived copy of that record
+    (``data/crushdem-jaw-validation.json``): how many runs it holds and how each ended, and what the run that stalled still
+    held: ``\\demVal<Name>``. The text says where the feed bridged with and without the two rules, so the counts are not typed."""
+    d = _json(ROOT / VALIDATION_COPY)
+    finals = {name: r["attempts"][r["final_attempt"]] for name, r in d["runs"].items()}
+    by = {s: sorted(n for n, a in finals.items() if a["status"] == s) for s in {a["status"] for a in finals.values()}}
+    if set(by) != {"complete", "overlap_error", "stalled"} or len(by["stalled"]) != 1 or len(by["complete"]) != 1:
+        raise SystemExit(f"{VALIDATION_COPY}: the text names one complete run, one stalled run and the rest with the overlap error; the record has {by}")
+    done, stalled = d["runs"][by["complete"][0]], finals[by["stalled"][0]]
+    if len(done["attempts"]) != 2 or done["frequency_hz"] != 6.0:
+        raise SystemExit(f"{VALIDATION_COPY}: the text says the complete run is the 6 Hz one, at its relaxed limit")
+    flow = stalled["flow"]
+    mac = [f"\\newcommand{{\\demValRuns}}{{{len(finals)}}}", f"\\newcommand{{\\demValOverlapError}}{{{len(by['overlap_error'])}}}",
+           f"\\newcommand{{\\demValStalledHeld}}{{{flow['n_hold']}}}", f"\\newcommand{{\\demValStalledFed}}{{{flow['n_in']}}}",
+           f"\\newcommand{{\\demValStalledHeldKg}}{{{flow['hold_up_kg']:.2f}}}",
+           f"\\newcommand{{\\demValStalledHeldMeanKg}}{{{flow['hold_up_kg'] / flow['n_hold']:.2f}}}",
+           f"\\newcommand{{\\demValStalledFedMeanKg}}{{{flow['mass_in_kg'] / flow['n_in']:.2f}}}",
+           f"\\newcommand{{\\demValStalledStrokes}}{{{stalled['strokes']}}}",
+           f"\\newcommand{{\\demValPackageVersion}}{{{d['crushdem_version']}}}"]
+    write("numbers-dem-validation", "\n".join(mac))
+
+
 def hashes() -> None:
     rows, lines = [], []
-    for rel in [*HASHED, *([STUDY_COPY] if (ROOT / STUDY_COPY).is_file() else []), TABULATED_COPY]:
+    for rel in [*HASHED, *([STUDY_COPY] if (ROOT / STUDY_COPY).is_file() else []), TABULATED_COPY, VALIDATION_COPY]:
         h = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
         lines.append(f"{h}  {rel}")
         rows.append([r"\texttt{" + tex(rel) + "}", r"\texttt{" + h[:16] + r"\ldots}"])
@@ -2078,5 +2105,6 @@ if __name__ == "__main__":
     tab_dem_results()
     tab_dem_study()
     numbers_dem_tabulated()
+    numbers_dem_validation()
     hashes()
     print("tables written to", OUT)

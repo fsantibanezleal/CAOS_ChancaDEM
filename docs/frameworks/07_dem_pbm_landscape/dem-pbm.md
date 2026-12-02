@@ -191,4 +191,4 @@ verdicts follow the bands, the population-balance block is the engine at the poi
 - Quist and Evertsson 2016, [doi:10.1016/j.mineng.2015.11.004](https://doi.org/10.1016/j.mineng.2015.11.004) (bonded particles, a cone)
 - Johansson et al. 2017, [doi:10.1016/j.mineng.2016.09.015](https://doi.org/10.1016/j.mineng.2016.09.015) (DEM against laboratory experiments)
 - Tsuji et al. 1992, Mindlin 1949, Cundall and Strack 1979 (above)
-- `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/); its study of the laboratory jaw case, the STUDY document in the `docs` folder of [the repository](https://github.com/fsantibanezleal/CAOS_CrushDEM)
+- `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/); its study of the laboratory jaw case, the STUDY document in the `docs` folder of [its development repository](https://github.com/fsantibanezleal/CAOS_CrushDEM), which is not public at this release (copies of the study's record and of the package's earlier validation record are in `manuscripts/comminution-studio/data/`)
