@@ -1,7 +1,7 @@
 {
  "schema": "chancadem.report.resources/v1",
- "product_version": "0.15.000",
- "measured_on": "2026-11-24",
+ "product_version": "0.16.000",
+ "measured_on": "2026-12-02",
  "host": {
   "os": "Windows 11",
   "python": "3.12.15",
@@ -16,12 +16,12 @@
     "all"
    ],
    "exit": 0,
-   "seconds": 4348.11,
-   "peak_bytes": 1426067456,
-   "peak_mb": 1426.1,
+   "seconds": 1370.78,
+   "peak_bytes": 1486737408,
+   "peak_mb": 1486.7,
    "sizes": {
     "data/derived": {
-     "bytes": 2473699,
+     "bytes": 3763725,
      "files": 71
     }
    },
@@ -34,9 +34,9 @@
     "hp500"
    ],
    "exit": 0,
-   "seconds": 3791.12,
-   "peak_bytes": 1534570496,
-   "peak_mb": 1534.6,
+   "seconds": 1349.72,
+   "peak_bytes": 1522487296,
+   "peak_mb": 1522.5,
    "sizes": {
     "data/derived/hp500": {
      "bytes": 30568,
@@ -52,12 +52,12 @@
     "dem"
    ],
    "exit": 0,
-   "seconds": 1.73,
-   "peak_bytes": 93351936,
-   "peak_mb": 93.4,
+   "seconds": 1.65,
+   "peak_bytes": 100982784,
+   "peak_mb": 101.0,
    "sizes": {
     "data/derived/dem": {
-     "bytes": 2164725,
+     "bytes": 3454677,
      "files": 4
     }
    },
@@ -67,12 +67,35 @@
    "command": [
     "python.exe",
     "data-pipeline/run.py",
+    "dem",
+    "--output",
+    "<sandbox>",
+    "--runs",
+    "<sandbox>",
+    "--jobs",
+    "3"
+   ],
+   "exit": 0,
+   "seconds": 10465.87,
+   "peak_bytes": 600031232,
+   "peak_mb": 600.0,
+   "sizes": {
+    "output": {
+     "bytes": 13107420
+    }
+   },
+   "label": "demruns"
+  },
+  {
+   "command": [
+    "python.exe",
+    "data-pipeline/run.py",
     "models"
    ],
    "exit": 0,
-   "seconds": 92.35,
-   "peak_bytes": 461918208,
-   "peak_mb": 461.9,
+   "seconds": 37.57,
+   "peak_bytes": 463745024,
+   "peak_mb": 463.7,
    "sizes": {
     "data/derived/models": {
      "bytes": 59745,
@@ -92,12 +115,12 @@
     "<sandbox>"
    ],
    "exit": 0,
-   "seconds": 2219.14,
-   "peak_bytes": 536334336,
-   "peak_mb": 536.3,
+   "seconds": 1006.69,
+   "peak_bytes": 469872640,
+   "peak_mb": 469.9,
    "sizes": {},
    "label": "tests",
-   "note": "1835 passed, 27 skipped"
+   "note": "1976 passed, 27 skipped"
   },
   {
    "command": [
@@ -105,9 +128,9 @@
     "ci"
    ],
    "exit": 0,
-   "seconds": 93.51,
-   "peak_bytes": 599572480,
-   "peak_mb": 599.6,
+   "seconds": 20.98,
+   "peak_bytes": 743923712,
+   "peak_mb": 743.9,
    "sizes": {
     "node_modules": {
      "bytes": 342780475,
@@ -123,12 +146,12 @@
     "build"
    ],
    "exit": 0,
-   "seconds": 30.56,
-   "peak_bytes": 692232192,
-   "peak_mb": 692.2,
+   "seconds": 8.17,
+   "peak_bytes": 705720320,
+   "peak_mb": 705.7,
    "sizes": {
     "dist": {
-     "bytes": 20905234,
+     "bytes": 22248960,
      "files": 178
     }
    },
@@ -140,51 +163,51 @@
     "test"
    ],
    "exit": 0,
-   "seconds": 15.54,
-   "peak_bytes": 3465314304,
-   "peak_mb": 3465.3,
+   "seconds": 6.95,
+   "peak_bytes": 3643822080,
+   "peak_mb": 3643.8,
    "sizes": {},
    "label": "webtests",
-   "note": "769 tests in 41 files"
+   "note": "960 tests in 43 files"
   }
  ],
  "engine": {
   "cases": 27,
   "runs_per_case": 7,
-  "median_of_medians_ms": 1.404,
-  "max_median_ms": 1.449,
+  "median_of_medians_ms": 1.194,
+  "max_median_ms": 1.392,
   "per_case_median_ms": {
-   "CI1": 1.33,
-   "CK1": 1.3,
-   "CP1": 1.301,
-   "G01": 1.296,
-   "G02": 1.383,
-   "H01": 1.404,
-   "H02": 1.407,
-   "HP500-01": 1.402,
-   "HP500-02": 1.403,
-   "HP500-03": 1.397,
-   "HP500-04": 1.41,
-   "HP500-05": 1.4,
-   "HP500-06": 1.42,
-   "HP500-07": 1.449,
-   "HP500-08": 1.413,
-   "HP500-09": 1.409,
-   "HP500-10": 1.407,
-   "J01": 1.447,
-   "J02": 1.444,
-   "S01": 1.409,
-   "S02": 1.428,
-   "S03": 1.387,
-   "S04": 1.408,
-   "S05": 1.4,
-   "S06": 1.418,
-   "T01": 1.403,
-   "T02": 1.403
+   "CI1": 1.392,
+   "CK1": 1.255,
+   "CP1": 1.126,
+   "G01": 1.177,
+   "G02": 1.242,
+   "H01": 1.203,
+   "H02": 1.251,
+   "HP500-01": 1.189,
+   "HP500-02": 1.183,
+   "HP500-03": 1.198,
+   "HP500-04": 1.194,
+   "HP500-05": 1.16,
+   "HP500-06": 1.166,
+   "HP500-07": 1.08,
+   "HP500-08": 1.191,
+   "HP500-09": 1.117,
+   "HP500-10": 1.116,
+   "J01": 1.212,
+   "J02": 1.235,
+   "S01": 1.241,
+   "S02": 1.156,
+   "S03": 1.118,
+   "S04": 1.171,
+   "S05": 1.205,
+   "S06": 1.242,
+   "T01": 1.242,
+   "T02": 1.221
   }
  },
  "site": {
-  "bytes": 20905234,
+  "bytes": 22248960,
   "files": 178,
   "wasm_bytes": 14848852
  }
