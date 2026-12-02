@@ -763,6 +763,59 @@ export function curveRuns(x: number[], y: (number | null)[], view: [number, numb
   return runs;
 }
 
+/** The box of a setting mark's label about its baseline [px]: the text's ascent and descent, a margin around it, the distance of the lowest baseline from the foot of the plot and the step between the heights tried. */
+export const SETTING_LABEL = { ascent: 10, descent: 3, pad: 2, foot: 6, step: 7 } as const;
+
+/**
+ * The baseline of each setting mark's label, in the pixels of the chart's layer: the lowest height, from the foot of the plot upward, at which
+ * the label's box covers no curve, no measured mark and no label placed before it; when no height is free, the lowest of those that cover the
+ * fewest. `labels` give the horizontal span of each text, `curves` the drawn pieces of every curve, `marks` the centre and half size of every
+ * measured mark. At the finest feed the particle simulation's curve runs along the foot of the plot under the closed side's label, which is
+ * why the label is not simply put there.
+ */
+export function settingLabelBaselines(
+  labels: { id: string; x0: number; x1: number }[],
+  curves: { x: number; y: number }[][],
+  marks: { x: number; y: number; r: number }[],
+  plot: { top: number; height: number },
+): Record<string, number> {
+  const { ascent, descent, pad, foot, step } = SETTING_LABEL;
+  const lowest = plot.top + plot.height - foot;
+  const highest = plot.top + ascent;
+  const out: Record<string, number> = {};
+  const placed: { x0: number; x1: number; top: number; bottom: number }[] = [];
+  const crosses = (a: { x: number; y: number }, b: { x: number; y: number }, x0: number, x1: number, top: number, bottom: number): boolean => {
+    const lo = Math.max(Math.min(a.x, b.x), x0);
+    const hi = Math.min(Math.max(a.x, b.x), x1);
+    if (lo > hi) return false;
+    const at = (x: number) => (a.x === b.x ? a.y : a.y + ((x - a.x) / (b.x - a.x)) * (b.y - a.y));
+    const ys = a.x === b.x ? [a.y, b.y] : [at(lo), at(hi)];
+    return Math.max(...ys) >= top && Math.min(...ys) <= bottom;
+  };
+  for (const l of labels) {
+    const x0 = l.x0 - pad;
+    const x1 = l.x1 + pad;
+    let best = lowest;
+    let fewest = Infinity;
+    for (let y = lowest; y >= highest; y -= step) {
+      const top = y - ascent - pad;
+      const bottom = y + descent + pad;
+      let hits = 0;
+      for (const c of curves) for (let i = 1; i < c.length; i++) if (crosses(c[i - 1], c[i], x0, x1, top, bottom)) hits++;
+      for (const m of marks) if (m.x + m.r >= x0 && m.x - m.r <= x1 && m.y + m.r >= top && m.y - m.r <= bottom) hits++;
+      for (const p of placed) if (p.x1 >= x0 && p.x0 <= x1 && p.bottom >= top && p.top <= bottom) hits++;
+      if (hits < fewest) {
+        fewest = hits;
+        best = y;
+      }
+      if (hits === 0) break;
+    }
+    out[l.id] = best;
+    placed.push({ x0, x1, top: best - ascent - pad, bottom: best + descent + pad });
+  }
+  return out;
+}
+
 /** The entries of a comparison chart's key, in the order its series are drawn; a side with no value anywhere has none. */
 export function comparisonKey(series: QuantitySeries): KeyEntry[] {
   const any = (side: 'simulation' | 'population_balance' | 'second_case', stopped: boolean) => series.points.some((p) => p[side].value !== null && p[side].stopped === stopped);

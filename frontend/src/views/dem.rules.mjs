@@ -689,6 +689,18 @@ export function shellDescriptionProblems(m) {
 }
 
 /**
+ * The key of a chart stands under everything the chart draws (its plot, its axis title, its hint and readout) and covers none of it: on a
+ * phone the key of the distribution, several lines long, was drawn over the axis title because the card gave the chart less height than it takes.
+ * @param {{ id: string, keyTop: number, contentBottom: number }[]} items the top of each key and the lowest edge of what its chart draws [px]
+ * @returns {string[]}
+ */
+export function keyClearProblems(items) {
+  const out = [];
+  for (const i of items) if (i.keyTop < i.contentBottom - TOL) out.push(`${i.id}: the key covers the lowest ${Math.round(i.contentBottom - i.keyTop)} px of its chart`);
+  return out;
+}
+
+/**
  * N2 of the second reading of 2026-12-02: nothing of a card scrolls sideways: the card, each of its tables and each table body have a scroll width
  * no more than 1 px over their client width.
  * @param {{ id: string, scrollWidth: number, clientWidth: number }[]} items each named with the card and the element

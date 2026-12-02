@@ -25,6 +25,7 @@ import {
   distributionKey,
   distributionReadout,
   markOf,
+  settingLabelBaselines,
   CHART_QUANTITIES,
   calibrationNote,
   calibrationObservation,
@@ -508,12 +509,15 @@ function SeriesKey({ entries }: { entries: KeyEntry[] }) {
           <svg className="cdem-key-glyph" width={14} height={14} viewBox="-7 -7 14 14" aria-hidden="true">
             <MarkGlyph entry={e} />
           </svg>
-          {pick(e.label, lang)}
+          {capitalised(pick(e.label, lang))}
         </li>
       ))}
     </ul>
   );
 }
+
+/** An entry of a key starts with a capital letter, whatever the case its name has inside a sentence (the names of the sides are written for sentences). */
+const capitalised = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
 
 /** What a screen reader gets beside a chart, on top of the shell's own summary and table (which describe the one series the shell is given, the measurement): the summary and one table (a row per feed class or size, a column per side drawn, each column marked with its side and each cell with whether it holds a value). */
 function ReaderLayerView({ id, layer }: { id: string; layer: ReaderLayer }) {
@@ -728,23 +732,38 @@ export function distributionSeries(run: DemRun, point: DemPoint, num: Num): Char
   return [{ id: 'measured', label: { en: 'Measured sieves', es: 'Tamices medidos' }, values: d.measured, mode: 'points', size: SHELL_MARKER_PX, color: COLORS.measurement }];
 }
 
+/** The width one character of a setting mark's label takes at its 11 px size, and the half size kept clear around a measured square [px]: generous, so a label is placed with room. */
+const SETTING_LABEL_CHAR_PX = 6.4;
+const SETTING_MARK_CLEAR_PX = 7;
+
 /**
  * What the distribution draws over its chart, in the plot's own scales on the log x axis: every curve as a path (a missing value ends a piece, a
  * piece is cut where it leaves the rendered range, so nothing is drawn outside the plot box, zoomed or not), the measured sieves as squares over
- * the shell's marker, the two setting marks as vertical dashed lines and their labels at the foot of the lines, inside the plot, just above the x
- * axis: the closed side's to the left of its line, the open side's to the right, where no curve or measured sieve stands.
+ * the shell's marker, the two setting marks as vertical dashed lines and their labels inside the plot, the closed side's to the left of its line
+ * and the open side's to the right, each at the lowest height where it covers no curve and no measured sieve (settingLabelBaselines): at the foot
+ * of the line when nothing runs there, higher when a curve does (the particle simulation's at the finest feed).
  */
 export function DistributionOverlay({ chart, at, plot, view, labels }: { chart: DistributionChart; at: At; plot: PlotBox; view: ChartFrame; labels: { closed: string; open: string } }) {
-  const foot = plot.top + plot.height - 6;
   const inView = (mm: number) => mm >= view.x[0] && mm <= view.x[1];
+  // every curve in the pixels of the layer, once: the paths are drawn from them and the labels of the setting marks are placed clear of them
+  const drawn = chart.curves.map((c) => ({ c, runs: curveRuns(chart.x, c.values, view.x, view.xLog === true).map((r) => r.map((p) => at(p))) }));
+  const squares = chart.x.flatMap((x, i) => {
+    const v = chart.measured[i];
+    return v === null || !inView(x) ? [] : [{ ...at({ x, y: v }), r: SETTING_MARK_CLEAR_PX }];
+  });
+  const spans = (['closed', 'open'] as const).flatMap((w) => {
+    const mm = w === 'closed' ? chart.css_mm : chart.oss_mm;
+    if (!inView(mm)) return [];
+    const x = at({ x: mm, y: view.y[0] }).x;
+    const width = labels[w].length * SETTING_LABEL_CHAR_PX;
+    return [w === 'closed' ? { id: w, x0: x - 4 - width, x1: x - 4 } : { id: w, x0: x + 4, x1: x + 4 + width }];
+  });
+  const baseline = settingLabelBaselines(spans, drawn.flatMap((d) => d.runs), squares, plot);
   return (
     <g data-distribution-overlay="">
-      {chart.curves.map((c) => {
-        const runs = curveRuns(chart.x, c.values, view.x, view.xLog === true);
+      {drawn.map(({ c, runs }) => {
         if (runs.length === 0) return null;
-        const d = runs
-          .map((r) => `M${r.map((p) => { const q = at(p); return `${q.x} ${q.y}`; }).join('L')}`)
-          .join('');
+        const d = runs.map((r) => `M${r.map((q) => `${q.x} ${q.y}`).join('L')}`).join('');
         return <path key={c.id} data-curve={c.id} d={d} fill="none" stroke={`var(${c.color})`} strokeWidth={c.width} strokeDasharray={c.dash?.join(' ')} strokeLinejoin="round" />;
       })}
       {chart.x.map((x, i) => {
@@ -765,7 +784,7 @@ export function DistributionOverlay({ chart, at, plot, view, labels }: { chart: 
         return (
           <g key={w}>
             <line data-setting-mark={w} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-fg-subtle)" strokeWidth={1.2} strokeDasharray="6 4" />
-            <text data-setting-label={w} x={w === 'closed' ? a.x - 4 : a.x + 4} y={foot} textAnchor={w === 'closed' ? 'end' : 'start'} fontSize={11} fill="var(--color-fg-subtle)" style={{ fontFamily: 'var(--font-sans)' }}>
+            <text data-setting-label={w} x={w === 'closed' ? a.x - 4 : a.x + 4} y={baseline[w]} textAnchor={w === 'closed' ? 'end' : 'start'} fontSize={11} fill="var(--color-fg-subtle)" style={{ fontFamily: 'var(--font-sans)' }}>
               {labels[w]}
             </text>
           </g>

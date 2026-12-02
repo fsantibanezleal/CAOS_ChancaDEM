@@ -29,7 +29,7 @@
 //   setting   the labels of the two setting marks of the distribution cover no curve, no measured sieve and no other label (m11);
 //   overflow  no card of the view, no table and no table body in it scrolls sideways, at either size (N2).
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, readerTableProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, readerTableProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -247,6 +247,15 @@ async function measure(page) {
     const FOCUS = 'a[href], button, input, select, textarea, summary, iframe, [tabindex]:not([tabindex^="-"]), [contenteditable=""], [contenteditable="true"]';
     const nameOf = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}${el.hasAttribute('tabindex') ? `[tabindex=${el.getAttribute('tabindex')}]` : ''}`;
     const hidden = [...document.querySelectorAll('.cdem-dem [aria-hidden="true"]')].map((el, i) => ({ id: `${nameOf(el)}#${i}`, focusable: [...(el.matches(FOCUS) ? [el] : []), ...el.querySelectorAll(FOCUS)].map(nameOf) }));
+    // the key of each chart against the lowest edge of what the chart above it draws (the shell's plot, axis title, hint and readout)
+    const keyClear = [...document.querySelectorAll('.cdem-dem [data-cdem-key]')].flatMap((key, k) => {
+      const chart = key.parentElement?.querySelector('.cdem-axis-chart, .cdem-distribution-chart');
+      if (!chart) return [];
+      // what a reader sees of the shell's chart: its plot, its axis title and its foot (hint and readout); its data table is for a screen reader and has no place on the screen
+      const bottoms = [...chart.querySelectorAll('.caos-chart-plot, .caos-chart-axis-title, .caos-chart-foot, .caos-chart-readout, canvas')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => r.bottom);
+      const name = (key.closest('figure.caos-plot')?.getAttribute('data-plot') ?? `chart ${k}`).slice(0, 48);
+      return bottoms.length ? [{ id: `the key of "${name}"`, keyTop: key.getBoundingClientRect().top, contentBottom: Math.max(...bottoms) }] : [];
+    });
     // N2: the cards of the view, and the tables and table bodies in them, against their own boxes
     const overflow = [...document.querySelectorAll('.cdem-dem figure.caos-plot')].flatMap((card, k) => {
       const name = (card.getAttribute('data-plot') ?? `card ${k}`).slice(0, 48);
@@ -337,6 +346,7 @@ async function measure(page) {
       distribution,
       hidden,
       overflow,
+      keyClear,
       limitItems,
       observation,
       rulesCols,
@@ -483,6 +493,8 @@ export async function demChecks({ browser, base, ok }) {
             ok(m.charts.length === 3, `${where}: three comparison charts`);
             for (const p of hiddenFocusProblems(m.hidden)) ok(false, `${where}: ${p}`);
             for (const p of overflowProblems(m.overflow)) ok(false, `${where}: ${p}`);
+            ok(m.keyClear.length === 4, `${where}: the keys of the four charts are measured against their charts`);
+            for (const p of keyClearProblems(m.keyClear)) ok(false, `${where}: ${p}`);
             ok(m.distribution !== null, `${where}: the distribution chart and its overlay are on the page`);
             if (m.distribution) {
               const d = m.distribution;

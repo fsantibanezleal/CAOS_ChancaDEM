@@ -1857,7 +1857,7 @@ const okIndex = run.points.indexOf(okPoint);
 // ----------------------------------------------------------------------------------------------------------------------------------
 import { comparisonShellSeries, DistributionOverlay, SHELL_MARKER_PX, SQUARE_HALF } from './dem';
 import { distributionChart, SIDE_NAME } from './demModel';
-import { hiddenFocusProblems, markCountProblems, markShapeProblems, overflowProblems, overlayInsideProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems } from './dem.rules.mjs';
+import { hiddenFocusProblems, keyClearProblems, markCountProblems, markShapeProblems, overflowProblems, overlayInsideProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems } from './dem.rules.mjs';
 
 describe('N1 and the reserved-class gate: each chart hands the shell one series and the view draws the rest', () => {
   it('the comparison charts hand the shell exactly one series, the measurement, named by the view’s name for it; the distribution hands it the measured sieves', () => {
@@ -2160,6 +2160,22 @@ describe('the rules of the new measures decide from measured values (c8)', () =>
     expect(p[0]).toContain('model card');
     expect(p[0]).toContain('440');
   });
+  it('adversarial: keyClearProblems reports a key that starts above the foot of what its chart draws, and passes one under it', () => {
+    expect(keyClearProblems([{ id: 'the distribution', keyTop: 300, contentBottom: 300 }, { id: 'throughput', keyTop: 300.5, contentBottom: 301 }])).toEqual([]);
+    const p = keyClearProblems([{ id: 'the distribution', keyTop: 262, contentBottom: 318 }]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('the distribution');
+    expect(p[0]).toContain('56 px');
+  });
+  it('the distribution card gives its chart a height of its own on a phone, so the key stands under the chart and not over it', () => {
+    const flat = css.replace(/\r\n/g, '\n');
+    const start = flat.indexOf('@media (max-width: 899px) {\n  .cdem-comparison-chart');
+    expect(start).toBeGreaterThan(0);
+    const narrow = flat.slice(start);
+    const block = narrow.slice(0, narrow.indexOf('\n}\n'));
+    expect(block).toMatch(/\.cdem-distribution \{[^}]*height: auto;/);
+    expect(block).toMatch(/\.cdem-distribution-chart \{[^}]*min-height: \d+rem;/);
+  });
   it('adversarial: m11: settingLabelProblems reports a label over a curve, over a measured sieve and over the other label, and passes a clear one', () => {
     const curves = [{ id: 'pb', points: [{ x: 0, y: 100 }, { x: 200, y: 100 }] }];
     const labels = [{ text: 'closed 7.5', box: box(100, 230, 50, 12) }, { text: 'open 17.5', box: box(170, 230, 50, 12) }];
@@ -2172,7 +2188,7 @@ describe('the rules of the new measures decide from measured values (c8)', () =>
   });
   it('the browser script measures the shell chart, the focusable elements of hidden subtrees, the description, the marks, the overlay and the overflow, and hands each to its rule', () => {
     const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
-    for (const rule of ['markShapeProblems', 'markCountProblems', 'overlayInsideProblems', 'shellChartProblems', 'hiddenFocusProblems', 'shellDescriptionProblems', 'overflowProblems', 'settingLabelProblems']) expect(b).toContain(rule);
+    for (const rule of ['markShapeProblems', 'markCountProblems', 'overlayInsideProblems', 'shellChartProblems', 'hiddenFocusProblems', 'shellDescriptionProblems', 'overflowProblems', 'settingLabelProblems', 'keyClearProblems']) expect(b).toContain(rule);
     for (const sel of ['[aria-hidden="true"]', 'aria-describedby', '[data-mark]', '[data-setting-label]', '[data-curve]', 'scrollWidth', 'caos-chart-legend', 'figure.caos-plot']) expect(b).toContain(sel);
     expect(b).not.toContain('data-shell-chart-hidden');
   });
@@ -2198,4 +2214,18 @@ describe('N3 on the page: the Spanish sentence of the counts agrees with the pla
     const t = textOf(render({}, d as DemRun));
     expect(t).toContain('1 se cumple, 26 no se cumplen y 0 no se comparan');
   });
+});
+
+describe('the entries of a key start with a capital letter, whatever the case of a side’s name inside a sentence', () => {
+  for (const lang of ['en', 'es'] as const) {
+    it(`${lang}: every entry of the keys of the four charts starts with an upper-case letter`, () => {
+      setLang(lang);
+      const html = render();
+      const entries = [...html.matchAll(/<li class="cdem-key-item"[^>]*>.*?<\/svg>([^<]+)<\/li>/gs)].map((m) => m[1]);
+      expect(entries.length).toBeGreaterThan(12);
+      for (const e of entries) expect(e.charAt(0), e).toBe(e.charAt(0).toLocaleUpperCase());
+      // the name the key takes is the one sentences use in lower case
+      expect(SIDE_NAME.simulation[lang].charAt(0)).toBe(SIDE_NAME.simulation[lang].charAt(0).toLocaleLowerCase());
+    });
+  }
 });

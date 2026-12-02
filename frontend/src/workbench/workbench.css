@@ -602,8 +602,13 @@
   .cdem-axis-chart {
     min-height: 26rem;
   }
+  /* a phone: the key under the distribution takes several lines, so the card takes the height of its chart and its key (a fixed height gave the chart what the key left, and the key stood over the axis title) */
   .cdem-distribution {
-    height: 24rem;
+    height: auto;
+    min-height: 24rem;
+  }
+  .cdem-distribution-chart {
+    min-height: 26rem;
   }
   .cdem-stage-fill {
     min-height: 34rem;

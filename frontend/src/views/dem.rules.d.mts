@@ -53,6 +53,7 @@ export function shellChartProblems(m: { id: string; legends: number; seriesColum
 export function hiddenFocusProblems(hidden: { id: string; focusable: string[] }[]): string[];
 export function shellDescriptionProblems(m: { id: string; lang?: string; description: string; label: string; column: string[] }): string[];
 export function overflowProblems(items: { id: string; scrollWidth: number; clientWidth: number }[]): string[];
+export function keyClearProblems(items: { id: string; keyTop: number; contentBottom: number }[]): string[];
 export function settingLabelProblems(m: { labels: { text: string; box: Box }[]; curves: { id: string; points: { x: number; y: number }[] }[]; marks: { id: string; box: Box }[] }): string[];
 export function observationRowProblems(m: { lang: string; row: string | null; sieve: string; source: string }): string[];
 export function columnAlignmentProblems(columns: { id: string; header: Box; cells: Box[] }[], slack?: number): string[];

@@ -1657,3 +1657,42 @@ describe('c8: the planted-document gates of the findings, with literal names for
     }
   });
 });
+
+import { settingLabelBaselines } from './demModel';
+
+describe('settingLabelBaselines: a setting mark’s label stands at the lowest height where it covers nothing', () => {
+  const plot = { top: 10, height: 200 };
+  const foot = plot.top + plot.height - 6;
+  it('stands at the foot of the plot when nothing is there', () => {
+    expect(settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], [], [], plot)).toEqual({ closed: foot });
+  });
+  it('adversarial: a curve that runs along the foot under the label lifts the label above it, clear of the curve', () => {
+    const low = [[{ x: 80, y: foot - 2 }, { x: 180, y: foot - 4 }]];
+    const y = settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], low, [], plot).closed;
+    expect(y).toBeLessThan(foot);
+    // the box of the text about its baseline (10 px up, 3 px down, 2 px of margin) is above the curve
+    expect(y + 3 + 2).toBeLessThan(foot - 4);
+  });
+  it('a curve beside the label, outside its span, does not move it', () => {
+    const beside = [[{ x: 170, y: foot - 2 }, { x: 260, y: foot - 2 }]];
+    expect(settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], beside, [], plot).closed).toBe(foot);
+  });
+  it('a measured mark under the label lifts it, and a steep curve through every height leaves the height that covers the fewest', () => {
+    const y = settingLabelBaselines([{ id: 'open', x0: 100, x1: 160 }], [], [{ x: 130, y: foot - 3, r: 5 }], plot).open;
+    expect(y).toBeLessThan(foot - 3 - 5 - 3);
+    const wall = [[{ x: 130, y: plot.top }, { x: 130, y: plot.top + plot.height }]];
+    const forced = settingLabelBaselines([{ id: 'open', x0: 100, x1: 160 }], wall, [], plot).open;
+    expect(forced).toBe(foot);
+  });
+  it('two labels whose spans overlap do not take the same height', () => {
+    const got = settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }, { id: 'open', x0: 150, x1: 210 }], [], [], plot);
+    expect(got.closed).toBe(foot);
+    expect(got.open).toBeLessThan(foot - 10);
+  });
+  it('never places a label above the plot', () => {
+    const many = Array.from({ length: 40 }, (_, k) => [{ x: 90, y: plot.top + 5 * k }, { x: 170, y: plot.top + 5 * k }]);
+    const y = settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], many, [], plot).closed;
+    expect(y - 10).toBeGreaterThanOrEqual(plot.top);
+    expect(y).toBeLessThanOrEqual(foot);
+  });
+});
