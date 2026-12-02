@@ -36,7 +36,7 @@ REPLAY_BUDGET_BYTES = 1_500_000   # the size a replay file may take [bytes]
 THINNING = (12, 6, 4, 3, 2, 1)    # the frames per stroke the replay may keep, the largest that fits the budget [frames/stroke]
 SIEVES_MM = (1.0, 1.4, 2.4, 3.4, 4.0, 4.75, 6.7, 9.5, 13.2, 16.0, 19.0, 22.4, 26.5, 31.5, 45.0, 63.0)  # the document's sieves [mm]: the paper's nine, the smallest sphere, and the sizes up to the coarsest feed
 BANDS = {"throughput": 0.10, "net_power": 0.30, "reduction_ratio": 0.15}   # relative bands [dimensionless], set before any run
-BANDS_SET = "Set before any run of the product, in the plan of 2026-10-27 (requirements DM-005): throughput within 10 percent, net power within 30 percent, the reduction ratio F80 over P80 within 15 percent."
+BANDS_SET = "Set before any run of the product, on 2026-10-27: throughput within 10 percent, net power within 30 percent, the reduction ratio F80 over P80 within 15 percent."
 
 # the paper's machine (Table 2, p. 3); the laboratory-jaw module holds the same values for the population balance
 MACHINE_NAME = "Laboratory jaw crusher of Barrios et al. 2020"
