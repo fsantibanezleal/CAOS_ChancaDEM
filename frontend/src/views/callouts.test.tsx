@@ -1,7 +1,8 @@
 // What ChartCallouts hands to the overlay of a chart (c8): the mapping from data to pixels, the plot box and the rendered scales,
 // so a view that draws its own curves keeps them inside the plot and cuts them at the edge of a zoomed range.
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chartOverlayContext, type ChartFrame, type ChartGeom } from './callouts';
+import { chartOverlayContext, layerAnchor, scaleFraction, type ChartFrame, type ChartGeom } from './callouts';
 
 const frame: ChartFrame = { x: [0.8, 80], y: [0, 105], xLog: true };
 const plot = { left: 60, top: 40, width: 400, height: 200 };
@@ -32,6 +33,30 @@ describe('chartOverlayContext', () => {
     // clamped: a vertex outside the range lands on the edge, which is why the view cuts its paths before it maps them
     expect(c.at({ x: 1, y: 0 }).x).toBe(60);
     expect(c.at({ x: 79, y: 0 }).x).toBe(460);
+  });
+  it('adversarial: Z1: inView says whether a data point lies inside the rendered scales, so an overlay can drop a mark instead of clamping it to the edge', () => {
+    const c = chartOverlayContext(geom([10, 40]), frame)!;
+    expect(c.inView({ x: 10, y: 0 })).toBe(true);
+    expect(c.inView({ x: 40, y: 105 })).toBe(true);
+    expect(c.inView({ x: 20, y: 52 })).toBe(true);
+    expect(c.inView({ x: 9.9, y: 52 })).toBe(false);
+    expect(c.inView({ x: 40.1, y: 52 })).toBe(false);
+    expect(c.inView({ x: 20, y: -1 })).toBe(false);
+    expect(c.inView({ x: 20, y: 105.5 })).toBe(false);
+    expect(c.inView({ x: Number.NaN, y: 10 })).toBe(false);
+    // a point that `at` would clamp onto the edge is not in the view
+    expect(c.at({ x: 1, y: 0 }).x).toBe(60);
+    expect(c.inView({ x: 1, y: 0 })).toBe(false);
+    // at rest every corner of the frame is inside
+    const rest = chartOverlayContext(geom(null), frame)!;
+    for (const x of frame.x) for (const y of frame.y) expect(rest.inView({ x, y })).toBe(true);
+  });
+  it('Z1: the host hands the overlay the same test as its fourth argument, and the anchors of the other views still clamp', () => {
+    const src = readFileSync(new URL('./callouts.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('overlay(drawing.at, drawing.plot, drawing.view, drawing.inView)');
+    expect(scaleFraction(1e6, [0, 10])).toBe(1);
+    expect(scaleFraction(-5, [0, 10])).toBe(0);
+    expect(layerAnchor({ id: 'a', x: 1e6, y: -5 }, { x: [0, 10], y: [0, 10] }, { left: 0, top: 0, width: 100, height: 100 }, { width: 100, height: 100 })).toEqual({ x: 1, y: 1 });
   });
   it('the layer’s own size does not move the pixels (the anchors normalise by it and the overlay multiplies it back)', () => {
     const big = chartOverlayContext({ layer: { width: 1000, height: 800 }, plot, viewX: null }, frame)!;

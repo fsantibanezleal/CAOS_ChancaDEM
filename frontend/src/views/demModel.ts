@@ -766,23 +766,46 @@ export function curveRuns(x: number[], y: (number | null)[], view: [number, numb
 /** The box of a setting mark's label about its baseline [px]: the text's ascent and descent, a margin around it, the distance of the lowest baseline from the foot of the plot and the step between the heights tried. */
 export const SETTING_LABEL = { ascent: 10, descent: 3, pad: 2, foot: 6, step: 7 } as const;
 
+/** A setting mark's label to place: the x of its line, the width of its text whole and as its number alone [px], and the side of the line it stands on by default. */
+export interface SettingLabelSpec {
+  id: string;
+  x: number;
+  width: number;
+  shortWidth: number;
+  side: 'left' | 'right';
+}
+
+/** Where a label stands: the side of its line, the baseline, whether it is its number alone, and how many things it still covers (0 unless nothing is free). */
+export interface SettingLabelPlacement {
+  side: 'left' | 'right';
+  baseline: number;
+  short: boolean;
+  covers: number;
+}
+
+/** The distance of a label's text from its line [px]. */
+const SETTING_LABEL_GAP = 4;
+
 /**
- * The baseline of each setting mark's label, in the pixels of the chart's layer: the lowest height, from the foot of the plot upward, at which
- * the label's box covers no curve, no measured mark and no label placed before it; when no height is free, the lowest of those that cover the
- * fewest. `labels` give the horizontal span of each text, `curves` the drawn pieces of every curve, `marks` the centre and half size of every
- * measured mark. At the finest feed the particle simulation's curve runs along the foot of the plot under the closed side's label, which is
- * why the label is not simply put there.
+ * Where each setting mark's label stands, in the pixels of the chart's layer (m11 of the first reading, still open at 390 px in the third). A
+ * label takes the first of four places that is free at some height, trying each from the foot of the plot upward: whole on its default side of
+ * its line, whole on the other side, then, when neither side has a free height, as its number alone on the default side and on the other. A
+ * place is free when the label's box covers no curve, no measured mark, no label placed before it, the line of either mark, and stays inside the
+ * plot. Only when no place is free does it take the one that covers the fewest, and says how many (`covers`), so the rule that measures the
+ * page fails it: a cover is never accepted. `curves` are the drawn pieces of every curve and `marks` the centre and half size of every measured
+ * mark. At the finest feed the particle simulation's curve rises through every height of the closed side's label at 390 px, which is why the
+ * label may have to leave its side.
  */
-export function settingLabelBaselines(
-  labels: { id: string; x0: number; x1: number }[],
+export function settingLabelPlacement(
+  labels: SettingLabelSpec[],
   curves: { x: number; y: number }[][],
   marks: { x: number; y: number; r: number }[],
-  plot: { top: number; height: number },
-): Record<string, number> {
+  plot: { left: number; top: number; width: number; height: number },
+): Record<string, SettingLabelPlacement> {
   const { ascent, descent, pad, foot, step } = SETTING_LABEL;
   const lowest = plot.top + plot.height - foot;
   const highest = plot.top + ascent;
-  const out: Record<string, number> = {};
+  const out: Record<string, SettingLabelPlacement> = {};
   const placed: { x0: number; x1: number; top: number; bottom: number }[] = [];
   const crosses = (a: { x: number; y: number }, b: { x: number; y: number }, x0: number, x1: number, top: number, bottom: number): boolean => {
     const lo = Math.max(Math.min(a.x, b.x), x0);
@@ -792,26 +815,48 @@ export function settingLabelBaselines(
     const ys = a.x === b.x ? [a.y, b.y] : [at(lo), at(hi)];
     return Math.max(...ys) >= top && Math.min(...ys) <= bottom;
   };
+  const hitsAt = (x0: number, x1: number, y: number): number => {
+    const top = y - ascent - pad;
+    const bottom = y + descent + pad;
+    let hits = 0;
+    for (const c of curves) for (let i = 1; i < c.length; i++) if (crosses(c[i - 1], c[i], x0, x1, top, bottom)) hits++;
+    for (const m of marks) if (m.x + m.r >= x0 && m.x - m.r <= x1 && m.y + m.r >= top && m.y - m.r <= bottom) hits++;
+    for (const p of placed) if (p.x1 >= x0 && p.x0 <= x1 && p.bottom >= top && p.top <= bottom) hits++;
+    for (const o of labels) if (o.x >= x0 && o.x <= x1) hits++;
+    if (x0 < plot.left || x1 > plot.left + plot.width) hits++;
+    return hits;
+  };
+  /** The horizontal span of a label's box on a side of its line, with its margin [px]. */
+  const spanOf = (l: SettingLabelSpec, side: 'left' | 'right', short: boolean): { x0: number; x1: number } => {
+    const w = short ? l.shortWidth : l.width;
+    return side === 'left' ? { x0: l.x - SETTING_LABEL_GAP - w - pad, x1: l.x - SETTING_LABEL_GAP + pad } : { x0: l.x + SETTING_LABEL_GAP - pad, x1: l.x + SETTING_LABEL_GAP + w + pad };
+  };
   for (const l of labels) {
-    const x0 = l.x0 - pad;
-    const x1 = l.x1 + pad;
-    let best = lowest;
-    let fewest = Infinity;
-    for (let y = lowest; y >= highest; y -= step) {
-      const top = y - ascent - pad;
-      const bottom = y + descent + pad;
-      let hits = 0;
-      for (const c of curves) for (let i = 1; i < c.length; i++) if (crosses(c[i - 1], c[i], x0, x1, top, bottom)) hits++;
-      for (const m of marks) if (m.x + m.r >= x0 && m.x - m.r <= x1 && m.y + m.r >= top && m.y - m.r <= bottom) hits++;
-      for (const p of placed) if (p.x1 >= x0 && p.x0 <= x1 && p.bottom >= top && p.top <= bottom) hits++;
-      if (hits < fewest) {
-        fewest = hits;
-        best = y;
+    const other = l.side === 'left' ? 'right' : 'left';
+    const options = [
+      { side: l.side, short: false },
+      { side: other, short: false },
+      { side: l.side, short: true },
+      { side: other, short: true },
+    ] as const;
+    let chosen: SettingLabelPlacement | null = null;
+    let fallback: SettingLabelPlacement | null = null;
+    for (const o of options) {
+      const { x0, x1 } = spanOf(l, o.side, o.short);
+      for (let y = lowest; y >= highest; y -= step) {
+        const hits = hitsAt(x0, x1, y);
+        if (hits === 0) {
+          chosen = { side: o.side, baseline: y, short: o.short, covers: 0 };
+          break;
+        }
+        if (fallback === null || hits < fallback.covers) fallback = { side: o.side, baseline: y, short: o.short, covers: hits };
       }
-      if (hits === 0) break;
+      if (chosen) break;
     }
-    out[l.id] = best;
-    placed.push({ x0, x1, top: best - ascent - pad, bottom: best + descent + pad });
+    const got = chosen ?? (fallback as SettingLabelPlacement);
+    out[l.id] = got;
+    const { x0, x1 } = spanOf(l, got.side, got.short);
+    placed.push({ x0, x1, top: got.baseline - ascent - pad, bottom: got.baseline + descent + pad });
   }
   return out;
 }
@@ -861,14 +906,32 @@ function extremes(cells: { value: number; side: string; at: string }[]): { low: 
   return { low, high };
 }
 
-const PAPER_NAME: Text = { en: 'The paper’s own simulation', es: 'La simulación propia del artículo' };
+export const PAPER_NAME: Text = { en: 'The paper’s own simulation', es: 'La simulación propia del artículo' };
+
+/** A side's name starts with a capital letter wherever it begins a column header of a reader table, an entry of a key or an entry of a readout, whatever the case its name has inside a sentence (N7 of the third reading): the one function of the three. */
+export const capitalised = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+
+/** What a stopped run's value is, in a few words, where a readout names it: the mark of a stopped run is drawn for the product of the mass passed before the stop. */
+export const STOP_WORDS: Text = { en: 'product before the stop', es: 'producto antes de la detención' };
+
+/** The word the shell's readout puts before the measurement's value ("63/52 mm: measured 799 kg/h"). */
+const MEASURED_WORD: Text = { en: 'measured', es: 'medido' };
+
+/** The characters of a line of the readout slot, counted at the narrowest card in either language, conservatively (the slot's lines are written for this width). */
+export const SLOT_CHARS_PER_LINE = 40;
+
+/** What the readout slot of each kind of chart says at rest, before the cursor is on a point. */
+export const SLOT_HINT: { comparison: Text; distribution: Text } = {
+  comparison: { en: 'The other sides at the feed class under the cursor are read here.', es: 'Aquí se leen los otros lados de la clase de alimentación bajo el cursor.' },
+  distribution: { en: 'The curves at the size under the cursor are read here.', es: 'Aquí se leen las curvas del tamaño bajo el cursor.' },
+};
 const PAPER_NONE: Text = { en: 'the paper states no simulation of this quantity at this point', es: 'el artículo no da una simulación de esta cantidad en este punto' };
 
 interface ComparisonColumn {
   /** The side: `measurement`, `simulation`, `population_balance`, `second_case` or `paper`. */
   id: string;
   name: string;
-  cell: (p: SeriesPoint) => { text: string; value: number | null };
+  cell: (p: SeriesPoint) => { text: string; value: number | null; stopped: boolean };
 }
 
 /** The columns of a comparison chart's reader table and the sides of its readout: one per side drawn (measurement, particle simulation, population balance, the calibration, the paper's own simulation where drawn). A cell without a value says the side's reason in words. */
@@ -882,15 +945,15 @@ function comparisonColumns(series: QuantitySeries, num: Num, lang: Lang): Compar
       name: pick(name, lang),
       cell: (p) => {
         const m = p[side];
-        if (m.value === null) return { text: m.reason ? pick(m.reason, lang) : pick(NO_VALUE, lang), value: null };
+        if (m.value === null) return { text: m.reason ? pick(m.reason, lang) : pick(NO_VALUE, lang), value: null, stopped: false };
         const stopped = m.stopped && m.reason ? ` (${pick(m.reason, lang)})` : '';
-        return { text: `${val(m.value)}${stopped}`, value: m.value };
+        return { text: `${val(m.value)}${stopped}`, value: m.value, stopped: m.stopped };
       },
     };
   };
   const cols: ComparisonColumn[] = [sideCol('measurement', SIDE_NAME.measurement), sideCol('simulation', SIDE_NAME.simulation), sideCol('population_balance', SIDE_NAME.population_balance), sideCol('second_case', series.calibration)].filter((c): c is ComparisonColumn => c !== null);
   if (series.points.some((p) => p.paper !== null)) {
-    cols.push({ id: 'paper', name: pick(PAPER_NAME, lang), cell: (p) => (p.paper ? { text: val(p.paper.value), value: p.paper.value } : { text: pick(PAPER_NONE, lang), value: null }) });
+    cols.push({ id: 'paper', name: pick(PAPER_NAME, lang), cell: (p) => (p.paper ? { text: val(p.paper.value), value: p.paper.value, stopped: false } : { text: pick(PAPER_NONE, lang), value: null, stopped: false }) });
   }
   return cols;
 }
@@ -922,18 +985,37 @@ export function comparisonReader(series: QuantitySeries, num: Num, lang: Lang): 
     lang === 'es'
       ? `Gráfico de ${name} por clase de alimentación: ${series.points.length} clases, ${cols.length} lados dibujados (${cols.map((c) => c.name).join(', ')}). Mínimo ${val(low.value)}, ${low.side}, alimentación de ${low.at}; máximo ${val(high.value)}, ${high.side}, alimentación de ${high.at}.`
       : `Chart of ${name} by feed class: ${series.points.length} classes, ${cols.length} sides drawn (${cols.map((c) => c.name).join(', ')}). Lowest ${val(low.value)}, ${low.side}, ${low.at} feed; highest ${val(high.value)}, ${high.side}, ${high.at} feed.`;
-  return { caption: lang === 'es' ? `${name} (${unit}) por clase de alimentación` : `${name} (${unit}) by feed class`, head: [lang === 'es' ? 'Clase de alimentación' : 'Feed class', ...cols.map((c) => `${c.name} (${unit})`)], rows, summary, lowest: low, highest: high, sides: cols.map((c) => c.id), present };
+  return { caption: lang === 'es' ? `${name} (${unit}) por clase de alimentación` : `${name} (${unit}) by feed class`, head: [lang === 'es' ? 'Clase de alimentación' : 'Feed class', ...cols.map((c) => `${capitalised(c.name)} (${unit})`)], rows, summary, lowest: low, highest: high, sides: cols.map((c) => c.id), present };
 }
 
-/** What a hover or an arrow key reads on a comparison chart at feed class `i`: the feed class and the quantity, then every side drawn there, the measurement first with its band, each with its value and unit or the words of its reason (the cells of the reader table). */
+/**
+ * What the shell's readout says on a hover or an arrow key at feed class `i` of a comparison chart (R1 of the third reading): ONE short line, the
+ * feed class and the measurement with its unit ("63/52 mm: measured 799 kg/h"), because the shell gives a filling chart what its readout leaves and
+ * keeps the readout's tallest height, so a readout that named every side shrank the plot for good. The other sides are read in the view's own
+ * slot of a fixed height (`comparisonSlot`).
+ */
 export function comparisonReadout(series: QuantitySeries, i: number, num: Num, lang: Lang): string {
   const p = series.points[i];
-  const parts = comparisonColumns(series, num, lang).map((c) => {
-    const r = c.cell(p);
-    if (r.value === null) return `${c.name}: ${r.text}`;
-    return c.id === 'measurement' ? `${c.name} ${r.text}, ${lang === 'es' ? 'banda' : 'band'} ${num(p.band * 100, { digits: 2 })} %` : `${c.name} ${r.text}`;
-  });
-  return `${feedClassText(p.feedClass, num)} mm, ${pick(series.name, lang)}: ${parts.join('; ')}`;
+  const head = `${feedClassText(p.feedClass, num)} mm`;
+  const m = p.measurement;
+  return m.value === null ? `${head}: ${pick(NO_VALUE, lang)}` : `${head}: ${pick(MEASURED_WORD, lang)} ${num(m.value, { digits: 3 })} ${pick(series.unit, lang)}`;
+}
+
+/** The sides a comparison chart's slot names, after the measurement the shell's line carries: each side drawn at some feed class (the particle simulation, the population balance, the calibration, the paper's own simulation where one point has it). */
+const OTHER_SIDES = ['simulation', 'population_balance', 'second_case', 'paper'];
+
+/** What the view's readout slot says at feed class `i` of a comparison chart: every side drawn there other than the measurement, its name capitalised, with its value and unit, with "(product before the stop)" for a run that stopped, or "no value" (the reason stays in the note under the chart and in the reader table). Entries are joined with "; ". */
+export function comparisonSlot(series: QuantitySeries, i: number, num: Num, lang: Lang): string {
+  const p = series.points[i];
+  return comparisonColumns(series, num, lang)
+    .filter((c) => OTHER_SIDES.includes(c.id))
+    .map((c) => {
+      const r = c.cell(p);
+      const name = capitalised(c.name);
+      if (r.value === null) return `${name}: ${pick(NO_VALUE, lang)}`;
+      return `${name} ${num(r.value, { digits: 3 })} ${pick(series.unit, lang)}${r.stopped ? ` (${pick(STOP_WORDS, lang)})` : ''}`;
+    })
+    .join('; ');
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -944,7 +1026,12 @@ export function comparisonReadout(series: QuantitySeries, i: number, num: Num, l
 /** A curve of the distribution, over the chart's x values; a null value is a gap (the particle simulation states nothing below its smallest sphere). */
 export interface DistributionCurve {
   id: 'simulation' | 'pb' | 'pb-low' | 'pb-high' | 'second-case';
+  /** The curve's label as the reader table and the key say it (a run that stopped says its product is that of the mass passed before the stop). */
   label: Text;
+  /** The curve's name without the clause of a stop: what the readout slot starts its entry with. */
+  name: Text;
+  /** The curve is the product of a run that did not complete. */
+  stopped: boolean;
   color: string;
   /** The line pattern; undefined is a solid line. */
   dash?: number[];
@@ -964,6 +1051,9 @@ export interface DistributionChart {
 
 /** The long dashes of the population balance, the short dashes of the two ends of its spread, the dash-dot of the calibration and the dots of a run that stopped. */
 export const CURVE_PATTERNS = { populationBalance: [9, 4], spread: [4, 3], calibration: [8, 3, 2, 3], stopped: [2, 4] } as const;
+
+const SPREAD_LOW: Text = { en: 'Population balance, low end of the spread', es: 'Balance poblacional, extremo bajo de la dispersión' };
+const SPREAD_HIGH: Text = { en: 'Population balance, high end of the spread', es: 'Balance poblacional, extremo alto de la dispersión' };
 
 const stopClauseLabel = (name: Text, kg: string): Text => ({ en: `${name.en}, product of the ${kg} kg passed before the stop`, es: `${name.es}, producto de los ${kg} kg pasados antes de la detención` });
 
@@ -986,15 +1076,17 @@ export function distributionChart(run: DemRun, p: DemPoint, num: Num): Distribut
     {
       id: 'simulation',
       label: d.simulationStopped ? stopClauseLabel(SIDE_NAME.simulation, kg(p.simulation)) : SIDE_NAME.simulation,
+      name: SIDE_NAME.simulation,
+      stopped: d.simulationStopped,
       color: d.simulationStopped ? MARK_COLORS.stopped : MARK_COLORS.simulation,
       dash: d.simulationStopped ? [...CURVE_PATTERNS.stopped] : undefined,
       width: 2.2,
       values: onGrid(d.simulation),
     },
-    { id: 'pb', label: SIDE_NAME.population_balance, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.populationBalance], width: 2.2, values: onGrid(d.populationBalance) },
-    { id: 'pb-low', label: { en: 'Population balance, low end of the spread', es: 'Balance poblacional, extremo bajo de la dispersión' }, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.spread], width: 1.2, values: onGrid(d.populationBalanceLow) },
-    { id: 'pb-high', label: { en: 'Population balance, high end of the spread', es: 'Balance poblacional, extremo alto de la dispersión' }, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.spread], width: 1.2, values: onGrid(d.populationBalanceHigh) },
-    { id: 'second-case', label: d.secondCaseStopped ? stopClauseLabel(short, kg(p.second_case)) : short, color: MARK_COLORS.second_case, dash: [...CURVE_PATTERNS.calibration], width: 2.2, values: onGrid(d.secondCase) },
+    { id: 'pb', label: SIDE_NAME.population_balance, name: SIDE_NAME.population_balance, stopped: false, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.populationBalance], width: 2.2, values: onGrid(d.populationBalance) },
+    { id: 'pb-low', label: SPREAD_LOW, name: SPREAD_LOW, stopped: false, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.spread], width: 1.2, values: onGrid(d.populationBalanceLow) },
+    { id: 'pb-high', label: SPREAD_HIGH, name: SPREAD_HIGH, stopped: false, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.spread], width: 1.2, values: onGrid(d.populationBalanceHigh) },
+    { id: 'second-case', label: d.secondCaseStopped ? stopClauseLabel(short, kg(p.second_case)) : short, name: short, stopped: d.secondCaseStopped, color: MARK_COLORS.second_case, dash: [...CURVE_PATTERNS.calibration], width: 2.2, values: onGrid(d.secondCase) },
   ];
   return { x, measured, curves, css_mm: d.css_mm, oss_mm: d.oss_mm };
 }
@@ -1058,15 +1150,22 @@ export function distributionReader(run: DemRun, point: DemPoint, num: Num, lang:
     lang === 'es'
       ? `Pasante acumulado contra tamaño: ${c.x.length} tamaños, ${cols.length} curvas (${cols.map((k) => k.name).join(', ')}). Mínimo ${val(low.value)}, ${low.side}, a ${low.at}; máximo ${val(high.value)}, ${high.side}, a ${high.at}.`
       : `Cumulative passing against size: ${c.x.length} sizes, ${cols.length} curves (${cols.map((k) => k.name).join(', ')}). Lowest ${val(low.value)}, ${low.side}, at ${low.at}; highest ${val(high.value)}, ${high.side}, at ${high.at}.`;
-  return { caption: lang === 'es' ? 'Pasante acumulado contra tamaño' : 'Cumulative passing against size', head: [lang === 'es' ? 'Tamaño' : 'Size', ...cols.map((k) => `${k.name} (%)`)], rows, summary, lowest: low, highest: high, sides: cols.map((k) => k.id), present };
+  return { caption: lang === 'es' ? 'Pasante acumulado contra tamaño' : 'Cumulative passing against size', head: [lang === 'es' ? 'Tamaño' : 'Size', ...cols.map((k) => `${capitalised(k.name)} (%)`)], rows, summary, lowest: low, highest: high, sides: cols.map((k) => k.id), present };
 }
 
-/** What a hover or an arrow key reads on the distribution at position `i` of the chart's x values: the size, then the passing of every curve that has a value there. */
+/** What the shell's readout says on a hover or an arrow key at position `i` of the distribution's x values (R1 of the third reading): one short line, the size and the measured sieve ("9.5 mm: measured 87.3 %"), or the size and the words of the reader table where it is not a measured sieve. Every curve is read in the view's slot (`distributionSlot`). */
 export function distributionReadout(run: DemRun, point: DemPoint, i: number, num: Num, lang: Lang): string {
   const c = distributionChart(run, point, num);
-  const series = [{ label: MEASURED_NAME, values: c.measured }, ...c.curves];
-  const parts = series.flatMap((s) => (s.values[i] === null ? [] : [`${pick(s.label, lang)} ${num(s.values[i] as number, { digits: 3 })} %`]));
-  return `${num(c.x[i], { digits: 3 })} mm: ${parts.join('; ')}`;
+  const size = `${num(c.x[i], { digits: 3 })} mm`;
+  const v = c.measured[i];
+  return v === null ? `${size}: ${pick(NOT_SIEVE, lang)}` : `${size}: ${pick(MEASURED_WORD, lang)} ${num(v, { digits: 3 })} %`;
+}
+
+/** What the view's readout slot says at position `i` of the distribution: the passing of every curve that has a value at that size (a curve with none is not named; "no value" where none has one), its name capitalised, "(product before the stop)" for a curve of a run that stopped. Entries are joined with "; ". */
+export function distributionSlot(run: DemRun, point: DemPoint, i: number, num: Num, lang: Lang): string {
+  const c = distributionChart(run, point, num);
+  const parts = c.curves.flatMap((k) => (k.values[i] === null ? [] : [`${capitalised(pick(k.name, lang))}${k.stopped ? `, ${pick(STOP_WORDS, lang)}` : ''} ${num(k.values[i] as number, { digits: 3 })} %`]));
+  return parts.length ? parts.join('; ') : pick(NO_VALUE, lang);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

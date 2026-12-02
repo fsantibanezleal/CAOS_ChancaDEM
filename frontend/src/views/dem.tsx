@@ -9,7 +9,7 @@
 // marked as such (translate="no", lang="en"), never rewritten.
 import { LinkedViewProvider, PlotCard, prefersReducedMotion, runStagedTransition, ViewsRow, useLinkedCursor, useShellLang, useWorkbenchState, type BiText, type MotionStage } from '@fasl-work/caos-app-shell';
 import { UPlotChart, type ChartSeries } from '@fasl-work/caos-app-shell/chart';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadDemFrames, loadDemRun, useArtifact, type Loaded } from '../api/artifacts';
 import type { DemRun, Readiness, Text } from '../lib/contract.types';
 import { NoteLine } from '../readiness/ReadinessNote';
@@ -19,13 +19,17 @@ import { ChartCallouts, type CalloutSpec, type ChartFrame, type PlotBox } from '
 import {
   calloutSource,
   calloutState,
+  capitalised,
   comparisonReadout,
+  comparisonSlot,
   curveRuns,
   distributionChart,
   distributionKey,
   distributionReadout,
+  distributionSlot,
   markOf,
-  settingLabelBaselines,
+  settingLabelPlacement,
+  SLOT_HINT,
   CHART_QUANTITIES,
   calibrationNote,
   calibrationObservation,
@@ -178,7 +182,19 @@ export function pointStages(set: (step: number) => void): MotionStage[] {
 export const cursorMark = (cursor: number): { x: number; label: BiText } => ({ x: cursor, label: { en: 'cursor', es: 'cursor' } });
 
 /** The hint under the comparison and distribution charts: it says what a touch does as well as a pointer. */
-const READ_HINT: BiText = { en: 'Hover or touch a point to read its values', es: 'Pase el cursor o toque un punto para leer sus valores' };
+export const READ_HINT = { en: 'Hover or touch a point to read its values', es: 'Pase el cursor o toque un punto para leer sus valores' } as const;
+
+/** Why zoom, pan and the brush are off on the three comparison charts (R1 and Z1 of the third reading): the shell re-ranges a chart's y axis to the visible data on a zoom and publishes only its x view, so the marks of the other sides, which the view draws over the plot on the chart's fixed range, would stand at wrong values; and three feed classes are compared on one zero line. Until the shell publishes its y view or draws these series itself (a shell defect), the chart does not zoom. */
+export const ZOOM_OFF_COMPARISON = {
+  en: 'Zoom is off: three feed classes are compared on one zero line, and the marks of the other sides are drawn by the view on that fixed range.',
+  es: 'Sin zoom: tres clases de alimentación se comparan sobre una misma línea de cero, y las marcas de los otros lados las dibuja la vista en ese rango fijo.',
+} as const;
+
+/** The same for the size distribution: the view draws its curves over the whole range of sizes. */
+export const ZOOM_OFF_DISTRIBUTION = {
+  en: 'Zoom is off: the curves are drawn by the view over the whole range of sizes and cannot follow a zoom of this chart yet.',
+  es: 'Sin zoom: la vista dibuja las curvas sobre todo el rango de tamaños y aún no pueden seguir un zoom de este gráfico.',
+} as const;
 
 const SERIES_HINT: BiText = { en: 'Choose a stroke on the chart to move the replay', es: 'Elija un golpe en el gráfico para mover la repetición' };
 
@@ -516,8 +532,26 @@ function SeriesKey({ entries }: { entries: KeyEntry[] }) {
   );
 }
 
-/** An entry of a key starts with a capital letter, whatever the case its name has inside a sentence (the names of the sides are written for sentences). */
-const capitalised = (s: string): string => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+/**
+ * What the view's readout slot holds for the index the shell reports under the cursor or the keyboard crosshair: the text of the reading, or null (the
+ * hint) when the cursor is on no point or on an index the chart no longer has (the point changed under it).
+ */
+export function cursorSlotRead(cursor: number | null, count: number, read: (i: number) => string): string | null {
+  return cursor !== null && Number.isInteger(cursor) && cursor >= 0 && cursor < count ? read(cursor) : null;
+}
+
+/**
+ * The view's readout under a chart, above its key (R1 of the third reading): what a hover or an arrow key reads of the sides the shell's one-line
+ * readout does not name. It has one height (workbench.css, `--cdem-slot-lines`), its text wraps inside it and never grows it, so a reading cannot
+ * move the plot, the key or the note; at rest it holds a short hint. A live region of its own, announced whole.
+ */
+export function CursorSlot({ id, text, hint }: { id: string; text: string | null; hint: string }) {
+  return (
+    <p className="cdem-cursor-slot" data-cursor-slot={id} data-state={text === null ? 'rest' : 'read'} aria-live="polite" aria-atomic="true">
+      {text ?? hint}
+    </p>
+  );
+}
 
 /** What a screen reader gets beside a chart, on top of the shell's own summary and table (which describe the one series the shell is given, the measurement): the summary and one table (a row per feed class or size, a column per side drawn, each column marked with its side and each cell with whether it holds a value). */
 function ReaderLayerView({ id, layer }: { id: string; layer: ReaderLayer }) {
@@ -591,8 +625,11 @@ function SideMark({ id, side, stopped, at }: { id: string; side: MarkSide; stopp
  * states a value, each with a shape of its own (the shell is given the measurement alone; its marker lies under the measurement's square). A
  * side that states no value has no mark at all: it is said in words in the chart's own note (noValueNote), a line of its own under the chart.
  */
-export function ComparisonOverlay({ series, at }: { series: QuantitySeries; at: At }) {
+export function ComparisonOverlay({ series, at, inView = () => true }: { series: QuantitySeries; at: At; inView?: (p: { x: number; y: number }) => boolean }) {
   const rows = series.points.map((p, i) => ({ p, c: i + 1 }));
+  // a mark or a bar whose point lies outside the rendered view is not drawn (Z1: `at` would clamp it onto the plot's edge, where the marks of several classes stack)
+  const whisker = (x: number, lo: number, hi: number, color: string) => (inView({ x, y: lo }) && inView({ x, y: hi }) ? <Whisker x={x} lo={lo} hi={hi} color={color} at={at} /> : null);
+  const mark = (id: string, side: MarkSide, x: number, y: number, stopped?: boolean) => (inView({ x, y }) ? <SideMark id={id} side={side} stopped={stopped} at={at({ x, y })} /> : null);
   return (
     <g data-comparison-overlay={series.quantity}>
       {rows.map(({ p, c }) => {
@@ -600,22 +637,24 @@ export function ComparisonOverlay({ series, at }: { series: QuantitySeries; at: 
         if (m.lo === null || m.hi === null) return null;
         const lo = at({ x: c - CATEGORY.half, y: m.hi });
         const hi = at({ x: c + CATEGORY.half, y: m.lo });
+        // a band wholly outside the view has both its edges clamped onto one edge of the plot: it has no width and is not drawn; one that reaches into the view is cut at its edge
+        if (hi.x - lo.x < 1e-6) return null;
         return <rect key={`b${p.id}`} data-measurement-band={p.id} x={lo.x} y={Math.min(lo.y, hi.y)} width={hi.x - lo.x} height={Math.abs(hi.y - lo.y)} fill="color-mix(in oklab, var(--color-fg) 12%, transparent)" stroke="var(--color-fg-subtle)" strokeWidth={1} strokeDasharray="4 3" />;
       })}
       {rows.map(({ p, c }) => (
         <g key={`w${p.id}`}>
-          {p.simulation.lo !== null && p.simulation.hi !== null && <Whisker x={c + sideOffset('simulation', CATEGORY.dx)} lo={p.simulation.lo} hi={p.simulation.hi} color={`var(${COLORS.simulation})`} at={at} />}
-          {p.population_balance.lo !== null && p.population_balance.hi !== null && <Whisker x={c + sideOffset('population_balance', CATEGORY.dx)} lo={p.population_balance.lo} hi={p.population_balance.hi} color={`var(${COLORS.population_balance})`} at={at} />}
-          {p.second_case.lo !== null && p.second_case.hi !== null && <Whisker x={c + sideOffset('second_case', CATEGORY.dx)} lo={p.second_case.lo} hi={p.second_case.hi} color={`var(${COLORS.second_case})`} at={at} />}
+          {p.simulation.lo !== null && p.simulation.hi !== null && whisker(c + sideOffset('simulation', CATEGORY.dx), p.simulation.lo, p.simulation.hi, `var(${COLORS.simulation})`)}
+          {p.population_balance.lo !== null && p.population_balance.hi !== null && whisker(c + sideOffset('population_balance', CATEGORY.dx), p.population_balance.lo, p.population_balance.hi, `var(${COLORS.population_balance})`)}
+          {p.second_case.lo !== null && p.second_case.hi !== null && whisker(c + sideOffset('second_case', CATEGORY.dx), p.second_case.lo, p.second_case.hi, `var(${COLORS.second_case})`)}
         </g>
       ))}
       {rows.map(({ p, c }) => (
         <g key={`m${p.id}`}>
-          {p.measurement.value !== null && <SideMark id={p.id} side="measurement" at={at({ x: c + sideOffset('measurement', CATEGORY.dx), y: p.measurement.value })} />}
-          {p.simulation.value !== null && <SideMark id={p.id} side="simulation" stopped={p.simulation.stopped} at={at({ x: c + sideOffset('simulation', CATEGORY.dx), y: p.simulation.value })} />}
-          {p.population_balance.value !== null && <SideMark id={p.id} side="population_balance" at={at({ x: c + sideOffset('population_balance', CATEGORY.dx), y: p.population_balance.value })} />}
-          {p.second_case.value !== null && <SideMark id={p.id} side="second_case" stopped={p.second_case.stopped} at={at({ x: c + sideOffset('second_case', CATEGORY.dx), y: p.second_case.value })} />}
-          {p.paper !== null && <SideMark id={p.id} side="paper" at={at({ x: c + sideOffset('paper', CATEGORY.dx), y: p.paper.value })} />}
+          {p.measurement.value !== null && mark(p.id, 'measurement', c + sideOffset('measurement', CATEGORY.dx), p.measurement.value)}
+          {p.simulation.value !== null && mark(p.id, 'simulation', c + sideOffset('simulation', CATEGORY.dx), p.simulation.value, p.simulation.stopped)}
+          {p.population_balance.value !== null && mark(p.id, 'population_balance', c + sideOffset('population_balance', CATEGORY.dx), p.population_balance.value)}
+          {p.second_case.value !== null && mark(p.id, 'second_case', c + sideOffset('second_case', CATEGORY.dx), p.second_case.value, p.second_case.stopped)}
+          {p.paper !== null && mark(p.id, 'paper', c + sideOffset('paper', CATEGORY.dx), p.paper.value)}
         </g>
       ))}
     </g>
@@ -630,18 +669,21 @@ export function comparisonShellSeries(series: QuantitySeries): ChartSeries[] {
 function ComparisonChart({ series }: { series: QuantitySeries }) {
   const lang = useShellLang();
   const num = useNum();
-  const pts = series.points.map((p, i) => ({ ...p, c: i + 1 }));
-  const xs = pts.map((p) => p.c);
-  const xRange: [number, number] = [0.45, 3.55];
-  const all = pts.flatMap((p) => [p.measurement.hi, p.simulation.hi, p.simulation.value, p.population_balance.hi, p.population_balance.value, p.second_case.hi, p.second_case.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
-  const yMax = Math.max(...all) * 1.12;
+  // the index under the pointer or the keyboard crosshair, as the shell's chart reports it: it drives the view's readout slot and nothing else
+  const [cursor, setCursor] = useState<number | null>(null);
   // a side with no value has no mark and no key entry; the sides that state none are said in words on a line of their own under the axis title
   const axisNote = noValueNote(series, num);
-  const ticks = pts.map((p) => ({ value: p.c, label: { en: `${feedClassText(p.feedClass, num)} mm`, es: `${feedClassText(p.feedClass, num)} mm` } as BiText }));
-  return (
-    <>
+  // the chart is built once per series and language: a move of the cursor re-renders the slot, never the shell's chart (handed new props for nothing, it would be redrawn under the pointer)
+  const chart = useMemo(() => {
+    const pts = series.points.map((p, i) => ({ ...p, c: i + 1 }));
+    const xs = pts.map((p) => p.c);
+    const xRange: [number, number] = [0.45, 3.55];
+    const all = pts.flatMap((p) => [p.measurement.hi, p.simulation.hi, p.simulation.value, p.population_balance.hi, p.population_balance.value, p.second_case.hi, p.second_case.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
+    const yMax = Math.max(...all) * 1.12;
+    const ticks = pts.map((p) => ({ value: p.c, label: { en: `${feedClassText(p.feedClass, num)} mm`, es: `${feedClassText(p.feedClass, num)} mm` } as BiText }));
+    return (
       <div className="cdem-axis-chart">
-        <ChartCallouts callouts={[]} points={[]} frame={{ x: xRange, y: [0, yMax] }} overlay={(at) => <ComparisonOverlay series={series} at={at} />}>
+        <ChartCallouts callouts={[]} points={[]} frame={{ x: xRange, y: [0, yMax] }} overlay={(at, _plot, _view, inView) => <ComparisonOverlay series={series} at={at} inView={inView} />}>
           <UPlotChart
             title={{ en: `${series.name.en} by feed class`, es: `${series.name.es} por clase de alimentación` }}
             height="fill"
@@ -650,10 +692,19 @@ function ComparisonChart({ series }: { series: QuantitySeries }) {
             series={comparisonShellSeries(series)}
             hint={READ_HINT}
             readout={(i) => comparisonReadout(series, i, num, lang)}
+            onCursor={setCursor}
+            zoomOff={ZOOM_OFF_COMPARISON}
           />
         </ChartCallouts>
       </div>
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [series, lang]);
+  return (
+    <>
+      {chart}
       <ReaderLayerView id={series.quantity} layer={comparisonReader(series, num, lang)} />
+      <CursorSlot id={series.quantity} text={cursorSlotRead(cursor, series.points.length, (i) => comparisonSlot(series, i, num, lang))} hint={pick(SLOT_HINT.comparison, lang)} />
       <SeriesKey entries={comparisonKey(series)} />
       {/* the slot is always there, of one height for the three charts, so the three plots have one height and one zero line whatever the note says */}
       <p className="cdem-axis-note" data-axis-note="" aria-hidden={axisNote ? undefined : 'true'}>
@@ -739,26 +790,28 @@ const SETTING_MARK_CLEAR_PX = 7;
 /**
  * What the distribution draws over its chart, in the plot's own scales on the log x axis: every curve as a path (a missing value ends a piece, a
  * piece is cut where it leaves the rendered range, so nothing is drawn outside the plot box, zoomed or not), the measured sieves as squares over
- * the shell's marker, the two setting marks as vertical dashed lines and their labels inside the plot, the closed side's to the left of its line
- * and the open side's to the right, each at the lowest height where it covers no curve and no measured sieve (settingLabelBaselines): at the foot
- * of the line when nothing runs there, higher when a curve does (the particle simulation's at the finest feed).
+ * the shell's marker, the two setting marks as vertical dashed lines and their labels inside the plot: the closed side's to the left of its line and
+ * the open side's to the right when there is room, else on the other side of the line, else as its number alone (m11, settingLabelPlacement), at
+ * the lowest height where the label covers no curve, no measured sieve and no other label. A point outside the rendered view (`inView`, the
+ * context's own test, or the x range of `view` when none is given) is not drawn.
  */
-export function DistributionOverlay({ chart, at, plot, view, labels }: { chart: DistributionChart; at: At; plot: PlotBox; view: ChartFrame; labels: { closed: string; open: string } }) {
-  const inView = (mm: number) => mm >= view.x[0] && mm <= view.x[1];
+export function DistributionOverlay({ chart, at, plot, view, labels, inView }: { chart: DistributionChart; at: At; plot: PlotBox; view: ChartFrame; labels: { closed: string; open: string }; inView?: (p: { x: number; y: number }) => boolean }) {
+  const xIn = (mm: number) => mm >= view.x[0] && mm <= view.x[1];
+  const pointIn = (p: { x: number; y: number }) => xIn(p.x) && (inView ? inView(p) : true);
   // every curve in the pixels of the layer, once: the paths are drawn from them and the labels of the setting marks are placed clear of them
   const drawn = chart.curves.map((c) => ({ c, runs: curveRuns(chart.x, c.values, view.x, view.xLog === true).map((r) => r.map((p) => at(p))) }));
   const squares = chart.x.flatMap((x, i) => {
     const v = chart.measured[i];
-    return v === null || !inView(x) ? [] : [{ ...at({ x, y: v }), r: SETTING_MARK_CLEAR_PX }];
+    return v === null || !pointIn({ x, y: v }) ? [] : [{ ...at({ x, y: v }), r: SETTING_MARK_CLEAR_PX }];
   });
-  const spans = (['closed', 'open'] as const).flatMap((w) => {
+  // a label's number alone: the text after the last space ("closed 7.5" is "7.5")
+  const shortOf = (text: string) => text.slice(text.lastIndexOf(' ') + 1);
+  const specs = (['closed', 'open'] as const).flatMap((w) => {
     const mm = w === 'closed' ? chart.css_mm : chart.oss_mm;
-    if (!inView(mm)) return [];
-    const x = at({ x: mm, y: view.y[0] }).x;
-    const width = labels[w].length * SETTING_LABEL_CHAR_PX;
-    return [w === 'closed' ? { id: w, x0: x - 4 - width, x1: x - 4 } : { id: w, x0: x + 4, x1: x + 4 + width }];
+    if (!xIn(mm)) return [];
+    return [{ id: w, x: at({ x: mm, y: view.y[0] }).x, width: labels[w].length * SETTING_LABEL_CHAR_PX, shortWidth: shortOf(labels[w]).length * SETTING_LABEL_CHAR_PX, side: w === 'closed' ? ('left' as const) : ('right' as const) }];
   });
-  const baseline = settingLabelBaselines(spans, drawn.flatMap((d) => d.runs), squares, plot);
+  const placement = settingLabelPlacement(specs, drawn.flatMap((d) => d.runs), squares, plot);
   return (
     <g data-distribution-overlay="">
       {drawn.map(({ c, runs }) => {
@@ -768,7 +821,7 @@ export function DistributionOverlay({ chart, at, plot, view, labels }: { chart: 
       })}
       {chart.x.map((x, i) => {
         const v = chart.measured[i];
-        if (v === null || !inView(x)) return null;
+        if (v === null || !pointIn({ x, y: v })) return null;
         const m = markOf('measurement');
         return (
           <g key={`m${x}`} data-mark={String(x)} data-side="measured" data-shape={m.shape} transform={`translate(${at({ x, y: v }).x} ${at({ x, y: v }).y})`}>
@@ -778,14 +831,15 @@ export function DistributionOverlay({ chart, at, plot, view, labels }: { chart: 
       })}
       {(['closed', 'open'] as const).map((w) => {
         const mm = w === 'closed' ? chart.css_mm : chart.oss_mm;
-        if (!inView(mm)) return null;
+        if (!xIn(mm)) return null;
         const a = at({ x: mm, y: view.y[1] });
         const b = at({ x: mm, y: view.y[0] });
+        const p = placement[w];
         return (
           <g key={w}>
             <line data-setting-mark={w} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-fg-subtle)" strokeWidth={1.2} strokeDasharray="6 4" />
-            <text data-setting-label={w} x={w === 'closed' ? a.x - 4 : a.x + 4} y={baseline[w]} textAnchor={w === 'closed' ? 'end' : 'start'} fontSize={11} fill="var(--color-fg-subtle)" style={{ fontFamily: 'var(--font-sans)' }}>
-              {labels[w]}
+            <text data-setting-label={w} data-label-side={p.side} data-label-short={String(p.short)} data-label-covers={p.covers} x={p.side === 'left' ? a.x - 4 : a.x + 4} y={p.baseline} textAnchor={p.side === 'left' ? 'end' : 'start'} fontSize={11} fill="var(--color-fg-subtle)" style={{ fontFamily: 'var(--font-sans)' }}>
+              {p.short ? shortOf(labels[w]) : labels[w]}
             </text>
           </g>
         );
@@ -802,30 +856,45 @@ function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
   const d = distributionChart(run, point, num);
   const stopped = !isComplete(point.simulation);
   const secondCaseStopped = !isComplete(point.second_case);
-  const list = distributionSeries(run, point, num);
+  // the index under the pointer or the keyboard crosshair, as the shell's chart reports it: it drives the view's readout slot and nothing else
+  // (kept with the point it was read on: another point's chart has other sizes, so an index of the old one reads nothing)
+  const [read, setRead] = useState<{ point: string; index: number | null }>({ point: point.id, index: null });
+  const cursor = read.point === point.id ? read.index : null;
+  const setCursor = (index: number | null) => setRead({ point: point.id, index });
   const labels = { closed: lang === 'es' ? `cerrada ${num(d.css_mm, { digits: 3 })}` : `closed ${num(d.css_mm, { digits: 3 })}`, open: lang === 'es' ? `abierta ${num(d.oss_mm, { digits: 3 })}` : `open ${num(d.oss_mm, { digits: 3 })}` };
   const calib = secondCaseName(run, false, num);
   const note: BiText = {
     en: `Cumulative passing against size, ${feed} mm feed; the vertical dashed lines are the closed and the open side setting in mm. ${stopped ? `The particle run did not complete: its curve is the product of the mass passed before the stop. ` : ''}The particle simulation states no passing below its smallest sphere (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), so its curve starts there. Squares: the measured sieves. Solid line: the particle simulation (dotted, in grey, where its run did not complete). Long dashes: the population balance. Short dashes: the two ends of its spread, with ${SPREAD_NAME.en} (its classification parameters). Dash-dot: ${calib.en}.${secondCaseStopped ? ' The calibration run did not complete: its curve is the product of the mass passed before the stop.' : ''}`,
     es: `Pasante acumulado contra tamaño, alimentación de ${feed} mm; las líneas verticales segmentadas son la abertura cerrada y la abierta en mm. ${stopped ? 'La corrida de partículas no se completó: su curva es el producto de la masa pasada antes de la detención. ' : ''}La simulación de partículas no entrega pasante bajo su esfera más pequeña (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), así que su curva parte ahí. Cuadrados: los tamices medidos. Línea continua: la simulación de partículas (punteada, en gris, donde su corrida no se completó). Rayas largas: el balance poblacional. Rayas cortas: los dos extremos de su dispersión, con ${SPREAD_NAME.es} (sus parámetros de clasificación). Raya y punto: ${calib.es}.${secondCaseStopped ? ' La corrida de la calibración no se completó: su curva es el producto de la masa pasada antes de la detención.' : ''}`,
   };
+  // the chart is built once per point and language: a move of the cursor re-renders the slot, never the shell's chart
+  const chart = useMemo(() => {
+    const list = distributionSeries(run, point, num);
+    return (
+      <div className="cdem-distribution-chart">
+        <ChartCallouts callouts={[]} points={[]} frame={{ x: [0.8, 80], y: [0, 105], xLog: true }} overlay={(at, plot, view, inView) => <DistributionOverlay chart={d} at={at} plot={plot} view={view} labels={labels} inView={inView} />}>
+          <UPlotChart
+            title={{ en: 'Cumulative passing against size', es: 'Pasante acumulado contra tamaño' }}
+            height="fill"
+            x={{ values: d.x, label: { en: 'Size', es: 'Tamaño' }, unit: { en: 'mm', es: 'mm' }, log: true, range: [0.8, 80] }}
+            y={{ label: { en: 'Cumulative passing', es: 'Pasante acumulado' }, unit: { en: '%', es: '%' }, range: [0, 105], format: { digits: 3 } }}
+            series={list}
+            hint={READ_HINT}
+            readout={(i) => distributionReadout(run, point, i, num, lang)}
+            onCursor={setCursor}
+            zoomOff={ZOOM_OFF_DISTRIBUTION}
+          />
+        </ChartCallouts>
+      </div>
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, point, lang]);
   return (
     <PlotCard title={{ en: `Product size distribution, ${feed} mm feed`, es: `Distribución de tamaños del producto, alimentación de ${feed} mm` }} lane="replay" provenance="published" dataKey={stateKey} note={note}>
       <div className="cdem-distribution" data-distribution={point.id}>
-        <div className="cdem-distribution-chart">
-          <ChartCallouts callouts={[]} points={[]} frame={{ x: [0.8, 80], y: [0, 105], xLog: true }} overlay={(at, plot, view) => <DistributionOverlay chart={d} at={at} plot={plot} view={view} labels={labels} />}>
-            <UPlotChart
-              title={{ en: 'Cumulative passing against size', es: 'Pasante acumulado contra tamaño' }}
-              height="fill"
-              x={{ values: d.x, label: { en: 'Size', es: 'Tamaño' }, unit: { en: 'mm', es: 'mm' }, log: true, range: [0.8, 80] }}
-              y={{ label: { en: 'Cumulative passing', es: 'Pasante acumulado' }, unit: { en: '%', es: '%' }, range: [0, 105], format: { digits: 3 } }}
-              series={list}
-              hint={READ_HINT}
-              readout={(i) => distributionReadout(run, point, i, num, lang)}
-            />
-          </ChartCallouts>
-        </div>
+        {chart}
         <ReaderLayerView id="distribution" layer={distributionReader(run, point, num, lang)} />
+        <CursorSlot id="distribution" text={cursorSlotRead(cursor, d.x.length, (i) => distributionSlot(run, point, i, num, lang))} hint={pick(SLOT_HINT.distribution, lang)} />
         <SeriesKey entries={distributionKey(run, point, num)} />
       </div>
     </PlotCard>

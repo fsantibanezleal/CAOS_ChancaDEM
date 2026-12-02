@@ -675,7 +675,8 @@ export function hiddenFocusProblems(hidden) {
 export function shellDescriptionProblems(m) {
   const out = [];
   if (!m.description) return [`the chart "${m.id}" has no description`];
-  if (!m.description.includes(m.label)) out.push(`the description of "${m.id}" does not name its series "${m.label}"`);
+  // the reader table's header writes the side's name with a capital (N7), the shell's description in the case of its series label: the name is compared whatever the case of its first letter
+  if (!m.description.toLocaleLowerCase().includes(m.label.toLocaleLowerCase())) out.push(`the description of "${m.id}" does not name its series "${m.label}"`);
   const token = (t) => t.match(/^-?\d[\d.,]*/)?.[0];
   const value = (t) => Number(m.lang === 'es' ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
   const numbers = m.column.map(token).filter((t) => t !== undefined);
@@ -731,5 +732,163 @@ export function settingLabelProblems(m) {
     for (const k of m.marks) if (hits(l.box, k.box)) out.push(`the label "${l.text}" covers the measured sieve "${k.id}"`);
   }
   out.push(...labelOverlapProblems(m.labels.map((l) => ({ text: l.text, ...l.box }))));
+  return out;
+}
+
+const fix = (v) => v.toFixed(1);
+
+/**
+ * R1 of the third reading: after any pointer or keyboard action on the page, the plot of each chart has the height it had at rest (a readout that
+ * grew took the plot's height for good, 131 to 36 px).
+ * @param {{ id: string, rest: number, now: number }[]} charts the height of uPlot's plot area at rest and now [px]
+ * @param {number} [tol] the difference allowed [px]
+ * @returns {string[]}
+ */
+export function plotHeightProblems(charts, tol = 1) {
+  const out = [];
+  for (const c of charts) if (Math.abs(c.now - c.rest) > tol + 1e-9) out.push(`the plot of "${c.id}" is ${fix(c.now)} px high, ${fix(c.rest)} px at rest`);
+  return out;
+}
+
+/**
+ * Z1 of the third reading: every mark, bar, band, curve vertex and label the view draws over a chart is where it was at rest, within `tol` px (after a
+ * zoom, a drag, a wheel event or a double click the drawing stood at wrong values). Each element is its id and the numbers of its geometry in document order.
+ * @param {string} chart the chart the drawing is over
+ * @param {{ id: string, nums: number[] }[]} rest
+ * @param {{ id: string, nums: number[] }[]} now
+ * @param {number} [tol] [px]
+ * @returns {string[]}
+ */
+export function markDriftProblems(chart, rest, now, tol = 0.5) {
+  if (rest.length !== now.length) return [`the drawing over "${chart}" has ${now.length} elements, ${rest.length} at rest`];
+  const out = [];
+  rest.forEach((r, i) => {
+    const n = now[i];
+    if (n.id !== r.id) {
+      out.push(`the element ${i + 1} of the drawing over "${chart}" is "${n.id}", "${r.id}" at rest`);
+      return;
+    }
+    if (n.nums.length !== r.nums.length) {
+      out.push(`the element "${r.id}" over "${chart}" has ${n.nums.length} numbers, ${r.nums.length} at rest`);
+      return;
+    }
+    let worst = 0;
+    let at = 0;
+    r.nums.forEach((v, k) => {
+      const d = Math.abs(n.nums[k] - v);
+      if (!(d <= worst)) {
+        worst = d;
+        at = k;
+      }
+    });
+    if (worst > tol + 1e-9) out.push(`the element "${r.id}" over "${chart}" moved by ${fix(worst)} px (${r.nums[at]} to ${n.nums[at]})`);
+  });
+  return out;
+}
+
+/**
+ * Z1 of the third reading: the chart's published x view (`data-view-x`) is its full range after the action (the charts of the view do not zoom).
+ * @param {{ id: string, full: string | null, now: string | null }[]} charts the range as the shell writes it ("min,max")
+ * @returns {string[]}
+ */
+export function viewRangeProblems(charts) {
+  const out = [];
+  for (const c of charts) if (c.now !== c.full) out.push(`the view of "${c.id}" is ${c.now ?? 'not published'}, its full range is ${c.full}`);
+  return out;
+}
+
+/**
+ * R1 of the third reading: a key, a note or a slot has not moved against its chart's card and has the height it had at rest.
+ * @param {{ id: string, rest: { top: number, height: number }, now: { top: number, height: number } }[]} items `top` against the card's top [px]
+ * @param {number} [tol] [px]
+ * @returns {string[]}
+ */
+export function stableBoxProblems(items, tol = 1) {
+  const out = [];
+  for (const i of items) {
+    const dTop = Math.abs(i.now.top - i.rest.top);
+    const dh = Math.abs(i.now.height - i.rest.height);
+    if (dTop > tol + 1e-9 || dh > tol + 1e-9) out.push(`"${i.id}" moved by ${fix(dTop)} px and changed height by ${fix(dh)} px`);
+  }
+  return out;
+}
+
+/**
+ * R1 of the third reading: the view's readout slot holds its text (nothing scrolls or is cut) and keeps the height it had at rest.
+ * @param {{ id: string, height: number, rest: number, scrollHeight: number, clientHeight: number }[]} slots
+ * @param {number} [tol] [px]
+ * @returns {string[]}
+ */
+export function slotHoldProblems(slots, tol = 1) {
+  const out = [];
+  for (const s of slots) {
+    if (s.scrollHeight > s.clientHeight + tol) out.push(`the readout slot of "${s.id}" clips its text (${s.scrollHeight} px of text in ${s.clientHeight} px)`);
+    if (Math.abs(s.height - s.rest) > tol + 1e-9) out.push(`the readout slot of "${s.id}" is ${fix(s.height)} px high, ${fix(s.rest)} px at rest`);
+  }
+  return out;
+}
+
+/**
+ * R1 of the third reading: the shell's readout line has the height it had at rest after a hover and at every index of an arrow walk (a readout that
+ * wrapped grew, and the shell keeps its tallest height).
+ * @param {{ id: string, rest: number, now: number }[]} lines
+ * @param {number} [tol] [px]
+ * @returns {string[]}
+ */
+export function readoutLineProblems(lines, tol = 1) {
+  const out = [];
+  for (const l of lines) if (l.now > l.rest + tol + 1e-9) out.push(`the readout line of "${l.id}" grew from ${fix(l.rest)} to ${fix(l.now)} px`);
+  return out;
+}
+
+/**
+ * R1 of the third reading: at an index the two readouts together (the shell's line and the view's slot) name every side the chart draws there with the
+ * document's value, in the page's number format. `mode` `say` (the comparison charts): a side without a value says so in words, "Name: no value"; `omit`
+ * (the distribution): a curve without a value at the size is not named at all. Nothing names a side that is not a column of the reader table.
+ * @param {{ id: string, index: number, shell: string, slot: string, cols: { id: string, name: string, value: string | null }[], mode: 'say' | 'omit', noValue: string }} m `cols` the columns of the reader table at the row of the index: the side, its name as the header writes it, and its cell's value with its unit or null
+ * @returns {string[]}
+ */
+export function readoutNamesProblems(m) {
+  const out = [];
+  const where = `at index ${m.index} of "${m.id}"`;
+  const entries = m.slot.split('; ');
+  const isMeasured = (c) => c.id === 'measurement' || c.id === 'measured';
+  const others = m.cols.filter((c) => !isMeasured(c));
+  for (const c of m.cols) {
+    if (c.value !== null) {
+      if (isMeasured(c)) {
+        if (!m.shell.includes(c.value)) out.push(`${where} the shell's readout "${m.shell}" does not hold the ${c.name} value ${c.value}`);
+      } else if (!entries.some((e) => e.startsWith(c.name) && e.includes(` ${c.value}`))) out.push(`${where} the slot "${m.slot}" does not name ${c.name} with its value ${c.value}`);
+    } else if (isMeasured(c)) {
+      if (m.mode === 'say' && !m.shell.includes(m.noValue)) out.push(`${where} the shell's readout "${m.shell}" does not say that ${c.name} has no value`);
+    } else if (m.mode === 'say' && !entries.some((e) => e.startsWith(`${c.name}: ${m.noValue}`))) out.push(`${where} the slot "${m.slot}" does not say that ${c.name} has no value`);
+  }
+  for (const e of entries) {
+    if (e === m.noValue) continue;
+    const named = others.some((c) => e.startsWith(c.name) && (c.value !== null || m.mode === 'say'));
+    if (!named) out.push(`${where} the slot names a side the chart does not draw with a value: "${e}"`);
+  }
+  return out;
+}
+
+/**
+ * Z1 of the third reading: a chart that has the view's marks or curves over its plot does not zoom, pan or brush (the shell re-ranges its y axis on a
+ * zoom and publishes only x, so the drawing would stand at wrong values), and says why in a reason of at least `min` letters and digits (the shell
+ * writes it in `data-zoom-off` and marks `data-zoomable="0"`).
+ * @param {{ id: string, overlay: boolean, zoomable: string | null, why: string | null }[]} charts
+ * @param {number} [min]
+ * @returns {string[]}
+ */
+export function zoomOffProblems(charts, min = 12) {
+  const out = [];
+  for (const c of charts) {
+    if (!c.overlay) continue;
+    if (c.zoomable !== '0') out.push(`the chart "${c.id}" draws over its plot and still zooms (data-zoomable ${c.zoomable ?? 'absent'})`);
+    if (!c.why) out.push(`the chart "${c.id}" has no reason for its zoom being off`);
+    else {
+      const n = (c.why.match(/[\p{L}\p{N}]/gu) ?? []).length;
+      if (n < min) out.push(`the reason for the zoom of "${c.id}" being off has ${n} letters and digits, at least ${min} are needed`);
+    }
+  }
   return out;
 }

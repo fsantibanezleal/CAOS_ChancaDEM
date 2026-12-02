@@ -1311,7 +1311,7 @@ describe('the minor findings of the review of 2026-12-02, in the model', () => {
 // ----------------------------------------------------------------------------------------------------------------------------------
 // c8: the marks and curves the view draws itself, the readouts, the key, and the findings N3, N4 and the residue of m4.
 // ----------------------------------------------------------------------------------------------------------------------------------
-import { comparisonKey, comparisonReadout, distributionChart, distributionCurves, distributionKey, distributionReadout, PAIRS, QUANTITIES as QUANTITIES3, SIDE_NAME as SIDE_NAME_C8, type KeyEntry } from './demModel';
+import { capitalised, comparisonKey, comparisonReadout, comparisonSlot, distributionChart, distributionCurves, distributionKey, distributionReadout, distributionSlot, PAIRS, PAPER_NAME, QUANTITIES as QUANTITIES3, SIDE_NAME as SIDE_NAME_C8, STOP_WORDS, type KeyEntry } from './demModel';
 
 type Text2 = { en: string; es: string };
 const es = (v: number, o?: { decimals?: number; digits?: number }) => (o?.decimals !== undefined ? v.toFixed(o.decimals) : String(Number(v.toPrecision(o?.digits ?? 3)))).replace('.', ',');
@@ -1504,54 +1504,84 @@ describe('the chart x of the distribution and the one shell series', () => {
   });
 });
 
-describe('the readouts: every side drawn, at the position under the cursor', () => {
+describe('R1: the shell’s readout is one short line, the view’s slot names the other sides at the position under the cursor', () => {
   for (const lang of ['en', 'es'] as const) {
     const f = lang === 'es' ? es : plain;
+    const noValue = lang === 'es' ? 'sin valor' : 'no value';
+    const measured = lang === 'es' ? 'medido' : 'measured';
     for (const q of CHART_QUANTITIES) {
-      it(`${q} (${lang}): the comparison readout names the feed class, the measurement first with its band, every side with its value or its reason`, () => {
+      it(`${q} (${lang}): the shell’s line is the feed class and the measurement with its unit; the slot names every other side drawn there with its value or "${noValue}"`, () => {
         const d = copy();
         plantStop(d, 1, 'second_case');
         for (const doc of [run, d as DemRun]) {
           const s = comparisonSeries(doc, q, f);
           s.points.forEach((p, i) => {
-            const t = comparisonReadout(s, i, f, lang);
-            expect(t.startsWith(`${feedClassText(p.feedClass, f)} mm`)).toBe(true);
             const unit = s.unit[lang];
-            const all: [Text2, 'measurement' | 'simulation' | 'population_balance' | 'second_case'][] = [
-              [SIDE_NAME_C8.measurement, 'measurement'],
+            expect(comparisonReadout(s, i, f, lang)).toBe(`${feedClassText(p.feedClass, f)} mm: ${measured} ${f(p.measurement.value!, { digits: 3 })} ${unit}`);
+            const all: [Text2, 'simulation' | 'population_balance' | 'second_case'][] = [
               [SIDE_NAME_C8.simulation, 'simulation'],
               [SIDE_NAME_C8.population_balance, 'population_balance'],
               [s.calibration, 'second_case'],
             ];
             // the sides the chart draws: those that state a value at some feed class (a side with none anywhere is not drawn and has no column)
-            const sides = all.filter(([, side]) => s.points.some((q2) => q2[side].value !== null)).map(([name, side]): [Text2, (typeof p)['measurement']] => [name, p[side]]);
-            expect(sides.length).toBeGreaterThanOrEqual(3);
-            let last = -1;
-            for (const [name, m] of sides) {
-              const at = t.indexOf(name[lang]);
-              expect(at, name[lang]).toBeGreaterThan(last);
-              last = at;
-              if (m.value !== null) expect(t).toContain(`${f(m.value, { digits: 3 })} ${unit}`);
-              else expect(t).toContain(m.reason ? m.reason[lang] : lang === 'es' ? 'sin valor' : 'no value');
-            }
-            expect(t).toContain(f(p.band * 100, { digits: 2 }));
-            if (p.paper) expect(t).toContain(`${f(p.paper.value, { digits: 3 })} ${unit}`);
+            const drawn = all.filter(([, side]) => s.points.some((q2) => q2[side].value !== null));
+            expect(drawn.length).toBeGreaterThanOrEqual(2);
+            const expected = drawn.map(([name, side]) => {
+              const m = p[side];
+              const word = capitalised(name[lang]);
+              return m.value === null ? `${word}: ${noValue}` : `${word} ${f(m.value, { digits: 3 })} ${unit}${m.stopped ? ` (${STOP_WORDS[lang]})` : ''}`;
+            });
+            // the paper's own simulation is a column wherever one point has it; a point without it says "no value"
+            if (s.points.some((q2) => q2.paper !== null)) expected.push(p.paper ? `${PAPER_NAME[lang]} ${f(p.paper.value, { digits: 3 })} ${unit}` : `${PAPER_NAME[lang]}: ${noValue}`);
+            expect(comparisonSlot(s, i, f, lang).split('; ')).toEqual(expected);
+            // the measurement is read in the shell's line, so the slot never repeats it
+            expect(comparisonSlot(s, i, f, lang)).not.toContain(capitalised(SIDE_NAME_C8.measurement[lang]));
           });
         }
       });
     }
-    it(`the distribution readout (${lang}): the size and the passing of every curve that has a value there, none for a curve that has none`, () => {
-      const p = run.points[okIndex];
-      const c = distributionChart(run, p, f);
-      c.x.forEach((x, i) => {
-        const t = distributionReadout(run, p, i, f, lang);
-        expect(t.startsWith(`${f(x, { digits: 3 })} mm`)).toBe(true);
-        for (const cv of [{ label: { en: 'Measured sieves', es: 'Tamices medidos' }, values: c.measured }, ...c.curves]) {
-          const v = cv.values[i];
-          if (v === null) expect(t).not.toContain(cv.label[lang]);
-          else expect(t).toContain(`${cv.label[lang]} ${f(v, { digits: 3 })} %`);
+    it(`the distribution (${lang}): the shell’s line is the size and the measured sieve (or says the size is not one); the slot has every curve that has a value there and none that has none, also with both runs stopped`, () => {
+      const both = copy();
+      plantStop(both, okIndex, 'simulation');
+      plantStop(both, okIndex, 'second_case');
+      for (const doc of [run, both as DemRun]) {
+        for (const p of doc.points) {
+          const c = distributionChart(doc, p, f);
+          c.x.forEach((x, i) => {
+            const size = `${f(x, { digits: 3 })} mm`;
+            const v = c.measured[i];
+            expect(distributionReadout(doc, p, i, f, lang)).toBe(v === null ? `${size}: ${lang === 'es' ? 'no es un tamiz medido' : 'not a measured sieve'}` : `${size}: ${measured} ${f(v, { digits: 3 })} %`);
+            const expected = c.curves.flatMap((cv) => (cv.values[i] === null ? [] : [`${capitalised(cv.name[lang])}${cv.stopped ? `, ${STOP_WORDS[lang]}` : ''} ${f(cv.values[i] as number, { digits: 3 })} %`]));
+            expect(distributionSlot(doc, p, i, f, lang).split('; ')).toEqual(expected.length ? expected : [noValue]);
+          });
         }
-      });
+      }
+    });
+  }
+});
+
+describe('N7: a side’s name starts with a capital letter wherever it begins a header of a reader table or an entry of a readout, with one function', () => {
+  it('capitalised raises the first letter and keeps the rest, in both languages, and leaves an empty text alone', () => {
+    expect(capitalised('particle simulation')).toBe('Particle simulation');
+    expect(capitalised('simulación de partículas')).toBe('Simulación de partículas');
+    expect(capitalised('Calibration (open side 13.2 mm)')).toBe('Calibration (open side 13.2 mm)');
+    expect(capitalised('')).toBe('');
+  });
+  for (const lang of ['en', 'es'] as const) {
+    it(`${lang}: every column header of the two reader tables starts with an upper-case letter and the summary still lists the sides in lower case`, () => {
+      const f = lang === 'es' ? es : plain;
+      const both = copy();
+      plantStop(both, okIndex, 'second_case');
+      for (const doc of [run, both as DemRun]) {
+        for (const q of CHART_QUANTITIES) {
+          const r = comparisonReader(comparisonSeries(doc, q, f), f, lang);
+          for (const h of r.head) expect(h.charAt(0), h).toBe(h.charAt(0).toLocaleUpperCase());
+          expect(r.summary).toContain(SIDE_NAME_C8.simulation[lang]);
+        }
+        const dr = distributionReader(doc, doc.points[okIndex], f, lang);
+        for (const h of dr.head) expect(h.charAt(0), h).toBe(h.charAt(0).toLocaleUpperCase());
+        expect(dr.summary).toContain(SIDE_NAME_C8.simulation[lang]);
+      }
     });
   }
 });
@@ -1625,22 +1655,33 @@ describe('c8: the planted-document gates of the findings, with literal names for
       expect(st.head.find((h) => /^(Calibration|Calibración)/.test(h))).toContain(lang === 'es' ? 'antes de la detención' : 'before the stop');
     }
   });
-  it('adversarial: the readouts name every side drawn at the position, the measurement first with its band, in both languages', () => {
+  it('adversarial: the two readouts together name every side drawn at the position with the document’s value in the page’s number format, a side without a value says so, and no side the chart does not draw is named (a side absent, a stopped run, both stopped)', () => {
+    const absent = copy();
+    for (const p of absent.points) Object.assign(p.second_case, { throughput_kg_h: null, net_power_kw: null, p80_mm: null });
+    const stopped = copy();
+    plantStop(stopped, 1, 'second_case');
+    const both = copy();
+    plantStop(both, 1, 'second_case');
+    plantStop(both, 1, 'simulation');
     for (const lang of ['en', 'es'] as const) {
       const f = lang === 'es' ? es : plain;
-      const d = copy();
-      plantStop(d, 1, 'second_case');
-      for (const q of CHART_QUANTITIES) {
-        const s = comparisonSeries(d as DemRun, q, f);
-        s.points.forEach((p, i) => {
-          const t = comparisonReadout(s, i, f, lang);
-          expect(t.indexOf(SIDE_NAME_C8.measurement[lang])).toBeGreaterThanOrEqual(0);
-          expect(t).toContain(f(p.band * 100, { digits: 2 }));
-          if (p.second_case.value === null && p.second_case.reason) expect(t).toContain(p.second_case.reason[lang]);
-        });
+      const noValue = lang === 'es' ? 'sin valor' : 'no value';
+      for (const doc of [run, absent as DemRun, stopped as DemRun, both as DemRun]) {
+        for (const q of CHART_QUANTITIES) {
+          const s = comparisonSeries(doc, q, f);
+          const unit = s.unit[lang];
+          s.points.forEach((p, i) => {
+            const text = `${comparisonReadout(s, i, f, lang)}; ${comparisonSlot(s, i, f, lang)}`;
+            for (const [name, side] of [[SIDE_NAME_C8.measurement, 'measurement'], [SIDE_NAME_C8.simulation, 'simulation'], [SIDE_NAME_C8.population_balance, 'population_balance'], [s.calibration, 'second_case']] as [Text2, 'measurement' | 'simulation' | 'population_balance' | 'second_case'][]) {
+              const m = p[side];
+              const drawn = s.points.some((q2) => q2[side].value !== null);
+              if (m.value !== null) expect(text, `${side} value`).toContain(`${f(m.value, { digits: 3 })} ${unit}`);
+              else if (drawn) expect(text, `${side} words`).toContain(`${capitalised(name[lang])}: ${noValue}`);
+              else expect(text, `${side} not drawn`).not.toContain(capitalised(name[lang]));
+            }
+          });
+        }
       }
-      const c = distributionChart(run, run.points[okIndex], f);
-      expect(c.x.every((_, i) => distributionReadout(run, run.points[okIndex], i, f, lang).includes(`${f(c.x[i], { digits: 3 })} mm`))).toBe(true);
     }
   });
   it('adversarial: the key and the curves give every side a shape and every line a pattern of its own, in a complete document and with both runs stopped', () => {
@@ -1658,41 +1699,74 @@ describe('c8: the planted-document gates of the findings, with literal names for
   });
 });
 
-import { settingLabelBaselines } from './demModel';
+import { settingLabelPlacement } from './demModel';
 
-describe('settingLabelBaselines: a setting mark’s label stands at the lowest height where it covers nothing', () => {
-  const plot = { top: 10, height: 200 };
+describe('m11: settingLabelPlacement: a setting mark’s label stands where it covers nothing, on a side of its line, whole or as its number', () => {
+  const plot = { left: 20, top: 10, width: 400, height: 200 };
   const foot = plot.top + plot.height - 6;
-  it('stands at the foot of the plot when nothing is there', () => {
-    expect(settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], [], [], plot)).toEqual({ closed: foot });
+  // the closed line stands at x 200: its label is 60 px wide whole and 20 px as its number
+  const closed = { id: 'closed', x: 200, width: 60, shortWidth: 20, side: 'left' as const };
+  type Spec = typeof closed | { id: string; x: number; width: number; shortWidth: number; side: 'left' | 'right' };
+  const one = (curves: { x: number; y: number }[][], marks: { x: number; y: number; r: number }[] = [], spec: Spec = closed) => settingLabelPlacement([spec], curves, marks, plot)[spec.id];
+  const wall = (x: number) => [[{ x, y: plot.top }, { x, y: plot.top + plot.height }]];
+  it('stands at the foot of its default side, whole, when nothing is there', () => {
+    expect(one([])).toEqual({ side: 'left', baseline: foot, short: false, covers: 0 });
+    expect(one([], [], { ...closed, side: 'right' })).toEqual({ side: 'right', baseline: foot, short: false, covers: 0 });
   });
-  it('adversarial: a curve that runs along the foot under the label lifts the label above it, clear of the curve', () => {
-    const low = [[{ x: 80, y: foot - 2 }, { x: 180, y: foot - 4 }]];
-    const y = settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], low, [], plot).closed;
-    expect(y).toBeLessThan(foot);
+  it('adversarial: a curve that runs along the foot under the label lifts the label above it, clear of the curve, on the same side', () => {
+    const low = [[{ x: 150, y: foot - 2 }, { x: 195, y: foot - 4 }]];
+    const p = one(low);
+    expect(p.side).toBe('left');
+    expect(p.baseline).toBeLessThan(foot);
     // the box of the text about its baseline (10 px up, 3 px down, 2 px of margin) is above the curve
-    expect(y + 3 + 2).toBeLessThan(foot - 4);
+    expect(p.baseline + 3 + 2).toBeLessThan(foot - 4);
+    expect(p.covers).toBe(0);
   });
   it('a curve beside the label, outside its span, does not move it', () => {
-    const beside = [[{ x: 170, y: foot - 2 }, { x: 260, y: foot - 2 }]];
-    expect(settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], beside, [], plot).closed).toBe(foot);
+    const beside = [[{ x: 100, y: foot - 2 }, { x: 120, y: foot - 2 }]];
+    expect(one(beside)).toEqual({ side: 'left', baseline: foot, short: false, covers: 0 });
   });
-  it('a measured mark under the label lifts it, and a steep curve through every height leaves the height that covers the fewest', () => {
-    const y = settingLabelBaselines([{ id: 'open', x0: 100, x1: 160 }], [], [{ x: 130, y: foot - 3, r: 5 }], plot).open;
-    expect(y).toBeLessThan(foot - 3 - 5 - 3);
-    const wall = [[{ x: 130, y: plot.top }, { x: 130, y: plot.top + plot.height }]];
-    const forced = settingLabelBaselines([{ id: 'open', x0: 100, x1: 160 }], wall, [], plot).open;
-    expect(forced).toBe(foot);
+  it('a measured mark under the label lifts it', () => {
+    const p = one([], [{ x: 170, y: foot - 3, r: 5 }]);
+    expect(p.baseline).toBeLessThan(foot - 3 - 5 - 3);
+    expect(p.covers).toBe(0);
+  });
+  it('adversarial: a curve through every height of the default side sends the label, whole, to the other side of its line', () => {
+    expect(one(wall(170))).toEqual({ side: 'right', baseline: foot, short: false, covers: 0 });
+    expect(one(wall(230), [], { ...closed, side: 'right' })).toEqual({ side: 'left', baseline: foot, short: false, covers: 0 });
+  });
+  it('adversarial: curves through every height of both sides shorten the label to its number, where it covers nothing (the 390 px case of the 16/13.2 mm point)', () => {
+    const p = one([...wall(170), ...wall(225)]);
+    expect(p).toEqual({ side: 'left', baseline: foot, short: true, covers: 0 });
+    const right = one([...wall(170), ...wall(225)], [], { ...closed, side: 'right' });
+    expect(right.short).toBe(true);
+    expect(right.covers).toBe(0);
+  });
+  it('adversarial: when nothing is free even as a number the placement says how many things the label covers, so the rule of the browser fails it', () => {
+    expect(one([...wall(190), ...wall(210)]).covers).toBeGreaterThan(0);
   });
   it('two labels whose spans overlap do not take the same height', () => {
-    const got = settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }, { id: 'open', x0: 150, x1: 210 }], [], [], plot);
-    expect(got.closed).toBe(foot);
-    expect(got.open).toBeLessThan(foot - 10);
+    // the closed label stands right of x 200 (204 to 264 px), the open label left of x 280 (216 to 276 px): the spans overlap and neither contains the other's line
+    const open = { id: 'open', x: 280, width: 60, shortWidth: 20, side: 'left' as const };
+    const got = settingLabelPlacement([{ ...closed, side: 'right' }, open], [], [], plot);
+    expect(got.closed.baseline).toBe(foot);
+    expect(got.open.side).toBe('left');
+    expect(got.open.baseline).toBeLessThan(foot - 10);
+  });
+  it('a label does not cross the line of the other mark', () => {
+    const open = { id: 'open', x: 230, width: 60, shortWidth: 20, side: 'right' as const };
+    const got = settingLabelPlacement([{ ...closed, side: 'right' }, open], [], [], plot);
+    expect(got.closed.side).toBe('left');
+  });
+  it('a label stays inside the plot: a span that leaves it is not a free place', () => {
+    const p = one([], [], { id: 'closed', x: 40, width: 60, shortWidth: 20, side: 'left' });
+    expect(p.side).toBe('right');
+    expect(p.covers).toBe(0);
   });
   it('never places a label above the plot', () => {
-    const many = Array.from({ length: 40 }, (_, k) => [{ x: 90, y: plot.top + 5 * k }, { x: 170, y: plot.top + 5 * k }]);
-    const y = settingLabelBaselines([{ id: 'closed', x0: 100, x1: 160 }], many, [], plot).closed;
-    expect(y - 10).toBeGreaterThanOrEqual(plot.top);
-    expect(y).toBeLessThanOrEqual(foot);
+    const many = Array.from({ length: 40 }, (_, k) => [{ x: 90, y: plot.top + 5 * k }, { x: 270, y: plot.top + 5 * k }]);
+    const p = one(many);
+    expect(p.baseline - 10).toBeGreaterThanOrEqual(plot.top);
+    expect(p.baseline).toBeLessThanOrEqual(foot);
   });
 });

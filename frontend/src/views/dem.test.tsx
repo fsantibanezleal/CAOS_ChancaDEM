@@ -5,7 +5,7 @@
 import { formatNumber, LinkedViewProvider, runStagedTransition, useLangStore } from '@fasl-work/caos-app-shell';
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Loaded } from '../api/artifacts';
 import type { DemRun, Readiness } from '../lib/contract.types';
 import { toCallout } from './callouts';
@@ -16,6 +16,19 @@ import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth,
 import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
 import { ValidationGroup } from './validation';
+
+// The props the view hands the shell's chart, recorded as it renders (the browser half is measured on the built page): the real chart is still rendered.
+const shellCharts = vi.hoisted(() => [] as { props: Record<string, unknown> }[]);
+vi.mock('@fasl-work/caos-app-shell/chart', async (original) => {
+  const real = await original<typeof import('@fasl-work/caos-app-shell/chart')>();
+  return {
+    ...real,
+    UPlotChart: (props: Parameters<typeof real.UPlotChart>[0]) => {
+      shellCharts.push({ props: props as unknown as Record<string, unknown> });
+      return real.UPlotChart(props);
+    },
+  };
+});
 
 const provider = new URL('../../../docs/contracts/fixtures/data/derived/', import.meta.url);
 const run = JSON.parse(readFileSync(new URL('dem/jaw-lab.json', provider), 'utf8')) as DemRun;
@@ -2228,4 +2241,382 @@ describe('the entries of a key start with a capital letter, whatever the case of
       expect(SIDE_NAME.simulation[lang].charAt(0)).toBe(SIDE_NAME.simulation[lang].charAt(0).toLocaleLowerCase());
     });
   }
+});
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// The third reading of 2026-12-02 (c9): Z1 (no mark off its value after a zoom), R1 (no plot shrunk by a readout), m11 at 390 px, N7.
+// ----------------------------------------------------------------------------------------------------------------------------------
+import { chartOverlayContext, type ChartFrame } from './callouts';
+import { CursorSlot, cursorSlotRead, READ_HINT, ZOOM_OFF_COMPARISON, ZOOM_OFF_DISTRIBUTION } from './dem';
+import { capitalised, comparisonReadout, comparisonSlot, distributionReadout, distributionSlot, SLOT_CHARS_PER_LINE, SLOT_HINT } from './demModel';
+import { markDriftProblems, plotHeightProblems, readoutLineProblems, readoutNamesProblems, segmentHitsBox, slotHoldProblems, stableBoxProblems, viewRangeProblems, zoomOffProblems } from './dem.rules.mjs';
+
+describe('Z1: zoom, pan and the brush are off on the four charts the view draws over, with their reasons in both languages', () => {
+  const TITLES = ['Throughput by feed class', 'Net power by feed class', 'Product P80 by feed class', 'Cumulative passing against size'];
+  const letters = (s: string) => (s.match(/[\p{L}\p{N}]/gu) ?? []).length;
+  const chartsOf = () => {
+    shellCharts.length = 0;
+    render();
+    return TITLES.map((t) => shellCharts.find((c) => (c.props.title as { en: string }).en === t)!.props);
+  };
+  it('adversarial: Z1: each of the four charts passes zoomOff with a reason of at least 12 letters and digits in English and in Spanish, the same wording for the three comparisons', () => {
+    const props = chartsOf();
+    expect(props).toHaveLength(4);
+    for (const p of props) {
+      const why = p.zoomOff as { en: string; es: string };
+      expect(why, String((p.title as { en: string }).en)).toBeDefined();
+      expect(letters(why.en)).toBeGreaterThanOrEqual(12);
+      expect(letters(why.es)).toBeGreaterThanOrEqual(12);
+      expect(why.es).not.toBe(why.en);
+    }
+    for (const p of props.slice(0, 3)) expect(p.zoomOff).toBe(ZOOM_OFF_COMPARISON);
+    expect(props[3].zoomOff).toBe(ZOOM_OFF_DISTRIBUTION);
+  });
+  it('the reasons are the decided words, verbatim', () => {
+    expect(ZOOM_OFF_COMPARISON).toEqual({ en: 'Zoom is off: three feed classes are compared on one zero line, and the marks of the other sides are drawn by the view on that fixed range.', es: 'Sin zoom: tres clases de alimentación se comparan sobre una misma línea de cero, y las marcas de los otros lados las dibuja la vista en ese rango fijo.' });
+    expect(ZOOM_OFF_DISTRIBUTION).toEqual({ en: 'Zoom is off: the curves are drawn by the view over the whole range of sizes and cannot follow a zoom of this chart yet.', es: 'Sin zoom: la vista dibuja las curvas sobre todo el rango de tamaños y aún no pueden seguir un zoom de este gráfico.' });
+  });
+  it('the shell’s readout of each chart is the model’s short line, in the page language, and each chart reports the cursor to the view', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const props = chartsOf();
+      const num = (v: number | null | undefined, o?: { decimals?: number; digits?: number }) => formatNumber(v, lang, o);
+      CHART_QUANTITIES_FOR_TEST.forEach((q, k) => {
+        const readout = props[k].readout as (i: number) => string;
+        const series = comparisonSeries(run, q, num);
+        for (let i = 0; i < 3; i++) expect(readout(i)).toBe(comparisonReadout(series, i, num, lang));
+        expect(typeof props[k].onCursor).toBe('function');
+      });
+      const dist = props[3].readout as (i: number) => string;
+      expect(dist(2)).toBe(distributionReadout(run, run.points[0], 2, num, lang));
+      expect(typeof props[3].onCursor).toBe('function');
+    }
+  });
+  it('a chart that draws marks or curves over the plot is never given without zoomOff: every chart whose overlay is a drawing of the view in the four cards passes it', () => {
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    const cmp = src.slice(src.indexOf('function ComparisonChart'), src.indexOf('function ComparisonCard'));
+    const dist = src.slice(src.indexOf('function DistributionCard'), src.indexOf('/** The verdict table of a point'));
+    expect(cmp).toContain('zoomOff={ZOOM_OFF_COMPARISON}');
+    expect(dist).toContain('zoomOff={ZOOM_OFF_DISTRIBUTION}');
+  });
+});
+
+describe('Z1: the overlay drops a mark outside the rendered view and does not clamp it to the edge', () => {
+  const plot = { left: 60, top: 40, width: 400, height: 200 };
+  const frame: ChartFrame = { x: [0.45, 3.55], y: [0, 3500] };
+  const ctxOn = (viewX: [number, number] | null) => chartOverlayContext({ layer: { width: 500, height: 260 }, plot, viewX }, frame)!;
+  const px = (x: number, view: [number, number]) => plot.left + ((x - view[0]) / (view[1] - view[0])) * plot.width;
+  it('adversarial: Z1: after a zoom to 0.9 to 1.2, to 1.68 to 1.97 and to 1.5 to 2.6 no mark stands at the plot’s edge for a class outside the view, exactly the marks inside are drawn and a band wholly outside is not', () => {
+    for (const view of [[0.9, 1.2], [1.68, 1.97], [1.5, 2.6]] as [number, number][]) {
+      const series = comparisonSeries(run, 'throughput', plain);
+      const c = ctxOn(view);
+      const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={series} at={c.at} inView={c.inView} /></svg>);
+      const drawn = [...svg.matchAll(/<g data-mark="([^"]*)" data-side="([^"]*)"[^>]*transform="translate\(([-\d.e]+) ([-\d.e]+)\)"/g)].map((m) => ({ id: m[1], side: m[2], x: Number(m[3]) }));
+      const expected = series.points.flatMap((p, i) =>
+        (['measurement', 'simulation', 'population_balance', 'second_case'] as const).flatMap((side) => (p[side].value !== null && i + 1 + sideOffset(side, CATEGORY.dx) >= view[0] && i + 1 + sideOffset(side, CATEGORY.dx) <= view[1] ? [`${p.id}|${side}`] : [])).concat(p.paper !== null && i + 1 + sideOffset('paper', CATEGORY.dx) >= view[0] && i + 1 + sideOffset('paper', CATEGORY.dx) <= view[1] ? [`${p.id}|paper`] : []),
+      );
+      expect(drawn.map((m) => `${m.id}|${m.side}`).sort()).toEqual(expected.sort());
+      for (const m of drawn) {
+        expect(m.x).toBeGreaterThanOrEqual(plot.left - 1e-6);
+        expect(m.x).toBeLessThanOrEqual(plot.left + plot.width + 1e-6);
+      }
+      // none is clamped: a mark that stands on an edge is one whose class lies on it, never a stack of several at one edge
+      const atEdge = drawn.filter((m) => Math.abs(m.x - plot.left) < 1e-6 || Math.abs(m.x - (plot.left + plot.width)) < 1e-6);
+      expect(atEdge.length).toBeLessThanOrEqual(1);
+      // a bar of a side outside the view has no line
+      for (const m of svg.matchAll(/<line x1="([-\d.e]+)"/g)) {
+        expect(Number(m[1])).toBeGreaterThan(plot.left - 5);
+        expect(Number(m[1])).toBeLessThan(plot.left + plot.width + 5);
+      }
+      // the band of a class entirely outside the view is not drawn, and one that reaches into it is cut at the edge
+      for (const [i, p] of series.points.entries()) {
+        const inside = i + 1 + 0.3 >= view[0] && i + 1 - 0.3 <= view[1];
+        expect(svg.includes(`data-measurement-band="${p.id}"`), `band ${p.id}`).toBe(inside);
+      }
+      expect(px(view[0], view)).toBe(plot.left);
+    }
+  });
+  it('at rest every mark is drawn: the view is the frame', () => {
+    for (const q of CHART_QUANTITIES_FOR_TEST) {
+      const series = comparisonSeries(run, q, plain);
+      const c = ctxOn(null);
+      const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={series} at={c.at} inView={c.inView} /></svg>);
+      const withValue = series.points.reduce((n, p) => n + (['measurement', 'simulation', 'population_balance', 'second_case'] as const).filter((s) => p[s].value !== null).length + (p.paper ? 1 : 0), 0);
+      expect((svg.match(/<g data-mark=/g) ?? []).length).toBe(withValue);
+    }
+  });
+  it('adversarial: Z1: the distribution’s overlay drops a measured sieve that the context’s test refuses, as well as one outside the x range', () => {
+    const point = run.points[okIndex];
+    const d = distributionChart(run, point, plain);
+    const at = (p: { x: number; y: number }) => ({ x: p.x * 10, y: 300 - p.y });
+    const all = renderToStaticMarkup(<svg><DistributionOverlay chart={d} at={at} plot={{ left: 0, top: 0, width: 800, height: 300 }} view={{ x: [0.8, 80], y: [0, 105], xLog: true }} labels={{ closed: 'closed 7.5', open: 'open 17.5' }} /></svg>);
+    const some = renderToStaticMarkup(<svg><DistributionOverlay chart={d} at={at} plot={{ left: 0, top: 0, width: 800, height: 300 }} view={{ x: [0.8, 80], y: [0, 105], xLog: true }} inView={(p) => p.x < 5} labels={{ closed: 'closed 7.5', open: 'open 17.5' }} /></svg>);
+    const sieves = d.x.filter((_, i) => d.measured[i] !== null);
+    expect((all.match(/data-side="measured"/g) ?? []).length).toBe(sieves.length);
+    expect((some.match(/data-side="measured"/g) ?? []).length).toBe(sieves.filter((x) => x < 5).length);
+  });
+});
+
+describe('R1: the view’s readout slot holds one height whatever it says, and says the other sides under the cursor', () => {
+  const flat = css.replace(/\r\n/g, '\n');
+  const linesOf = (selector: string) => Number(flat.match(new RegExp(`${selector.replace('.', '\\.')} \\{[^}]*--cdem-slot-lines: (\\d+)`))![1]);
+  const allStopped = (): DemRun => {
+    const d = copy(run);
+    for (let i = 0; i < d.points.length; i++) {
+      plantStop(d, i, 'simulation');
+      plantStop(d, i, 'second_case');
+    }
+    return d as DemRun;
+  };
+  it('adversarial: R1: the rest state of each slot is its hint in both languages, a polite and atomic live region, under the chart and above the key', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render();
+      for (const [id, hint] of [['throughput', SLOT_HINT.comparison], ['net_power', SLOT_HINT.comparison], ['p80', SLOT_HINT.comparison], ['distribution', SLOT_HINT.distribution]] as const) {
+        const at = html.indexOf(`data-cursor-slot="${id}"`);
+        expect(at, id).toBeGreaterThan(0);
+        const tag = html.slice(html.lastIndexOf('<p', at), html.indexOf('</p>', at));
+        expect(tag).toContain('aria-live="polite"');
+        expect(tag).toContain('aria-atomic="true"');
+        expect(tag).toContain('data-state="rest"');
+        expect(tag).toContain('class="cdem-cursor-slot"');
+        expect(textOf(tag)).toContain(hint[lang]);
+        // after the chart of its own card, before that card's key
+        const chartAt = Math.max(html.lastIndexOf('<div class="cdem-axis-chart"', at), html.lastIndexOf('<div class="cdem-distribution-chart"', at));
+        expect(chartAt).toBeGreaterThan(0);
+        expect(html.indexOf('data-cdem-key', chartAt)).toBeGreaterThan(at);
+      }
+      expect((html.match(/data-cursor-slot=/g) ?? []).length).toBe(4);
+    }
+  });
+  it('the slot component says the text of a reading as read, and its hint at rest', () => {
+    const read = renderToStaticMarkup(<CursorSlot id="p80" text="Particle simulation 13.3 mm" hint="hint" />);
+    expect(read).toContain('data-state="read"');
+    expect(read).toContain('Particle simulation 13.3 mm');
+    expect(read).not.toContain('hint');
+    const rest = renderToStaticMarkup(<CursorSlot id="p80" text={null} hint="the hint" />);
+    expect(rest).toContain('data-state="rest"');
+    expect(rest).toContain('the hint');
+  });
+  it('adversarial: R1: the index under the cursor drives the text: none is the hint, an index in range is its reading, one out of range (a chart that changed under the cursor) is the hint', () => {
+    const read = (i: number) => `reading ${i}`;
+    expect(cursorSlotRead(null, 3, read)).toBeNull();
+    expect(cursorSlotRead(0, 3, read)).toBe('reading 0');
+    expect(cursorSlotRead(2, 3, read)).toBe('reading 2');
+    expect(cursorSlotRead(3, 3, read)).toBeNull();
+    expect(cursorSlotRead(-1, 3, read)).toBeNull();
+    expect(cursorSlotRead(1.5, 3, read)).toBeNull();
+  });
+  it('adversarial: R1: the stylesheet gives the slot one height in lines of a custom property, hidden overflow and no min or max height, and the card of the chart takes that height on top of its own', () => {
+    const rule = flat.match(/\.cdem-cursor-slot \{([^}]*)\}/)![1];
+    expect(rule).toContain('height: calc(var(--cdem-slot-lines)');
+    expect(rule).not.toMatch(/(^|[\s;])(min-|max-)height/);
+    expect(rule).toMatch(/overflow: hidden/);
+    expect(flat.match(/\.cdem-comparison-chart \{([^}]*)\}/)![1]).toContain('height: calc(440px + var(--cdem-slot-lines)');
+    expect(flat.match(/\.cdem-distribution \{([^}]*)\}/)![1]).toContain('height: calc(340px + var(--cdem-slot-lines)');
+    expect(flat).not.toMatch(/\.caos-chart-/);
+  });
+  it('adversarial: R1: the longest text of each slot, in either language, a document with every run stopped included, fits the lines of its custom property (counted at the narrowest card, conservatively)', () => {
+    const cmpLines = linesOf('.cdem-comparison');
+    const distLines = linesOf('.cdem-distribution');
+    let longestCmp = 0;
+    let longestDist = 0;
+    for (const lang of ['en', 'es'] as const) {
+      const f = lang === 'es' ? numEs : plain;
+      for (const doc of [run, stoppedDoc(), allStopped(), okOnly()]) {
+        for (const q of CHART_QUANTITIES_FOR_TEST) {
+          const s = comparisonSeries(doc, q, f);
+          s.points.forEach((_, i) => (longestCmp = Math.max(longestCmp, comparisonSlot(s, i, f, lang).length)));
+        }
+        for (const p of doc.points) distributionChart(doc, p, f).x.forEach((_, i) => (longestDist = Math.max(longestDist, distributionSlot(doc, p, i, f, lang).length)));
+      }
+      expect(SLOT_HINT.comparison[lang].length).toBeLessThanOrEqual(cmpLines * SLOT_CHARS_PER_LINE);
+      expect(SLOT_HINT.distribution[lang].length).toBeLessThanOrEqual(distLines * SLOT_CHARS_PER_LINE);
+    }
+    expect(Math.ceil(longestCmp / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(cmpLines);
+    expect(Math.ceil(longestDist / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(distLines);
+    // a slot far taller than its text is a waste of the card: the lines are the text's, within two
+    expect(cmpLines - Math.ceil(longestCmp / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(2);
+    expect(distLines - Math.ceil(longestDist / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(2);
+  });
+  it('adversarial: R1: the shell’s line is never longer than the hint it replaces, so it takes no more lines than the hint already does at the card’s width', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const f = lang === 'es' ? numEs : plain;
+      for (const doc of [run, allStopped(), okOnly()]) {
+        for (const q of CHART_QUANTITIES_FOR_TEST) {
+          const s = comparisonSeries(doc, q, f);
+          s.points.forEach((_, i) => expect(comparisonReadout(s, i, f, lang).length).toBeLessThanOrEqual(READ_HINT[lang].length));
+        }
+        for (const p of doc.points) distributionChart(doc, p, f).x.forEach((_, i) => expect(distributionReadout(doc, p, i, f, lang).length).toBeLessThanOrEqual(READ_HINT[lang].length));
+      }
+    }
+  });
+  it('the page puts the slot after the chart for the distribution of every point, and the page’s chart keeps the memoised element so a cursor move does not rebuild the shell’s chart', () => {
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('useMemo(');
+    expect(src).toContain('onCursor={setCursor}');
+    expect((src.match(/<CursorSlot /g) ?? []).length).toBe(2);
+  });
+});
+
+describe('N7 on the page: the reader tables’ headers and the key start with a capital, from one function', () => {
+  it('adversarial: N7: the headers of both reader tables start with an upper-case letter in both languages, and dem.tsx defines no function of its own for it', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render();
+      const heads = [...html.matchAll(/<th scope="col" data-side="[^"]*">([^<]*)<\/th>/g)].map((m) => m[1]);
+      expect(heads.length).toBeGreaterThan(12);
+      for (const h of heads) expect(h.charAt(0), h).toBe(h.charAt(0).toLocaleUpperCase());
+    }
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/const capitalised =/);
+    expect(src).toMatch(/import \{[^}]*\bcapitalised\b[^}]*\} from '\.\/demModel'/);
+    expect(capitalised('particle simulation')).toBe('Particle simulation');
+  });
+});
+
+describe('m11 at 390 px: the labels of the two setting marks cover no curve, no measured sieve and no other label, at every point, in both languages and at the plot sizes of a phone and a desktop', () => {
+  it('adversarial: m11: at every point, in both languages and on plots of 234 by 224, 400 by 210 and 900 by 300 px, no label of a setting mark covers a curve, a measured sieve, the other label or a dashed line, and none says it covers anything', () => {
+    for (const lang of ['en', 'es'] as const) {
+      for (const size of [{ w: 234, h: 224 }, { w: 400, h: 210 }, { w: 900, h: 300 }]) {
+        setLang(lang);
+        const f = lang === 'es' ? numEs : plain;
+        const plot = { left: 10, top: 10, width: size.w, height: size.h };
+        const px = (x: number) => plot.left + ((Math.log10(x) - Math.log10(0.8)) / (Math.log10(80) - Math.log10(0.8))) * plot.width;
+        const py = (y: number) => plot.top + plot.height - (y / 105) * plot.height;
+        for (const point of run.points) {
+          const d = distributionChart(run, point, f);
+          const labels = { closed: `${lang === 'es' ? 'cerrada' : 'closed'} ${f(d.css_mm, { digits: 3 })}`, open: `${lang === 'es' ? 'abierta' : 'open'} ${f(d.oss_mm, { digits: 3 })}` };
+          const svg = renderToStaticMarkup(
+            <svg>
+              <DistributionOverlay chart={d} at={(p) => ({ x: px(p.x), y: py(p.y) })} plot={plot} view={{ x: [0.8, 80], y: [0, 105], xLog: true }} labels={labels} />
+            </svg>,
+          );
+          const curves = [...svg.matchAll(/<path data-curve="([^"]*)"[^>]*? d="([^"]*)"/g)].flatMap((m) =>
+            m[2]
+              .split('M')
+              .filter(Boolean)
+              .map((piece, k) => ({
+                id: `${m[1]}#${k}`,
+                points: piece.split('L').map((pt) => {
+                  const [x, y] = pt.trim().split(/\s+/).map(Number);
+                  return { x, y };
+                }),
+              })),
+          );
+          const attr = (tag: string, name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))![1];
+          const boxes = [...svg.matchAll(/<text data-setting-label="[^"]*"[^>]*>([^<]*)<\/text>/g)].map((m) => {
+            const tag = m[0];
+            const w = m[1].length * 6.4;
+            const x = Number(attr(tag, 'x'));
+            const left = attr(tag, 'text-anchor') === 'end' ? x - w : x;
+            const y = Number(attr(tag, 'y'));
+            return { text: m[1], box: { left, right: left + w, top: y - 10, bottom: y + 3 }, covers: attr(tag, 'data-label-covers'), tag };
+          });
+          expect(boxes, `${point.id}: both labels`).toHaveLength(2);
+          const marks = [...svg.matchAll(/data-side="measured"[^>]*transform="translate\(([-\d.e]+) ([-\d.e]+)\)"/g)].map((m) => ({ id: `${m[1]} px`, box: { left: Number(m[1]) - 5.5, right: Number(m[1]) + 5.5, top: Number(m[2]) - 5.5, bottom: Number(m[2]) + 5.5 } }));
+          expect(marks.length).toBeGreaterThan(5);
+          expect(settingLabelProblems({ labels: boxes.map((b) => ({ text: b.text, box: b.box })), curves, marks }), `${point.id}`).toEqual([]);
+          for (const b of boxes) {
+            expect(b.covers).toBe('0');
+            expect(b.box.left, b.text).toBeGreaterThanOrEqual(plot.left - 1);
+            expect(b.box.right, b.text).toBeLessThanOrEqual(plot.left + plot.width + 1);
+            // a label never stands on the dashed line of either mark
+            for (const l of svg.matchAll(/<line data-setting-mark="[^"]*" x1="([-\d.e]+)"/g)) expect(segmentHitsBox({ x: Number(l[1]), y: plot.top }, { x: Number(l[1]), y: plot.top + plot.height }, b.box, 0), `${point.id} ${b.text}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+  it('the label that finds no free place on either side is its number, said by the page', () => {
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('settingLabelPlacement(');
+    expect(src).toContain('data-label-short');
+    expect(src).not.toContain('settingLabelBaselines');
+  });
+});
+
+describe('the rules of the interaction measures decide from measured values (c9)', () => {
+  it('adversarial: plotHeightProblems reports a plot that shrank by more than a pixel after an action, with the numbers, and passes one within a pixel', () => {
+    expect(plotHeightProblems([{ id: 'throughput', rest: 131, now: 131.4 }, { id: 'distribution', rest: 224, now: 223.5 }])).toEqual([]);
+    const p = plotHeightProblems([{ id: 'throughput', rest: 131, now: 36 }, { id: 'p80', rest: 131, now: 131 }]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('throughput');
+    expect(p[0]).toContain('36.0');
+    expect(p[0]).toContain('131.0');
+  });
+  it('adversarial: markDriftProblems reports a mark or a vertex that moved by more than half a pixel, a missing element and an extra one, with the element named', () => {
+    const rest = [{ id: 'mark simulation at 63/52', nums: [100, 50] }, { id: 'curve pb', nums: [10, 20, 30, 40] }];
+    expect(markDriftProblems('throughput', rest, [{ id: 'mark simulation at 63/52', nums: [100.3, 50.2] }, { id: 'curve pb', nums: [10, 20, 30, 40.4] }])).toEqual([]);
+    const moved = markDriftProblems('throughput', rest, [{ id: 'mark simulation at 63/52', nums: [100, 98] }, { id: 'curve pb', nums: [10, 20, 30, 40] }]);
+    expect(moved).toHaveLength(1);
+    expect(moved[0]).toContain('mark simulation at 63/52');
+    expect(moved[0]).toContain('48.0');
+    expect(markDriftProblems('throughput', rest, [rest[0]]).join(' ')).toContain('1 elements');
+    expect(markDriftProblems('throughput', rest, [...rest, { id: 'x', nums: [1] }]).join(' ')).toContain('3 elements');
+    expect(markDriftProblems('throughput', rest, [rest[0], { id: 'curve pb', nums: [10, 20, 30] }]).join(' ')).toContain('curve pb');
+  });
+  it('adversarial: viewRangeProblems reports a zoomed view and a missing one, and passes the full range', () => {
+    expect(viewRangeProblems([{ id: 'distribution', full: '0.8,80', now: '0.8,80' }])).toEqual([]);
+    const p = viewRangeProblems([{ id: 'distribution', full: '0.8,80', now: '1.99,19.99' }, { id: 'p80', full: '0.45,3.55', now: null }]);
+    expect(p).toHaveLength(2);
+    expect(p[0]).toContain('1.99,19.99');
+    expect(p[1]).toContain('p80');
+  });
+  it('adversarial: stableBoxProblems reports a key, note or slot that moved or changed height by more than a pixel', () => {
+    const at = (top: number, height: number) => ({ top, height });
+    expect(stableBoxProblems([{ id: 'key of throughput', rest: at(300, 90), now: at(300.4, 90.2) }])).toEqual([]);
+    const p = stableBoxProblems([{ id: 'key of throughput', rest: at(300, 90), now: at(377, 90) }, { id: 'slot of p80', rest: at(200, 92), now: at(200, 20) }]);
+    expect(p).toHaveLength(2);
+    expect(p[0]).toContain('key of throughput');
+    expect(p[0]).toContain('77.0');
+    expect(p[1]).toContain('slot of p80');
+  });
+  it('adversarial: slotHoldProblems reports a slot that clips its text or changed height, and passes one that holds its text at its height', () => {
+    expect(slotHoldProblems([{ id: 'p80', height: 96, rest: 96, scrollHeight: 60, clientHeight: 96 }])).toEqual([]);
+    const clip = slotHoldProblems([{ id: 'p80', height: 96, rest: 96, scrollHeight: 130, clientHeight: 96 }]);
+    expect(clip).toHaveLength(1);
+    expect(clip[0]).toContain('130');
+    const grew = slotHoldProblems([{ id: 'p80', height: 140, rest: 96, scrollHeight: 100, clientHeight: 140 }]);
+    expect(grew).toHaveLength(1);
+    expect(grew[0]).toContain('140.0');
+  });
+  it('adversarial: readoutLineProblems reports a readout that grew by more than a pixel (it wrapped) and passes an equal one', () => {
+    expect(readoutLineProblems([{ id: 'throughput', rest: 15.4, now: 15.4 }])).toEqual([]);
+    const p = readoutLineProblems([{ id: 'throughput', rest: 15.4, now: 92 }]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('92.0');
+  });
+  it('adversarial: readoutNamesProblems reports a side drawn at the index that neither readout names, a wrong value, a side without a value that does not say so, and a side named that has none to say', () => {
+    const cols = [{ id: 'measurement', name: 'Measurement', value: '799 kg/h' }, { id: 'simulation', name: 'Particle simulation', value: '2,620 kg/h' }, { id: 'second_case', name: 'Calibration (open side 13.2 mm)', value: null }];
+    const base = { id: 'throughput', index: 0, shell: '63/52 mm: measured 799 kg/h', slot: 'Particle simulation 2,620 kg/h; Calibration (open side 13.2 mm): no value', cols, mode: 'say' as const, noValue: 'no value' };
+    expect(readoutNamesProblems(base)).toEqual([]);
+    expect(readoutNamesProblems({ ...base, slot: 'Calibration (open side 13.2 mm): no value' }).join(' ')).toContain('Particle simulation');
+    expect(readoutNamesProblems({ ...base, slot: 'Particle simulation 2,621 kg/h; Calibration (open side 13.2 mm): no value' }).join(' ')).toContain('2,620 kg/h');
+    expect(readoutNamesProblems({ ...base, slot: 'Particle simulation 2,620 kg/h' }).join(' ')).toContain('Calibration');
+    expect(readoutNamesProblems({ ...base, shell: '63/52 mm' }).join(' ')).toContain('799 kg/h');
+    const omit = { id: 'distribution', index: 3, shell: '3.4 mm: measured 36.3 %', slot: 'Population balance 46.5 %', cols: [{ id: 'measured', name: 'Measured sieves', value: '36.3 %' }, { id: 'pb', name: 'Population balance', value: '46.5 %' }, { id: 'simulation', name: 'Particle simulation', value: null }], mode: 'omit' as const, noValue: 'no value' };
+    expect(readoutNamesProblems(omit)).toEqual([]);
+    expect(readoutNamesProblems({ ...omit, slot: 'Population balance 46.5 %; Particle simulation 12 %' }).join(' ')).toContain('Particle simulation');
+  });
+  it('adversarial: zoomOffProblems reports a chart that draws an overlay and still zooms, a reason under 12 letters and digits, and a missing one', () => {
+    const why = 'Zoom is off: three feed classes are compared on one zero line.';
+    expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '0', why }, { id: 'plain', overlay: false, zoomable: '1', why: null }])).toEqual([]);
+    expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '1', why }]).join(' ')).toContain('zooms');
+    expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '0', why: 'Zoom off' }]).join(' ')).toContain('12');
+    expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '1', why: null }]).join(' ')).toContain('no reason');
+  });
+  it('the shell’s description rule compares the series name without regard to the case of its first letter', () => {
+    const column = ['799 kg/h', '1,220 kg/h'];
+    const text = 'Line chart, Throughput by feed class: 2 points. series measurement. Throughput: lowest 799 kg/h at 63/52, highest 1,220 kg/h at 16/13.2.';
+    expect(shellDescriptionProblems({ id: 'q', lang: 'en', description: text, label: 'Measurement', column })).toEqual([]);
+    expect(shellDescriptionProblems({ id: 'q', lang: 'en', description: text.replace('measurement', 'a, b'), label: 'Measurement', column }).join(' ')).toContain('does not name its series');
+  });
+  it('the browser script hovers, presses keys, drags, double clicks, wheels and changes the point on every chart, and hands what it measures to the rules of this unit', () => {
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    for (const rule of ['plotHeightProblems', 'markDriftProblems', 'viewRangeProblems', 'stableBoxProblems', 'slotHoldProblems', 'readoutLineProblems', 'readoutNamesProblems', 'zoomOffProblems', 'zeroLineProblems']) expect(b).toContain(rule);
+    for (const action of ['.hover(', 'keyboard.press', 'Home', 'ArrowRight', 'Tab', 'mouse.down', 'mouse.up', 'dblclick', 'mouse.wheel', 'button[data-point=']) expect(b).toContain(action);
+    for (const sel of ['data-cursor-slot', 'data-zoom-off', 'data-zoomable', 'data-view-x', 'caos-chart-readout', '[data-callout-overlay]']) expect(b).toContain(sel);
+    expect(b).toContain('interactionChecks');
+  });
 });

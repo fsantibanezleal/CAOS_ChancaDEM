@@ -514,6 +514,8 @@
   /* the lines the slot of the note under a chart holds: the longest note of the three (every side without a value at the three points, in either language) fits */
   --cdem-note-lines: 6;
   --cdem-key-lines: 6;
+  /* the lines the readout slot under a chart holds (R1 of the third reading): the longest reading of the three charts in either language, at the narrowest card, fits */
+  --cdem-slot-lines: 6;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -523,7 +525,8 @@
 .cdem-comparison-chart {
   position: relative;
   min-width: 0;
-  height: 440px;
+  /* the chart's own 440 px and the slot's height on top, so the plot keeps its height whatever the slot says */
+  height: calc(440px + var(--cdem-slot-lines) * 1.3 * 0.74rem + 6px);
   display: flex;
   flex-direction: column;
 }
@@ -557,6 +560,24 @@
   min-height: calc(var(--cdem-key-lines) * 1.35 * 0.74rem + 0.25rem);
 }
 
+/* The readout slot under a chart, above its key (R1 of the third reading): what a hover or an arrow key reads of the sides the shell's one-line readout does not name. One height in lines of --cdem-slot-lines, its text wraps inside it and never grows it, so a reading moves neither the plot nor the key nor the note. */
+.cdem-cursor-slot {
+  flex: none;
+  box-sizing: border-box;
+  height: calc(var(--cdem-slot-lines) * 1.3 * 0.74rem + 6px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 3px 4px;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--color-fg-subtle);
+}
+
+.cdem-cursor-slot[data-state='read'] {
+  color: var(--color-fg);
+}
+
 .cdem-key-item {
   display: inline-flex;
   align-items: center;
@@ -581,8 +602,10 @@
 }
 
 .cdem-distribution {
+  /* the lines of the distribution's slot: the readings of up to five curves, names of a run that stopped included */
+  --cdem-slot-lines: 8;
   min-width: 0;
-  height: 340px;
+  height: calc(340px + var(--cdem-slot-lines) * 1.3 * 0.74rem + 6px);
   display: flex;
   flex-direction: column;
 }
