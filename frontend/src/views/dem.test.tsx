@@ -10,7 +10,7 @@ import type { Loaded } from '../api/artifacts';
 import type { DemRun, Readiness } from '../lib/contract.types';
 import { toCallout } from './callouts';
 import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay, cursorMark, DemBody, DemUnavailable, DemUnreadable, LabNote, StopMark, pointStages, Q, sideOffset, Sources, VerdictTable } from './dem';
-import { calloutState, cellOf, comparisonKey, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
+import { calloutState, cellOf, comparisonKey, distributionCurves, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
 import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
@@ -318,7 +318,7 @@ describe('the paper’s own simulation, the scope of the verdicts and the spread
     expect(text).toContain('The paper’s own simulation');
     expect(text).toContain('net power 0.32 kW (text, section 3.2, p. 10), 5.88 percent below the measured value');
     expect(text).toContain('throughput 890 kW'.replace('kW', 'kg/h') + ' (Fig. 14a dashed curve at 57 mm read by eye, not digitised (about 880 to 890), p. 12), 11.4 percent above the measured value');
-    expect(text).toContain('Magenta mark: the paper’s own simulation, as context only; no verdict rests on it.');
+    expect(text).toContain('Diamond: the paper’s own simulation, as context only; no verdict rests on it.');
   });
   it('the verdict table’s note says the verdicts are about the particle simulation of the package, not about the published study', () => {
     expect(textOf(render())).toContain('The verdicts of this view are about the particle simulation as the package crushdem implements it, not about the published study, whose own simulation is the mark described in the comparison charts.');
@@ -337,7 +337,7 @@ describe('the paper’s own simulation, the scope of the verdicts and the spread
     for (const p of none.points) p.paper_simulation = null;
     const text = textOf(render({}, none as DemRun));
     expect(text).not.toContain('The paper’s own simulation');
-    expect(text).not.toContain('Magenta mark');
+    expect(text).not.toContain('Diamond: the paper’s own simulation');
     expect(text).not.toContain('published study');
   });
   it('on a Spanish page the paper’s sources write their numbers with a comma, and its legend entry is Spanish', () => {
@@ -346,7 +346,7 @@ describe('the paper’s own simulation, the scope of the verdicts and the spread
     const text = textOf(html);
     expect(text).toContain('La simulación propia del artículo');
     expect(text).toContain('potencia neta 0,32 kW (text, section 3.2, p. 10), 5,88 por ciento por debajo del valor medido');
-    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('./demModel.ts', import.meta.url), 'utf8');
     expect(src).toContain("es: 'La simulación propia del artículo' }");
   });
   it('the spread of the population balance is named as the ranges King gives for cone crushers, never published ranges of a jaw', () => {
@@ -546,9 +546,11 @@ describe('B2: a side with no value has no mark inside the plotting range', () =>
     for (const q of ['throughput', 'net_power', 'p80'] as const) {
       const svg = overlay(q);
       expect(svg).not.toContain('data-no-value');
-      // the only circles are the rings of the calibration, one for each value it states (a ring with a cross where its run stopped): none for a side with no value
-      expect((svg.match(/<circle/g) ?? []).length).toBe(comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length);
-      expect((svg.match(/<circle/g) ?? []).length).toBe((svg.match(/data-calibration-mark=/g) ?? []).length);
+      // the marks are the view's own: one for each value a side states, none for a side with no value (the sides' marks are counted against the table's cells in c8)
+      for (const side of ['simulation', 'population_balance', 'second_case'] as const) {
+        expect((svg.match(new RegExp(`data-side="${side}"`, 'g')) ?? []).length, `${q} ${side}`).toBe(comparisonSeries(run, q).points.filter((p) => p[side].value !== null).length);
+      }
+      expect((svg.match(/data-calibration-mark=/g) ?? []).length).toBe(comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length);
       expect(svg).not.toContain('<text');
     }
     // the bands and bars of the sides that do state a value are still drawn
@@ -1305,8 +1307,8 @@ describe('DM-014: the second case is a calibration, in the page, in both languag
       // the places: the verdict group, its summary, the three sentences lists, the notes of the three charts, the model card, the rules, the status line
       for (const where of ['data-second-case-table', 'data-second-case-summary', 'data-calibration-sentences="throughput"', 'data-calibration-sentences="net_power"', 'data-calibration-sentences="p80"', 'data-calibration-note', 'data-model-card', 'data-rules-table']) expect(html, where).toContain(where);
       // the chart's key entry is the short name
-      const sc = distributionSeries(run, run.points[0], (v, o) => formatNumber(v, lang, o)).find((s) => s.id === 'second-case')!;
-      expect((sc.label as { en: string; es: string })[lang]).toContain(short);
+      const sc = distributionCurves(run, run.points[0], (v, o) => formatNumber(v, lang, o)).find((s) => s.id === 'second-case')!;
+      expect(sc.label[lang]).toContain(short);
       expect(sc.dash).toBeDefined();
       const noCalib = comparisonSeries(run, 'p80', f);
       expect(noCalib.calibration[lang]).toBe(secondCaseName(run, true, f)[lang]);
@@ -1458,16 +1460,16 @@ describe('DM-014: the model of each case, the rules of the chosen point and the 
     void before;
   });
   it('the product distribution draws the calibration’s product as a labelled dashed series, named with its short name; a run that stopped says so in the key', () => {
-    const list = distributionSeries(run, run.points[0], plain);
+    const list = distributionCurves(run, run.points[0], plain);
     const sc = list.find((s) => s.id === 'second-case')!;
     expect(sc.values).toEqual(run.points[0].second_case.product ? [...run.points[0].second_case.product.passing_pct] : run.points[0].population_balance.product.sieves_mm.map(() => null));
-    expect((sc.label as { en: string }).en).toContain(secondCaseName(run, true).en);
+    expect(sc.label.en).toContain(secondCaseName(run, true).en);
     expect(sc.dash).toBeTruthy();
     const keys = new Set(list.map((s) => s.color));
     expect(list.filter((s) => s.color === sc.color).length).toBe(1);
     expect(keys.has(sc.color)).toBe(true);
     const d = plantStop(copy(run), 0, 'second_case') as DemRun;
-    expect((distributionSeries(d, d.points[0], plain).find((s) => s.id === 'second-case')!.label as { en: string }).en).toContain('before the stop');
+    expect(distributionCurves(d, d.points[0], plain).find((s) => s.id === 'second-case')!.label.en).toContain('before the stop');
   });
   it('the second case is a series of its own in the three charts: its own position, a token of the shell no other side uses, a ring and not a disc, its standard-error bar', () => {
     const src = readFileSync(new URL('./demModel.ts', import.meta.url), 'utf8');
@@ -1482,6 +1484,7 @@ describe('DM-014: the model of each case, the rules of the chosen point and the 
       const withValue = comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length;
       expect((svg.match(/data-calibration-mark=/g) ?? []).length).toBe(withValue);
       expect(svg).toContain('fill="var(--color-surface)"');
+      expect((svg.match(/data-side="second_case" data-shape="ring(?:-cross)?"/g) ?? []).length).toBe(withValue);
       if (withValue && q !== 'p80') expect(svg).toContain(`stroke="var(${sc})"`);
     }
   });
@@ -1677,7 +1680,7 @@ function okOnly(): DemRun {
 describe('B1, M1 and M2 of the review of 2026-12-02: the reader layer, the stopped marks and the key of the comparison charts', () => {
   const layerOf = (html: string, id: string) => html.match(new RegExp(`<div class="sr-only" data-reader-layer="${id}">([\\s\\S]*?)</table></div>`))![1];
   const rowsOf = (layer: string) => [...layer.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => [...m[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1]).trim()));
-  it('each comparison chart and the distribution have a reader table with a row per feed class (per size) and the shell chart is hidden from assistive technology', () => {
+  it('each comparison chart and the distribution have a reader table with a row per feed class (per size) beside the shell’s own chart, which is not hidden', () => {
     for (const lang of ['en', 'es'] as const) {
       setLang(lang);
       const html = render();
@@ -1689,8 +1692,7 @@ describe('B1, M1 and M2 of the review of 2026-12-02: the reader layer, the stopp
         expect(readerTableProblems({ id: q, lang, expected, head: all[0], rows: all.slice(1), summary })).toEqual([]);
       }
       expect(html).toContain('data-reader-layer="distribution"');
-      expect((html.match(/data-shell-chart-hidden/g) ?? []).length).toBe(4);
-      expect(html).toMatch(/aria-hidden="true" data-shell-chart-hidden/);
+      expect(html).not.toContain('data-shell-chart-hidden');
     }
   });
   it('the reader table says the model’s caption in the page language', () => {
@@ -1717,12 +1719,12 @@ describe('B1, M1 and M2 of the review of 2026-12-02: the reader layer, the stopp
     const stoppedSim = series.points.filter((p) => p.simulation.value !== null && p.simulation.stopped);
     expect(stoppedCal.length).toBeGreaterThan(0);
     expect(stoppedSim.length).toBeGreaterThan(0);
-    expect((svg.match(/data-calibration-cross=/g) ?? []).length).toBe(stoppedCal.length);
+    expect((svg.match(/data-shape="ring-cross"/g) ?? []).length).toBe(stoppedCal.length);
     expect((svg.match(/data-calibration-mark="[^"]*" data-stopped=""/g) ?? []).length).toBe(stoppedCal.length);
-    expect((svg.match(/data-stopped-bar=/g) ?? []).length).toBe(stoppedSim.length);
+    expect((svg.match(/data-shape="disc-bar"/g) ?? []).length).toBe(stoppedSim.length);
     const plainSvg = renderToStaticMarkup(<svg><ComparisonOverlay series={comparisonSeries(okOnly(), 'p80')} at={(p) => ({ x: p.x, y: p.y })} /></svg>);
-    expect(plainSvg).not.toContain('data-stopped-bar');
-    expect(plainSvg).not.toContain('data-calibration-cross');
+    expect(plainSvg).not.toContain('disc-bar');
+    expect(plainSvg).not.toContain('ring-cross');
   });
   it('M1 and M2: the key says every entry with a glyph of its own shape; the stopped calibration and the stopped simulation differ from every other entry in shape, also where both stopped at one point', () => {
     const d = copy(run);
@@ -1746,21 +1748,19 @@ describe('B1, M1 and M2 of the review of 2026-12-02: the reader layer, the stopp
       expect(html).toMatch(/data-key-id="simulation-stopped" data-glyph="disc-bar"/);
     }
   });
-  it('adversarial: the key rule reports a calibration drawn as a disc, two entries of one shape and a stopped mark in another side’s colour', () => {
+  it('adversarial: the key rule reports a stopped mark in another side’s colour', () => {
     const base = [
-      { id: 'measurement', shape: 'disc', color: '--a' },
+      { id: 'measurement', shape: 'square', color: '--a' },
       { id: 'second-case', shape: 'ring', color: '--c' },
       { id: 'second-case-stopped', shape: 'ring-cross', color: '--c' },
     ];
     expect(keyGlyphProblems(base)).toEqual([]);
-    expect(keyGlyphProblems([base[0], { ...base[1], shape: 'disc' }]).join(' ')).toContain('plain disc');
-    expect(keyGlyphProblems([...base, { id: 'x', shape: 'ring', color: '--z' }]).join(' ')).toContain('same shape');
     expect(keyGlyphProblems([base[0], base[1], { ...base[2], color: '--a' }]).join(' ')).toContain('colour token');
   });
   it('m11: the key of the distribution gives each curve the dash it is drawn with, the calibration’s dash-dot included', () => {
     const p = run.points[0];
     const html = render({ initialPoint: p.id });
-    const dash = distributionSeries(run, p, plain).find((s) => s.id === 'second-case')!.dash!.join(' ');
+    const dash = distributionCurves(run, p, plain).find((s) => s.id === 'second-case')!.dash!.join(' ');
     expect(html).toContain(`data-key-id="second-case" data-glyph="line" data-color="--color-step-5" data-dash="${dash}"`);
   });
   it('the browser script hands the reader table and the key to their rules', () => {
@@ -1847,5 +1847,355 @@ describe('the minor findings of the review of 2026-12-02, on the page', () => {
     for (const rule of ['columnAlignmentProblems', 'columnWidthProblems']) expect(b).toContain(rule);
     expect(b).toContain('[data-rules-table]');
     expect(b).toContain('.cdem-held-out');
+  });
+});
+
+const okIndex = run.points.indexOf(okPoint);
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// c8: the four charts hand the shell one series, the view draws every other side, the readout, the rules of the new measures.
+// ----------------------------------------------------------------------------------------------------------------------------------
+import { comparisonShellSeries, DistributionOverlay, SHELL_MARKER_PX, SQUARE_HALF } from './dem';
+import { distributionChart, SIDE_NAME } from './demModel';
+import { hiddenFocusProblems, markCountProblems, markShapeProblems, overflowProblems, overlayInsideProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems } from './dem.rules.mjs';
+
+describe('N1 and the reserved-class gate: each chart hands the shell one series and the view draws the rest', () => {
+  it('the comparison charts hand the shell exactly one series, the measurement, named by the view’s name for it; the distribution hands it the measured sieves', () => {
+    for (const q of CHART_QUANTITIES_FOR_TEST) {
+      const list = comparisonShellSeries(comparisonSeries(run, q, plain));
+      expect(list).toHaveLength(1);
+      expect(list[0].id).toBe('measurement');
+      expect(list[0].label).toEqual(SIDE_NAME.measurement);
+      expect(list[0].size).toBe(SHELL_MARKER_PX);
+      // the measurement at the three feed classes, as the document states it
+      expect(list[0].values).toEqual(comparisonSeries(run, q, plain).points.map((p) => p.measurement.value));
+    }
+    for (const p of run.points) {
+      const list = distributionSeries(run, p, plain);
+      expect(list).toHaveLength(1);
+      expect(list[0].label).toEqual({ en: 'Measured sieves', es: 'Tamices medidos' });
+      expect(list[0].values).toEqual(distributionChart(run, p, plain).measured);
+      expect(list[0].x).toBeUndefined();
+    }
+  });
+  it('adversarial: the page holds no key of the shell, no chart inside a hidden wrapper and no marker of one (any state: complete, stopped, both stopped)', () => {
+    const both = copy(run);
+    plantStop(both, 0, 'simulation');
+    plantStop(both, 0, 'second_case');
+    for (const doc of [run, stoppedDoc(), both as DemRun]) {
+      for (const lang of ['en', 'es'] as const) {
+        setLang(lang);
+        const html = render({}, doc);
+        // the per-stroke chart of the masses has two series and keeps the shell's key: the four charts of this change are the three comparisons and the distribution
+        const blocks = [...CHART_QUANTITIES_FOR_TEST.map((q) => `data-comparison="${q}"`), 'data-distribution="'].map((m) => html.slice(html.indexOf(m), html.indexOf('</figure>', html.indexOf(m))));
+        expect(blocks).toHaveLength(4);
+        for (const b of blocks) {
+          expect(b.length).toBeGreaterThan(200);
+          expect(b).not.toContain('caos-chart-legend');
+        }
+        expect(html).not.toContain('data-shell-chart-hidden');
+        // a chart is never inside an aria-hidden box: the only boxes hidden are the view's own overlays and the empty slot of a note
+        for (const m of html.matchAll(/<div class="cdem-(?:axis-chart|distribution-chart)"([^>]*)>/g)) expect(m[1]).not.toContain('aria-hidden');
+        expect((html.match(/cdem-axis-chart/g) ?? []).length).toBe(3);
+        expect((html.match(/cdem-distribution-chart/g) ?? []).length).toBe(1);
+      }
+    }
+    expect(css).not.toContain('caos-chart-legend');
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    expect(src).not.toContain('data-shell-chart-hidden');
+    expect(src).not.toMatch(/aria-hidden="true" data-shell/);
+  });
+  it('the shell’s marker under the measurement’s square is covered wholly by it', () => {
+    expect(SQUARE_HALF).toBeGreaterThanOrEqual(SHELL_MARKER_PX / 2 + 1);
+    const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={comparisonSeries(run, 'throughput', plain)} at={(p) => ({ x: 60 + p.x * 100, y: 300 - p.y * 0.2 })} /></svg>);
+    const squares = [...svg.matchAll(/data-side="measurement"[^>]*data-shape="square"[^>]*>(.*?)<\/g>/g)];
+    expect(squares).toHaveLength(3);
+    for (const s of squares) {
+      expect(s[1]).toContain(`width="${2 * SQUARE_HALF}"`);
+      expect(s[1]).toContain('fill="var(--color-fg)"');
+    }
+  });
+  it('adversarial: the overlay draws one mark per value of each side, with the shape of its key entry, and none for a side with no value', () => {
+    const d = copy(run);
+    plantStop(d, 0, 'second_case');
+    plantStop(d, 0, 'simulation');
+    for (const doc of [run, d as DemRun]) {
+      for (const q of CHART_QUANTITIES_FOR_TEST) {
+        const series = comparisonSeries(doc, q, plain);
+        const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={series} at={(p) => ({ x: 60 + p.x * 100, y: 300 - p.y * 0.2 })} /></svg>);
+        const marks = [...svg.matchAll(/<g data-mark="([^"]*)" data-side="([^"]*)" data-shape="([^"]*)"/g)].map((m) => ({ id: m[1], side: m[2], shape: m[3] }));
+        for (const side of ['measurement', 'simulation', 'population_balance', 'second_case'] as const) {
+          const withValue = series.points.filter((p) => p[side].value !== null).length;
+          expect(marks.filter((m) => m.side === side).length, `${q} ${side}`).toBe(withValue);
+        }
+        expect(marks.filter((m) => m.side === 'paper').length).toBe(series.points.filter((p) => p.paper !== null).length);
+        const key = comparisonKey(series);
+        expect(markShapeProblems(marks, key)).toEqual([]);
+        expect(keyGlyphProblems(key)).toEqual([]);
+        expect(svg).not.toContain('data-no-value');
+        expect(svg).not.toContain('<text');
+      }
+    }
+    const series = comparisonSeries(d as DemRun, 'p80', plain);
+    const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={series} at={(p) => ({ x: 60 + p.x * 100, y: 300 - p.y * 10 })} /></svg>);
+    const stoppedCal = series.points.filter((p) => p.second_case.value !== null && p.second_case.stopped).length;
+    const stoppedSim = series.points.filter((p) => p.simulation.value !== null && p.simulation.stopped).length;
+    expect(stoppedCal).toBeGreaterThan(0);
+    expect(stoppedSim).toBeGreaterThan(0);
+    expect((svg.match(/data-shape="ring-cross"/g) ?? []).length).toBe(stoppedCal);
+    expect((svg.match(/data-shape="disc-bar"/g) ?? []).length).toBe(stoppedSim);
+    expect(svg).toContain('data-shape="triangle"');
+    const clean = renderToStaticMarkup(<svg><ComparisonOverlay series={comparisonSeries(okOnly(), 'p80', plain)} at={(p) => ({ x: p.x, y: p.y })} /></svg>);
+    expect(clean).not.toContain('ring-cross');
+    expect(clean).not.toContain('disc-bar');
+  });
+  it('the notes name a mark by its shape and a line by its pattern, in both languages, never by colour alone', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const t = textOf(render());
+      expect(t).not.toMatch(/Magenta|magenta|Marca magenta/);
+      expect(t).toContain(lang === 'es' ? 'Rombo: la simulación propia del artículo' : 'Diamond: the paper’s own simulation');
+      // the distribution's note describes the lines as drawn: the population balance is not solid
+      expect(t).toContain(lang === 'es' ? 'Línea continua: la simulación de partículas' : 'Solid line: the particle simulation');
+      expect(t).toContain(lang === 'es' ? 'Rayas largas: el balance poblacional' : 'Long dashes: the population balance');
+      expect(t).toContain(lang === 'es' ? 'Rayas cortas' : 'Short dashes');
+      expect(t).toContain(lang === 'es' ? 'Raya y punto' : 'Dash-dot');
+      expect(t).not.toMatch(lang === 'es' ? /Segmentadas: el balance/ : /Dashed: the population balance/);
+    }
+  });
+});
+
+describe('N1: the distribution’s own overlay draws the curves, the setting marks and their labels on the log axis, inside the plot', () => {
+  const lo = 0.8;
+  const hi = 80;
+  const plot = { left: 60, top: 40, width: 400, height: 210 };
+  const px = (x: number, view: [number, number] = [lo, hi]) => plot.left + ((Math.log10(x) - Math.log10(view[0])) / (Math.log10(view[1]) - Math.log10(view[0]))) * plot.width;
+  const py = (y: number) => plot.top + plot.height - (y / 105) * plot.height;
+  /** an unclamped map from data to pixels on a view, so a path through a point outside the view would stand outside the plot box */
+  const atOn = (view: [number, number]) => (p: { x: number; y: number }) => ({ x: px(p.x, view), y: py(p.y) });
+  const overlay = (doc: DemRun, point: DemPoint, view: [number, number] = [lo, hi]) =>
+    renderToStaticMarkup(
+      <svg>
+        <DistributionOverlay chart={distributionChart(doc, point, plain)} at={atOn(view)} plot={plot} view={{ x: view, y: [0, 105], xLog: true }} labels={{ closed: 'closed 7.5', open: 'open 17.5' }} />
+      </svg>,
+    );
+  const point = run.points[okIndex];
+  const nums = (d: string) => [...d.matchAll(/-?\d+(?:\.\d+)?(?:e-?\d+)?/g)].map((m) => Number(m[0]));
+  const pathOf = (svg: string, id: string) => svg.match(new RegExp(`<path data-curve="${id}"[^>]*? d="([^"]*)"`))?.[1] ?? null;
+  it('every curve is a path with the pattern and width of the design; the measured sieves are squares', () => {
+    const svg = overlay(run, point);
+    const chart = distributionChart(run, point, plain);
+    for (const c of chart.curves) {
+      const tag = svg.match(new RegExp(`<path data-curve="${c.id}"[^>]*>`))?.[0] ?? '';
+      expect(tag, c.id).not.toBe('');
+      expect(tag).toContain(`stroke="var(${c.color})"`);
+      expect(tag).toContain(`stroke-width="${c.width}"`);
+      if (c.dash) expect(tag).toContain(`stroke-dasharray="${c.dash.join(' ')}"`);
+      else expect(tag).not.toContain('stroke-dasharray');
+    }
+    const sieves = chart.measured.filter((v) => v !== null).length;
+    expect((svg.match(/data-side="measured" data-shape="square"/g) ?? []).length).toBe(sieves);
+  });
+  it('adversarial: a missing value breaks the path: the particle simulation states nothing below its smallest sphere, and a planted gap splits a curve', () => {
+    const chart = distributionChart(run, point, plain);
+    const sim = chart.curves.find((c) => c.id === 'simulation')!;
+    const first = sim.values.findIndex((v) => v !== null);
+    expect(first).toBeGreaterThan(0);
+    const d = pathOf(overlay(run, point), 'simulation')!;
+    const n = nums(d);
+    expect(d.startsWith('M')).toBe(true);
+    expect(n[0]).toBeCloseTo(px(chart.x[first]), 6);
+    expect(n[0]).toBeGreaterThan(px(chart.x[0]) + 1);
+    const gap = copy(run);
+    const pb = gap.points[okIndex].population_balance.product.passing_pct as (number | null)[];
+    const mid = Math.floor(pb.length / 2);
+    pb[mid] = null;
+    const split = pathOf(overlay(gap as DemRun, gap.points[okIndex] as DemPoint), 'pb')!;
+    expect((split.match(/M/g) ?? []).length).toBe(2);
+  });
+  it('adversarial: a zoomed chart: every vertex of every path lies inside the plot box (the paths are cut at the edge, not drawn through a clamped point), and the setting mark outside the view is not drawn', () => {
+    const view: [number, number] = [10, 40];
+    const svg = overlay(run, point, view);
+    for (const m of svg.matchAll(/<path data-curve="([^"]*)"[^>]*? d="([^"]*)"/g)) {
+      const n = nums(m[2]);
+      for (let i = 0; i < n.length; i += 2) {
+        expect(n[i], `${m[1]} x`).toBeGreaterThanOrEqual(plot.left - 1e-6);
+        expect(n[i], `${m[1]} x`).toBeLessThanOrEqual(plot.left + plot.width + 1e-6);
+      }
+    }
+    // a path that reaches the edge ends exactly on it (cut), it does not run along it
+    const pb = nums(pathOf(svg, 'pb')!);
+    expect(pb[0]).toBeCloseTo(plot.left, 3);
+    expect(pb[pb.length - 2]).toBeCloseTo(plot.left + plot.width, 3);
+    expect(svg).not.toContain('data-setting-mark="closed"');
+    expect(svg).toContain('data-setting-mark="open"');
+    expect(svg).not.toContain('data-setting-label="closed"');
+    // measured sieves outside the view have no mark
+    const inView = distributionChart(run, point, plain).x.filter((x, i) => distributionChart(run, point, plain).measured[i] !== null && x >= view[0] && x <= view[1]).length;
+    expect((svg.match(/data-side="measured"/g) ?? []).length).toBe(inView);
+  });
+  it('the two setting marks are vertical dashed lines, their labels stand at the foot, the closed side’s left of its line and the open side’s right of its line, inside the plot', () => {
+    const svg = overlay(run, point);
+    const chart = distributionChart(run, point, plain);
+    const line = (w: string) => svg.match(new RegExp(`<line data-setting-mark="${w}"[^>]*>`))![0];
+    const attr = (tag: string, name: string) => Number(tag.match(new RegExp(` ${name}="([^"]*)"`))![1]);
+    for (const [w, mm] of [['closed', chart.css_mm], ['open', chart.oss_mm]] as const) {
+      const tag = line(w);
+      expect(attr(tag, 'x1')).toBeCloseTo(px(mm), 6);
+      expect(attr(tag, 'x2')).toBeCloseTo(px(mm), 6);
+      expect(tag).toContain('stroke-dasharray');
+      const lab = svg.match(new RegExp(`<text data-setting-label="${w}"[^>]*>`))![0];
+      expect(attr(lab, 'y')).toBeLessThanOrEqual(plot.top + plot.height - 2);
+      expect(attr(lab, 'y')).toBeGreaterThanOrEqual(plot.top + plot.height - 24);
+      if (w === 'closed') {
+        expect(lab).toContain('text-anchor="end"');
+        expect(attr(lab, 'x')).toBeLessThan(px(mm));
+      } else {
+        expect(lab).toContain('text-anchor="start"');
+        expect(attr(lab, 'x')).toBeGreaterThan(px(mm));
+      }
+    }
+    expect(svg).toContain('closed 7.5');
+    expect(svg).toContain('open 17.5');
+  });
+  it('the page draws the distribution through the overlay of ChartCallouts, with the labels of the two marks in both languages and no mark handed to the shell', () => {
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/<DistributionOverlay /);
+    const card = src.slice(src.indexOf('function DistributionCard'), src.indexOf('/** The verdict table of a point'));
+    expect(card).not.toMatch(/\bmarks=/);
+    expect(card).toContain('ChartCallouts');
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const d = distributionChart(run, run.points[0], lang === 'es' ? numEs : plain);
+      expect(card).toContain("closed ${num(d.css_mm, { digits: 3 })}");
+      expect(card).toContain("cerrada ${num(d.css_mm, { digits: 3 })}");
+      expect(d.css_mm).toBeLessThan(d.oss_mm);
+    }
+  });
+});
+
+describe('B1: the readout is what the shell announces, and it names every side', () => {
+  it('the charts pass the readout functions of the model, in the page language', () => {
+    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('readout={(i) => comparisonReadout(series, i, num, lang)}');
+    expect(src).toContain('readout={(i) => distributionReadout(run, point, i, num, lang)}');
+  });
+  it('the reader table marks each column with its side and each cell with whether it holds a value', () => {
+    const html = render();
+    for (const q of CHART_QUANTITIES_FOR_TEST) {
+      const layer = html.match(new RegExp(`<div class="sr-only" data-reader-layer="${q}">([\\s\\S]*?)</table></div>`))![1];
+      const model = comparisonReader(comparisonSeries(run, q, plain), plain, 'en');
+      expect([...layer.matchAll(/<th scope="col" data-side="([^"]*)"/g)].map((m) => m[1])).toEqual(model.sides);
+      const flags = [...layer.matchAll(/<td data-has-value="(true|false)"/g)].map((m) => m[1] === 'true');
+      expect(flags).toEqual(model.present.flatMap((r) => r));
+    }
+  });
+});
+
+describe('the rules of the new measures decide from measured values (c8)', () => {
+  const box = (left: number, top: number, w = 10, h = 10) => ({ left, top, right: left + w, bottom: top + h });
+  it('adversarial: keyGlyphProblems reports two entries of one shape and pattern, and passes the same shape with another pattern', () => {
+    const ok = [
+      { id: 'a', shape: 'line', color: '--x', dash: undefined },
+      { id: 'b', shape: 'line', color: '--y', dash: '9 4' },
+      { id: 'c', shape: 'line', color: '--y', dash: [4, 3] },
+      { id: 'd', shape: 'square', color: '--z' },
+    ];
+    expect(keyGlyphProblems(ok)).toEqual([]);
+    const p = keyGlyphProblems([...ok, { id: 'e', shape: 'line', color: '--w', dash: '9 4' }]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('"b" and "e"');
+    expect(keyGlyphProblems([ok[3], { id: 'f', shape: 'square', color: '--q' }])[0]).toContain('colour alone');
+    // a plain disc is a shape like another: two of them are the violation, one is not
+    expect(keyGlyphProblems([{ id: 'simulation', shape: 'disc', color: '--a' }])).toEqual([]);
+    expect(keyGlyphProblems([{ id: 'simulation', shape: 'disc', color: '--a' }, { id: 'population-balance', shape: 'disc', color: '--b' }])).toHaveLength(1);
+  });
+  it('adversarial: markShapeProblems reports two sides with one shape and a shape drawn that the key does not have', () => {
+    const key = [{ shape: 'square' }, { shape: 'disc' }, { shape: 'triangle' }];
+    const marks = [{ id: '63-52', side: 'measurement', shape: 'square' }, { id: '63-52', side: 'simulation', shape: 'disc' }, { id: '63-52', side: 'population_balance', shape: 'triangle' }];
+    expect(markShapeProblems(marks, key)).toEqual([]);
+    expect(markShapeProblems([...marks, { id: '63-52', side: 'paper', shape: 'disc' }], key)[0]).toContain('simulation and paper');
+    expect(markShapeProblems([...marks, { id: '63-52', side: 'second_case', shape: 'ring' }], key)[0]).toContain('no entry of that shape');
+  });
+  it('adversarial: markCountProblems reports a mark drawn for a cell with no value and a missing mark', () => {
+    expect(markCountProblems({ id: 'p80', sides: [{ side: 'simulation', drawn: 3, withValue: 3 }] })).toEqual([]);
+    expect(markCountProblems({ id: 'p80', sides: [{ side: 'simulation', drawn: 3, withValue: 2 }, { side: 'paper', drawn: 0, withValue: 1 }] })).toHaveLength(2);
+  });
+  it('adversarial: overlayInsideProblems reports a drawing outside the plot box, at rest or zoomed', () => {
+    const plot = { left: 60, right: 460, top: 40, bottom: 250 };
+    expect(overlayInsideProblems([{ id: 'curve pb', box: box(60, 100, 400, 80) }], plot)).toEqual([]);
+    const p = overlayInsideProblems([{ id: 'curve pb', box: box(40, 100, 100, 20) }, { id: 'label open', box: box(450, 100, 40, 12) }], plot);
+    expect(p).toHaveLength(2);
+    expect(p[0]).toContain('"curve pb"');
+    expect(p[0]).toContain('outside the plot box');
+  });
+  it('adversarial: shellChartProblems reports a key of the shell and more than one series column', () => {
+    expect(shellChartProblems({ id: 'throughput', legends: 0, seriesColumns: 1 })).toEqual([]);
+    expect(shellChartProblems({ id: 'throughput', legends: 1, seriesColumns: 6 })).toHaveLength(2);
+  });
+  it('adversarial: hiddenFocusProblems reports a focusable element inside a hidden subtree', () => {
+    expect(hiddenFocusProblems([{ id: 'overlay', focusable: [] }])).toEqual([]);
+    const p = hiddenFocusProblems([{ id: 'chart-wrapper', focusable: ['div.caos-chart-plot[tabindex=0]'] }]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('chart-wrapper');
+    expect(p[0]).toContain('tabindex=0');
+  });
+  it('adversarial: shellDescriptionProblems reports a description that omits the series, the lowest or the highest value, in the page’s number format', () => {
+    const column = ['799 kg/h', '2,828 kg/h', '1,220 kg/h'];
+    const text = 'Line chart, Throughput by feed class: 3 points. series measurement. Throughput: lowest 799 kg/h at 63/52, highest 2,828 kg/h at 16/13.2.';
+    expect(shellDescriptionProblems({ id: 'q', lang: 'en', description: text, label: 'measurement', column })).toEqual([]);
+    expect(shellDescriptionProblems({ id: 'q', lang: 'en', description: text.replace('2,828', '1,220'), label: 'measurement', column }).join(' ')).toContain('highest');
+    expect(shellDescriptionProblems({ id: 'q', lang: 'en', description: text.replace('799', '800'), label: 'measurement', column }).join(' ')).toContain('lowest');
+    expect(shellDescriptionProblems({ id: 'q', lang: 'en', description: text.replace('measurement', 'a, b'), label: 'measurement', column }).join(' ')).toContain('does not name its series');
+    // Spanish: thousands with a point, decimals with a comma
+    const es = 'Gráfico de líneas, Capacidad: máximo 2.828 kg/h en 16/13,2, mínimo 799 kg/h. serie medición.';
+    expect(shellDescriptionProblems({ id: 'q', lang: 'es', description: es, label: 'medición', column: ['799 kg/h', '2.828 kg/h'] })).toEqual([]);
+    expect(shellDescriptionProblems({ id: 'q', lang: 'es', description: es.replace('2.828', '1.220'), label: 'medición', column: ['799 kg/h', '2.828 kg/h'] }).join(' ')).toContain('highest');
+    expect(shellDescriptionProblems({ id: 'q', description: '', label: 'x', column })[0]).toContain('no description');
+  });
+  it('adversarial: N2: overflowProblems reports a card, table or body wider than its box by more than a pixel', () => {
+    expect(overflowProblems([{ id: 'the model card', scrollWidth: 337, clientWidth: 337 }, { id: 'a table', scrollWidth: 338, clientWidth: 337 }])).toEqual([]);
+    const p = overflowProblems([{ id: 'the tbody of the rules table in the model card', scrollWidth: 440, clientWidth: 337 }]);
+    expect(p).toHaveLength(1);
+    expect(p[0]).toContain('model card');
+    expect(p[0]).toContain('440');
+  });
+  it('adversarial: m11: settingLabelProblems reports a label over a curve, over a measured sieve and over the other label, and passes a clear one', () => {
+    const curves = [{ id: 'pb', points: [{ x: 0, y: 100 }, { x: 200, y: 100 }] }];
+    const labels = [{ text: 'closed 7.5', box: box(100, 230, 50, 12) }, { text: 'open 17.5', box: box(170, 230, 50, 12) }];
+    expect(settingLabelProblems({ labels, curves, marks: [{ id: '13.2 mm', box: box(120, 40, 8, 8) }] })).toEqual([]);
+    const over = settingLabelProblems({ labels: [{ text: 'closed 7.5', box: box(100, 95, 50, 12) }], curves, marks: [] });
+    expect(over).toHaveLength(1);
+    expect(over[0]).toContain('covers the curve "pb"');
+    expect(settingLabelProblems({ labels, curves: [], marks: [{ id: '16 mm', box: box(120, 232, 8, 8) }] })[0]).toContain('measured sieve "16 mm"');
+    expect(settingLabelProblems({ labels: [labels[0], { text: 'open 17.5', box: box(120, 230, 50, 12) }], curves: [], marks: [] })[0]).toContain('overlap');
+  });
+  it('the browser script measures the shell chart, the focusable elements of hidden subtrees, the description, the marks, the overlay and the overflow, and hands each to its rule', () => {
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    for (const rule of ['markShapeProblems', 'markCountProblems', 'overlayInsideProblems', 'shellChartProblems', 'hiddenFocusProblems', 'shellDescriptionProblems', 'overflowProblems', 'settingLabelProblems']) expect(b).toContain(rule);
+    for (const sel of ['[aria-hidden="true"]', 'aria-describedby', '[data-mark]', '[data-setting-label]', '[data-curve]', 'scrollWidth', 'caos-chart-legend', 'figure.caos-plot']) expect(b).toContain(sel);
+    expect(b).not.toContain('data-shell-chart-hidden');
+  });
+  it('the stacked label of a table row wraps inside its card (N2): the rule of the label allows wrapping and a long word breaks', () => {
+    const label = css.match(/\.cdem-vt td::before \{([^}]*)\}/)![1];
+    expect(label).toMatch(/overflow-wrap: anywhere/);
+    expect(label).toMatch(/white-space: normal/);
+    // the label may shrink: it was `flex: none`, a text as wide as the card pushed the row past it
+    expect(label).toMatch(/flex: 0 1 auto/);
+    expect(label).toMatch(/min-width: 0/);
+    expect(label).not.toMatch(/flex: none/);
+  });
+});
+
+describe('N3 on the page: the Spanish sentence of the counts agrees with the planted count', () => {
+  it('one decision met is "1 se cumple" on the Spanish page', () => {
+    setLang('es');
+    const d = copy(run);
+    let k = 0;
+    for (const p of d.points) for (const pair of ['simulation_vs_measured', 'population_balance_vs_measured', 'population_balance_vs_simulation'] as const) for (const q of QS3) {
+      Object.assign(p.verdicts[pair][q], { verdict: k++ === 0 ? 'met' : 'not met', resolved: true, basis: null });
+    }
+    const t = textOf(render({}, d as DemRun));
+    expect(t).toContain('1 se cumple, 26 no se cumplen y 0 no se comparan');
   });
 });

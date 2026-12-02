@@ -45,7 +45,15 @@ export function leaderProductProblems(m: { end: { x: number; y: number }; circle
 export function limitsLayoutProblems(m: { limits: { box: Box; card: Box; items: number; scrollWidth: number; clientWidth: number } | null; model: { box: Box; card: Box; scrollWidth: number; clientWidth: number } | null }): string[];
 export function limitLanguageProblems(m: { lang: string; items: { code: string; text: string }[]; english: Record<string, string> | null }): string[];
 export function readerTableProblems(m: { id: string; lang?: string; expected: string[]; head: string[]; rows: string[][]; summary: string }): string[];
-export function keyGlyphProblems(entries: { id: string; shape: string; color: string }[], plain?: string[]): string[];
+export function keyGlyphProblems(entries: { id: string; shape: string; color: string; dash?: number[] | string | null }[]): string[];
+export function markShapeProblems(marks: { id: string; side: string; shape: string }[], key: { shape: string }[]): string[];
+export function markCountProblems(m: { id: string; sides: { side: string; drawn: number; withValue: number }[] }): string[];
+export function overlayInsideProblems(items: { id: string; box: Box }[], plot: Box, slack?: number): string[];
+export function shellChartProblems(m: { id: string; legends: number; seriesColumns: number }): string[];
+export function hiddenFocusProblems(hidden: { id: string; focusable: string[] }[]): string[];
+export function shellDescriptionProblems(m: { id: string; lang?: string; description: string; label: string; column: string[] }): string[];
+export function overflowProblems(items: { id: string; scrollWidth: number; clientWidth: number }[]): string[];
+export function settingLabelProblems(m: { labels: { text: string; box: Box }[]; curves: { id: string; points: { x: number; y: number }[] }[]; marks: { id: string; box: Box }[] }): string[];
 export function observationRowProblems(m: { lang: string; row: string | null; sieve: string; source: string }): string[];
 export function columnAlignmentProblems(columns: { id: string; header: Box; cells: Box[] }[], slack?: number): string[];
 export function columnWidthProblems(cells: { id: string; width: number; lines: number }[], min?: number, maxLines?: number): string[];

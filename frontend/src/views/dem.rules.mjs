@@ -516,21 +516,20 @@ export function readerTableProblems(m) {
 }
 
 /**
- * M1 and M2 of the review of 2026-12-02: the entries of a key. An entry that is not a side's plain mark (`plain`) has a shape that no other entry has,
- * and is not a plain disc; an entry for a run that stopped (its id ends in `-stopped`) differs in shape from every other entry and in colour token
- * from every other entry but the complete run of its own side.
- * @param {{ id: string, shape: string, color: string }[]} entries
- * @param {string[]} [plain] the ids drawn as plain discs by design (the sides' own marks)
+ * M1, M2 and N1 of the reviews of 2026-12-02: the entries of a key. No two entries have the same shape and the same pattern, whatever the document (a
+ * side's plain mark has no shape of its own to share); an entry for a run that stopped (its id ends in `-stopped`) differs in colour token from every
+ * other entry but the complete run of its own side.
+ * @param {{ id: string, shape: string, color: string, dash?: number[] | string | null }[]} entries `dash` the pattern of a line, as numbers or as the page writes it ("9 4")
  * @returns {string[]}
  */
-export function keyGlyphProblems(entries, plain = ['measurement', 'simulation', 'population-balance', 'paper']) {
+export function keyGlyphProblems(entries) {
   const out = [];
-  for (const e of entries) if (!plain.includes(e.id) && e.shape === 'disc') out.push(`the key entry "${e.id}" is a plain disc: it differs from the sides' marks by colour alone`);
+  const pattern = (e) => (Array.isArray(e.dash) ? e.dash.join(' ') : (e.dash ?? ''));
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
       const a = entries[i];
       const b = entries[j];
-      if (a.shape === b.shape && !(plain.includes(a.id) && plain.includes(b.id))) out.push(`the key entries "${a.id}" and "${b.id}" have the same shape (${a.shape})`);
+      if (a.shape === b.shape && pattern(a) === pattern(b)) out.push(`the key entries "${a.id}" and "${b.id}" have the same shape (${a.shape}) and pattern${pattern(a) ? ` (${pattern(a)})` : ''}: they differ by colour alone`);
     }
   }
   for (const e of entries.filter((x) => x.id.endsWith('-stopped'))) {
@@ -589,5 +588,136 @@ export function columnWidthProblems(cells, min = 120, maxLines = 4) {
     if (c.width + 1e-9 < min) out.push(`the cell "${c.id}" is ${Math.round(c.width)} px wide, at least ${min} px are needed`);
     if (c.lines > maxLines) out.push(`the cell "${c.id}" wraps to ${c.lines} lines, at most ${maxLines} are allowed`);
   }
+  return out;
+}
+
+const hits = (a, b) => a.left < b.right - TOL && b.left < a.right - TOL && a.top < b.bottom - TOL && b.top < a.bottom - TOL;
+
+/**
+ * N1 of the second reading of 2026-12-02: the marks drawn in a plot. No two sides of a chart share a shape, and every shape drawn is the shape of an
+ * entry of the chart's key (so the plot and the key say the same thing).
+ * @param {{ id: string, side: string, shape: string }[]} marks the marks drawn (id: where, side: whose, shape: its shape)
+ * @param {{ shape: string }[]} key the entries of the chart's key
+ * @returns {string[]}
+ */
+export function markShapeProblems(marks, key) {
+  const out = [];
+  const sidesOf = new Map();
+  for (const m of marks) {
+    if (!sidesOf.has(m.shape)) sidesOf.set(m.shape, new Set());
+    sidesOf.get(m.shape).add(m.side);
+  }
+  for (const [shape, sides] of sidesOf) if (sides.size > 1) out.push(`the sides ${[...sides].join(' and ')} are drawn with one shape (${shape}): they differ by colour alone`);
+  const keyed = new Set(key.map((e) => e.shape));
+  for (const shape of sidesOf.keys()) if (!keyed.has(shape)) out.push(`a mark of the shape ${shape} is drawn in the plot and the key has no entry of that shape`);
+  return out;
+}
+
+/**
+ * A side without a value has no mark and a side with one has exactly one: for each side the marks drawn equal the cells of the reader table that
+ * hold a value.
+ * @param {{ id: string, sides: { side: string, drawn: number, withValue: number }[] }} m
+ * @returns {string[]}
+ */
+export function markCountProblems(m) {
+  const out = [];
+  for (const s of m.sides) if (s.drawn !== s.withValue) out.push(`the chart "${m.id}" draws ${s.drawn} marks for ${s.side} and its table holds ${s.withValue} values`);
+  return out;
+}
+
+/**
+ * Nothing the view draws over a chart lies outside the chart's plot box (marks, curves, setting lines and their labels), at rest or zoomed.
+ * @param {{ id: string, box: Box }[]} items
+ * @param {Box} plot
+ * @param {number} [slack] the distance an item may lie outside [px]
+ * @returns {string[]}
+ */
+export function overlayInsideProblems(items, plot, slack = 1) {
+  const out = [];
+  for (const m of items) {
+    const outside = m.box.left < plot.left - slack - TOL || m.box.right > plot.right + slack + TOL || m.box.top < plot.top - slack - TOL || m.box.bottom > plot.bottom + slack + TOL;
+    if (outside) out.push(`the drawing "${m.id}" lies outside the plot box (${Math.round(m.box.left)} to ${Math.round(m.box.right)} by ${Math.round(m.box.top)} to ${Math.round(m.box.bottom)} px against the plot ${Math.round(plot.left)} to ${Math.round(plot.right)} by ${Math.round(plot.top)} to ${Math.round(plot.bottom)} px)`);
+  }
+  return out;
+}
+
+/**
+ * B1 and N1 of the second reading of 2026-12-02: the shell's chart holds exactly one series (the measurement), so it draws no key and its summary and
+ * table describe what they hold.
+ * @param {{ id: string, legends: number, seriesColumns: number }} m `legends` the shell's keys in the chart's block, `seriesColumns` the series columns of the shell's data table
+ * @returns {string[]}
+ */
+export function shellChartProblems(m) {
+  const out = [];
+  if (m.legends !== 0) out.push(`the chart "${m.id}" shows ${m.legends} shell key(s): the shell draws its key only for more than one series`);
+  if (m.seriesColumns !== 1) out.push(`the shell's data table of the chart "${m.id}" has ${m.seriesColumns} series columns, one is required`);
+  return out;
+}
+
+/**
+ * B1 of the second reading of 2026-12-02: no element that can take focus lies inside a subtree hidden with aria-hidden="true" (a hidden element that
+ * takes focus is announced with whatever description it has).
+ * @param {{ id: string, focusable: string[] }[]} hidden each hidden subtree with the focusable elements it holds
+ * @returns {string[]}
+ */
+export function hiddenFocusProblems(hidden) {
+  const out = [];
+  for (const h of hidden) for (const f of h.focusable) out.push(`the hidden subtree "${h.id}" holds a focusable element (${f})`);
+  return out;
+}
+
+/**
+ * B1 of the second reading of 2026-12-02: the text the shell gives as a chart's description names the series (the measurement) and holds the
+ * measurement's lowest and highest value in the page's number format.
+ * @param {{ id: string, lang?: string, description: string, label: string, column: string[] }} m `column` the cells of the measurement's column of the view's reader table
+ * @returns {string[]}
+ */
+export function shellDescriptionProblems(m) {
+  const out = [];
+  if (!m.description) return [`the chart "${m.id}" has no description`];
+  if (!m.description.includes(m.label)) out.push(`the description of "${m.id}" does not name its series "${m.label}"`);
+  const token = (t) => t.match(/^-?\d[\d.,]*/)?.[0];
+  const value = (t) => Number(m.lang === 'es' ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
+  const numbers = m.column.map(token).filter((t) => t !== undefined);
+  if (numbers.length === 0) return [...out, `the measurement's column of "${m.id}" holds no value`];
+  const hi = numbers.reduce((a, b) => (value(b) > value(a) ? b : a));
+  const lo = numbers.reduce((a, b) => (value(b) < value(a) ? b : a));
+  const text = m.description.replace(/ /g, ' ');
+  if (!text.includes(hi)) out.push(`the description of "${m.id}" does not hold the measurement's highest value (${hi})`);
+  if (!text.includes(lo)) out.push(`the description of "${m.id}" does not hold the measurement's lowest value (${lo})`);
+  return out;
+}
+
+/**
+ * N2 of the second reading of 2026-12-02: nothing of a card scrolls sideways: the card, each of its tables and each table body have a scroll width
+ * no more than 1 px over their client width.
+ * @param {{ id: string, scrollWidth: number, clientWidth: number }[]} items each named with the card and the element
+ * @returns {string[]}
+ */
+export function overflowProblems(items) {
+  const out = [];
+  for (const i of items) if (i.scrollWidth > i.clientWidth + TOL) out.push(`${i.id} overflows sideways (${i.scrollWidth} px of content in ${i.clientWidth} px)`);
+  return out;
+}
+
+/**
+ * m11 of the first reading: the labels of the two setting marks cover no curve, no measured sieve and no other label.
+ * @param {{ labels: { text: string, box: Box }[], curves: { id: string, points: { x: number, y: number }[] }[], marks: { id: string, box: Box }[] }} m the curves as polylines in page pixels, the measured sieves' marks as boxes
+ * @returns {string[]}
+ */
+export function settingLabelProblems(m) {
+  const out = [];
+  for (const l of m.labels) {
+    for (const c of m.curves) {
+      for (let i = 1; i < c.points.length; i++) {
+        if (segmentHitsBox(c.points[i - 1], c.points[i], l.box, 0)) {
+          out.push(`the label "${l.text}" covers the curve "${c.id}"`);
+          break;
+        }
+      }
+    }
+    for (const k of m.marks) if (hits(l.box, k.box)) out.push(`the label "${l.text}" covers the measured sieve "${k.id}"`);
+  }
+  out.push(...labelOverlapProblems(m.labels.map((l) => ({ text: l.text, ...l.box }))));
   return out;
 }

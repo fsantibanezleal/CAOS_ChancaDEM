@@ -20,9 +20,16 @@
 //             group of the verdict table stands inside its card like the product's (DM-014);
 //   product   the end of the P80 leader lies inside a drawn sphere whenever the frame shows product below the discharge level (BL-037);
 //   limits    the limits list and the model card are on the page, inside their cards, and the Spanish page holds no English limit sentence (DM-020);
-//   decimals  on the Spanish page no number is written with a decimal point outside the blocks marked lang="en" (M2).
+//   decimals  on the Spanish page no number is written with a decimal point outside the blocks marked lang="en" (M2);
+//   shell     (second reading of 2026-12-02) each of the four charts hands the shell one series: the shell draws no key, its data table has one series
+//             column and its description names the measurement and holds its lowest and highest value; no element that takes focus lies inside an
+//             aria-hidden subtree of the view (B1);
+//   marks     the sides of a chart have shapes of their own, in the plot and in the key, no two entries of a key have the same shape and pattern, each
+//             side has as many marks as the reader table has values, and nothing the view draws over a chart lies outside its plot box (N1);
+//   setting   the labels of the two setting marks of the distribution cover no curve, no measured sieve and no other label (m11);
+//   overflow  no card of the view, no table and no table body in it scrolls sideways, at either size (N2).
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, observationRowProblems, readerTableProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, readerTableProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -65,6 +72,32 @@ async function openContext(browser, { size, lang, theme }) {
 async function measure(page) {
   return page.evaluate(() => {
     const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    // the shell's own chart inside a block: its keys, the series columns of its data table, the text its plot names with aria-describedby
+    const shellOf = (scope) => {
+      const plotEl = scope.querySelector('.caos-chart-plot');
+      const described = plotEl?.getAttribute('aria-describedby');
+      const detail = (plotEl?.getAttribute('aria-details') ?? '').split(' ')[0];
+      const table = detail ? document.getElementById(detail) : null;
+      return {
+        legends: scope.querySelectorAll('.caos-chart-legend').length,
+        seriesColumns: table ? Math.max(0, table.querySelectorAll('thead th').length - 1) : -1,
+        description: described ? (document.getElementById(described)?.textContent ?? '') : '',
+      };
+    };
+    // the view's own screen-reader table of a block: the side of each column, its header, and the cells that hold a value
+    const readerOf = (scope, side) => {
+      const layer = scope.querySelector('[data-reader-layer]');
+      if (!layer) return null;
+      const heads = [...layer.querySelectorAll('thead th')];
+      const at = heads.findIndex((th) => th.getAttribute('data-side') === side);
+      const cells = at < 0 ? [] : [...layer.querySelectorAll('tbody tr')].map((tr) => tr.children[at]).filter((c) => c && c.getAttribute('data-has-value') === 'true').map((c) => c.textContent ?? '');
+      const sides = heads.slice(1).map((th) => th.getAttribute('data-side') ?? '');
+      const withValue = Object.fromEntries(sides.map((sd, k) => [sd, [...layer.querySelectorAll('tbody tr')].filter((tr) => tr.children[k + 1]?.getAttribute('data-has-value') === 'true').length]));
+      return { label: at < 0 ? '' : (heads[at].textContent ?? '').replace(/\s*\([^)]*\)\s*$/, ''), column: cells, withValue };
+    };
+    // the marks the view draws in a block, with their shape and side, and the key's entries
+    const marksOf = (scope) => [...scope.querySelectorAll('[data-mark]')].map((g) => ({ id: g.getAttribute('data-mark'), side: g.getAttribute('data-side'), shape: g.getAttribute('data-shape'), box: box(g.getBoundingClientRect()) }));
+    const keyOf = (scope) => [...scope.querySelectorAll('[data-cdem-key] [data-key-id]')].map((li) => ({ id: li.getAttribute('data-key-id'), shape: li.getAttribute('data-glyph'), color: li.getAttribute('data-color'), dash: li.getAttribute('data-dash') }));
     const table = document.querySelector('[data-verdict-table]');
     const card = table?.closest('figure.caos-plot');
     const wrapper = table?.querySelector('.cdem-tablewrap');
@@ -128,7 +161,7 @@ async function measure(page) {
     const charts = [...document.querySelectorAll('[data-comparison]')].map((root) => {
       const plot = root.querySelector('.u-over');
       // a side with no value has no mark at all: no element of the chart's overlay stands for one (the calibration's rings are its marks, counted apart)
-      const nullMarks = root.querySelectorAll('[data-no-value], [data-comparison-overlay] circle:not([data-calibration-mark])').length;
+      const nullMarks = root.querySelectorAll('[data-no-value]').length;
       const rings = [...root.querySelectorAll('[data-calibration-mark]')].map((c) => ({ id: c.getAttribute('data-calibration-mark'), box: box(c.getBoundingClientRect()) }));
       const cardEl = root.closest('figure.caos-plot');
       const cardBox = cardEl ? cardEl.getBoundingClientRect() : null;
@@ -166,11 +199,67 @@ async function measure(page) {
       const reader = layer
         ? { head: [...layer.querySelectorAll('thead th')].map((th) => th.textContent ?? ''), rows: [...layer.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent ?? '')), summary: layer.querySelector('[data-reader-summary]')?.textContent ?? '' }
         : null;
-      const key = [...root.querySelectorAll('[data-cdem-key] [data-key-id]')].map((li) => ({ id: li.getAttribute('data-key-id'), shape: li.getAttribute('data-glyph'), color: li.getAttribute('data-color') }));
-      const stoppedRings = [...root.querySelectorAll('circle[data-calibration-mark][data-stopped]')].map((c) => c.getAttribute('data-calibration-mark'));
-      const crosses = [...root.querySelectorAll('[data-calibration-cross]')].map((c) => c.getAttribute('data-calibration-cross'));
-      const hiddenChart = root.querySelector('[data-shell-chart-hidden]')?.getAttribute('aria-hidden') === 'true';
-      return { q: root.getAttribute('data-comparison'), reader, key, stoppedRings, crosses, hiddenChart, keyHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
+      const key = keyOf(root);
+      const stoppedRings = [...root.querySelectorAll('[data-calibration-mark][data-stopped]')].map((c) => c.getAttribute('data-calibration-mark'));
+      const crosses = [...root.querySelectorAll('[data-shape="ring-cross"]')].map((c) => c.getAttribute('data-mark'));
+      const shell = shellOf(root);
+      const measurementReader = readerOf(root, 'measurement');
+      const marks = marksOf(root);
+      const overlayItems = [...root.querySelectorAll('[data-callout-overlay] [data-mark], [data-callout-overlay] [data-measurement-band]')].map((el, i) => ({ id: `${el.getAttribute('data-mark') ? `${el.getAttribute('data-side')} mark at ${el.getAttribute('data-mark')}` : `band at ${el.getAttribute('data-measurement-band')}`}#${i}`, box: box(el.getBoundingClientRect()) }));
+      const sideCounts = measurementReader ? Object.entries(readerOf(root, 'measurement').withValue).map(([side, withValue]) => ({ side, drawn: marks.filter((m) => m.side === side).length, withValue })) : [];
+      return { q: root.getAttribute('data-comparison'), reader, key, stoppedRings, crosses, shell, measurementReader, marks, overlayItems, sideCounts, keyHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
+    });
+    // the distribution: the shell's chart, the view's curves (their pieces as polylines in page pixels), measured sieves, setting marks and labels
+    const distEl = document.querySelector('[data-distribution]');
+    const distPlot = distEl?.querySelector('.u-over');
+    const toPage = (el, x, y) => {
+      const m = el.getScreenCTM();
+      const q = new DOMPoint(x, y).matrixTransform(m ?? undefined);
+      return { x: q.x, y: q.y };
+    };
+    const curvePieces = distEl
+      ? [...distEl.querySelectorAll('path[data-curve]')].flatMap((path) =>
+          (path.getAttribute('d') ?? '')
+            .split('M')
+            .filter(Boolean)
+            .map((piece, k) => ({
+              id: `${path.getAttribute('data-curve')}#${k}`,
+              points: piece.split('L').map((pt) => {
+                const [x, y] = pt.trim().split(/\s+/).map(Number);
+                return toPage(path, x, y);
+              }),
+            })),
+        )
+      : [];
+    const distribution = distEl && distPlot
+      ? {
+          plot: box(distPlot.getBoundingClientRect()),
+          shell: shellOf(distEl),
+          reader: readerOf(distEl, 'measured'),
+          key: keyOf(distEl),
+          marks: marksOf(distEl),
+          curves: curvePieces,
+          labels: [...distEl.querySelectorAll('[data-setting-label]')].map((t) => ({ text: t.textContent ?? '', box: box(t.getBoundingClientRect()) })),
+          items: [...distEl.querySelectorAll('[data-callout-overlay] [data-mark], [data-callout-overlay] [data-curve], [data-callout-overlay] [data-setting-mark], [data-callout-overlay] [data-setting-label]')].map((el, i) => ({ id: `${el.getAttribute('data-curve') ? `curve ${el.getAttribute('data-curve')}` : el.getAttribute('data-setting-mark') ? `${el.getAttribute('data-setting-mark')} setting line` : el.getAttribute('data-setting-label') ? `${el.getAttribute('data-setting-label')} setting label` : `${el.getAttribute('data-side')} mark at ${el.getAttribute('data-mark')}`}#${i}`, box: box(el.getBoundingClientRect()) })),
+        }
+      : null;
+    // B1: no element that takes focus inside an aria-hidden subtree of the view
+    const FOCUS = 'a[href], button, input, select, textarea, summary, iframe, [tabindex]:not([tabindex^="-"]), [contenteditable=""], [contenteditable="true"]';
+    const nameOf = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}${el.hasAttribute('tabindex') ? `[tabindex=${el.getAttribute('tabindex')}]` : ''}`;
+    const hidden = [...document.querySelectorAll('.cdem-dem [aria-hidden="true"]')].map((el, i) => ({ id: `${nameOf(el)}#${i}`, focusable: [...(el.matches(FOCUS) ? [el] : []), ...el.querySelectorAll(FOCUS)].map(nameOf) }));
+    // N2: the cards of the view, and the tables and table bodies in them, against their own boxes
+    const overflow = [...document.querySelectorAll('.cdem-dem figure.caos-plot')].flatMap((card, k) => {
+      const name = (card.getAttribute('data-plot') ?? `card ${k}`).slice(0, 48);
+      return [
+        { id: `the card "${name}"`, scrollWidth: card.scrollWidth, clientWidth: card.clientWidth },
+        ...[...card.querySelectorAll('table')].flatMap((t, i) => {
+          const head = (t.querySelector('th')?.textContent ?? `table ${i}`).slice(0, 30);
+          return [
+            { id: `the table "${head}" of the card "${name}"`, scrollWidth: t.scrollWidth, clientWidth: t.clientWidth },
+            ...[...t.querySelectorAll('tbody')].map((b) => ({ id: `the tbody of the table "${head}" of the card "${name}"`, scrollWidth: b.scrollWidth, clientWidth: b.clientWidth })),
+          ];
+        }),
+      ];
     });
     // every chart root of the view, each with its plot, tick labels, axis title, key and hint
     const roots = [...document.querySelectorAll('.cdem-dem .uplot')].map((el, i) => ({ id: `${el.closest('[data-stroke-series]') ? 'series' : el.closest('[data-comparison]') ? 'comparison' : el.closest('[data-distribution]') ? 'distribution' : 'chart'}#${i}`, box: box(el.getBoundingClientRect()) }));
@@ -245,6 +334,9 @@ async function measure(page) {
       second,
       limits,
       model,
+      distribution,
+      hidden,
+      overflow,
       limitItems,
       observation,
       rulesCols,
@@ -389,12 +481,33 @@ export async function demChecks({ browser, base, ok }) {
             for (const p of zeroLineProblems(zeroed)) ok(false, `${where}: ${p}`);
             zeros.push({ where, zeros: zeroed.map((z) => [z.id, Math.round(z.zeroY * 10) / 10, Math.round(z.card.top)]) });
             ok(m.charts.length === 3, `${where}: three comparison charts`);
+            for (const p of hiddenFocusProblems(m.hidden)) ok(false, `${where}: ${p}`);
+            for (const p of overflowProblems(m.overflow)) ok(false, `${where}: ${p}`);
+            ok(m.distribution !== null, `${where}: the distribution chart and its overlay are on the page`);
+            if (m.distribution) {
+              const d = m.distribution;
+              for (const p of shellChartProblems({ id: 'distribution', ...d.shell })) ok(false, `${where}: ${p}`);
+              ok(d.reader !== null, `${where}, distribution: the measured sieves' column of the screen-reader table is on the page`);
+              if (d.reader) {
+                for (const p of shellDescriptionProblems({ id: 'distribution', lang, description: d.shell.description, label: d.reader.label, column: d.reader.column })) ok(false, `${where}: ${p}`);
+                for (const p of markCountProblems({ id: 'distribution', sides: [{ side: 'measured', drawn: d.marks.filter((q) => q.side === 'measured').length, withValue: d.reader.withValue.measured ?? 0 }] })) ok(false, `${where}: ${p}`);
+              }
+              for (const p of keyGlyphProblems(d.key)) ok(false, `${where}, distribution: ${p}`);
+              for (const p of overlayInsideProblems(d.items, d.plot)) ok(false, `${where}, distribution: ${p}`);
+              ok(d.labels.length === 2, `${where}, distribution: the labels of the two setting marks are drawn (${d.labels.length})`);
+              for (const p of settingLabelProblems({ labels: d.labels, curves: d.curves, marks: d.marks.map((q) => ({ id: `${q.id} mm`, box: q.box })) })) ok(false, `${where}, distribution: ${p}`);
+            }
             ok(m.roots.length >= 6, `${where}: the charts of the view are on the page (${m.roots.length})`);
             for (const p of chartOverlapProblems(m.roots)) ok(false, `${where}: ${p}`);
             boxes.push({ point, size: `${size.width}x${size.height}`, lang, roots: m.roots.filter((r) => r.id.startsWith('series')).map((r) => [Math.round(r.box.top), Math.round(r.box.bottom)]) });
             for (const c of m.charts) {
               ok(c.plot !== null, `${where}: the ${c.q} chart has its plot`);
-              ok(c.hiddenChart, `${where}, ${c.q}: the shell's chart, whose own summary and table are built from the drawing offsets, is hidden from assistive technology`);
+              for (const p of shellChartProblems({ id: c.q, ...c.shell })) ok(false, `${where}: ${p}`);
+              ok(c.measurementReader !== null, `${where}, ${c.q}: the measurement's column of the screen-reader table is on the page`);
+              if (c.measurementReader) for (const p of shellDescriptionProblems({ id: c.q, lang, description: c.shell.description, label: c.measurementReader.label, column: c.measurementReader.column })) ok(false, `${where}: ${p}`);
+              for (const p of markShapeProblems(c.marks, c.key)) ok(false, `${where}, ${c.q}: ${p}`);
+              for (const p of markCountProblems({ id: c.q, sides: c.sideCounts })) ok(false, `${where}: ${p}`);
+              if (c.plot) for (const p of overlayInsideProblems(c.overlayItems, c.plot)) ok(false, `${where}, ${c.q}: ${p}`);
               ok(c.reader !== null, `${where}, ${c.q}: the view's own screen-reader table is on the page`);
               if (c.reader) {
                 const expected = c.labels.slice().sort((a, b) => a.left - b.left).map((l) => l.text);

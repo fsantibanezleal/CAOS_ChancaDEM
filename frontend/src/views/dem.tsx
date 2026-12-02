@@ -15,10 +15,16 @@ import type { DemRun, Readiness, Text } from '../lib/contract.types';
 import { NoteLine } from '../readiness/ReadinessNote';
 import { viewState } from '../readiness/readiness';
 import { useReadiness } from '../readiness/useReadiness';
-import { ChartCallouts, type CalloutSpec } from './callouts';
+import { ChartCallouts, type CalloutSpec, type ChartFrame, type PlotBox } from './callouts';
 import {
   calloutSource,
   calloutState,
+  comparisonReadout,
+  curveRuns,
+  distributionChart,
+  distributionKey,
+  distributionReadout,
+  markOf,
   CHART_QUANTITIES,
   calibrationNote,
   calibrationObservation,
@@ -32,7 +38,6 @@ import {
   comparisonSeries,
   cursorOfStrokeIndex,
   DEFAULT_SPEED,
-  distributionOf,
   distributionReader,
   feedClassText,
   finalAttempt,
@@ -77,7 +82,9 @@ import {
   type ChartQuantity,
   type DemFrames,
   type DemPoint,
+  type DistributionChart,
   type KeyEntry,
+  type MarkSide,
   type ModelCell,
   type ReaderLayer,
   type Num,
@@ -446,12 +453,24 @@ const COLORS = MARK_COLORS;
 
 type At = (p: { x: number; y: number }) => { x: number; y: number };
 
-/** The glyph of a mark, in the key: a plain disc, the calibration's ring, the ring with a cross (the calibration's product before the stop), the disc with a bar cut (the particle simulation's product before the stop) or a line with the curve's dash. Drawn around (0, 0), 14 by 14; the plot draws the same shapes in its overlay. */
+/** Half the side of the measurement's square [px]. */
+export const SQUARE_HALF = 5.5;
+
+/** The size across of the marker the shell draws for the one series it is given [px]: the view's square is drawn over it and covers it wholly, in every theme (the square's half side is more than half this size plus the marker's own edge). */
+export const SHELL_MARKER_PX = 8;
+
+/** The glyph of a mark, in the key and in the plot (one drawing for both): a square (the measurement), a disc (the particle simulation), a disc with a bar across it (its product before the stop), a triangle pointing up (the population balance), a ring (the calibration), a ring with a cross (its product before the stop), a diamond (the paper's own simulation) or a line with the curve's pattern. Drawn around (0, 0), 14 by 14. */
 export function MarkGlyph({ entry }: { entry: KeyEntry }) {
   const c = `var(${entry.color})`;
   switch (entry.shape) {
     case 'line':
       return <line x1={-7} y1={0} x2={7} y2={0} stroke={c} strokeWidth={entry.width ?? 2} strokeDasharray={entry.dash?.join(' ')} />;
+    case 'square':
+      return <rect x={-SQUARE_HALF} y={-SQUARE_HALF} width={2 * SQUARE_HALF} height={2 * SQUARE_HALF} fill={c} />;
+    case 'triangle':
+      return <path d="M0 -6L5.5 4.5L-5.5 4.5Z" fill={c} />;
+    case 'diamond':
+      return <path d="M0 -6.5L6.5 0L0 6.5L-6.5 0Z" fill={c} />;
     case 'ring':
       return (
         <>
@@ -479,7 +498,7 @@ export function MarkGlyph({ entry }: { entry: KeyEntry }) {
   }
 }
 
-/** The key under a chart: one entry per series with the glyph of its mark (a ring for the calibration, a cross on its stopped product, a bar on the particle simulation's), so no entry differs from another by colour alone. The shell's own key of these charts is hidden by the view's stylesheet. */
+/** The key under a chart: one entry per series with the glyph of its mark (a ring for the calibration, a cross on its stopped product, a bar on the particle simulation's), so no entry differs from another by colour alone. The shell draws no key of its own for these charts (it is given one series). */
 function SeriesKey({ entries }: { entries: KeyEntry[] }) {
   const lang = useShellLang();
   return (
@@ -496,7 +515,7 @@ function SeriesKey({ entries }: { entries: KeyEntry[] }) {
   );
 }
 
-/** What a screen reader gets for a chart: the summary and one table (a row per feed class or size, a column per side drawn). The shell's own summary and table of these charts are built from the drawing offsets (the shell offers no way to give a category to an overlaid series or to switch them off), so the chart is wrapped in an `aria-hidden` box and this layer stands beside it. */
+/** What a screen reader gets beside a chart, on top of the shell's own summary and table (which describe the one series the shell is given, the measurement): the summary and one table (a row per feed class or size, a column per side drawn, each column marked with its side and each cell with whether it holds a value). */
 function ReaderLayerView({ id, layer }: { id: string; layer: ReaderLayer }) {
   return (
     <div className="sr-only" data-reader-layer={id}>
@@ -506,7 +525,7 @@ function ReaderLayerView({ id, layer }: { id: string; layer: ReaderLayer }) {
         <thead>
           <tr>
             {layer.head.map((h, i) => (
-              <th key={i} scope="col">
+              <th key={i} scope="col" data-side={i === 0 ? undefined : layer.sides[i - 1]}>
                 {h}
               </th>
             ))}
@@ -515,7 +534,17 @@ function ReaderLayerView({ id, layer }: { id: string; layer: ReaderLayer }) {
         <tbody>
           {layer.rows.map((row, r) => (
             <tr key={r}>
-              {row.map((cell, c) => (c === 0 ? <th key={c} scope="row">{cell}</th> : <td key={c}>{cell}</td>))}
+              {row.map((cell, c) =>
+                c === 0 ? (
+                  <th key={c} scope="row">
+                    {cell}
+                  </th>
+                ) : (
+                  <td key={c} data-has-value={String(layer.present[r][c - 1])}>
+                    {cell}
+                  </td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>
@@ -536,31 +565,27 @@ function Whisker({ x, lo, hi, color, at }: { x: number; lo: number; hi: number; 
   );
 }
 
-/** The x position of a side's mark within its category: the three sides of a point are a little apart so none hides another. */
-export const sideOffset = (side: 'measurement' | 'simulation' | 'population_balance' | 'second_case', dx: number): number => (side === 'simulation' ? -dx : side === 'population_balance' ? dx : side === 'second_case' ? 2 * dx : 0);
+/** The x position of a side's mark within its category: the sides of a point are a little apart so none hides another (the paper's own simulation two steps left of the measurement). */
+export const sideOffset = (side: MarkSide, dx: number): number => (side === 'simulation' ? -dx : side === 'population_balance' ? dx : side === 'second_case' ? 2 * dx : side === 'paper' ? -2 * dx : 0);
 
 /** The horizontal offset of a side's mark [categories] and the half width of the measurement's band: the three feed classes are equally spaced positions 1, 2 and 3. */
 export const CATEGORY = { dx: 0.17, half: 0.3 } as const;
 
-/** The hole in the calibration's mark: the series marker under it is a disc, with this on it the mark is a ring, so the calibration differs from every other side in fill as well as in colour. */
-function CalibrationRing({ id, at, stopped }: { id: string; at: { x: number; y: number }; stopped?: boolean }) {
+/** One mark of a side in the plot: the glyph of its key entry (the same drawing) at the pixel of its value. A calibration mark also carries `data-calibration-mark`, a run that stopped `data-stopped`. */
+function SideMark({ id, side, stopped, at }: { id: string; side: MarkSide; stopped?: boolean; at: { x: number; y: number } }) {
+  const m = markOf(side, stopped);
   return (
-    <g data-calibration-mark-group={id}>
-      <circle data-calibration-mark={id} data-stopped={stopped ? '' : undefined} cx={at.x} cy={at.y} r={3} fill="var(--color-surface)" stroke="none" />
-      {stopped && <path data-calibration-cross={id} d={`M${at.x - 5.5} ${at.y - 5.5}L${at.x + 5.5} ${at.y + 5.5}M${at.x - 5.5} ${at.y + 5.5}L${at.x + 5.5} ${at.y - 5.5}`} stroke={`var(${COLORS.second_case})`} strokeWidth={1.4} fill="none" />}
+    <g data-mark={id} data-side={side} data-shape={m.shape} data-calibration-mark={side === 'second_case' ? id : undefined} data-stopped={stopped ? '' : undefined} transform={`translate(${at.x} ${at.y})`}>
+      <MarkGlyph entry={{ id: side, label: { en: '', es: '' }, ...m }} />
     </g>
   );
 }
 
-/** The particle simulation's product before the stop: the series' disc with a bar cut across it, a shape no other series has. */
-function StoppedBar({ id, at }: { id: string; at: { x: number; y: number } }) {
-  return <rect data-stopped-bar={id} x={at.x - 4.5} y={at.y - 1} width={9} height={2} fill="var(--color-surface)" stroke="none" />;
-}
-
 /**
- * What the comparison draws over the chart, in the plot's own scales (`at` maps a data point to pixels): the measurement's band shaded and the
- * standard error of the particle simulation and the spread of the population balance as bars. A side that states no value has no mark here at
- * all: it is said in words in the chart's own note (noValueNote), a line of its own under the chart.
+ * What the comparison draws over the chart, in the plot's own scales (`at` maps a data point to pixels): the measurement's band shaded, the
+ * standard error of the particle simulation, the calibration and the spread of the population balance as bars, and the mark of every side that
+ * states a value, each with a shape of its own (the shell is given the measurement alone; its marker lies under the measurement's square). A
+ * side that states no value has no mark at all: it is said in words in the chart's own note (noValueNote), a line of its own under the chart.
  */
 export function ComparisonOverlay({ series, at }: { series: QuantitySeries; at: At }) {
   const rows = series.points.map((p, i) => ({ p, c: i + 1 }));
@@ -578,12 +603,24 @@ export function ComparisonOverlay({ series, at }: { series: QuantitySeries; at: 
           {p.simulation.lo !== null && p.simulation.hi !== null && <Whisker x={c + sideOffset('simulation', CATEGORY.dx)} lo={p.simulation.lo} hi={p.simulation.hi} color={`var(${COLORS.simulation})`} at={at} />}
           {p.population_balance.lo !== null && p.population_balance.hi !== null && <Whisker x={c + sideOffset('population_balance', CATEGORY.dx)} lo={p.population_balance.lo} hi={p.population_balance.hi} color={`var(${COLORS.population_balance})`} at={at} />}
           {p.second_case.lo !== null && p.second_case.hi !== null && <Whisker x={c + sideOffset('second_case', CATEGORY.dx)} lo={p.second_case.lo} hi={p.second_case.hi} color={`var(${COLORS.second_case})`} at={at} />}
-          {p.second_case.value !== null && <CalibrationRing id={p.id} stopped={p.second_case.stopped} at={at({ x: c + sideOffset('second_case', CATEGORY.dx), y: p.second_case.value })} />}
-          {p.simulation.value !== null && p.simulation.stopped && <StoppedBar id={p.id} at={at({ x: c + sideOffset('simulation', CATEGORY.dx), y: p.simulation.value })} />}
+        </g>
+      ))}
+      {rows.map(({ p, c }) => (
+        <g key={`m${p.id}`}>
+          {p.measurement.value !== null && <SideMark id={p.id} side="measurement" at={at({ x: c + sideOffset('measurement', CATEGORY.dx), y: p.measurement.value })} />}
+          {p.simulation.value !== null && <SideMark id={p.id} side="simulation" stopped={p.simulation.stopped} at={at({ x: c + sideOffset('simulation', CATEGORY.dx), y: p.simulation.value })} />}
+          {p.population_balance.value !== null && <SideMark id={p.id} side="population_balance" at={at({ x: c + sideOffset('population_balance', CATEGORY.dx), y: p.population_balance.value })} />}
+          {p.second_case.value !== null && <SideMark id={p.id} side="second_case" stopped={p.second_case.stopped} at={at({ x: c + sideOffset('second_case', CATEGORY.dx), y: p.second_case.value })} />}
+          {p.paper !== null && <SideMark id={p.id} side="paper" at={at({ x: c + sideOffset('paper', CATEGORY.dx), y: p.paper.value })} />}
         </g>
       ))}
     </g>
   );
+}
+
+/** The one series the shell is given for a comparison chart: the measurement at the feed classes. With one series the shell draws no key of its own, and its summary and table describe what they hold; every other side is drawn by ComparisonOverlay. */
+export function comparisonShellSeries(series: QuantitySeries): ChartSeries[] {
+  return [{ id: 'measurement', label: SIDE_NAME.measurement, values: series.points.map((p) => p.measurement.value), mode: 'points', size: SHELL_MARKER_PX, color: COLORS.measurement }];
 }
 
 function ComparisonChart({ series }: { series: QuantitySeries }) {
@@ -594,52 +631,30 @@ function ComparisonChart({ series }: { series: QuantitySeries }) {
   const xRange: [number, number] = [0.45, 3.55];
   const all = pts.flatMap((p) => [p.measurement.hi, p.simulation.hi, p.simulation.value, p.population_balance.hi, p.population_balance.value, p.second_case.hi, p.second_case.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
   const yMax = Math.max(...all) * 1.12;
-  const mk = (side: 'simulation' | 'population_balance' | 'second_case', stopped: boolean): { values: number[]; xv: number[] } => {
-    const rows = pts.filter((p) => p[side].value !== null && p[side].stopped === stopped);
-    return { values: rows.map((p) => p[side].value as number), xv: rows.map((p) => p.c + sideOffset(side, CATEGORY.dx)) };
-  };
-  const sim = mk('simulation', false);
-  const stopped = mk('simulation', true);
-  const pb = mk('population_balance', false);
-  const calib = mk('second_case', false);
-  const calibStopped = mk('second_case', true);
-  const list: ChartSeries[] = [{ id: 'measurement', label: SIDE_NAME.measurement, values: pts.map((p) => p.measurement.value), mode: 'points', size: 10, color: COLORS.measurement }];
-  if (sim.values.length) list.push({ id: 'simulation', label: SIDE_NAME.simulation, values: sim.values, x: sim.xv, mode: 'points', size: 9, color: COLORS.simulation });
-  if (stopped.values.length) list.push({ id: 'simulation-stopped', label: { en: 'Particle simulation, product before the stop', es: 'Simulación de partículas, producto antes de la detención' }, values: stopped.values, x: stopped.xv, mode: 'points', size: 9, color: COLORS.stopped });
-  if (pb.values.length) list.push({ id: 'population-balance', label: SIDE_NAME.population_balance, values: pb.values, x: pb.xv, mode: 'points', size: 9, color: COLORS.population_balance });
-  // the calibration: its own position (right of the population balance), the shell's step-5 token no other side uses, its short name in the key; a ring on the plot
-  if (calib.values.length) list.push({ id: 'second-case', label: series.calibration, values: calib.values, x: calib.xv, mode: 'points', size: 9, color: COLORS.second_case });
-  if (calibStopped.values.length) list.push({ id: 'second-case-stopped', label: { en: `${series.calibration.en}, product before the stop`, es: `${series.calibration.es}, producto antes de la detención` }, values: calibStopped.values, x: calibStopped.xv, mode: 'points', size: 9, color: COLORS.second_case });
-  // the paper's own simulation, where the point has it: its own mark and its own legend entry, two steps left of the measurement
-  const paperRows = pts.filter((p) => p.paper !== null);
-  if (paperRows.length) list.push({ id: 'paper', label: { en: 'The paper’s own simulation', es: 'La simulación propia del artículo' }, values: paperRows.map((p) => p.paper!.value), x: paperRows.map((p) => p.c - 2 * CATEGORY.dx), mode: 'points', size: 9, color: COLORS.paper });
   // a side with no value has no mark and no key entry; the sides that state none are said in words on a line of their own under the axis title
   const axisNote = noValueNote(series, num);
   const ticks = pts.map((p) => ({ value: p.c, label: { en: `${feedClassText(p.feedClass, num)} mm`, es: `${feedClassText(p.feedClass, num)} mm` } as BiText }));
-  const name = pick(series.name, lang);
-  const unit = pick(series.unit, lang);
-  const bandPct = num(series.points[0].band * 100, { digits: 2 });
   return (
     <>
-    <div className="cdem-axis-chart" aria-hidden="true" data-shell-chart-hidden="">
-    <ChartCallouts callouts={[]} points={[]} frame={{ x: xRange, y: [0, yMax] }} overlay={(at) => <ComparisonOverlay series={series} at={at} />}>
-      <UPlotChart
-        title={{ en: `${series.name.en} by feed class`, es: `${series.name.es} por clase de alimentación` }}
-        height="fill"
-        x={{ values: xs, label: { en: 'Feed class', es: 'Clase de alimentación' }, ticks, range: xRange }}
-        y={{ label: series.name, unit: series.unit, range: [0, yMax], format: { digits: 3 } }}
-        series={list}
-        hint={READ_HINT}
-        readout={(i) => `${feedClassText(pts[i].feedClass, num)} mm: ${name} ${pts[i].measurement.value === null ? '' : `${num(pts[i].measurement.value as number, { digits: 3 })} ${unit}`}, ${lang === 'es' ? 'banda' : 'band'} ${bandPct} %`}
-      />
-    </ChartCallouts>
-    </div>
-    <ReaderLayerView id={series.quantity} layer={comparisonReader(series, num, lang)} />
-    <SeriesKey entries={comparisonKey(series)} />
-    {/* the slot is always there, of one height for the three charts, so the three plots have one height and one zero line whatever the note says */}
-    <p className="cdem-axis-note" data-axis-note="" aria-hidden={axisNote ? undefined : 'true'}>
-      {axisNote ? pick(axisNote, lang) : ''}
-    </p>
+      <div className="cdem-axis-chart">
+        <ChartCallouts callouts={[]} points={[]} frame={{ x: xRange, y: [0, yMax] }} overlay={(at) => <ComparisonOverlay series={series} at={at} />}>
+          <UPlotChart
+            title={{ en: `${series.name.en} by feed class`, es: `${series.name.es} por clase de alimentación` }}
+            height="fill"
+            x={{ values: xs, label: { en: 'Feed class', es: 'Clase de alimentación' }, ticks, range: xRange }}
+            y={{ label: series.name, unit: series.unit, range: [0, yMax], format: { digits: 3 } }}
+            series={comparisonShellSeries(series)}
+            hint={READ_HINT}
+            readout={(i) => comparisonReadout(series, i, num, lang)}
+          />
+        </ChartCallouts>
+      </div>
+      <ReaderLayerView id={series.quantity} layer={comparisonReader(series, num, lang)} />
+      <SeriesKey entries={comparisonKey(series)} />
+      {/* the slot is always there, of one height for the three charts, so the three plots have one height and one zero line whatever the note says */}
+      <p className="cdem-axis-note" data-axis-note="" aria-hidden={axisNote ? undefined : 'true'}>
+        {axisNote ? pick(axisNote, lang) : ''}
+      </p>
     </>
   );
 }
@@ -657,7 +672,7 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
       : t(`Shaded: the measurement plus or minus the ${num(series.points[0].band * 100, { digits: 2 })} percent band. Bars: one standard error of the particle simulation over its steady window. The sides of a feed class are drawn a little apart so none hides another.`, `Sombreado: la medición más o menos la banda de ${num(series.points[0].band * 100, { digits: 2 })} por ciento. Barras: un error estándar de la simulación de partículas sobre su ventana estacionaria. Los lados de una clase de alimentación se dibujan algo separados para que ninguno oculte a otro.`);
   const calibNote = pick(calibrationNote(run, q, num), lang);
   const stoppedNote = stoppedSimulationNote(run, q);
-  const paperNote = series.points.some((p) => p.paper !== null) ? t('Magenta mark: the paper’s own simulation, as context only; no verdict rests on it.', 'Marca magenta: la simulación propia del artículo, solo como contexto; ningún veredicto se apoya en ella.') : null;
+  const paperNote = series.points.some((p) => p.paper !== null) ? t('Diamond: the paper’s own simulation, as context only; no verdict rests on it.', 'Rombo: la simulación propia del artículo, solo como contexto; ningún veredicto se apoya en ella.') : null;
   return (
     <PlotCard title={{ en: `${series.name.en} (${series.unit.en}) against the feed`, es: `${series.name.es} (${series.unit.es}) contra la alimentación` }} lane="replay" provenance="published" dataKey={stateKey}>
       <div data-comparison={q} className="cdem-comparison">
@@ -707,35 +722,57 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
 // The product size distribution and the verdict table of the chosen point.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** The series of the product size distribution card: the measured sieves, the particle simulation, the population balance with its spread, and the calibration's product as a dash-dot line of its own. */
+/** The one series the shell is given for the distribution: the measured sieves, on the chart's x values (the sorted union of the document's grid and the measured sieves), a value where a measured sieve stands and none elsewhere. Every curve is drawn by DistributionOverlay. */
 export function distributionSeries(run: DemRun, point: DemPoint, num: Num): ChartSeries[] {
-  const d = distributionOf(run, point);
-  const stopped = d.simulationStopped;
-  const a = finalAttempt(point.simulation);
-  const b = finalAttempt(point.second_case);
-  const short = secondCaseName(run, true, num);
-  return [
-    { id: 'measured', label: { en: 'Measured sieves', es: 'Tamices medidos' }, values: d.measured.passing, x: d.measured.sieves, mode: 'points', size: 9, color: '--color-fg' },
-    {
-      id: 'simulation',
-      label: stopped ? { en: `Particle simulation, product of the ${num(a.mass_passed_kg, { digits: 3 })} kg passed before the stop`, es: `Simulación de partículas, producto de los ${num(a.mass_passed_kg, { digits: 3 })} kg pasados antes de la detención` } : SIDE_NAME.simulation,
-      values: d.simulation,
-      color: stopped ? '--color-fg-subtle' : '--color-accent',
-      dash: stopped ? [6, 3] : undefined,
-      width: 2.2,
-    },
-    { id: 'pb', label: SIDE_NAME.population_balance, values: d.populationBalance, color: '--color-accent-2', width: 2.2 },
-    { id: 'pb-low', label: { en: 'Population balance, low end of the spread', es: 'Balance poblacional, extremo bajo de la dispersión' }, values: d.populationBalanceLow, color: '--color-accent-2', dash: [4, 3], width: 1.2 },
-    { id: 'pb-high', label: { en: 'Population balance, high end of the spread', es: 'Balance poblacional, extremo alto de la dispersión' }, values: d.populationBalanceHigh, color: '--color-accent-2', dash: [4, 3], width: 1.2 },
-    {
-      id: 'second-case',
-      label: d.secondCaseStopped ? { en: `${short.en}, product of the ${num(b.mass_passed_kg, { digits: 3 })} kg passed before the stop`, es: `${short.es}, producto de los ${num(b.mass_passed_kg, { digits: 3 })} kg pasados antes de la detención` } : short,
-      values: d.secondCase,
-      color: COLORS.second_case,
-      dash: [8, 3, 2, 3],
-      width: 2.2,
-    },
-  ];
+  const d = distributionChart(run, point, num);
+  return [{ id: 'measured', label: { en: 'Measured sieves', es: 'Tamices medidos' }, values: d.measured, mode: 'points', size: SHELL_MARKER_PX, color: COLORS.measurement }];
+}
+
+/**
+ * What the distribution draws over its chart, in the plot's own scales on the log x axis: every curve as a path (a missing value ends a piece, a
+ * piece is cut where it leaves the rendered range, so nothing is drawn outside the plot box, zoomed or not), the measured sieves as squares over
+ * the shell's marker, the two setting marks as vertical dashed lines and their labels at the foot of the lines, inside the plot, just above the x
+ * axis: the closed side's to the left of its line, the open side's to the right, where no curve or measured sieve stands.
+ */
+export function DistributionOverlay({ chart, at, plot, view, labels }: { chart: DistributionChart; at: At; plot: PlotBox; view: ChartFrame; labels: { closed: string; open: string } }) {
+  const foot = plot.top + plot.height - 6;
+  const inView = (mm: number) => mm >= view.x[0] && mm <= view.x[1];
+  return (
+    <g data-distribution-overlay="">
+      {chart.curves.map((c) => {
+        const runs = curveRuns(chart.x, c.values, view.x, view.xLog === true);
+        if (runs.length === 0) return null;
+        const d = runs
+          .map((r) => `M${r.map((p) => { const q = at(p); return `${q.x} ${q.y}`; }).join('L')}`)
+          .join('');
+        return <path key={c.id} data-curve={c.id} d={d} fill="none" stroke={`var(${c.color})`} strokeWidth={c.width} strokeDasharray={c.dash?.join(' ')} strokeLinejoin="round" />;
+      })}
+      {chart.x.map((x, i) => {
+        const v = chart.measured[i];
+        if (v === null || !inView(x)) return null;
+        const m = markOf('measurement');
+        return (
+          <g key={`m${x}`} data-mark={String(x)} data-side="measured" data-shape={m.shape} transform={`translate(${at({ x, y: v }).x} ${at({ x, y: v }).y})`}>
+            <MarkGlyph entry={{ id: 'measured', label: { en: '', es: '' }, ...m }} />
+          </g>
+        );
+      })}
+      {(['closed', 'open'] as const).map((w) => {
+        const mm = w === 'closed' ? chart.css_mm : chart.oss_mm;
+        if (!inView(mm)) return null;
+        const a = at({ x: mm, y: view.y[1] });
+        const b = at({ x: mm, y: view.y[0] });
+        return (
+          <g key={w}>
+            <line data-setting-mark={w} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-fg-subtle)" strokeWidth={1.2} strokeDasharray="6 4" />
+            <text data-setting-label={w} x={w === 'closed' ? a.x - 4 : a.x + 4} y={foot} textAnchor={w === 'closed' ? 'end' : 'start'} fontSize={11} fill="var(--color-fg-subtle)" style={{ fontFamily: 'var(--font-sans)' }}>
+              {labels[w]}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
 }
 
 function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
@@ -743,45 +780,37 @@ function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
   const num = useNum();
   const stateKey = useWorkbenchState()?.stateKey;
   const feed = feedClassText(point.feed_class, num);
-  const d = distributionOf(run, point);
-  const stopped = d.simulationStopped;
+  const d = distributionChart(run, point, num);
+  const stopped = !isComplete(point.simulation);
+  const secondCaseStopped = !isComplete(point.second_case);
   const list = distributionSeries(run, point, num);
-  const marks = [
-    { x: d.css_mm, label: { en: `closed ${num(d.css_mm, { digits: 3 })}`, es: `cerrada ${num(d.css_mm, { digits: 3 })}` } },
-    { x: d.oss_mm, label: { en: `open ${num(d.oss_mm, { digits: 3 })}`, es: `abierta ${num(d.oss_mm, { digits: 3 })}` } },
-  ];
+  const labels = { closed: lang === 'es' ? `cerrada ${num(d.css_mm, { digits: 3 })}` : `closed ${num(d.css_mm, { digits: 3 })}`, open: lang === 'es' ? `abierta ${num(d.oss_mm, { digits: 3 })}` : `open ${num(d.oss_mm, { digits: 3 })}` };
   const calib = secondCaseName(run, false, num);
   const note: BiText = {
-    en: `Cumulative passing against size, ${feed} mm feed; the marks are the closed and the open side setting in mm. ${stopped ? `The particle run did not complete: its curve is the product of the mass passed before the stop. ` : ''}The particle simulation states no passing below its smallest sphere (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), so its curve starts there. Dashed: the population balance with ${SPREAD_NAME.en} (its classification parameters). Dash-dot: ${calib.en}.${d.secondCaseStopped ? ' The calibration run did not complete: its curve is the product of the mass passed before the stop.' : ''}`,
-    es: `Pasante acumulado contra tamaño, alimentación de ${feed} mm; las marcas son la abertura cerrada y la abierta en mm. ${stopped ? 'La corrida de partículas no se completó: su curva es el producto de la masa pasada antes de la detención. ' : ''}La simulación de partículas no entrega pasante bajo su esfera más pequeña (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), así que su curva parte ahí. Segmentadas: el balance poblacional con ${SPREAD_NAME.es} (sus parámetros de clasificación). Raya y punto: ${calib.es}.${d.secondCaseStopped ? ' La corrida de la calibración no se completó: su curva es el producto de la masa pasada antes de la detención.' : ''}`,
+    en: `Cumulative passing against size, ${feed} mm feed; the vertical dashed lines are the closed and the open side setting in mm. ${stopped ? `The particle run did not complete: its curve is the product of the mass passed before the stop. ` : ''}The particle simulation states no passing below its smallest sphere (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), so its curve starts there. Squares: the measured sieves. Solid line: the particle simulation (dotted, in grey, where its run did not complete). Long dashes: the population balance. Short dashes: the two ends of its spread, with ${SPREAD_NAME.en} (its classification parameters). Dash-dot: ${calib.en}.${secondCaseStopped ? ' The calibration run did not complete: its curve is the product of the mass passed before the stop.' : ''}`,
+    es: `Pasante acumulado contra tamaño, alimentación de ${feed} mm; las líneas verticales segmentadas son la abertura cerrada y la abierta en mm. ${stopped ? 'La corrida de partículas no se completó: su curva es el producto de la masa pasada antes de la detención. ' : ''}La simulación de partículas no entrega pasante bajo su esfera más pequeña (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), así que su curva parte ahí. Cuadrados: los tamices medidos. Línea continua: la simulación de partículas (punteada, en gris, donde su corrida no se completó). Rayas largas: el balance poblacional. Rayas cortas: los dos extremos de su dispersión, con ${SPREAD_NAME.es} (sus parámetros de clasificación). Raya y punto: ${calib.es}.${secondCaseStopped ? ' La corrida de la calibración no se completó: su curva es el producto de la masa pasada antes de la detención.' : ''}`,
   };
   return (
     <PlotCard title={{ en: `Product size distribution, ${feed} mm feed`, es: `Distribución de tamaños del producto, alimentación de ${feed} mm` }} lane="replay" provenance="published" dataKey={stateKey} note={note}>
       <div className="cdem-distribution" data-distribution={point.id}>
-        <div className="cdem-distribution-chart" aria-hidden="true" data-shell-chart-hidden="">
-        <UPlotChart
-          title={{ en: 'Cumulative passing against size', es: 'Pasante acumulado contra tamaño' }}
-          height="fill"
-          x={{ values: d.sieves, label: { en: 'Size', es: 'Tamaño' }, unit: { en: 'mm', es: 'mm' }, log: true, range: [0.8, 80] }}
-          y={{ label: { en: 'Cumulative passing', es: 'Pasante acumulado' }, unit: { en: '%', es: '%' }, range: [0, 105], format: { digits: 3 } }}
-          series={list}
-          marks={marks}
-          hint={READ_HINT}
-        />
+        <div className="cdem-distribution-chart">
+          <ChartCallouts callouts={[]} points={[]} frame={{ x: [0.8, 80], y: [0, 105], xLog: true }} overlay={(at, plot, view) => <DistributionOverlay chart={d} at={at} plot={plot} view={view} labels={labels} />}>
+            <UPlotChart
+              title={{ en: 'Cumulative passing against size', es: 'Pasante acumulado contra tamaño' }}
+              height="fill"
+              x={{ values: d.x, label: { en: 'Size', es: 'Tamaño' }, unit: { en: 'mm', es: 'mm' }, log: true, range: [0.8, 80] }}
+              y={{ label: { en: 'Cumulative passing', es: 'Pasante acumulado' }, unit: { en: '%', es: '%' }, range: [0, 105], format: { digits: 3 } }}
+              series={list}
+              hint={READ_HINT}
+              readout={(i) => distributionReadout(run, point, i, num, lang)}
+            />
+          </ChartCallouts>
         </div>
         <ReaderLayerView id="distribution" layer={distributionReader(run, point, num, lang)} />
-        <SeriesKey entries={distributionKey(list)} />
+        <SeriesKey entries={distributionKey(run, point, num)} />
       </div>
     </PlotCard>
   );
-}
-
-/** The key of the distribution: each curve with the dash it is drawn with (the calibration's is dash-dot), the measured sieves as discs. */
-function distributionKey(list: ChartSeries[]): KeyEntry[] {
-  return list.map((s, i) => {
-    const label: Text = typeof s.label === 'string' ? { en: s.label, es: s.label } : (s.label as Text);
-    return { id: s.id ?? `series-${i}`, label, color: s.color ?? '--color-fg', shape: s.mode === 'points' ? 'disc' : 'line', dash: s.dash, width: s.width };
-  });
 }
 
 /** The verdict table of a point: the summary of the document's counts is a paragraph outside the table, the verdict follows the quantity, the basis is a line under the verdict, and on a phone each quantity is a block. */

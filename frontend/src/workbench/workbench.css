@@ -537,12 +537,7 @@
 
 /* The slot of the note under a chart's axis (BL-036): a box of one height in the three charts, empty or full, so the three plots have one height and their zero lines stand at one y. */
 /* The key under a chart takes as many lines as its entries need, which moved the plot of one chart against the others (BL-036): the three keep one slot of the lines the longest key of the three needs. */
-/* The key of these charts is the view's own (a glyph per shape, M2 of the review of 2026-12-02); the shell's key is not shown. */
-.cdem-axis-chart .caos-chart-legend,
-.cdem-distribution .caos-chart-legend {
-  display: none;
-}
-
+/* The key of these charts is the view's own (a glyph per shape or pattern, N1 of the second reading of 2026-12-02): the shell is given one series and draws no key of its own, so nothing of the shell is styled here. */
 .cdem-key {
   flex: none;
   box-sizing: border-box;
@@ -853,12 +848,16 @@
     border: 0;
     text-align: right;
   }
+  /* the label may shrink and wrap: a long one ("Calibration (open side 13.2 mm), up to its stop at stroke 114") pushed the row past its card (N2 of the second reading of 2026-12-02) */
   .cdem-vt td::before {
     content: attr(data-label);
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     color: var(--color-fg-subtle);
     font-weight: 600;
     text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .cdem-vt .cdem-vt-verdict {
     display: block;
