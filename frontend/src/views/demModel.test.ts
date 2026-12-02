@@ -8,7 +8,12 @@ import type { DemRun } from '../lib/contract.types';
 import {
   advance,
   basisText,
+  calibrationNote,
   calibrationObservation,
+  pointButtonText,
+  ruleStops,
+  staleBakeNote,
+  stopClause,
   classCounts,
   calloutSource,
   calloutState,
@@ -1209,5 +1214,92 @@ describe('M3: what the calibration read from the measured product', () => {
     const o = calibrationObservation(d as DemRun, plain);
     expect(o.sieve).toBe('9.5');
     expect(o.source).toBe('planted: another paper, Fig. 1');
+  });
+});
+
+describe('the minor findings of the review of 2026-12-02, in the model', () => {
+  it('m1: the sentence that counts the decisions says it counts those of the product’s case at the three points, with the count as before', () => {
+    const c = verdictCounts(run);
+    expect(verdictSummary(run).en).toContain(`Of the ${c.total} verdicts of the product’s case at the three points`);
+    expect(verdictSummary(run).es).toContain(`De los ${c.total} veredictos del caso del producto en los tres puntos`);
+    expect(c.total).toBe(run.points.length * 9);
+  });
+  it('m2: no parenthesis about earlier attempts when the run had one attempt, and the count when it had more', () => {
+    const one = run.points.find((p) => p.simulation.status === 'complete' && p.simulation.attempts.length === 1);
+    if (one) {
+      const t = runStatusText(one.simulation, plain);
+      expect(t.en).not.toMatch(/attempt|limits tried/);
+      expect(t.es).not.toMatch(/intento|límites anteriores/);
+    }
+    const d = copy();
+    const p = d.points.find((q) => q.simulation.status === 'complete')!;
+    p.simulation.attempts.unshift(JSON.parse(JSON.stringify(p.simulation.attempts[0])));
+    const t = runStatusText(p.simulation as DemPoint['simulation'], plain);
+    expect(t.en).toContain('1 attempt before it');
+    expect(t.es).toContain('1 intento previo');
+    p.simulation.attempts.unshift(JSON.parse(JSON.stringify(p.simulation.attempts[0])));
+    expect(runStatusText(p.simulation as DemPoint['simulation'], plain).en).toContain('2 attempts before it');
+  });
+  it('m3: the calibration’s note says its bars only for the quantities whose chart draws them (throughput and net power)', () => {
+    for (const q of CHART_QUANTITIES) {
+      const n = calibrationNote(run, q, plain);
+      const has = /standard error/.test(n.en);
+      expect(has).toBe(q !== 'p80');
+      expect(/error estándar/.test(n.es)).toBe(q !== 'p80');
+      expect(n.en).toContain('calibration');
+    }
+  });
+  it('adversarial: m4: a verdict that is not met and not resolved says so in the sentence and the callout; a resolved one does not', () => {
+    const d = copy();
+    const cell = (pair: string) => (d.points[0].verdicts as never as Record<string, Record<string, { verdict: string; resolved: boolean | null }>>)[pair].net_power;
+    Object.assign(cell('simulation_vs_measured'), { verdict: 'not met', resolved: false });
+    Object.assign(cell(SECOND_PAIR), { verdict: 'not met', resolved: false });
+    const dd = d as DemRun;
+    expect(nearerSentence(dd, 0, 'net_power', plain).en).toContain('not within the band, not resolved by the package’s rule');
+    expect(nearerSentence(dd, 0, 'net_power', plain).es).toContain('fuera de la banda, sin resolver por la regla del paquete');
+    expect(secondCaseSentence(dd, 0, 'net_power', plain).en).toContain('not within the band, not resolved by the package’s rule');
+    const callout = pointCallouts(dd.points[0]).find((c) => c.id === 'net_power')!;
+    expect(calloutSource(callout, plain).en).toContain('not resolved by the package’s rule');
+    expect(calloutSource(callout, plain).es).toContain('sin resolver por la regla del paquete');
+    Object.assign(cell('simulation_vs_measured'), { verdict: 'not met', resolved: true });
+    expect(nearerSentence(dd, 0, 'net_power', plain).en).not.toContain('not resolved');
+    expect(calloutSource(pointCallouts(dd.points[0]).find((c) => c.id === 'net_power')!, plain).en).not.toContain('not resolved');
+  });
+  it('m5: the counters of a run that did not complete say up to its stop at stroke N', () => {
+    const d = copy();
+    plantStop(d, 0, 'second_case');
+    const stops = ruleStops(d.points[0] as DemPoint);
+    expect(stops.calibration).toEqual({ stroke: 7 });
+    expect(stops.product).toBeNull();
+    expect(stopClause({ stroke: 7 }).en).toBe('up to its stop at stroke 7');
+    expect(stopClause({ stroke: 7 }).es).toBe('hasta su detención en el golpe 7');
+  });
+  it('m10: the point buttons say the state of both cases when they differ', () => {
+    for (const lang of ['en', 'es'] as const) {
+      for (const p of run.points) {
+        const t = pointButtonText(p, plain)[lang];
+        const a = runStateText(p.simulation, true)[lang];
+        const b = runStateText(p.second_case, true)[lang];
+        expect(t).toContain(a);
+        if (a !== b) expect(t).toContain(b);
+        else expect(t).not.toMatch(/calibration|calibración/);
+        if (a !== b) expect(t).toMatch(/calibration|calibración/);
+      }
+    }
+    const d = copy();
+    plantStop(d, 1, 'second_case');
+    expect(pointButtonText(d.points[1] as DemPoint, plain).en).toBe(`${feedClassText(d.points[1].feed_class, plain)} mm: complete; calibration stopped`);
+    plantStop(d, 1, 'simulation');
+    expect(pointButtonText(d.points[1] as DemPoint, plain).en).toContain('stopped');
+    expect(pointButtonText(d.points[1] as DemPoint, plain).en).not.toContain('calibration');
+  });
+  it('adversarial: m7: a document baked by another version than the build says so, in both languages; the build’s own version says nothing', () => {
+    expect(staleBakeNote(run, run.engine_version)).toBeNull();
+    const n = staleBakeNote(run, '9.99.999')!;
+    expect(n.en).toBe(`Stale bake: Baked by ${run.engine_version}; the product is 9.99.999.`);
+    expect(n.es).toBe(`Generación desactualizada: Generado por ${run.engine_version}; el producto es 9.99.999.`);
+    const d = copy();
+    d.engine_version = '0.0.1';
+    expect(staleBakeNote(d as DemRun, run.engine_version)!.en).toContain('Baked by 0.0.1');
   });
 });

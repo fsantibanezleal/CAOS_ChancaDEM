@@ -912,8 +912,15 @@
 }
 
 .cdem-vt .caos-table td.cdem-held-out {
+  /* the reason is a sentence: a column of its own width, never a few characters wide (m6 of the review of 2026-12-02) */
+  min-width: 10rem;
   max-width: 14rem;
   white-space: normal;
+}
+
+/* The counters of the rule table stand under their own header (m5 of the review of 2026-12-02): left-aligned, not at the right of a wide column. */
+.cdem-model [data-rules-table] td {
+  text-align: left;
 }
 
 .cdem-model code {

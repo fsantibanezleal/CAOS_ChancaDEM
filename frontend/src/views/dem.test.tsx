@@ -13,7 +13,7 @@ import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay,
 import { calloutState, cellOf, comparisonKey, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
-import { axisNoteProblems, chartOverlapProblems, keyGlyphProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
 import { ValidationGroup } from './validation';
 
@@ -1792,5 +1792,56 @@ describe('M3: the model card and the Sources card say what the calibration read,
     const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
     expect(b).toContain('observationRowProblems');
     expect(b).toContain('[data-observation-row]');
+  });
+});
+
+describe('the minor findings of the review of 2026-12-02, on the page', () => {
+  it('m3: the P80 card’s calibration note does not claim bars, the other two do', () => {
+    const html = render();
+    expect((html.match(/Its bars are one standard error over its steady window/g) ?? []).length).toBe(2);
+  });
+  it('m5: the counters of a stopped calibration run say up to its stop, in the rule table header; the complete one does not', () => {
+    const d = copy(run);
+    plantStop(d, 0, 'second_case');
+    expect(textOf(render({ initialPoint: d.points[0].id }, d as DemRun))).toContain('up to its stop at stroke 7');
+    const whole = run.points.find((p) => p.second_case.status === 'complete')!;
+    expect(textOf(render({ initialPoint: whole.id }))).not.toContain('up to its stop');
+  });
+  it('m8: the unavailable sentence has no capital letter after the colon, in both languages', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const reason = { en: 'The particle simulation was not baked in this build.', es: 'La simulación de partículas no se generó en esta versión.' };
+      const t = textOf(renderToStaticMarkup(<DemUnavailable reason={reason} />));
+      expect(t).toMatch(/: (the particle simulation was not baked|la simulación de partículas no se generó)/);
+      expect(t).not.toMatch(/: [A-ZÁÉÍÓÚÑ]/);
+    }
+    expect(bareReason({ en: 'The X', es: 'La X' }, 'en')).toBe('the X');
+    expect(bareReason({ en: 'SDD gate failed', es: 'x' }, 'en')).toBe('SDD gate failed');
+  });
+  it('m10: the point buttons of the page say the state of both cases when they differ', () => {
+    const d = copy(run);
+    plantStop(d, 1, 'second_case');
+    const html = textOf(render({}, d as DemRun));
+    expect(html).toContain(`${feedClassText(d.points[1].feed_class, plain)} mm: complete; calibration stopped`);
+  });
+  it('adversarial: m7: the page says a document baked by another version is stale, with the readiness line unchanged', () => {
+    const html = textOf(render({ buildVersion: '9.99.999' }));
+    expect(html).toContain(`Stale bake: Baked by ${run.engine_version}; the product is 9.99.999.`);
+    expect(textOf(render({ buildVersion: run.engine_version }))).not.toContain('Stale bake');
+    setLang('es');
+    expect(textOf(render({ buildVersion: '9.99.999' }))).toContain('Generación desactualizada: Generado por');
+  });
+  it('adversarial: m6 and m5: the width and alignment rules report a held-out column of 60 px wrapped to 7 lines and a value under the next column’s header', () => {
+    expect(columnWidthProblems([{ id: 'held out at 31.5/26.5', width: 60, lines: 7 }]).join(' ')).toMatch(/60 px wide.*wraps to 7 lines/);
+    expect(columnWidthProblems([{ id: 'held out', width: 190, lines: 3 }])).toEqual([]);
+    const hdr = { left: 100, right: 200, top: 0, bottom: 20 };
+    expect(columnAlignmentProblems([{ id: 'product', header: hdr, cells: [{ left: 480, right: 520, top: 30, bottom: 50 }] }]).join(' ')).toContain('outside its header');
+    expect(columnAlignmentProblems([{ id: 'product', header: hdr, cells: [{ left: 110, right: 150, top: 30, bottom: 50 }] }])).toEqual([]);
+  });
+  it('the browser script hands the alignment and the width of the tables to their rules', () => {
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    for (const rule of ['columnAlignmentProblems', 'columnWidthProblems']) expect(b).toContain(rule);
+    expect(b).toContain('[data-rules-table]');
+    expect(b).toContain('.cdem-held-out');
   });
 });

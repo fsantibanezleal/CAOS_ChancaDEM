@@ -20,7 +20,13 @@ import {
   calloutSource,
   calloutState,
   CHART_QUANTITIES,
+  calibrationNote,
   calibrationObservation,
+  pointButtonText,
+  ruleStops,
+  staleBakeNote,
+  stopClause,
+  stoppedSimulationNote,
   comparisonKey,
   comparisonReader,
   comparisonSeries,
@@ -56,7 +62,6 @@ import {
   QUANTITY_DECIMALS,
   QUANTITY_NAME,
   QUANTITY_UNIT,
-  runStateText,
   runStatusText,
   SIDE_NAME,
   signedPct,
@@ -137,7 +142,7 @@ function PointChoice({ run, pointId, onPick }: { run: DemRun; pointId: string; o
     <div className="cdem-controls cdem-points" role="group" aria-label={t('Operating point: the feed class of the test', 'Punto de operación: la clase de alimentación del ensayo')} data-point-choice="">
       {run.points.map((p) => (
         <button key={p.id} type="button" className="btn cdem-pointbtn" aria-pressed={p.id === pointId} data-point={p.id} data-run-status={p.simulation.status} onClick={() => onPick(p.id)}>
-          {feedClassText(p.feed_class, num)} mm: {pick(runStateText(p.simulation, true), lang)}
+          {pick(pointButtonText(p, num), lang)}
         </button>
       ))}
     </div>
@@ -382,7 +387,7 @@ function MainRow({ run, point, frames, speed, onSpeed, reducedMotion, choice, cu
 }
 
 /** The takeaway sentence and the readiness line: the first block after the stage card. */
-function AfterStage({ run, point, readiness }: { run: DemRun; point: DemPoint; readiness: ReactNode }) {
+function AfterStage({ run, point, readiness, stale }: { run: DemRun; point: DemPoint; readiness: ReactNode; stale: Text | null }) {
   const lang = useShellLang();
   const num = useNum();
   return (
@@ -391,6 +396,11 @@ function AfterStage({ run, point, readiness }: { run: DemRun; point: DemPoint; r
         {pick(takeaway(point, run.bands, num), lang)}
       </p>
       <SecondCaseStatus run={run} point={point} />
+      {stale && (
+        <p className="caos-plot-note" data-readiness="stale" data-engine-version-check="">
+          {pick(stale, lang)}
+        </p>
+      )}
       {readiness}
     </div>
   );
@@ -645,11 +655,8 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
     q === 'p80'
       ? t(`Shaded: the band of the reduction ratio F80/P80 (${num(series.points[0].band * 100, { digits: 2 })} percent) written as a band on P80. Bars: the population balance’s P80 with ${SPREAD_NAME.en} (its classification parameters), a sensitivity band and not a confidence interval.`, `Sombreado: la banda de la razón de reducción F80/P80 (${num(series.points[0].band * 100, { digits: 2 })} por ciento) escrita como banda de P80. Barras: el P80 del balance poblacional con ${SPREAD_NAME.es} (sus parámetros de clasificación), una banda de sensibilidad y no un intervalo de confianza.`)
       : t(`Shaded: the measurement plus or minus the ${num(series.points[0].band * 100, { digits: 2 })} percent band. Bars: one standard error of the particle simulation over its steady window. The sides of a feed class are drawn a little apart so none hides another.`, `Sombreado: la medición más o menos la banda de ${num(series.points[0].band * 100, { digits: 2 })} por ciento. Barras: un error estándar de la simulación de partículas sobre su ventana estacionaria. Los lados de una clase de alimentación se dibujan algo separados para que ninguno oculte a otro.`);
-  const calibName = secondCaseName(run, false, num);
-  const calibNote = t(
-    `Ring: ${calibName.en}. Its bars are one standard error over its steady window. It is a calibration to one observation of the measured product, so its verdicts are not counted with the particle simulation’s.`,
-    `Anillo: ${calibName.es}. Sus barras son un error estándar sobre su ventana estacionaria. Es una calibración a una observación del producto medido, así que sus veredictos no se cuentan con los de la simulación de partículas.`,
-  );
+  const calibNote = pick(calibrationNote(run, q, num), lang);
+  const stoppedNote = stoppedSimulationNote(run, q);
   const paperNote = series.points.some((p) => p.paper !== null) ? t('Magenta mark: the paper’s own simulation, as context only; no verdict rests on it.', 'Marca magenta: la simulación propia del artículo, solo como contexto; ningún veredicto se apoya en ella.') : null;
   return (
     <PlotCard title={{ en: `${series.name.en} (${series.unit.en}) against the feed`, es: `${series.name.es} (${series.unit.es}) contra la alimentación` }} lane="replay" provenance="published" dataKey={stateKey}>
@@ -675,6 +682,11 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
         <p className="caos-plot-note" data-calibration-note="" data-second-case={pick(secondCaseName(run, true, num), lang)}>
           {calibNote}
         </p>
+        {stoppedNote && (
+          <p className="caos-plot-note" data-stopped-simulation-note="">
+            {pick(stoppedNote, lang)}
+          </p>
+        )}
         {paperNote && (
           <p className="caos-plot-note" data-paper-note="">
             {paperNote}
@@ -939,7 +951,9 @@ export function ModelCard({ run, point }: { run: DemRun; point: DemPoint }) {
   const feed = feedClassText(point.feed_class, num);
   const head = [t('Setting', 'Ajuste'), t('Product’s case', 'Caso del producto'), short];
   const rules = ruleRows(point);
-  const rhead = [t('Rule', 'Regla'), t('Product’s case', 'Caso del producto'), short];
+  const stops = ruleStops(point);
+  const withStop = (name: string, stop: { stroke: number } | null) => (stop ? `${name}, ${pick(stopClause(stop), lang)}` : name);
+  const rhead = [t('Rule', 'Regla'), withStop(t('Product’s case', 'Caso del producto'), stops.product), withStop(short, stops.calibration)];
   const count = (v: number, unit: string) => (unit ? `${num(v, { digits: 3 })} ${unit}` : num(v, { decimals: 0 }));
   return (
     <PlotCard title={{ en: 'The model of each case', es: 'El modelo de cada caso' }} lane="replay" provenance="published" dataKey={stateKey}>
@@ -1097,10 +1111,12 @@ export interface DemBodyProps {
   initialPoint?: string;
   initialCursor?: number | null;
   reducedMotion?: boolean;
+  /** The build's version, against which the document's `engine_version` is compared (default: the version injected at build). */
+  buildVersion?: string;
 }
 
 /** The loaded document: the stage with the operating point choice, the per-stroke series, the comparison, the distribution, the verdicts and the sources. */
-export function DemBody({ run, readiness, frames, initialPoint, initialCursor, reducedMotion }: DemBodyProps) {
+export function DemBody({ run, readiness, frames, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
   const { index } = useView();
   const lang = useShellLang();
   const [pointId, setPointId] = useState(initialPoint ?? run.points[0].id);
@@ -1150,7 +1166,7 @@ export function DemBody({ run, readiness, frames, initialPoint, initialCursor, r
                 />
               </div>
               <div className="cdem-dem-rest cdem-reveal" data-on={on(2)}>
-                <AfterStage run={run} point={point} readiness={readiness !== undefined ? <NoteLine view={view} lang={lang} /> : null} />
+                <AfterStage run={run} point={point} readiness={readiness !== undefined ? <NoteLine view={view} lang={lang} /> : null} stale={view.state === 'stale' ? null : staleBakeNote(run, buildVersion ?? __APP_VERSION__)} />
                 <LabNote run={run} />
                 {cursor !== null && <SeriesCard point={point} cursor={cursor} onPick={(stroke) => scrub(cursorOfStrokeIndex(point.simulation, point.simulation.series.stroke.indexOf(stroke)) ?? stroke)} />}
               </div>
@@ -1175,7 +1191,8 @@ export function DemBody({ run, readiness, frames, initialPoint, initialCursor, r
 
 /** The row's reason without the path the loader prefixes it with, so the sentence reads once: "dem/jaw-lab.json is not available yet: the bake was not run." becomes "the bake was not run". */
 export function bareReason(reason: Text, lang: 'en' | 'es'): string {
-  return reason[lang].replace(/^\S+\s+(?:is not available yet|aún no está disponible):\s*/i, '');
+  // the reason follows a colon inside one sentence: its first letter is lower-case unless it begins an acronym or a name written in capitals
+  return reason[lang].replace(/^\S+\s+(?:is not available yet|aún no está disponible):\s*/i, '').replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase());
 }
 
 /** A document that is not in this build: the reader's reason, with nothing drawn. */

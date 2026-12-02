@@ -347,8 +347,8 @@ export function runStatusText(s: DemRunBlock, num: Num, withReplay = true): Text
   const a = finalAttempt(s);
   if (isComplete(s)) {
     return {
-      en: `The run ${STATUS_WORD.complete.en} in ${s.strokes} strokes at an overlap limit of ${num(a.max_overlap_fraction, { digits: 2 })} (the first limits tried stopped earlier: ${s.attempts.length - 1} attempt${s.attempts.length === 2 ? '' : 's'} before it).`,
-      es: `La corrida ${STATUS_WORD.complete.es} en ${s.strokes} golpes con un límite de traslape de ${num(a.max_overlap_fraction, { digits: 2 })} (los límites anteriores se detuvieron antes: ${s.attempts.length - 1} intento${s.attempts.length === 2 ? '' : 's'} previo${s.attempts.length === 2 ? '' : 's'}).`,
+      en: `The run ${STATUS_WORD.complete.en} in ${s.strokes} strokes at an overlap limit of ${num(a.max_overlap_fraction, { digits: 2 })} ${s.attempts.length > 1 ? ` (the first limits tried stopped earlier: ${s.attempts.length - 1} attempt${s.attempts.length === 2 ? '' : 's'} before it)` : ''}.`,
+      es: `La corrida ${STATUS_WORD.complete.es} en ${s.strokes} golpes con un límite de traslape de ${num(a.max_overlap_fraction, { digits: 2 })} ${s.attempts.length > 1 ? ` (los límites anteriores se detuvieron antes: ${s.attempts.length - 1} intento${s.attempts.length === 2 ? '' : 's'} previo${s.attempts.length === 2 ? '' : 's'})` : ''}.`,
     };
   }
   const at = a.stopped_during_stroke;
@@ -374,7 +374,7 @@ export function overlapClause(s: DemRunBlock, settings: DemRun['settings'], num:
 }
 
 /** The state of a run in one short phrase (the operating point choice). */
-export function runStateText(s: DemSimulation, short = false): Text {
+export function runStateText(s: DemRunBlock, short = false): Text {
   if (isComplete(s)) return short ? { en: 'complete', es: 'completa' } : { en: `complete, ${s.strokes} strokes`, es: `completa, ${s.strokes} golpes` };
   const at = finalAttempt(s).stopped_during_stroke;
   if (short) return { en: 'stopped', es: 'detenida' };
@@ -503,7 +503,8 @@ export function calloutSource(c: CalloutModel, num: Num): Text {
   const e = c.relativeError === null ? '' : `${signedPct(c.relativeError, num)}% `;
   if (c.state === 'not-compared') return { en: `Measured ${m}; ${e}${mark} ${word.en}: ${basisShort(c.cell.basis).en}`, es: `Medido ${m}; ${e}${mark} ${word.es}: ${basisShort(c.cell.basis).es}` };
   const kind = c.id === 'p80' ? { en: ' (state: reduction ratio)', es: ' (estado: razón de reducción)' } : { en: '', es: '' };
-  return { en: `Measured ${m}; ${e}${mark} ${word.en}${kind.en}`, es: `Medido ${m}; ${e}${mark} ${word.es}${kind.es}` };
+  const un = unresolvedNotMet(c.cell) ? { en: `, ${UNRESOLVED_CLAUSE.en}`, es: `, ${UNRESOLVED_CLAUSE.es}` } : { en: '', es: '' };
+  return { en: `Measured ${m}; ${e}${mark} ${word.en}${un.en}${kind.en}`, es: `Medido ${m}; ${e}${mark} ${word.es}${un.es}${kind.es}` };
 }
 
 /** The basis in two or three words, for a callout's source. */
@@ -858,6 +859,11 @@ export function nearer(p: DemPoint, q: ChartQuantity): Nearer {
   return { side, simulationPct, populationBalancePct };
 }
 
+/** A verdict that is not met and that the package's rule does not resolve says so, as the unresolved `met` does (m4 of the review of 2026-12-02). */
+const UNRESOLVED_CLAUSE: Text = { en: 'not resolved by the package’s rule', es: 'sin resolver por la regla del paquete' };
+const unresolvedNotMet = (cell: Pick<DemVerdictCell, 'verdict' | 'resolved'>): boolean => cell.verdict === 'not met' && cell.resolved === false;
+const stateClause = (st: VerdictState, cell: Pick<DemVerdictCell, 'verdict' | 'resolved'>): Text => (unresolvedNotMet(cell) ? { en: `${STATE_CLAUSE[st].en}, ${UNRESOLVED_CLAUSE.en}`, es: `${STATE_CLAUSE[st].es}, ${UNRESOLVED_CLAUSE.es}` } : STATE_CLAUSE[st]);
+
 const STATE_CLAUSE: Record<VerdictState, Text> = {
   met: { en: 'within the band', es: 'dentro de la banda' },
   'met-unresolved': { en: 'within the band, not resolved by the package’s rule', es: 'dentro de la banda, sin resolver por la regla del paquete' },
@@ -883,7 +889,7 @@ export function nearerSentence(run: DemRun, pointIndex: number, q: ChartQuantity
     const st = verdictState(cell);
     if (!has && st === 'not-compared') return { en: `states no value to compare (${basisText(cell.basis, p).en})`, es: `no entrega valor que comparar (${basisText(cell.basis, p).es})` };
     if (st === 'not-compared') return { en: `${STATE_CLAUSE[st].en} (${basisText(cell.basis, p).en})`, es: `${STATE_CLAUSE[st].es} (${basisText(cell.basis, p).es})` };
-    return STATE_CLAUSE[st];
+    return stateClause(st, cell);
   };
   const sName = SIDE_NAME.simulation;
   const bName = SIDE_NAME.population_balance;
@@ -1070,8 +1076,8 @@ export function verdictSummary(run: DemRun): Text {
   const c = verdictCounts(run);
   const un: Text = c.unresolved ? { en: ` (${c.unresolved} of them not resolved by the package\u2019s rule)`, es: ` (${c.unresolved} de ellos sin resolver por la regla del paquete)` } : { en: '', es: '' };
   return {
-    en: `Of the ${c.total} verdicts of the document, ${c.met} met${un.en}, ${c.notMet} not met and ${c.notCompared} not compared. A verdict that is met is within the band; one that is not met or not compared is outside it or not judged.`,
-    es: `De los ${c.total} veredictos del documento, ${c.met} se cumplen${un.es}, ${c.notMet} no se cumplen y ${c.notCompared} no se comparan. Un veredicto que se cumple está dentro de la banda; uno que no se cumple o no se compara está fuera de ella o sin juzgar.`,
+    en: `Of the ${c.total} verdicts of the product’s case at the three points, ${c.met} met${un.en}, ${c.notMet} not met and ${c.notCompared} not compared. A verdict that is met is within the band; one that is not met or not compared is outside it or not judged.`,
+    es: `De los ${c.total} veredictos del caso del producto en los tres puntos, ${c.met} se cumplen${un.es}, ${c.notMet} no se cumplen y ${c.notCompared} no se comparan. Un veredicto que se cumple está dentro de la banda; uno que no se cumple o no se compara está fuera de ella o sin juzgar.`,
   };
 }
 
@@ -1234,7 +1240,7 @@ export function secondCaseSentence(run: DemRun, pointIndex: number, q: ChartQuan
   const st = verdictState(cell);
   const band = num(cell.band * 100, { digits: 2 });
   const bandName: Text = q === 'p80' ? { en: `${band} percent band of the reduction ratio F80/P80`, es: `banda de ${band} por ciento de la razón de reducción F80/P80` } : { en: `${band} percent band`, es: `banda de ${band} por ciento` };
-  const state: Text = st === 'not-compared' ? { en: `${STATE_CLAUSE[st].en} (${basisText(cell.basis, p, 'second_case').en})`, es: `${STATE_CLAUSE[st].es} (${basisText(cell.basis, p, 'second_case').es})` } : STATE_CLAUSE[st];
+  const state: Text = st === 'not-compared' ? { en: `${STATE_CLAUSE[st].en} (${basisText(cell.basis, p, 'second_case').en})`, es: `${STATE_CLAUSE[st].es} (${basisText(cell.basis, p, 'second_case').es})` } : stateClause(st, cell);
   const held = heldOutWord(cell.held_out);
   const v = value === null ? '' : num(value, { digits: 3 });
   const lead: Text =
@@ -1390,4 +1396,44 @@ export function calibrationObservation(run: DemRun, num: Num = plain): { quantit
   const quantity: Text = { en: 'The largest sieve that holds measured product', es: 'El tamiz más grande que retiene producto medido' };
   const sieve = num(o.sieve_mm, { digits: 3 });
   return { quantity, sieve, source: o.source, text: { en: `${quantity.en}: ${sieve} mm`, es: `${quantity.es}: ${sieve} mm` } };
+}
+
+/** The note under a comparison chart about the calibration: the ring, its bars only where the chart draws them (throughput and net power, m3), the ring with a cross where its run stopped, and that its verdicts are not counted with the particle simulation's. */
+export function calibrationNote(run: DemRun, q: ChartQuantity, num: Num = plain): Text {
+  const name = secondCaseName(run, false, num);
+  const bars: Text = q === 'p80' ? { en: '', es: '' } : { en: ' Its bars are one standard error over its steady window.', es: ' Sus barras son un error estándar sobre su ventana estacionaria.' };
+  const stopped = q === 'p80' && run.points.some((p) => !isComplete(p.second_case) && p.second_case.p80_mm !== null);
+  const cross: Text = stopped ? { en: ' A ring with a cross is its product of the mass passed before the stop.', es: ' Un anillo con una cruz es su producto de la masa pasada antes de la detención.' } : { en: '', es: '' };
+  return {
+    en: `Ring: ${name.en}.${bars.en}${cross.en} It is a calibration to one observation of the measured product, so its verdicts are not counted with the particle simulation’s.`,
+    es: `Anillo: ${name.es}.${bars.es}${cross.es} Es una calibración a una observación del producto medido, así que sus veredictos no se cuentan con los de la simulación de partículas.`,
+  };
+}
+
+/** The note about the particle simulation's own product before a stop (a disc with a bar), or null where no run of the product's case stopped with a P80. */
+export function stoppedSimulationNote(run: DemRun, q: ChartQuantity): Text | null {
+  if (q !== 'p80' || !run.points.some((p) => !isComplete(p.simulation) && p.simulation.p80_mm !== null)) return null;
+  return { en: 'Disc with a bar: the particle simulation’s product of the mass passed before the stop.', es: 'Disco con una barra: el producto de la simulación de partículas de la masa pasada antes de la detención.' };
+}
+
+/** Where a run that did not complete stopped, for the counters of the rule table (m5): the stroke, or null for a run that completed. */
+export function ruleStops(p: DemPoint): { product: { stroke: number } | null; calibration: { stroke: number } | null } {
+  const stop = (s: DemRunBlock): { stroke: number } | null => (isComplete(s) ? null : { stroke: finalAttempt(s).stopped_during_stroke ?? s.strokes });
+  return { product: stop(p.simulation), calibration: stop(p.second_case) };
+}
+export const stopClause = (s: { stroke: number }): Text => ({ en: `up to its stop at stroke ${s.stroke}`, es: `hasta su detención en el golpe ${s.stroke}` });
+
+/** The label of a point button: the feed class and the state of the product's run, and the calibration's when it differs (m10). */
+export function pointButtonText(p: DemPoint, num: Num = plain): Text {
+  const feed = feedClassText(p.feed_class, num);
+  const a = runStateText(p.simulation, true);
+  const b = runStateText(p.second_case, true);
+  const both = (lang: Lang) => (a[lang] === b[lang] ? a[lang] : `${a[lang]}; ${lang === 'es' ? 'calibración' : 'calibration'} ${b[lang]}`);
+  return { en: `${feed} mm: ${both('en')}`, es: `${feed} mm: ${both('es')}` };
+}
+
+/** A document baked by another version than the build: the same words as the readiness row of a stale bake, or null (m7). */
+export function staleBakeNote(run: DemRun, build: string): Text | null {
+  if (run.engine_version === build) return null;
+  return { en: `Stale bake: Baked by ${run.engine_version}; the product is ${build}.`, es: `Generación desactualizada: Generado por ${run.engine_version}; el producto es ${build}.` };
 }

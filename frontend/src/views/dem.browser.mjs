@@ -22,7 +22,7 @@
 //   limits    the limits list and the model card are on the page, inside their cards, and the Spanish page holds no English limit sentence (DM-020);
 //   decimals  on the Spanish page no number is written with a decimal point outside the blocks marked lang="en" (M2).
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, decimalProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, observationRowProblems, readerTableProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, observationRowProblems, readerTableProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -107,6 +107,23 @@ async function measure(page) {
     // M3: the row of the model card that says what the calibration read, with the document's sieve and source (raw values are attributes of the row)
     const obsEl = document.querySelector('[data-observation-row]');
     const observation = obsEl ? { text: obsEl.textContent ?? '', sieve: obsEl.getAttribute('data-observation-sieve'), source: obsEl.getAttribute('data-observation-source') ?? '' } : null;
+    // m5: the values of the rule table stand under their own header (the text's box against the header's); m6: the held-out cells of the calibration's table (desktop only: a phone restacks them)
+    const textBox = (el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return box(r.getBoundingClientRect());
+    };
+    const rulesTable = document.querySelector('[data-rules-table]');
+    const rulesCols = rulesTable && !stacked
+      ? [...rulesTable.querySelectorAll('thead th')].slice(1).map((th, i) => ({ id: th.textContent ?? String(i), header: box(th.getBoundingClientRect()), cells: [...rulesTable.querySelectorAll('tbody tr')].map((tr) => textBox(tr.children[i + 1])) }))
+      : [];
+    const heldCells = stacked
+      ? []
+      : [...document.querySelectorAll('.cdem-held-out')].map((td, i) => {
+          const r = document.createRange();
+          r.selectNodeContents(td);
+          return { id: `held out, row ${i + 1}: ${(td.textContent ?? '').slice(0, 30)}`, width: td.getBoundingClientRect().width, lines: new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size };
+        });
     const limitItems = [...document.querySelectorAll('[data-limit]')].map((li) => ({ code: li.getAttribute('data-limit'), text: li.querySelector('span')?.textContent ?? '' }));
     const charts = [...document.querySelectorAll('[data-comparison]')].map((root) => {
       const plot = root.querySelector('.u-over');
@@ -230,6 +247,8 @@ async function measure(page) {
       model,
       limitItems,
       observation,
+      rulesCols,
+      heldCells,
       charts,
       roots,
       leaders,
@@ -361,6 +380,8 @@ export async function demChecks({ browser, base, ok }) {
             if (lang === 'en') english = Object.fromEntries(m.limitItems.map((i) => [i.code, i.text]));
             for (const p of limitLanguageProblems({ lang, items: m.limitItems, english })) ok(false, `${where}: ${p}`);
             for (const p of observationRowProblems({ lang, row: m.observation ? m.observation.text : null, sieve: m.observation ? new Intl.NumberFormat(lang, { maximumSignificantDigits: 3 }).format(Number(m.observation.sieve)) : '', source: m.observation ? m.observation.source : '' })) ok(false, `${where}: ${p}`);
+            for (const p of columnAlignmentProblems(m.rulesCols)) ok(false, `${where}, rule table: ${p}`);
+            for (const p of columnWidthProblems(m.heldCells)) ok(false, `${where}, calibration table: ${p}`);
             limitCounts.push({ where, items: m.limits ? m.limits.items : 0 });
             // BL-036: the zero tick of the three plots, where the three cards share a row
             ok(m.charts.every((c) => c.zeroY !== null && c.card !== null), `${where}: the zero line of every comparison plot is measured`);
