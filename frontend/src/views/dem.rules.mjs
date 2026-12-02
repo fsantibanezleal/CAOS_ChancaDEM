@@ -874,8 +874,9 @@ export function readoutNamesProblems(m) {
 /**
  * Z1 of the third reading: a chart that has the view's marks or curves over its plot does not zoom, pan or brush (the shell re-ranges its y axis on a
  * zoom and publishes only x, so the drawing would stand at wrong values), and says why in a reason of at least `min` letters and digits (the shell
- * writes it in `data-zoom-off` and marks `data-zoomable="0"`).
- * @param {{ id: string, overlay: boolean, zoomable: string | null, why: string | null }[]} charts
+ * writes it in `data-zoom-off` and marks `data-zoomable="0"`). Z2 of the fourth reading: the shell shows the reason nowhere, so the view prints it in the
+ * chart's own card; `shown` false is a reason no reader finds (undefined: not measured).
+ * @param {{ id: string, overlay: boolean, zoomable: string | null, why: string | null, shown?: boolean }[]} charts
  * @param {number} [min]
  * @returns {string[]}
  */
@@ -888,6 +889,7 @@ export function zoomOffProblems(charts, min = 12) {
     else {
       const n = (c.why.match(/[\p{L}\p{N}]/gu) ?? []).length;
       if (n < min) out.push(`the reason for the zoom of "${c.id}" being off has ${n} letters and digits, at least ${min} are needed`);
+      else if (c.shown === false) out.push(`the reason for the zoom of "${c.id}" being off is not in the text of its card, so no reader finds it`);
     }
   }
   return out;

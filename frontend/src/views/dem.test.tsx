@@ -2247,7 +2247,7 @@ describe('the entries of a key start with a capital letter, whatever the case of
 // The third reading of 2026-12-02 (c9): Z1 (no mark off its value after a zoom), R1 (no plot shrunk by a readout), m11 at 390 px, N7.
 // ----------------------------------------------------------------------------------------------------------------------------------
 import { chartOverlayContext, type ChartFrame } from './callouts';
-import { CursorSlot, cursorSlotRead, READ_HINT, ZOOM_OFF_COMPARISON, ZOOM_OFF_DISTRIBUTION } from './dem';
+import { CursorSlot, cursorSlotIndex, cursorSlotRead, READ_HINT, ZOOM_OFF_COMPARISON, ZOOM_OFF_DISTRIBUTION } from './dem';
 import { capitalised, comparisonReadout, comparisonSlot, distributionReadout, distributionSlot, SLOT_CHARS_PER_LINE, SLOT_CHARS_PER_LINE_WIDE, SLOT_HINT } from './demModel';
 import { markDriftProblems, plotHeightProblems, readoutLineProblems, readoutNamesProblems, segmentHitsBox, slotHoldProblems, stableBoxProblems, viewRangeProblems, zoomOffProblems } from './dem.rules.mjs';
 
@@ -2298,6 +2298,23 @@ describe('Z1: zoom, pan and the brush are off on the four charts the view draws 
     const dist = src.slice(src.indexOf('function DistributionCard'), src.indexOf('/** The verdict table of a point'));
     expect(cmp).toContain('zoomOff={ZOOM_OFF_COMPARISON}');
     expect(dist).toContain('zoomOff={ZOOM_OFF_DISTRIBUTION}');
+  });
+  it('adversarial: Z2: the reason for the zoom being off is in the text of each chart’s card, in the page’s language: a note under each comparison chart and the end of the distribution card’s note', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render();
+      for (const q of ['throughput', 'net_power', 'p80']) {
+        const at = html.indexOf(`data-zoom-note="${q}"`);
+        expect(at, q).toBeGreaterThan(0);
+        expect(textOf(html.slice(at, html.indexOf('</p>', at)))).toContain(ZOOM_OFF_COMPARISON[lang]);
+      }
+      expect((html.match(/data-zoom-note=/g) ?? []).length).toBe(3);
+      // the distribution's note is the card's own (the shell's PlotCard prints it): its last sentence is the reason
+      expect(textOf(html)).toContain(ZOOM_OFF_DISTRIBUTION[lang]);
+      const other = lang === 'en' ? 'es' : 'en';
+      expect(textOf(html)).not.toContain(ZOOM_OFF_DISTRIBUTION[other]);
+      expect(textOf(html)).not.toContain(ZOOM_OFF_COMPARISON[other]);
+    }
   });
 });
 
@@ -2389,6 +2406,28 @@ describe('R1: the view’s readout slot holds one height whatever it says, and s
       expect((html.match(/data-cursor-slot=/g) ?? []).length).toBe(4);
     }
   });
+  it('adversarial: R1: the key of the distribution keeps a slot of fixed lines where its card has a fixed height, and none on a phone, where the card takes the height of its parts', () => {
+    const base = flat.match(/\.cdem-distribution \{([^}]*)\}/)![1];
+    expect(base).toMatch(/--cdem-distribution-key-lines: [2-9]/);
+    // (two strings and no pattern: the design gate reads a test's body by its parentheses, and a pattern with an escaped one is not balanced)
+    const keyRule = flat.slice(flat.indexOf('.cdem-distribution .cdem-key {'));
+    expect(flat).toContain('.cdem-distribution .cdem-key {');
+    expect(keyRule.slice(0, keyRule.indexOf('}'))).toContain('min-height: calc(var(--cdem-distribution-key-lines) * 1.35 * 0.74rem + 0.25rem)');
+    const rules = [...flat.matchAll(/\.cdem-distribution \{[^}]*--cdem-distribution-key-lines: (\d+)/g)];
+    expect(rules.length).toBe(2);
+    expect(flat.lastIndexOf('@media (max-width: 899px)', rules[1].index)).toBeGreaterThan(rules[0].index!);
+    expect(Number(rules[1][1])).toBe(0);
+  });
+  it('adversarial: R1: the slot declares the index it reads, and none at rest', () => {
+    expect(renderToStaticMarkup(<CursorSlot id="p80" text="Particle simulation 13.3 mm" hint="hint" index={2} />)).toContain('data-index="2"');
+    expect(renderToStaticMarkup(<CursorSlot id="p80" text="Particle simulation 13.3 mm" hint="hint" index={0} />)).toContain('data-index="0"');
+    expect(renderToStaticMarkup(<CursorSlot id="p80" text={null} hint="the hint" index={2} />)).not.toContain('data-index');
+    expect(renderToStaticMarkup(<CursorSlot id="p80" text={null} hint="the hint" />)).not.toContain('data-index');
+    expect(cursorSlotIndex(null, 3)).toBeNull();
+    expect(cursorSlotIndex(2, 3)).toBe(2);
+    expect(cursorSlotIndex(3, 3)).toBeNull();
+    expect(cursorSlotIndex(1.5, 3)).toBeNull();
+  });
   it('the slot component says the text of a reading as read, and its hint at rest', () => {
     const read = renderToStaticMarkup(<CursorSlot id="p80" text="Particle simulation 13.3 mm" hint="hint" />);
     expect(read).toContain('data-state="read"');
@@ -2413,7 +2452,7 @@ describe('R1: the view’s readout slot holds one height whatever it says, and s
     expect(rule).not.toMatch(/(^|[\s;])(min-|max-)height/);
     expect(rule).toMatch(/overflow: hidden/);
     expect(flat.match(/\.cdem-comparison-chart \{([^}]*)\}/)![1]).toContain('height: calc(440px + var(--cdem-slot-lines)');
-    expect(flat.match(/\.cdem-distribution \{([^}]*)\}/)![1]).toContain('height: calc(340px + var(--cdem-slot-lines)');
+    expect(flat.match(/\.cdem-distribution \{([^}]*)\}/)![1]).toContain('height: calc(372px + var(--cdem-slot-lines)');
     expect(flat).not.toMatch(/\.caos-chart-/);
   });
   it('adversarial: R1: the longest text of each slot, in either language, a document with every run stopped included, fits the lines of its custom property (counted at the narrowest card, conservatively)', () => {
@@ -2615,6 +2654,9 @@ describe('the rules of the interaction measures decide from measured values (c9)
     expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '1', why }]).join(' ')).toContain('zooms');
     expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '0', why: 'Zoom off' }]).join(' ')).toContain('12');
     expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '1', why: null }]).join(' ')).toContain('no reason');
+    // Z2 of the fourth reading: a reason that is in an attribute only reaches no reader
+    expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '0', why, shown: true }])).toEqual([]);
+    expect(zoomOffProblems([{ id: 'throughput', overlay: true, zoomable: '0', why, shown: false }]).join(' ')).toContain('no reader finds it');
   });
   it('the shell’s description rule compares the series name without regard to the case of its first letter', () => {
     const column = ['799 kg/h', '1,220 kg/h'];

@@ -537,7 +537,13 @@ function SeriesKey({ entries }: { entries: KeyEntry[] }) {
  * hint) when the cursor is on no point or on an index the chart no longer has (the point changed under it).
  */
 export function cursorSlotRead(cursor: number | null, count: number, read: (i: number) => string): string | null {
-  return cursor !== null && Number.isInteger(cursor) && cursor >= 0 && cursor < count ? read(cursor) : null;
+  const i = cursorSlotIndex(cursor, count);
+  return i === null ? null : read(i);
+}
+
+/** The index the slot reads: the one the shell reports when it is an index of the chart, else null (the hint). */
+export function cursorSlotIndex(cursor: number | null, count: number): number | null {
+  return cursor !== null && Number.isInteger(cursor) && cursor >= 0 && cursor < count ? cursor : null;
 }
 
 /**
@@ -545,9 +551,11 @@ export function cursorSlotRead(cursor: number | null, count: number, read: (i: n
  * readout does not name. It has one height (workbench.css, `--cdem-slot-lines`), its text wraps inside it and never grows it, so a reading cannot
  * move the plot, the key or the note; at rest it holds a short hint. A live region of its own, announced whole.
  */
-export function CursorSlot({ id, text, hint }: { id: string; text: string | null; hint: string }) {
+export function CursorSlot({ id, text, hint, index = null }: { id: string; text: string | null; hint: string; index?: number | null }) {
+  // the index is declared so that a measure reads which position the readings are of: the shell's keyboard crosshair visits the x values
+  // where its one series has a value, not every x of the chart
   return (
-    <p className="cdem-cursor-slot" data-cursor-slot={id} data-state={text === null ? 'rest' : 'read'} aria-live="polite" aria-atomic="true">
+    <p className="cdem-cursor-slot" data-cursor-slot={id} data-state={text === null ? 'rest' : 'read'} data-index={text === null || index === null ? undefined : index} aria-live="polite" aria-atomic="true">
       {text ?? hint}
     </p>
   );
@@ -704,7 +712,7 @@ function ComparisonChart({ series }: { series: QuantitySeries }) {
     <>
       {chart}
       <ReaderLayerView id={series.quantity} layer={comparisonReader(series, num, lang)} />
-      <CursorSlot id={series.quantity} text={cursorSlotRead(cursor, series.points.length, (i) => comparisonSlot(series, i, num, lang))} hint={pick(SLOT_HINT.comparison, lang)} />
+      <CursorSlot id={series.quantity} index={cursorSlotIndex(cursor, series.points.length)} text={cursorSlotRead(cursor, series.points.length, (i) => comparisonSlot(series, i, num, lang))} hint={pick(SLOT_HINT.comparison, lang)} />
       <SeriesKey entries={comparisonKey(series)} />
       {/* the slot is always there, of one height for the three charts, so the three plots have one height and one zero line whatever the note says */}
       <p className="cdem-axis-note" data-axis-note="" aria-hidden={axisNote ? undefined : 'true'}>
@@ -762,6 +770,10 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
             {paperNote}
           </p>
         )}
+        {/* the shell keeps the reason of a chart whose zoom is off in an attribute only (Z2 of the fourth reading): the view prints it */}
+        <p className="caos-plot-note" data-zoom-note={q}>
+          {pick(ZOOM_OFF_COMPARISON, lang)}
+        </p>
         {noValues.length > 0 && (
           <p className="caos-plot-note" data-no-value-reasons="">
             {t('No value (the line under the chart): ', 'Sin valor (la línea bajo el gráfico): ')}
@@ -867,6 +879,9 @@ function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
     en: `Cumulative passing against size, ${feed} mm feed; the vertical dashed lines are the closed and the open side setting in mm. ${stopped ? `The particle run did not complete: its curve is the product of the mass passed before the stop. ` : ''}The particle simulation states no passing below its smallest sphere (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), so its curve starts there. Squares: the measured sieves. Solid line: the particle simulation (dotted, in grey, where its run did not complete). Long dashes: the population balance. Short dashes: the two ends of its spread, with ${SPREAD_NAME.en} (its classification parameters). Dash-dot: ${calib.en}.${secondCaseStopped ? ' The calibration run did not complete: its curve is the product of the mass passed before the stop.' : ''}`,
     es: `Pasante acumulado contra tamaño, alimentación de ${feed} mm; las líneas verticales segmentadas son la abertura cerrada y la abierta en mm. ${stopped ? 'La corrida de partículas no se completó: su curva es el producto de la masa pasada antes de la detención. ' : ''}La simulación de partículas no entrega pasante bajo su esfera más pequeña (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), así que su curva parte ahí. Cuadrados: los tamices medidos. Línea continua: la simulación de partículas (punteada, en gris, donde su corrida no se completó). Rayas largas: el balance poblacional. Rayas cortas: los dos extremos de su dispersión, con ${SPREAD_NAME.es} (sus parámetros de clasificación). Raya y punto: ${calib.es}.${secondCaseStopped ? ' La corrida de la calibración no se completó: su curva es el producto de la masa pasada antes de la detención.' : ''}`,
   };
+  // the shell keeps the reason of a chart whose zoom is off in an attribute only (Z2 of the fourth reading): the card's note ends with it
+  note.en = `${note.en} ${ZOOM_OFF_DISTRIBUTION.en}`;
+  note.es = `${note.es} ${ZOOM_OFF_DISTRIBUTION.es}`;
   // the chart is built once per point and language: a move of the cursor re-renders the slot, never the shell's chart
   const chart = useMemo(() => {
     const list = distributionSeries(run, point, num);
@@ -894,7 +909,7 @@ function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
       <div className="cdem-distribution" data-distribution={point.id}>
         {chart}
         <ReaderLayerView id="distribution" layer={distributionReader(run, point, num, lang)} />
-        <CursorSlot id="distribution" text={cursorSlotRead(cursor, d.x.length, (i) => distributionSlot(run, point, i, num, lang))} hint={pick(SLOT_HINT.distribution, lang)} />
+        <CursorSlot id="distribution" index={cursorSlotIndex(cursor, d.x.length)} text={cursorSlotRead(cursor, d.x.length, (i) => distributionSlot(run, point, i, num, lang))} hint={pick(SLOT_HINT.distribution, lang)} />
         <SeriesKey entries={distributionKey(run, point, num)} />
       </div>
     </PlotCard>

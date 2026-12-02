@@ -65,4 +65,4 @@ export function stableBoxProblems(items: { id: string; rest: { top: number; heig
 export function slotHoldProblems(slots: { id: string; height: number; rest: number; scrollHeight: number; clientHeight: number }[], tol?: number): string[];
 export function readoutLineProblems(lines: { id: string; rest: number; now: number }[], tol?: number): string[];
 export function readoutNamesProblems(m: { id: string; index: number; shell: string; slot: string; cols: { id: string; name: string; value: string | null }[]; mode: 'say' | 'omit'; noValue: string }): string[];
-export function zoomOffProblems(charts: { id: string; overlay: boolean; zoomable: string | null; why: string | null }[], min?: number): string[];
+export function zoomOffProblems(charts: { id: string; overlay: boolean; zoomable: string | null; why: string | null; shown?: boolean }[], min?: number): string[];

@@ -199,6 +199,8 @@ async function measure(page) {
       const note = noteEl ? box(noteEl.getBoundingClientRect()) : null;
       const title = below.find((t) => /^(Feed class|Clase de alimentación)$/.test(t.text)) ?? null;
       const keyHeight = root.querySelector('[data-cdem-key]')?.getBoundingClientRect().height ?? 0;
+      // the view's readout slot stands between the chart and the key, so the note under the key is that much further from the axis title
+      const cursorSlotHeight = root.querySelector('[data-cursor-slot]')?.getBoundingClientRect().height ?? 0;
       const slot = noteEl ? { height: noteEl.getBoundingClientRect().height, scrollHeight: noteEl.scrollHeight, clientHeight: noteEl.clientHeight } : null;
       // B1: what a screen reader gets (the view's own table and summary) and M1/M2: the key's entries and the stopped marks
       const layer = root.querySelector('[data-reader-layer]');
@@ -213,7 +215,7 @@ async function measure(page) {
       const marks = marksOf(root);
       const overlayItems = [...root.querySelectorAll('[data-callout-overlay] [data-mark], [data-callout-overlay] [data-measurement-band]')].map((el, i) => ({ id: `${el.getAttribute('data-mark') ? `${el.getAttribute('data-side')} mark at ${el.getAttribute('data-mark')}` : `band at ${el.getAttribute('data-measurement-band')}`}#${i}`, box: box(el.getBoundingClientRect()) }));
       const sideCounts = measurementReader ? Object.entries(readerOf(root, 'measurement').withValue).map(([side, withValue]) => ({ side, drawn: marks.filter((m) => m.side === side).length, withValue })) : [];
-      return { q: root.getAttribute('data-comparison'), reader, key, stoppedRings, crosses, shell, measurementReader, marks, overlayItems, sideCounts, keyHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
+      return { q: root.getAttribute('data-comparison'), reader, key, stoppedRings, crosses, shell, measurementReader, marks, overlayItems, sideCounts, keyHeight, cursorSlotHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
     });
     // the distribution: the shell's chart, the view's curves (their pieces as polylines in page pixels), measured sieves, setting marks and labels
     const distEl = document.querySelector('[data-distribution]');
@@ -503,6 +505,18 @@ async function chartState(page) {
         viewX: host ? host.getAttribute('data-view-x') : null,
         zoomable: host ? host.getAttribute('data-zoomable') : null,
         why: host ? host.getAttribute('data-zoom-off') : null,
+        // Z2 of the fourth reading: the reason is in the visible text of the chart's own card (the nearest ancestor that holds this chart and no other)
+        shown: (() => {
+          const why = host ? host.getAttribute('data-zoom-off') : null;
+          if (!why) return false;
+          const squash = (s) => s.replace(/\s+/g, ' ');
+          let el = container;
+          for (let up = 0; up < 6 && el; up++, el = el.parentElement) {
+            if (el.querySelectorAll('[data-view-x]').length > 1) break;
+            if (squash(el.innerText ?? '').includes(squash(why))) return true;
+          }
+          return false;
+        })(),
         overlay: container.querySelectorAll('[data-callout-overlay] [data-mark], [data-callout-overlay] path[data-curve]').length > 0,
         readout: readout ? readout.getBoundingClientRect().height : null,
         key: part('[data-cdem-key]'),
@@ -516,15 +530,21 @@ async function chartState(page) {
 }
 
 /** What the two readouts say at the index the keyboard crosshair is on, with the reader table's row of that index (the sides, their names as the headers write them, their values). */
-async function readoutAt(page, id, index) {
+async function readoutAt(page, id) {
   return page.evaluate(
-    ([chart, k]) => {
+    ([chart]) => {
       const container = chart === 'distribution' ? document.querySelector('[data-distribution]') : document.querySelector(`[data-comparison="${chart}"] .cdem-comparison-chart`);
       const shellEl = container?.querySelector('.caos-chart-readout');
       const slotEl = container?.querySelector('[data-cursor-slot]');
       const layer = container?.querySelector('[data-reader-layer]');
       const heads = layer ? [...layer.querySelectorAll('thead th')].slice(1) : [];
-      const row = layer ? layer.querySelectorAll('tbody tr')[k] : null;
+      // the index the slot declares: the position the shell's cursor is at (its keyboard crosshair visits the x values where its one series has a value)
+      const declared = slotEl?.getAttribute('data-index');
+      const index = declared === null || declared === undefined || declared === '' ? null : Number(declared);
+      const rows = layer ? [...layer.querySelectorAll('tbody tr')] : [];
+      const row = index === null ? null : (rows[index] ?? null);
+      // the rows where the measurement has a value: the positions the keyboard can reach on a chart whose one shell series is the measurement
+      const measuredAt = rows.map((tr, i) => ([...tr.children].slice(1).some((td, c) => /^(measurement|measured)$/.test(heads[c]?.getAttribute('data-side') ?? '') && td.getAttribute('data-has-value') === 'true') ? i : -1)).filter((i) => i >= 0);
       const cols = row
         ? heads.map((th, c) => {
             const cell = row.children[c + 1];
@@ -537,9 +557,9 @@ async function readoutAt(page, id, index) {
             };
           })
         : [];
-      return { shell: shellEl?.textContent ?? '', shellHeight: shellEl ? shellEl.getBoundingClientRect().height : null, slot: slotEl?.textContent ?? '', slotHeight: slotEl ? slotEl.getBoundingClientRect().height : null, scrollHeight: slotEl?.scrollHeight ?? 0, clientHeight: slotEl?.clientHeight ?? 0, state: slotEl?.getAttribute('data-state') ?? null, cols };
+      return { shell: shellEl?.textContent ?? '', shellHeight: shellEl ? shellEl.getBoundingClientRect().height : null, slot: slotEl?.textContent ?? '', slotHeight: slotEl ? slotEl.getBoundingClientRect().height : null, scrollHeight: slotEl?.scrollHeight ?? 0, clientHeight: slotEl?.clientHeight ?? 0, state: slotEl?.getAttribute('data-state') ?? null, cols, index, measuredAt };
     },
-    [id, index],
+    [id],
   );
 }
 
@@ -557,7 +577,10 @@ function afterActionProblems(rest, base, now) {
     for (const p of plotHeightProblems([{ id: c.id, rest: r[c.id].plotHeight, now: c.plotHeight }])) out.push(p);
     for (const p of viewRangeProblems([{ id: c.id, full: r[c.id].viewX, now: c.viewX }])) out.push(p);
     for (const p of readoutLineProblems([{ id: c.id, rest: r[c.id].readout, now: c.readout }])) out.push(p);
-    const boxes = ['key', 'note', 'slot'].filter((k) => r[c.id][k] && c[k]).map((k) => ({ id: `the ${k} of "${c.id}"`, rest: r[c.id][k], now: c[k] }));
+    // the key of the distribution names the stop of a run at the point where one stopped, so its lines are the point's: an action must not change it
+    // (against the point's own state before any action); every other box, and every plot, is held to the rest state of the first point
+    const held = (k) => (c.id === 'distribution' && k === 'key' && b[c.id] && !b[c.id].missing ? b[c.id][k] : r[c.id][k]);
+    const boxes = ['key', 'note', 'slot'].filter((k) => held(k) && c[k]).map((k) => ({ id: `the ${k} of "${c.id}"`, rest: held(k), now: c[k] }));
     for (const p of stableBoxProblems(boxes)) out.push(p);
     if (c.slot && r[c.id].slot) for (const p of slotHoldProblems([{ id: c.id, height: c.slot.height, rest: r[c.id].slot.height, scrollHeight: c.slot.scrollHeight, clientHeight: c.slot.clientHeight }])) out.push(p);
     if (b[c.id] && !b[c.id].missing) for (const p of markDriftProblems(c.id, b[c.id].elements, c.elements)) out.push(p);
@@ -577,6 +600,7 @@ export async function interactionChecks({ browser, base, ok }) {
   let pages = 0;
   let actions = 0;
   let steps = 0;
+  const reach = [];
   const wait = (page, ms = 110) => page.waitForTimeout(ms);
   for (const size of SIZES) {
     for (const theme of ['dark', 'light']) {
@@ -593,7 +617,7 @@ export async function interactionChecks({ browser, base, ok }) {
           pages += 1;
           const head = `${size.width} by ${size.height}, ${theme}, ${lang}`;
           ok(rest.length === 4 && rest.every((c) => !c.missing && c.plotHeight !== null), `${head}: the four charts are measured at rest`);
-          for (const p of zoomOffProblems(rest.filter((c) => !c.missing).map((c) => ({ id: c.id, overlay: c.overlay, zoomable: c.zoomable, why: c.why })))) ok(false, `${head}: ${p}`);
+          for (const p of zoomOffProblems(rest.filter((c) => !c.missing).map((c) => ({ id: c.id, overlay: c.overlay, zoomable: c.zoomable, why: c.why, shown: c.shown })))) ok(false, `${head}: ${p}`);
           for (const point of POINTS) {
             const where = `${point} at ${head}`;
             if (point !== POINTS[0]) {
@@ -624,17 +648,28 @@ export async function interactionChecks({ browser, base, ok }) {
               await page.locator(focusOf(id)).focus();
               const n = base0.find((c) => c.id === id).rows;
               ok(n >= 3, `${where}, ${id}: the reader table has the rows of the chart (${n})`);
+              const visited = [];
+              let measuredAt = [];
               for (let k = 0; k < n; k++) {
                 await page.keyboard.press(k === 0 ? 'Home' : 'ArrowRight');
                 await page.waitForTimeout(70);
-                const at = await readoutAt(page, id, k);
+                const at = await readoutAt(page, id);
+                measuredAt = at.measuredAt;
+                if (at.index !== null) visited.push(at.index);
                 steps += 1;
                 const rest0 = rest.find((c) => c.id === id);
                 for (const p of readoutLineProblems([{ id, rest: rest0.readout, now: at.shellHeight ?? 0 }])) ok(false, `${where}, ${id}, arrow walk at index ${k}: ${p}`);
                 for (const p of slotHoldProblems([{ id, height: at.slotHeight ?? 0, rest: rest0.slot.height, scrollHeight: at.scrollHeight, clientHeight: at.clientHeight }])) ok(false, `${where}, ${id}, arrow walk at index ${k}: ${p}`);
-                ok(at.state === 'read', `${where}, ${id}, arrow walk at index ${k}: the slot reads the index (state ${at.state})`);
-                for (const p of readoutNamesProblems({ id, index: k, shell: at.shell, slot: at.slot, cols: at.cols, mode: id === 'distribution' ? 'omit' : 'say', noValue: lang === 'es' ? 'sin valor' : 'no value' })) ok(false, `${where}, ${id}, arrow walk at index ${k}: ${p}`);
+                ok(at.state === 'read' && at.index !== null, `${where}, ${id}, arrow walk, key press ${k}: the slot reads an index (state ${at.state}, index ${at.index})`);
+                if (at.index !== null) for (const p of readoutNamesProblems({ id, index: at.index, shell: at.shell, slot: at.slot, cols: at.cols, mode: id === 'distribution' ? 'omit' : 'say', noValue: lang === 'es' ? 'sin valor' : 'no value' })) ok(false, `${where}, ${id}, arrow walk, key press ${k}: ${p}`);
               }
+              // the walk goes forward and reads every position where the measurement has a value, from the first to the last; the other positions of the
+              // distribution (a size that is no measured sieve) are read in the reader table: the shell's crosshair cannot stand on them (known shell defect 75)
+              ok(visited.every((v, i) => i === 0 || v >= visited[i - 1]), `${where}, ${id}: the arrow walk goes forward (${visited.join(', ')})`);
+              const reached = [...new Set(visited)];
+              ok(measuredAt.length > 0 && measuredAt.every((i) => reached.includes(i)), `${where}, ${id}: the arrow walk reads every position with a measurement (${measuredAt.join(', ')}; read ${reached.join(', ')})`);
+              ok(reached.every((i) => measuredAt.includes(i)), `${where}, ${id}: the arrow walk reads only positions with a measurement (read ${reached.join(', ')}; with a measurement ${measuredAt.join(', ')})`);
+              reach.push({ where, id, rows: n, reached: reached.length });
               await check(id, 'the arrow walk');
               await page.keyboard.press('Tab');
               await wait(page);
@@ -672,7 +707,7 @@ export async function interactionChecks({ browser, base, ok }) {
       }
     }
   }
-  return { pages, actions, steps };
+  return { pages, actions, steps, reach };
 }
 
 export async function demChecks({ browser, base, ok }) {
@@ -767,7 +802,7 @@ export async function demChecks({ browser, base, ok }) {
               ok(!missing || c.note !== null || c.q === 'throughput' || c.q === 'net_power', `${where}, ${c.q}: the note of the missing sides is on the chart`);
               if (c.note) {
                 ok(c.title !== null, `${where}, ${c.q}: the axis title stays "Feed class"`);
-                for (const p of axisNoteProblems(c.note, c.labels.map((l) => ({ text: l.text, box: l })), 110 + c.keyHeight, c.title))  ok(false, `${where}, ${c.q}: ${p}`);
+                for (const p of axisNoteProblems(c.note, c.labels.map((l) => ({ text: l.text, box: l })), 110 + c.keyHeight + c.cursorSlotHeight, c.title))  ok(false, `${where}, ${c.q}: ${p}`);
                 gaps.push(Math.round(c.note.top - (c.title ? c.title.box.bottom : Math.max(...c.labels.map((l) => l.bottom)))));
               }
               ok(c.labels.length >= 3, `${where}, ${c.q}: the three feed classes are labelled on the axis (${c.labels.length} labels read)`);
