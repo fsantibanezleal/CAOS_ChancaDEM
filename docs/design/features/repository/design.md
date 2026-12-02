@@ -58,3 +58,17 @@ the guarded `readiness_check` in the product checkout. The provider receives the
 judged. Template-only manifest-index, `contracts` inventory and catalog-hash assumptions are skipped for that lane;
 required-path, source-identity, payload-hash, contract-metadata and configured validator checks remain active. The
 default template lane retains its strict manifest and contract inventory checks. RP-032 covers the integration.
+
+## The mathematics of the wiki pages (effective 2026-12-02)
+
+GitHub applies Markdown's backslash escapes and emphasis inside a `$$` block and a `$...$` span before the formula reaches its
+renderer, so a thin space arrives as a comma, a row break as one backslash and a span with a pair of `_` may not be taken as
+mathematics. The pages therefore write a fenced `math` block and the dollar-backtick span, with `\lt` and `\gt` for the two
+comparison signs, `\vert` or `\mid` for a bar in a table cell, no row break at the end of a line of a block, no dollar sign
+for money and no macro of a manuscript's preamble. `scripts/check_docs_math.py` holds this over the tracked pages outside
+`notebooks/` (Jupyter sets the mathematics of a notebook cell aside before Markdown, so notebooks keep `$$` and `$...$`),
+reads the macro names from the preambles of the three manuscripts and from the generated `numbers*.tex` files, and with `--fix`
+rewrites delimiters, the two signs and where a line breaks, and nothing else. `frontend/src/docs-math.test.ts` parses every
+formula with KaTeX. Before a release, `tools/docs/github_math_check.py` of CAOS_MANAGE sends each page to GitHub's Markdown
+API and compares what reaches the renderer with what the page writes; zero changed formulas and zero formulas not taken as
+mathematics is the acceptance.

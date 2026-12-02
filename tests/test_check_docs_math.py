@@ -74,13 +74,13 @@ def fence(formula: str, prefix: str = "") -> str:
 
 # ------------------------------------------------------------------------------------------- the two accepted forms
 
-def test_the_fenced_math_block_and_the_dollar_backtick_span_pass(tmp_path, capsys):
+def test_adversarial_the_fenced_math_block_and_the_dollar_backtick_span_pass(tmp_path, capsys):
     text = "# P\n\n" + fence("a\\,b \\;c \\\\ d \\{x\\} k^{*}") + "\nInline $`m^{*} \\lt 3`$ and $`x_1`$ then $`y_2`$.\n"
     code, out = check(tmp_path, capsys, text)
     assert code == 0 and "finding(s)" in out and ": " not in out.replace("docs math: ", ""), out
 
 
-def test_a_page_without_mathematics_passes_and_is_left_alone(tmp_path, capsys):
+def test_adversarial_a_page_without_mathematics_passes_and_is_left_alone(tmp_path, capsys):
     text = "# P\n\nPlain prose with `code` and a table:\n\n| a | b |\n|---|---|\n| 1 | 2 |\n"
     t = tree(tmp_path, {"docs/p.md": text})
     before = (t / "docs/p.md").read_bytes()
@@ -99,31 +99,31 @@ def test_a_page_without_mathematics_passes_and_is_left_alone(tmp_path, capsys):
     ("Two $a$ and $b$ spans.\n", "legacy inline"),
     ("A wrapped $a +\nb$ span.\n", "legacy inline"),
 ])
-def test_a_legacy_display_block_and_a_legacy_inline_span_are_findings(tmp_path, capsys, text, needle):
+def test_adversarial_a_legacy_display_block_and_a_legacy_inline_span_are_findings(tmp_path, capsys, text, needle):
     code, out = check(tmp_path, capsys, text)
     assert code == 1 and "docs/p.md:" in out and needle in out, out
 
 
-def test_a_finding_names_the_page_and_the_line(tmp_path, capsys):
+def test_adversarial_a_finding_names_the_page_and_the_line(tmp_path, capsys):
     code, out = check(tmp_path, capsys, "one\n\ntwo\n\nthen $x$ here\n")
     assert code == 1 and "docs/p.md:5: " in out, out
 
 
-def test_a_dollar_sign_that_is_money_is_a_finding_and_an_escaped_dollar_is_not(tmp_path, capsys):
+def test_adversarial_a_dollar_sign_that_is_money_is_a_finding_and_an_escaped_dollar_is_not(tmp_path, capsys):
     code, out = check(tmp_path, capsys, "The loss is $3.87 million, then $4.2 million.\n")
     assert code == 1 and "USD" in out and "docs/p.md:1:" in out, out
     code, out = check(tmp_path / "b", capsys, "The loss is \\$3 and \\$4 here.\n")
     assert code == 0, out
 
 
-def test_money_is_never_rewritten_as_mathematics(tmp_path, capsys):
+def test_adversarial_money_is_never_rewritten_as_mathematics(tmp_path, capsys):
     text = "Between $3.87 million and $4.2 million, and $5 or $6 each; also $x$ is a span.\n"
     new, out = fixed(tmp_path, capsys, text)
     assert new == "Between $3.87 million and $4.2 million, and $5 or $6 each; also $`x`$ is a span.\n", new
     assert "USD" in out
 
 
-def test_dollars_inside_code_are_ignored_by_the_check_and_the_fixer(tmp_path, capsys):
+def test_adversarial_dollars_inside_code_are_ignored_by_the_check_and_the_fixer(tmp_path, capsys):
     text = ("# P\n\n" + FENCE + "bash\necho $HOME $$ $x$\n$$\nnot math\n$$\n" + FENCE + "\n\n"
             + "    indented $x$ code\n\nA span `$x$ and $$ y $$` and ``a ` $b$ c`` stay.\n\n"
             + "~~~\n$$\nraw\n$$\n~~~\n\n<!-- a comment with $x$ -->\n")
@@ -133,59 +133,59 @@ def test_dollars_inside_code_are_ignored_by_the_check_and_the_fixer(tmp_path, ca
     assert new == text
 
 
-def test_a_dollar_pair_inside_a_fenced_block_with_another_info_string_is_code(tmp_path, capsys):
+def test_adversarial_a_dollar_pair_inside_a_fenced_block_with_another_info_string_is_code(tmp_path, capsys):
     text = FENCE + "latex\n$$\nx\n$$\n" + FENCE + "\n"
     assert check(tmp_path, capsys, text)[0] == 0
 
 
 # ------------------------------------------------------------------------------------------------------------ fixer
 
-def test_a_legacy_display_block_becomes_a_fenced_math_block(tmp_path, capsys):
+def test_adversarial_a_legacy_display_block_becomes_a_fenced_math_block(tmp_path, capsys):
     new, out = fixed(tmp_path, capsys, "Before\n\n$$\nx = 1\ny = 2\n$$\n\nAfter\n")
     assert new == "Before\n\n" + FENCE + "math\nx = 1\ny = 2\n" + FENCE + "\n\nAfter\n"
     assert "docs/p.md" in out and "1 display" in out
 
 
-def test_a_one_line_dollar_block_and_a_block_with_text_on_the_delimiter_lines_convert(tmp_path, capsys):
+def test_adversarial_a_one_line_dollar_block_and_a_block_with_text_on_the_delimiter_lines_convert(tmp_path, capsys):
     new, _ = fixed(tmp_path, capsys, "$$ x = 1 $$\n\n$$a = 2\nb = 3$$\n")
     assert new == fence("x = 1") + "\n" + FENCE + "math\na = 2\nb = 3\n" + FENCE + "\n"
 
 
-def test_a_display_block_inside_a_list_item_keeps_the_item_indentation(tmp_path, capsys):
+def test_adversarial_a_display_block_inside_a_list_item_keeps_the_item_indentation(tmp_path, capsys):
     text = "1. First item:\n\n   $$\n   a \\\\ b\n   $$\n\n2. Second\n\n- bullet\n\n  $$ c = d $$\n"
     new, _ = fixed(tmp_path, capsys, text)
     assert new == ("1. First item:\n\n   " + FENCE + "math\n   a \\\\ b\n   " + FENCE + "\n\n2. Second\n\n- bullet\n\n  "
                    + FENCE + "math\n  c = d\n  " + FENCE + "\n")
 
 
-def test_a_display_block_inside_a_block_quote_keeps_the_quote_prefix(tmp_path, capsys):
+def test_adversarial_a_display_block_inside_a_block_quote_keeps_the_quote_prefix(tmp_path, capsys):
     new, _ = fixed(tmp_path, capsys, "> Note:\n>\n> $$\n> a = b\n> $$\n")
     assert new == "> Note:\n>\n> " + FENCE + "math\n> a = b\n> " + FENCE + "\n"
 
 
-def test_a_legacy_inline_span_becomes_the_dollar_backtick_form(tmp_path, capsys):
+def test_adversarial_a_legacy_inline_span_becomes_the_dollar_backtick_form(tmp_path, capsys):
     new, out = fixed(tmp_path, capsys, "Let $x_1$ and $\\alpha^{*}$ be given; $a\\,b$ too.\n")
     assert new == "Let $`x_1`$ and $`\\alpha^{*}`$ be given; $`a\\,b`$ too.\n"
     assert "3 inline" in out
 
 
-def test_an_inline_span_that_wraps_a_line_break_is_joined_and_the_other_breaks_stay(tmp_path, capsys):
+def test_adversarial_an_inline_span_that_wraps_a_line_break_is_joined_and_the_other_breaks_stay(tmp_path, capsys):
     text = "First line of the paragraph with $a +\nb = c$ inside,\nand a last line $d$.\n"
     new, _ = fixed(tmp_path, capsys, text)
     assert new == "First line of the paragraph with $`a + b = c`$ inside,\nand a last line $`d`$.\n"
 
 
-def test_a_wrapped_span_in_a_list_item_and_in_a_quote_joins_without_the_prefix(tmp_path, capsys):
+def test_adversarial_a_wrapped_span_in_a_list_item_and_in_a_quote_joins_without_the_prefix(tmp_path, capsys):
     new, _ = fixed(tmp_path, capsys, "- item with $a +\n  b$ done\n\n> quote $c +\n> d$ done\n")
     assert new == "- item with $`a + b`$ done\n\n> quote $`c + d`$ done\n"
 
 
-def test_a_wrapped_span_already_in_the_inline_form_is_joined_too(tmp_path, capsys):
+def test_adversarial_a_wrapped_span_already_in_the_inline_form_is_joined_too(tmp_path, capsys):
     new, _ = fixed(tmp_path, capsys, "Text $`a +\nb`$ end.\n")
     assert new == "Text $`a + b`$ end.\n"
 
 
-def test_bare_signs_become_lt_and_gt_in_every_form_and_left_right_stay(tmp_path, capsys):
+def test_adversarial_bare_signs_become_lt_and_gt_in_every_form_and_left_right_stay(tmp_path, capsys):
     text = ("$$\na<b \\quad c > d \\quad x<=y \\quad p < q\n\\left< u, v \\right> \\; \\left\\langle w \\right\\rangle\n$$\n\n"
             + fence("m<n") + "\nInline $a<b$ and $`c>d`$ and $`\\left<x\\right>`$.\n")
     new, out = fixed(tmp_path, capsys, text)
@@ -197,14 +197,14 @@ def test_bare_signs_become_lt_and_gt_in_every_form_and_left_right_stay(tmp_path,
     assert code == 0, out
 
 
-def test_a_sign_inside_text_mode_and_an_html_entity_are_left_for_a_person(tmp_path, capsys):
+def test_adversarial_a_sign_inside_text_mode_and_an_html_entity_are_left_for_a_person(tmp_path, capsys):
     text = fence("\\text{if } x \\text{ a<b} y") + "\n" + fence("a &lt; b")
     new, out = fixed(tmp_path, capsys, text)
     assert new == text
     assert "text mode" in out and "entity" in out
 
 
-def test_the_fixer_never_changes_a_formula_beyond_its_delimiters_and_the_two_signs(tmp_path, capsys):
+def test_adversarial_the_fixer_never_changes_a_formula_beyond_its_delimiters_and_the_two_signs(tmp_path, capsys):
     formulas = ["a\\,b \\;c \\!d \\\\ e \\{x\\} k^{*} + m^{*} \\# \\% \\| x_1 y_2 = z < 3", "\\begin{aligned} a &= b \\\\ c &> d \\end{aligned}",
                 "x_{i}^{(k)} \\le y_{*} \\cdot_{*} z", "\\frac{a}{b} \\lt c \\_ d \\sum_{i=1}^{n}",
                 "\\begin{aligned} a &= b \\\\\n c &> d \\\\\n \\\\\n e &= f \\\\\n\\end{aligned}"]
@@ -228,7 +228,7 @@ def test_the_fixer_never_changes_a_formula_beyond_its_delimiters_and_the_two_sig
     assert "$$" not in new.replace("\\$", "")
 
 
-def test_the_fixer_is_idempotent(tmp_path, capsys):
+def test_adversarial_the_fixer_is_idempotent(tmp_path, capsys):
     text = ("# P\n\n$$\na<b\n$$\n\n- item:\n\n  $$ x<y $$\n\nInline $a$ and wrapped $b +\nc$ and money $5 and $6.\n\n"
             + fence("u<v") + "\n> $$\n> q\n> $$\n")
     once, _ = fixed(tmp_path, capsys, text)
@@ -238,7 +238,7 @@ def test_the_fixer_is_idempotent(tmp_path, capsys):
     assert "docs/p.md:" not in out.replace("USD", "") or "USD" in out
 
 
-def test_crlf_files_stay_crlf(tmp_path, capsys):
+def test_adversarial_crlf_files_stay_crlf(tmp_path, capsys):
     text = "Line\r\n\r\n$$\r\nx<y\r\n$$\r\n\r\nInline $a$ and $b +\r\nc$.\r\n"
     t = tree(tmp_path, {"docs/p.md": text})
     run(t, capsys, "--fix", "docs/p.md")
@@ -247,7 +247,7 @@ def test_crlf_files_stay_crlf(tmp_path, capsys):
     assert new.count("\n") == new.count("\r\n")
 
 
-def test_a_page_with_a_mix_is_fixed_and_the_findings_left_remain_and_exit_1(tmp_path, capsys):
+def test_adversarial_a_page_with_a_mix_is_fixed_and_the_findings_left_remain_and_exit_1(tmp_path, capsys):
     text = "$$\nx\n$$\n\nCosts $5 and $6; a span with a tick $a`b$ here.\n"
     t = tree(tmp_path, {"docs/p.md": text})
     code, out = run(t, capsys, "--fix", "docs/p.md")
@@ -271,7 +271,7 @@ def test_a_page_with_a_mix_is_fixed_and_the_findings_left_remain_and_exit_1(tmp_
     ("\\PD \\cdot x", "\\PD"),
     ("\\Gini + \\E[x]", "\\Gini"),
 ])
-def test_a_formula_defect_is_a_finding_in_both_forms(tmp_path, capsys, formula, needle):
+def test_adversarial_a_formula_defect_is_a_finding_in_both_forms(tmp_path, capsys, formula, needle):
     code, out = check(tmp_path / "d", capsys, "Text\n\n" + FENCE + "math\n" + formula + "\n" + FENCE + "\n")
     if "`" in formula:
         assert code == 1, out
@@ -282,14 +282,14 @@ def test_a_formula_defect_is_a_finding_in_both_forms(tmp_path, capsys, formula, 
         assert code == 1 and needle in out, out
 
 
-def test_the_macros_of_the_three_preambles_are_read_at_run_time_and_main_tex_after_begin_document_is_not_read(tmp_path, capsys):
+def test_adversarial_the_macros_of_the_three_preambles_are_read_at_run_time_and_main_tex_after_begin_document_is_not_read(tmp_path, capsys):
     page = "Text $`\\LE{1}`$ and $`\\PD`$ and $`\\TheoryOnly`$ and $`\\NotPreamble`$.\n"
     code, out = check(tmp_path, capsys, page)
     assert code == 1 and "macro \\LE " in out and "macro \\PD " in out and "macro \\TheoryOnly " in out, out
     assert "\\NotPreamble" not in out, out
 
 
-def test_a_macro_of_the_generated_numbers_files_is_named_and_a_commented_one_is_not(tmp_path, capsys):
+def test_adversarial_a_macro_of_the_generated_numbers_files_is_named_and_a_commented_one_is_not(tmp_path, capsys):
     code, out = check(tmp_path, capsys, "Text $`\\demPieceCount + \\demPrimitive + \\labGap + \\commented`$.\n")
     assert code == 1, out
     for name in ("demPieceCount", "demPrimitive", "labGap"):
@@ -299,12 +299,12 @@ def test_a_macro_of_the_generated_numbers_files_is_named_and_a_commented_one_is_
     assert code == 1 and "macro \\demPieceCount " in out and "docs/p.md:1:" in out, out
 
 
-def test_without_any_macro_source_the_macro_rule_is_skipped_and_the_guard_says_so(tmp_path, capsys):
+def test_adversarial_without_any_macro_source_the_macro_rule_is_skipped_and_the_guard_says_so(tmp_path, capsys):
     code, out = check(tmp_path, capsys, "Text $`\\PD`$.\n", preambles=False)
     assert code == 0 and "macro rule is skipped" in out, out
 
 
-def test_a_missing_macro_source_is_skipped_and_named_while_the_others_are_read(tmp_path, capsys):
+def test_adversarial_a_missing_macro_source_is_skipped_and_named_while_the_others_are_read(tmp_path, capsys):
     t = tree(tmp_path, {"docs/p.md": "Text $`\\PD + \\TheoryOnly + \\demPieceCount`$.\n"})
     (t / "manuscripts/crusherbayes-theory/tex/main.tex").unlink()
     (t / "manuscripts/comminution-studio/tex/tables/numbers-dem.tex").unlink()
@@ -315,7 +315,7 @@ def test_a_missing_macro_source_is_skipped_and_named_while_the_others_are_read(t
     assert "numbers-dem.tex is absent" not in out  # a numbers file is a glob: a file that does not exist is not a source
 
 
-def test_a_manuscript_folder_that_is_absent_is_skipped_and_named(tmp_path, capsys):
+def test_adversarial_a_manuscript_folder_that_is_absent_is_skipped_and_named(tmp_path, capsys):
     t = tree(tmp_path, {"docs/p.md": "Text $`\\LE`$.\n"})
     for rel in ("manuscripts/crusherbayes/tex/main.tex", "manuscripts/crusherbayes-theory/tex/main.tex"):
         (t / rel).unlink()
@@ -324,12 +324,12 @@ def test_a_manuscript_folder_that_is_absent_is_skipped_and_named(tmp_path, capsy
     assert "manuscripts/crusherbayes/tex/main.tex is absent" in out and "manuscripts/crusherbayes-theory/tex/main.tex is absent" in out, out
 
 
-def test_a_bare_sign_after_left_right_or_middle_is_not_a_finding(tmp_path, capsys):
+def test_adversarial_a_bare_sign_after_left_right_or_middle_is_not_a_finding(tmp_path, capsys):
     code, out = check(tmp_path, capsys, "Text $`\\left< x \\middle> y \\right>`$.\n")
     assert code == 0, out
 
 
-def test_a_bar_inside_inline_mathematics_on_a_table_row_is_a_finding_that_names_the_alternatives(tmp_path, capsys):
+def test_adversarial_a_bar_inside_inline_mathematics_on_a_table_row_is_a_finding_that_names_the_alternatives(tmp_path, capsys):
     table = "| a | b |\n|---|---|\n| $`x \\mid y`$ | $`|x|`$ |\n| $`\\|v\\|`$ | z |\n"
     code, out = check(tmp_path, capsys, table)
     assert code == 1 and "\\vert" in out and "\\mid" in out and "docs/p.md:3:" in out and "docs/p.md:4:" in out, out
@@ -338,12 +338,12 @@ def test_a_bar_inside_inline_mathematics_on_a_table_row_is_a_finding_that_names_
     assert code == 0, out
 
 
-def test_a_blank_line_inside_a_display_block_is_a_finding(tmp_path, capsys):
+def test_adversarial_a_blank_line_inside_a_display_block_is_a_finding(tmp_path, capsys):
     code, out = check(tmp_path, capsys, FENCE + "math\na\n\nb\n" + FENCE + "\n")
     assert code == 1 and "blank line" in out and "docs/p.md:1:" in out, out
 
 
-def test_an_unclosed_block_is_a_finding_and_is_not_rewritten(tmp_path, capsys):
+def test_adversarial_an_unclosed_block_is_a_finding_and_is_not_rewritten(tmp_path, capsys):
     code, out = check(tmp_path / "a", capsys, "text\n\n" + FENCE + "math\nx\n")
     assert code == 1 and "never closed" in out and "docs/p.md:3:" in out, out
     text = "$$\nx = 1\n\nmore prose\n"
@@ -351,20 +351,20 @@ def test_an_unclosed_block_is_a_finding_and_is_not_rewritten(tmp_path, capsys):
     assert new == text and "never closed" in out
 
 
-def test_a_legacy_span_that_holds_a_backtick_and_a_dd_inside_a_paragraph_are_findings_not_rewrites(tmp_path, capsys):
+def test_adversarial_a_legacy_span_that_holds_a_backtick_and_a_dd_inside_a_paragraph_are_findings_not_rewrites(tmp_path, capsys):
     text = "A $a`b$ span and a mid-paragraph $$x$$ display.\n"
     new, out = fixed(tmp_path, capsys, text)
     assert new == text and "backtick" in out and "inside a paragraph" in out, out
 
 
-def test_a_dollar_inside_mathematics_is_a_finding_and_an_escaped_one_is_not(tmp_path, capsys):
+def test_adversarial_a_dollar_inside_mathematics_is_a_finding_and_an_escaped_one_is_not(tmp_path, capsys):
     code, out = check(tmp_path / "a", capsys, fence("\\text{location $m$}"))
     assert code == 1 and "dollar sign inside mathematics" in out and "docs/p.md:1:" in out, out
     code, out = check(tmp_path / "b", capsys, fence("\\text{price \\$5}"))
     assert code == 0, out
 
 
-def test_a_span_glued_to_two_letters_is_a_finding_and_one_after_a_space_a_digit_or_one_letter_is_not(tmp_path, capsys):
+def test_adversarial_a_span_glued_to_two_letters_is_a_finding_and_one_after_a_space_a_digit_or_one_letter_is_not(tmp_path, capsys):
     code, out = check(tmp_path / "a", capsys, "The prior Beta$`(1/2,1/2)`$ here.\n")
     assert code == 1 and "glued" in out, out
     code, out = check(tmp_path / "b", capsys, "Beta $`x`$ and x$`y`$ and ab12$`z`$ and ($`w`$) and 2$`v`$.\n")
@@ -380,7 +380,7 @@ def test_a_span_glued_to_two_letters_is_a_finding_and_one_after_a_space_a_digit_
 RB = "\\\\"
 
 
-def test_a_row_break_at_the_end_of_a_line_of_a_display_block_is_a_finding_and_one_at_the_start_or_with_a_spacing_argument_is_not(tmp_path, capsys):
+def test_adversarial_a_row_break_at_the_end_of_a_line_of_a_display_block_is_a_finding_and_one_at_the_start_or_with_a_spacing_argument_is_not(tmp_path, capsys):
     code, out = check(tmp_path / "a", capsys, fence("a &= b " + RB + "\nc &= d"))
     assert code == 1 and "a row break at the end of a line" in out and "start the next line with it" in out, out
     for k, ok in enumerate([fence("a &= b\n" + RB + " c &= d"), fence("a &= b " + RB + "[2pt]\nc &= d"),
@@ -391,32 +391,32 @@ def test_a_row_break_at_the_end_of_a_line_of_a_display_block_is_a_finding_and_on
     assert out.count("a row break at the end of a line") == 1
 
 
-def test_the_fixer_moves_a_line_final_row_break_to_the_start_of_the_next_line(tmp_path, capsys):
+def test_adversarial_the_fixer_moves_a_line_final_row_break_to_the_start_of_the_next_line(tmp_path, capsys):
     new, out = fixed(tmp_path, capsys, fence("a &= b " + RB + "\nc &= d " + RB + "  \ne &= f"))
     assert new == fence("a &= b\n" + RB + " c &= d\n" + RB + " e &= f"), new
     assert "2 row break(s)" in out
 
 
-def test_a_line_that_holds_only_a_row_break_merges_into_the_start_of_the_next_line(tmp_path, capsys):
+def test_adversarial_a_line_that_holds_only_a_row_break_merges_into_the_start_of_the_next_line(tmp_path, capsys):
     new, _ = fixed(tmp_path, capsys, fence("a\n" + RB + "\n  b"))
     assert new == fence("a\n  " + RB + " b"), new
 
 
-def test_a_row_break_skips_blank_lines_keeps_the_prefix_and_converts_a_legacy_block(tmp_path, capsys):
+def test_adversarial_a_row_break_skips_blank_lines_keeps_the_prefix_and_converts_a_legacy_block(tmp_path, capsys):
     new, _ = fixed(tmp_path / "a", capsys, "- item\n\n  $$\n  a " + RB + "\n  b " + RB + "\n  c\n  $$\n")
     assert new == "- item\n\n  " + FENCE + "math\n  a\n  " + RB + " b\n  " + RB + " c\n  " + FENCE + "\n", new
     new, _ = fixed(tmp_path / "b", capsys, "> $$\n> a " + RB + "\n> b\n> $$\n")
     assert new == "> " + FENCE + "math\n> a\n> " + RB + " b\n> " + FENCE + "\n", new
 
 
-def test_a_row_break_ending_the_last_line_of_a_block_is_left_and_stays_a_finding(tmp_path, capsys):
+def test_adversarial_a_row_break_ending_the_last_line_of_a_block_is_left_and_stays_a_finding(tmp_path, capsys):
     t = tree(tmp_path, {"docs/p.md": fence("a " + RB + "\nb " + RB)})
     code, out = run(t, capsys, "--fix", "docs/p.md")
     assert (t / "docs/p.md").read_text(encoding="utf-8") == fence("a\n" + RB + " b " + RB)
     assert code == 1 and "a row break at the end of a line" in out
 
 
-def test_the_row_break_fix_is_idempotent_and_changes_only_where_the_lines_break(tmp_path, capsys):
+def test_adversarial_the_row_break_fix_is_idempotent_and_changes_only_where_the_lines_break(tmp_path, capsys):
     f = "\\begin{aligned}\na &= b " + RB + "\n&= c " + RB + "[3pt]\nd &= e " + RB + "\ng\n\\end{aligned}"
     once, _ = fixed(tmp_path, capsys, fence(f))
     code, out = run(tmp_path, capsys, "--fix", "docs/p.md")
@@ -428,7 +428,7 @@ def test_the_row_break_fix_is_idempotent_and_changes_only_where_the_lines_break(
 
 # ---------------------------------------------------------------------------------------------------- generated blocks
 
-def test_mathematics_inside_a_generated_block_is_a_finding_that_names_it_and_is_never_rewritten(tmp_path, capsys):
+def test_adversarial_mathematics_inside_a_generated_block_is_a_finding_that_names_it_and_is_never_rewritten(tmp_path, capsys):
     text = "Before $x$.\n\n<!-- c02-results:start -->\n\nValue $y$ and\n\n$$\nz\n$$\n\n<!-- c02-results:end -->\n\nAfter $w$.\n"
     t = tree(tmp_path, {"docs/p.md": text})
     code, out = run(t, capsys, "--fix", "docs/p.md")
@@ -438,14 +438,14 @@ def test_mathematics_inside_a_generated_block_is_a_finding_that_names_it_and_is_
     assert "Value $y$ and" in new and "\n$$\nz\n$$\n" in new
 
 
-def test_a_generated_block_without_mathematics_is_fine(tmp_path, capsys):
+def test_adversarial_a_generated_block_without_mathematics_is_fine(tmp_path, capsys):
     code, out = check(tmp_path, capsys, "<!-- c02-results:start -->\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<!-- c02-results:end -->\n")
     assert code == 0, out
 
 
 # -------------------------------------------------------------------------------------------------- command line
 
-def test_the_default_pages_are_every_markdown_page_outside_notebooks_and_a_named_page_limits_the_run(tmp_path, capsys):
+def test_adversarial_the_default_pages_are_every_markdown_page_outside_notebooks_and_a_named_page_limits_the_run(tmp_path, capsys):
     t = tree(tmp_path, {"docs/a.md": "$x$\n", "docs/sub/b.md": "$y$\n", "README.md": "$z$\n", "data/README.md": "$v$\n",
                         "other/c.md": "$w$\n", "notebooks/en/n.md": "$u$\n", "notebooks/README.md": "$t$\n",
                         "docs/design/features/notebooks/d.md": "$s$\n", "node_modules/p/r.md": "$q$\n"})
@@ -459,7 +459,7 @@ def test_the_default_pages_are_every_markdown_page_outside_notebooks_and_a_named
     assert code == 1 and "docs/a.md:" in out and "docs/sub/b.md" not in out and "data/README.md" not in out
 
 
-def test_in_a_git_checkout_the_default_pages_are_the_tracked_ones_outside_notebooks(tmp_path, capsys):
+def test_adversarial_in_a_git_checkout_the_default_pages_are_the_tracked_ones_outside_notebooks(tmp_path, capsys):
     t = tree(tmp_path, {"docs/a.md": "$x$\n", "data/README.md": "$y$\n", "notebooks/n.md": "$z$\n", "untracked.md": "$w$\n"})
     git = ["git", "-C", str(t)]
     subprocess.run([*git, "init", "-q"], check=True, timeout=60)
@@ -469,7 +469,7 @@ def test_in_a_git_checkout_the_default_pages_are_the_tracked_ones_outside_notebo
     assert "notebooks" not in out and "untracked.md" not in out and "2 page(s) checked" in out, out
 
 
-def test_fix_prints_what_it_changed_per_page_and_a_clean_run_prints_the_summary(tmp_path, capsys):
+def test_adversarial_fix_prints_what_it_changed_per_page_and_a_clean_run_prints_the_summary(tmp_path, capsys):
     t = tree(tmp_path, {"docs/a.md": "$$\nx\n$$\n\n$y$\n", "docs/b.md": "plain\n"})
     code, out = run(t, capsys, "--fix")
     assert code == 0 and "docs/a.md: 1 display block(s), 1 inline span(s), 0 sign(s), 0 row break(s) rewritten" in out and "docs/b.md" not in out.split("docs math:")[0], out
@@ -477,19 +477,19 @@ def test_fix_prints_what_it_changed_per_page_and_a_clean_run_prints_the_summary(
     assert code == 0 and "0 finding(s)" in out, out
 
 
-def test_the_script_runs_as_a_process_with_the_standard_library_only(tmp_path):
+def test_adversarial_the_script_runs_as_a_process_with_the_standard_library_only(tmp_path):
     t = tree(tmp_path, {"docs/a.md": "$x$\n"})
     r = subprocess.run([sys.executable, "-I", "-S", str(SCRIPT), "--root", str(t)], capture_output=True, encoding="utf-8", timeout=60)
     assert r.returncode == 1 and "docs/a.md:1:" in r.stdout and "Traceback" not in r.stderr, r.stdout + r.stderr
 
 
-def test_the_real_checkout_runs_without_a_crash(capsys):
+def test_adversarial_the_real_checkout_runs_without_a_crash(capsys):
     code = GUARD.main([])
     out = capsys.readouterr().out
     assert code in (0, 1) and "Traceback" not in out and "finding(s)" in out
 
 
-def test_the_real_checkout_has_no_finding_and_the_guard_reads_the_page_with_mathematics_outside_docs(capsys):
+def test_adversarial_the_real_checkout_has_no_finding_and_the_guard_reads_the_page_with_mathematics_outside_docs(capsys):
     pages = GUARD.default_pages(ROOT)
     assert "data/README.md" in pages and "docs/README.md" in pages and len(pages) > 50
     assert not any(p.startswith("notebooks/") for p in pages)
