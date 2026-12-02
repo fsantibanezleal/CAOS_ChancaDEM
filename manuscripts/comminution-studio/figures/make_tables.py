@@ -1119,12 +1119,16 @@ def numbers_dem_validation() -> None:
     if len(done["attempts"]) != 2 or done["frequency_hz"] != 6.0:
         raise SystemExit(f"{VALIDATION_COPY}: the text says the complete run is the 6 Hz one, at its relaxed limit")
     flow = stalled["flow"]
+    if stalled["n_unbroken_held"] != flow["n_hold"]:
+        raise SystemExit(f"{VALIDATION_COPY}: the text says every sphere the stalled run held is unbroken")
     mac = [f"\\newcommand{{\\demValRuns}}{{{len(finals)}}}", f"\\newcommand{{\\demValOverlapError}}{{{len(by['overlap_error'])}}}",
            f"\\newcommand{{\\demValStalledHeld}}{{{flow['n_hold']}}}", f"\\newcommand{{\\demValStalledFed}}{{{flow['n_in']}}}",
            f"\\newcommand{{\\demValStalledHeldKg}}{{{flow['hold_up_kg']:.2f}}}",
            f"\\newcommand{{\\demValStalledHeldMeanKg}}{{{flow['hold_up_kg'] / flow['n_hold']:.2f}}}",
            f"\\newcommand{{\\demValStalledFedMeanKg}}{{{flow['mass_in_kg'] / flow['n_in']:.2f}}}",
            f"\\newcommand{{\\demValStalledStrokes}}{{{stalled['strokes']}}}",
+           f"\\newcommand{{\\demValStalledUnbroken}}{{{stalled['n_unbroken_held']}}}",
+           f"\\newcommand{{\\demValStalledLargestMm}}{{{stalled['held_largest_mm']:.0f}}}",
            f"\\newcommand{{\\demValPackageVersion}}{{{d['crushdem_version']}}}"]
     write("numbers-dem-validation", "\n".join(mac))
 
