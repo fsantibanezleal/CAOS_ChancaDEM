@@ -250,7 +250,8 @@ describe('DM-014: the comparison, the distribution, the verdicts and the sources
     const bad = copy(run);
     for (const p of bad.points) for (const pair of ['simulation_vs_measured', 'population_balance_vs_measured'] as const) for (const q of ['throughput', 'net_power', 'reduction_ratio'] as const) p.verdicts[pair][q].verdict = 'not met';
     const page = render({}, bad as DemRun);
-    const sentences = [...page.matchAll(/<ul class="cdem-sentences"[^>]*>(.*?)<\/ul>/gs)].map((m) => textOf(m[1])).join(' ');
+    // the lists of the product's case: the calibration's lists (data-calibration-sentences) are judged apart, below
+    const sentences = [...page.matchAll(/<ul class="cdem-sentences"(?! data-calibration-sentences)[^>]*>(.*?)<\/ul>/gs)].map((m) => textOf(m[1])).join(' ');
     expect(sentences.length).toBeGreaterThan(500);
     expect(sentences).not.toMatch(/(?<!not )within the band/);
     expect(sentences).not.toMatch(/agree|agreement/i);
@@ -1244,7 +1245,8 @@ const setSecond = (d: Mutable<DemRun>, verdict: 'met' | 'not met') => {
   for (const p of d.points) for (const q of QS3) Object.assign(p.verdicts[SECOND_PAIR][q], { verdict, resolved: verdict === 'met' ? true : null, basis: null });
   return d;
 };
-const numEs = (v: number, o?: { decimals?: number; digits?: number }) => (o?.decimals !== undefined ? v.toFixed(o.decimals) : String(Number(v.toPrecision(o?.digits ?? 3)))).replace('.', ',');
+const fixedEn = (v: number, decimals: number) => new Intl.NumberFormat('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false }).format(v);
+const numEs = (v: number, o?: { decimals?: number; digits?: number }) => (o?.decimals !== undefined ? fixedEn(v, o.decimals) : String(Number(v.toPrecision(o?.digits ?? 3)))).replace('.', ',');
 
 describe('BL-036: the three comparison charts stand on one zero line', () => {
   const html = render();
@@ -1344,7 +1346,7 @@ describe('DM-014: the second case is a calibration, in the page, in both languag
     for (const lang of ['en', 'es'] as const) {
       setLang(lang);
       const d = setSecond(copy(run), 'not met') as DemRun;
-      const sentences = [...render({}, d).matchAll(/<ul class="cdem-sentences cdem-calibration"[^>]*>(.*?)<\/ul>/gs)].map((m) => textOf(m[1])).join(' ');
+      const sentences = [...render({}, d).matchAll(/<ul class="cdem-sentences" data-calibration-sentences="[^"]*"[^>]*>(.*?)<\/ul>/gs)].map((m) => textOf(m[1])).join(' ');
       expect(sentences.length).toBeGreaterThan(300);
       expect(sentences).not.toMatch(AGREE);
       expect(sentences).not.toMatch(/(?<!not )within the band|(?<!fuera de la banda; )dentro de la banda/);
@@ -1825,11 +1827,13 @@ describe('the minor findings of the review of 2026-12-02, on the page', () => {
     expect(html).toContain(`${feedClassText(d.points[1].feed_class, plain)} mm: complete; calibration stopped`);
   });
   it('adversarial: m7: the page says a document baked by another version is stale, with the readiness line unchanged', () => {
-    const html = textOf(render({ buildVersion: '9.99.999' }));
-    expect(html).toContain(`Stale bake: Baked by ${run.engine_version}; the product is 9.99.999.`);
+    // another version than the document's, made from it (no version is written in code: check_version_coherence)
+    const other = run.engine_version.replace(/\d$/, (c) => String((Number(c) + 1) % 10));
+    const html = textOf(render({ buildVersion: other }));
+    expect(html).toContain(`Stale bake: Baked by ${run.engine_version}; the product is ${other}.`);
     expect(textOf(render({ buildVersion: run.engine_version }))).not.toContain('Stale bake');
     setLang('es');
-    expect(textOf(render({ buildVersion: '9.99.999' }))).toContain('Generación desactualizada: Generado por');
+    expect(textOf(render({ buildVersion: other }))).toContain('Generación desactualizada: Generado por');
   });
   it('adversarial: m6 and m5: the width and alignment rules report a held-out column of 60 px wrapped to 7 lines and a value under the next column’s header', () => {
     expect(columnWidthProblems([{ id: 'held out at 31.5/26.5', width: 60, lines: 7 }]).join(' ')).toMatch(/60 px wide.*wraps to 7 lines/);

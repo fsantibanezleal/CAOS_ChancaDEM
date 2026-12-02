@@ -1295,9 +1295,12 @@ describe('the minor findings of the review of 2026-12-02, in the model', () => {
   });
   it('adversarial: m7: a document baked by another version than the build says so, in both languages; the build’s own version says nothing', () => {
     expect(staleBakeNote(run, run.engine_version)).toBeNull();
-    const n = staleBakeNote(run, '9.99.999')!;
-    expect(n.en).toBe(`Stale bake: Baked by ${run.engine_version}; the product is 9.99.999.`);
-    expect(n.es).toBe(`Generación desactualizada: Generado por ${run.engine_version}; el producto es 9.99.999.`);
+    // another version than the document's, made from it (no version is written in code: check_version_coherence)
+    const other = run.engine_version.replace(/\d$/, (c) => String((Number(c) + 1) % 10));
+    expect(other).not.toBe(run.engine_version);
+    const n = staleBakeNote(run, other)!;
+    expect(n.en).toBe(`Stale bake: Baked by ${run.engine_version}; the product is ${other}.`);
+    expect(n.es).toBe(`Generación desactualizada: Generado por ${run.engine_version}; el producto es ${other}.`);
     const d = copy();
     d.engine_version = '0.0.1';
     expect(staleBakeNote(d as DemRun, run.engine_version)!.en).toContain('Baked by 0.0.1');

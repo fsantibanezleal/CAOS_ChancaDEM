@@ -671,7 +671,7 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
             </li>
           ))}
         </ul>
-        <ul className="cdem-sentences cdem-calibration" data-calibration-sentences={q}>
+        <ul className="cdem-sentences" data-calibration-sentences={q}>
           {run.points.map((p, i) => (
             <li key={p.id} data-point={p.id} data-second-case={pick(secondCaseName(run, true, num), lang)} aria-current={p.id === pointId ? 'true' : undefined}>
               {pick(secondCaseSentence(run, i, q, num), lang)}
@@ -847,7 +847,7 @@ export function SecondCaseTable({ run, point }: { run: DemRun; point: DemPoint }
   const fmt = (q: (typeof QUANTITIES)[number], v: number | null) => (v === null ? t('no value', 'sin valor') : `${num(v, { decimals: QUANTITY_DECIMALS[q] })}${q === 'reduction_ratio' ? '' : ` ${pick(QUANTITY_UNIT[q], lang)}`}`);
   const head = [t('Comparison', 'Comparación'), t('Quantity', 'Cantidad'), t('Verdict', 'Veredicto'), t('First', 'Primero'), t('Second', 'Segundo'), t('Relative error', 'Error relativo'), t('Band', 'Banda'), t('Resolved', 'Resuelto'), t('Held out', 'Reservado')];
   return (
-    <div data-second-case-table={point.id} data-second-case={full} className="cdem-vt cdem-vt-second">
+    <div data-second-case-table={point.id} data-second-case={full} className="cdem-vt">
       <h3 className="cdem-vt-heading" data-second-case={full}>
         {full}
       </h3>
