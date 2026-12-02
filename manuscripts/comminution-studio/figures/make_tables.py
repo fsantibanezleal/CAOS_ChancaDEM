@@ -561,7 +561,7 @@ def tab_resources() -> None:
             [f"exit status {s['exit']}: the run had failing tests and is a time measurement only"] if s.get("exit") else [])
         rows.append([name + (f" ({'; '.join(notes)})" if notes else ""), f"{s['peak_mb']:.0f} MB",
                      _bytes(disk) if disk is not None else "none", _secs(s["seconds"]), where])
-    write("tab-resources", tabular("@{}p{0.47\\textwidth} r r r l@{}", ["Stage", "Peak memory", "Disk", "Time", "Where it runs"],
+    write("tab-resources", tabular("@{}L{0.47\\textwidth} r r r l@{}", ["Stage", "Peak memory", "Disk", "Time", "Where it runs"],
                                    rows))
     e = doc["engine"]
     write("numbers-resources", "\n".join([
@@ -826,7 +826,7 @@ def tab_contracts() -> None:
         rows.append([r"\texttt{" + tex(r["id"]) + "}", tex(r["version"]), r"\texttt{" + tex(owner) + "}",
                      r"\texttt{" + tex(schema) + "}", tex(r["status"])])
     head = ["Contract", "Version", "Producer (owner)", "Schema file", "Status"]
-    write("tab-contracts", tabular("@{}l l p{0.29\\textwidth} p{0.30\\textwidth} l@{}", head, rows))
+    write("tab-contracts", tabular("@{}l l L{0.29\\textwidth} L{0.30\\textwidth} l@{}", head, rows))
     # the version of every contract as the catalog states it, so the text never types one: \cver{<id>}
     macros = [r"\expandafter\def\csname cv@" + r["id"] + r"\endcsname{" + r["version"] + "}" for r in catalog_rows()]
     macros.append(r"\newcommand{\cver}[1]{\ifcsname cv@#1\endcsname\csname cv@#1\endcsname\else"
@@ -914,6 +914,12 @@ def _range_of(v: dict, defs: dict) -> str:
         if sub:
             parts.append("items " + sub)
     return "; ".join(parts)
+
+
+def tt_name(name: str) -> str:
+    """A name in typewriter type that may break after a hyphen or a dot: a typewriter word does not hyphenate, so a long
+    contract or file name otherwise leaves the line before it loose."""
+    return r"\texttt{" + tex(name).replace("-", r"-\allowbreak{}").replace(".", r".\allowbreak{}") + "}"
 
 
 def breakable(text: str) -> str:
@@ -1031,15 +1037,15 @@ def schema_longtable(cid: str, version: str, schema_path: Path) -> None:
                 walk(fields, name + sep, req, sub_chain)
 
     walk(s.get("properties", {}), "", set(s.get("required", [])), ())
-    caption = (r"Fields of the \texttt{" + tex(cid) + "} contract, version $" + tex(version) + "$"
-               + r", generated from its schema file \texttt{" + tex(schema_path.name) + "}: the dotted path of each field "
+    caption = (r"Fields of the " + tt_name(cid) + " contract, version $" + tex(version) + "$"
+               + r", generated from its schema file " + tt_name(schema_path.name) + ": the dotted path of each field "
                r"down to its leaves (\texttt{[]} an element of a list, \texttt{<key>} any key of a map; a structure met "
                "again is listed once, where it first appears), its type, its range or allowed values as the schema states "
                "them, whether it is required at its level, its unit and its meaning.")
     head = r"Field & Type & Range or values & Req. & Unit & Meaning \\"
     lines = [r"\begingroup\scriptsize",
-             r"\begin{longtable}{@{}p{0.20\textwidth} p{0.09\textwidth} p{0.16\textwidth} p{0.04\textwidth} "
-             r"p{0.07\textwidth} p{0.30\textwidth}@{}}",
+             r"\begin{longtable}{@{}L{0.20\textwidth} L{0.09\textwidth} L{0.16\textwidth} L{0.04\textwidth} "
+             r"L{0.07\textwidth} L{0.30\textwidth}@{}}",
              r"\caption{" + caption + r"}\label{tab:schema-" + cid + r"}\\",
              r"\toprule", head, r"\midrule", r"\endfirsthead",
              r"\multicolumn{6}{@{}l}{\footnotesize Table~\thetable{} (continued)}\\", r"\toprule", head, r"\midrule",
@@ -1076,7 +1082,7 @@ def schemas() -> None:
                r"\texttt{api.openapi.json}: each route with its method, the response codes it declares and its summary.")
     head = r"Route & Responses & Meaning \\"
     lines = [r"\begingroup\scriptsize",
-             r"\begin{longtable}{@{}p{0.32\textwidth} p{0.12\textwidth} p{0.48\textwidth}@{}}",
+             r"\begin{longtable}{@{}L{0.32\textwidth} L{0.12\textwidth} L{0.48\textwidth}@{}}",
              r"\caption{" + caption + r"}\label{tab:schema-api}\\", r"\toprule", head, r"\midrule", r"\endfirsthead",
              r"\multicolumn{3}{@{}l}{\footnotesize Table~\thetable{} (continued)}\\", r"\toprule", head, r"\midrule",
              r"\endhead", r"\bottomrule", r"\endfoot"]
@@ -1361,7 +1367,7 @@ def tab_dem_parameters() -> None:
                "from the installed package.")
     head = r"Parameter & Symbol & Value & Unit & Origin \\"
     lines = [r"\begingroup\scriptsize",
-             r"\begin{longtable}{@{}p{0.28\textwidth} p{0.09\textwidth} p{0.13\textwidth} p{0.10\textwidth} p{0.26\textwidth}@{}}",
+             r"\begin{longtable}{@{}L{0.28\textwidth} L{0.09\textwidth} L{0.13\textwidth} L{0.10\textwidth} L{0.26\textwidth}@{}}",
              r"\caption{" + caption + r"}\label{tab:dem-params}\\", r"\toprule", head, r"\midrule", r"\endfirsthead",
              r"\multicolumn{5}{@{}l}{\footnotesize Table~\thetable{} (continued)}\\", r"\toprule", head, r"\midrule", r"\endhead",
              r"\bottomrule", r"\endfoot"]
@@ -1625,7 +1631,7 @@ def tab_dem_results() -> None:
     pts = d["points"]
     names = {p["id"]: p["id"].replace("-", "/") for p in pts}
     head = ["Quantity"] + [r"$" + names[p["id"]] + r"$~mm" for p in pts]
-    spec3 = "@{}p{0.34\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth}@{}"
+    spec3 = "@{}L{0.34\\textwidth} L{0.19\\textwidth} L{0.19\\textwidth} L{0.19\\textwidth}@{}"
     # --- the runs of each case ------------------------------------------------------------------------------------------
     write("tab-dem-runs", tabular(spec3, head, _runs_rows(pts, "simulation", d["settings"]["batch_kg"])))
     write("tab-dem-runs-second", tabular(spec3, head, _runs_rows(pts, "second_case", d["settings"]["batch_kg"])))
@@ -1678,7 +1684,7 @@ def tab_dem_results() -> None:
     dec_head = r"Point & Sides & Quantity & First & Second & Error (\%) & Decision & Basis & Resolved & Held out \\"
     lines = [r"\begingroup\scriptsize",
              r"\setlength{\tabcolsep}{4pt}",
-             r"\begin{longtable}{@{}l l l r r r l p{0.12\textwidth} l l@{}}",
+             r"\begin{longtable}{@{}l l l r r r l L{0.12\textwidth} l l@{}}",
              r"\caption{The $" + str(n_all) + r"$ decisions of the laboratory jaw, read from the committed document: for each operating point, each pair of sides "
              r"and each quantity (the bands are $" + f"{100 * bands['throughput_relative']:g}" + r"$ percent for the throughput, $" + f"{100 * bands['net_power_relative']:g}"
              + r"$ for the net power and $" + f"{100 * bands['reduction_ratio_relative']:g}" + r"$ for the reduction ratio RR; sides: sim is the particle simulation of the "
@@ -1729,14 +1735,14 @@ def tab_dem_results() -> None:
     for r in mrows:                                                      # the rows in which the two cases differ carry a mark
         if r[1] != r[2]:
             r[0] += r"$^{\ast}$"
-    write("tab-dem-model", tabular("@{}p{0.40\\textwidth} p{0.27\\textwidth} p{0.27\\textwidth}@{}", ["Quantity", "The product's case", "The second case (calibration)"], mrows))
+    write("tab-dem-model", tabular("@{}L{0.40\\textwidth} L{0.27\\textwidth} L{0.27\\textwidth}@{}", ["Quantity", "The product's case", "The second case (calibration)"], mrows))
 
     # --- the limits -----------------------------------------------------------------------------------------------------
     limit_name = {"feed_protocol_not_stated": "How the batch was fed is not stated", "plates_toothed_modelled_flat": "The plates are toothed and are modelled flat",
                   "throw_reference_not_stated": "Where the throw is measured is not stated", "nip_angle_assumed": "The nip angle is not given and is assumed",
                   "spheres": "The particles are spheres"}
     lrows = [[limit_name[x["code"]], r"\texttt{" + breakable(tex(x["code"])) + "}", tex(x["source"])] for x in d["limits"]]
-    write("tab-dem-limits", tabular("@{}p{0.22\\textwidth} p{0.20\\textwidth} p{0.52\\textwidth}@{}", ["What the comparison cannot settle", "Code in the document", "Source, as the document states it"], lrows))
+    write("tab-dem-limits", tabular("@{}L{0.22\\textwidth} L{0.20\\textwidth} L{0.52\\textwidth}@{}", ["What the comparison cannot settle", "Code in the document", "Source, as the document states it"], lrows))
 
     # --- macros ---------------------------------------------------------------------------------------------------------
     geo = next((p["simulation"]["replay"]["geometry"] for p in pts if p["simulation"].get("replay")), None)
@@ -1903,7 +1909,7 @@ def tab_dem_study() -> None:
                       f"{st['retained_load_fraction']:g}",
                       DASH if st["failure_overlap_value"] is None else f"{st['failure_overlap_value']:.3f}",
                       f"{1e3 * st['throw_m']:g}", f"{st['nip_angle_deg']:g}", ", ".join(feeds), ", ".join(str(x) for x in seeds), tex(st["role"])])
-    write("tab-dem-study-design", tabular("@{}p{0.15\\textwidth} l r r r r p{0.10\\textwidth} l p{0.27\\textwidth}@{}",
+    write("tab-dem-study-design", tabular("@{}L{0.15\\textwidth} l r r r r L{0.10\\textwidth} l L{0.27\\textwidth}@{}",
                                            ["Settings", "Contact", r"$r_{\mathrm{ld}}$", r"$\varepsilon_{\mathrm{fail}}$", "$T$ (mm)", r"$\psi_{\mathrm n}$ (deg)",
                                             "Feeds (mm)", "Seeds", "Role in the study"], drows))
 
@@ -1940,10 +1946,10 @@ def tab_dem_study() -> None:
                 "Above": (None if pr.get("mass_fraction_above_13_2_mm") is None else 100 * pr["mass_fraction_above_13_2_mm"], 1)}
         mac += [f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in vals.items() if val is not None]
         mac.append(f"\\newcommand{{\\dem{w}Status}}{{{STATUS_WORD.get(r['status'], r['status'].replace('_', ' '))}}}")
-    write("tab-dem-study-results", tabular("@{}p{0.15\\textwidth} l r l r r l r r l r r r r@{}",
+    write("tab-dem-study-results", tabular("@{}L{0.15\\textwidth} l r l r r l r r l r r r r@{}",
                                             ["Settings", "Feed", "Seed", "End (strokes)", "$Q$ (kg/h)", "err (\\%)", "", r"$\bar P$ (kW)", "err (\\%)", "",
                                              "$E$ (J/kg)", "err (\\%)", "$P_{80}$", "$>13.2$ (\\%)"], rrows))
-    write("tab-dem-study-mechanics", tabular("@{}p{0.15\\textwidth} l r r r r r r r r r r@{}",
+    write("tab-dem-study-mechanics", tabular("@{}L{0.15\\textwidth} l r r r r r r r r r r@{}",
                                               ["Settings", "Feed", "Seed", "Largest overlap", "kg/stroke", "Peak spheres", "Events", "Kept load; J",
                                                "At $\\varepsilon_{\\mathrm{fail}}$ (fines)", "Refused", "Deferred", "Injected; absorbed (J)"], mrows))
 
@@ -1975,7 +1981,7 @@ def tab_dem_study() -> None:
                          "Zmin": (min(s["z_mm"] for s in sp), 0), "Zmax": (max(s["z_mm"] for s in sp), 0)})
         mac += [f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in vals.items() if val is not None]
     if hrows:
-        write("tab-dem-held", tabular("@{}p{0.14\\textwidth} l r l r r r r r r l p{0.20\\textwidth}@{}",
+        write("tab-dem-held", tabular("@{}L{0.14\\textwidth} l r l r r r r r r l L{0.20\\textwidth}@{}",
                                        ["Settings", "Feed", "Seed", "End (strokes)", "Read at stroke", "Sphere (mm)", "$x$ (mm)", "$y$ (mm)", "$z$ (mm)",
                                         "Above the pivot (mm)", "Where", "Touches"], hrows))
     stalled = sum(r["status"] == "stalled" for r in runs)
