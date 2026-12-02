@@ -709,16 +709,71 @@ export interface KeyEntry {
   width?: number;
 }
 
+export type MarkSide = 'measurement' | 'simulation' | 'population_balance' | 'second_case' | 'paper';
+
+/** The shape and colour token of a side's mark, the one place the plot and the key take it from: a run that stopped has the mark of its product before the stop. */
+export function markOf(side: MarkSide, stopped = false): { shape: MarkShape; color: string } {
+  switch (side) {
+    case 'measurement':
+      return { shape: 'square', color: MARK_COLORS.measurement };
+    case 'simulation':
+      return stopped ? { shape: 'disc-bar', color: MARK_COLORS.stopped } : { shape: 'disc', color: MARK_COLORS.simulation };
+    case 'population_balance':
+      return { shape: 'triangle', color: MARK_COLORS.population_balance };
+    case 'second_case':
+      return { shape: stopped ? 'ring-cross' : 'ring', color: MARK_COLORS.second_case };
+    case 'paper':
+      return { shape: 'diamond', color: MARK_COLORS.paper };
+  }
+}
+
+/**
+ * The pieces of a curve to draw, in data units, cut at the ends of the rendered x range `view`: a missing value ends a piece, a segment that
+ * leaves the range is cut where it crosses the edge (interpolated in the axis's own scale, which is how the chart joins two points), and a
+ * segment wholly outside is dropped, so nothing is ever drawn through a point clamped to the edge. `x` ascends.
+ */
+export function curveRuns(x: number[], y: (number | null)[], view: [number, number], log: boolean): { x: number; y: number }[][] {
+  const t = (v: number) => (log ? Math.log10(Math.max(v, 1e-12)) : v);
+  const lo = t(view[0]);
+  const hi = t(view[1]);
+  const runs: { x: number; y: number }[][] = [];
+  let run: { x: number; y: number }[] | null = null;
+  for (let i = 1; i < x.length; i++) {
+    const ya = y[i - 1];
+    const yb = y[i];
+    if (ya === null || yb === null || ya === undefined || yb === undefined) {
+      run = null;
+      continue;
+    }
+    const xa = t(x[i - 1]);
+    const xb = t(x[i]);
+    if ((xa < lo && xb < lo) || (xa > hi && xb > hi)) {
+      run = null;
+      continue;
+    }
+    const along = (u: number) => ya + ((u - xa) / (xb - xa)) * (yb - ya);
+    const start = xa < lo ? { x: view[0], y: along(lo) } : { x: x[i - 1], y: ya };
+    const end = xb > hi ? { x: view[1], y: along(hi) } : { x: x[i], y: yb };
+    if (run) run.push(end);
+    else {
+      run = [start, end];
+      runs.push(run);
+    }
+  }
+  return runs;
+}
+
 /** The entries of a comparison chart's key, in the order its series are drawn; a side with no value anywhere has none. */
 export function comparisonKey(series: QuantitySeries): KeyEntry[] {
   const any = (side: 'simulation' | 'population_balance' | 'second_case', stopped: boolean) => series.points.some((p) => p[side].value !== null && p[side].stopped === stopped);
-  const out: KeyEntry[] = [{ id: 'measurement', label: SIDE_NAME.measurement, color: MARK_COLORS.measurement, shape: 'square' }];
-  if (any('simulation', false)) out.push({ id: 'simulation', label: SIDE_NAME.simulation, color: MARK_COLORS.simulation, shape: 'disc' });
-  if (any('simulation', true)) out.push({ id: 'simulation-stopped', label: { en: 'Particle simulation, product before the stop', es: 'Simulación de partículas, producto antes de la detención' }, color: MARK_COLORS.stopped, shape: 'disc-bar' });
-  if (any('population_balance', false)) out.push({ id: 'population-balance', label: SIDE_NAME.population_balance, color: MARK_COLORS.population_balance, shape: 'triangle' });
-  if (any('second_case', false)) out.push({ id: 'second-case', label: series.calibration, color: MARK_COLORS.second_case, shape: 'ring' });
-  if (any('second_case', true)) out.push({ id: 'second-case-stopped', label: { en: `${series.calibration.en}, product before the stop`, es: `${series.calibration.es}, producto antes de la detención` }, color: MARK_COLORS.second_case, shape: 'ring-cross' });
-  if (series.points.some((p) => p.paper !== null)) out.push({ id: 'paper', label: PAPER_NAME, color: MARK_COLORS.paper, shape: 'diamond' });
+  const entry = (id: string, label: Text, side: MarkSide, stopped = false): KeyEntry => ({ id, label, ...markOf(side, stopped) });
+  const out: KeyEntry[] = [entry('measurement', SIDE_NAME.measurement, 'measurement')];
+  if (any('simulation', false)) out.push(entry('simulation', SIDE_NAME.simulation, 'simulation'));
+  if (any('simulation', true)) out.push(entry('simulation-stopped', { en: 'Particle simulation, product before the stop', es: 'Simulación de partículas, producto antes de la detención' }, 'simulation', true));
+  if (any('population_balance', false)) out.push(entry('population-balance', SIDE_NAME.population_balance, 'population_balance'));
+  if (any('second_case', false)) out.push(entry('second-case', series.calibration, 'second_case'));
+  if (any('second_case', true)) out.push(entry('second-case-stopped', { en: `${series.calibration.en}, product before the stop`, es: `${series.calibration.es}, producto antes de la detención` }, 'second_case', true));
+  if (series.points.some((p) => p.paper !== null)) out.push(entry('paper', PAPER_NAME, 'paper'));
   return out;
 }
 

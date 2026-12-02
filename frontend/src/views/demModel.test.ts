@@ -1309,7 +1309,7 @@ describe('the minor findings of the review of 2026-12-02, in the model', () => {
 });
 
 // ----------------------------------------------------------------------------------------------------------------------------------
-// c8 (0.16.000): the marks and curves the view draws itself, the readouts, the key, and the findings N3, N4 and the residue of m4.
+// c8: the marks and curves the view draws itself, the readouts, the key, and the findings N3, N4 and the residue of m4.
 // ----------------------------------------------------------------------------------------------------------------------------------
 import { comparisonKey, comparisonReadout, distributionChart, distributionCurves, distributionKey, distributionReadout, PAIRS, QUANTITIES as QUANTITIES3, SIDE_NAME as SIDE_NAME_C8, type KeyEntry } from './demModel';
 
@@ -1554,4 +1554,106 @@ describe('the readouts: every side drawn, at the position under the cursor', () 
       });
     });
   }
+});
+
+import { curveRuns, markOf } from './demModel';
+
+describe('curveRuns: the pieces of a curve are cut at the rendered range and broken at a missing value', () => {
+  const x = [1, 10, 100, 1000];
+  it('a full view keeps every segment as one piece; a null splits it into two', () => {
+    expect(curveRuns(x, [10, 20, 30, 40], [1, 1000], true)).toEqual([[{ x: 1, y: 10 }, { x: 10, y: 20 }, { x: 100, y: 30 }, { x: 1000, y: 40 }]]);
+    expect(curveRuns(x, [10, 20, null, 40], [1, 1000], true)).toEqual([[{ x: 1, y: 10 }, { x: 10, y: 20 }]]);
+    expect(curveRuns([1, 10, 100, 1000, 10000], [10, 20, null, 40, 50], [1, 10000], true)).toHaveLength(2);
+  });
+  it('a segment that leaves the range is cut where it crosses the edge, in the axis’s own scale, and never clamped to it', () => {
+    // 10 to 100 rises 20 to 30 over one decade: at 31.6228 (half a decade) it stands at 25
+    const runs = curveRuns(x, [10, 20, 30, 40], [1, Math.sqrt(10) * 10], true);
+    expect(runs).toHaveLength(1);
+    const last = runs[0][runs[0].length - 1];
+    expect(last.x).toBeCloseTo(Math.sqrt(10) * 10, 9);
+    expect(last.y).toBeCloseTo(25, 9);
+    const left = curveRuns(x, [10, 20, 30, 40], [Math.sqrt(10), 1000], true);
+    expect(left[0][0].x).toBeCloseTo(Math.sqrt(10), 9);
+    expect(left[0][0].y).toBeCloseTo(15, 9);
+    // a linear axis interpolates linearly
+    expect(curveRuns([0, 10], [0, 100], [0, 5], false)).toEqual([[{ x: 0, y: 0 }, { x: 5, y: 50 }]]);
+  });
+  it('a segment wholly outside the range is dropped, and nothing of it is joined to the next piece', () => {
+    expect(curveRuns(x, [10, 20, 30, 40], [2000, 3000], true)).toEqual([]);
+    const inside = curveRuns(x, [10, 20, 30, 40], [20, 50], true);
+    expect(inside).toHaveLength(1);
+    expect(inside[0]).toHaveLength(2);
+    for (const p of inside[0]) {
+      expect(p.x).toBeGreaterThanOrEqual(20 - 1e-9);
+      expect(p.x).toBeLessThanOrEqual(50 + 1e-9);
+    }
+  });
+});
+
+describe('markOf: the one place the plot and the key take a side’s shape and colour from', () => {
+  it('every side has its own shape; a run that stopped has the mark of its product before the stop', () => {
+    const shapes = (['measurement', 'simulation', 'population_balance', 'second_case', 'paper'] as const).map((s) => markOf(s).shape);
+    expect(new Set(shapes).size).toBe(5);
+    expect(markOf('simulation', true).shape).toBe('disc-bar');
+    expect(markOf('second_case', true).shape).toBe('ring-cross');
+    expect(markOf('simulation', true).color).not.toBe(markOf('simulation').color);
+    expect(markOf('second_case', true).color).toBe(markOf('second_case').color);
+    expect(markOf('measurement').color).toBe('--color-fg');
+  });
+});
+
+describe('c8: the planted-document gates of the findings, with literal names for the validation rows', () => {
+  const agree = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  it('adversarial: N3: the Spanish sentences that count decisions agree with the number at 0, 1 and 2 of each kind, through a copy of the document', () => {
+    for (const k of [0, 1, 2]) {
+      const only = plantProductVerdicts({ met: k, notMet: totalVerdicts - k - 1, notCompared: 1 });
+      expect(verdictSummary(only).es).toContain(`${agree(k, 'se cumple', 'se cumplen')}, ${agree(totalVerdicts - k - 1, 'no se cumple', 'no se cumplen')} y 1 no se compara`);
+      const none = plantProductVerdicts({ met: totalVerdicts - k - 1, notMet: k, notCompared: 1 });
+      expect(verdictSummary(none).es).toContain(`${agree(totalVerdicts - k - 1, 'se cumple', 'se cumplen')}, ${agree(k, 'no se cumple', 'no se cumplen')} y 1 no se compara`);
+    }
+    expect(verdictSummary(plantProductVerdicts({ met: 3, notMet: 3, notCompared: totalVerdicts - 6 })).es).toContain('3 se cumplen, 3 no se cumplen y 21 no se comparan');
+  });
+  it('adversarial: N4: a reader cell with no value gives the side’s reason in words, and the calibration’s header of a stopped run carries the stop clause', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const p = run.points[okIndex];
+      const r = distributionReader(run, p, plain, lang);
+      const cells = r.rows.flatMap((row) => row.slice(1));
+      expect(cells.filter((c) => /^(no value|sin valor)$/.test(c))).toEqual([]);
+      const stop = copy();
+      plantStop(stop, okIndex, 'second_case');
+      const st = distributionReader(stop as DemRun, stop.points[okIndex] as DemPoint, plain, lang);
+      expect(st.head.find((h) => /^(Calibration|Calibración)/.test(h))).toContain(lang === 'es' ? 'antes de la detención' : 'before the stop');
+    }
+  });
+  it('adversarial: the readouts name every side drawn at the position, the measurement first with its band, in both languages', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const f = lang === 'es' ? es : plain;
+      const d = copy();
+      plantStop(d, 1, 'second_case');
+      for (const q of CHART_QUANTITIES) {
+        const s = comparisonSeries(d as DemRun, q, f);
+        s.points.forEach((p, i) => {
+          const t = comparisonReadout(s, i, f, lang);
+          expect(t.indexOf(SIDE_NAME_C8.measurement[lang])).toBeGreaterThanOrEqual(0);
+          expect(t).toContain(f(p.band * 100, { digits: 2 }));
+          if (p.second_case.value === null && p.second_case.reason) expect(t).toContain(p.second_case.reason[lang]);
+        });
+      }
+      const c = distributionChart(run, run.points[okIndex], f);
+      expect(c.x.every((_, i) => distributionReadout(run, run.points[okIndex], i, f, lang).includes(`${f(c.x[i], { digits: 3 })} mm`))).toBe(true);
+    }
+  });
+  it('adversarial: the key and the curves give every side a shape and every line a pattern of its own, in a complete document and with both runs stopped', () => {
+    const both = copy();
+    plantStop(both, okIndex, 'simulation');
+    plantStop(both, okIndex, 'second_case');
+    for (const doc of [run, both as DemRun]) {
+      const key = distributionKey(doc, doc.points[okIndex], plain);
+      expect(new Set(key.map((e) => `${e.shape}|${(e.dash ?? []).join(',')}`)).size).toBe(key.length);
+      for (const q of CHART_QUANTITIES) {
+        const k = comparisonKey(comparisonSeries(doc, q, plain));
+        expect(new Set(k.map((e) => e.shape)).size).toBe(k.length);
+      }
+    }
+  });
 });
