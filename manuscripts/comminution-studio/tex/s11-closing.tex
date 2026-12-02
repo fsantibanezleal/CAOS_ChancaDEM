@@ -5,11 +5,11 @@
 everything derived from it). Every number of the report is read from the artifacts of release \docrelease, or computed from them by the report's scripts; the studio runs at
 \url{https://chancadem.fasl-work.com}.
 
-\emph{Commands.} From the repository root, with the pipeline environment of \texttt{requirements-precompute.txt}:
+\emph{Commands.} From the repository root, with the pipeline environment of \texttt{requirements-\allowbreak{}precompute.\allowbreak{}txt}:
 \begin{itemize}
 \item \texttt{python data-pipeline/\allowbreak{}run.py all} bakes the $27$ cases, the four HP500 documents (the sampler of CrusherBayes runs in this step), the index
 and the readiness document; \texttt{python data-pipeline/\allowbreak{}run.py hp500} rebuilds only the four HP500 documents, and
-\texttt{python data-pipeline/\allowbreak{}run.py comparison} only the paired comparison, from the two documents it reads;
+\texttt{python data-\allowbreak{}pipeline/\allowbreak{}run.py comparison} only the paired comparison, from the two documents it reads;
 \item \texttt{python data-pipeline/\allowbreak{}run.py dem} runs the two cases of the laboratory jaw at the three operating points (six runs) through the package \texttt{crushdem} and writes \texttt{data/\allowbreak{}derived/\allowbreak{}dem/\allowbreak{}jaw-lab.json} and its three replay files; with \texttt{--runs} (or the environment variable \texttt{CAOS\_DATA\_ROOT}, which names the folder \texttt{chancadem/\allowbreak{}dem-runs}) it loads the raw records whose key matches the case, the point, the settings, the package version and the files of the installed package, and runs only the runs that have none, which takes hours; \texttt{--only} runs and stores named runs without writing the document, \texttt{--jobs} sets how many runs go at once and \texttt{--threads} how many threads each may use (one by default), so that jobs times threads is the whole footprint of a bake;
 \item the study of the package that separates the changes of the model is the package's own command, \texttt{python validation/\allowbreak{}jaw\_study.py} in its development repository~\cite{crushdem2026}, which is not public, whose record \texttt{validation/\allowbreak{}results/\allowbreak{}jaw\_study.json} this report reads from a copy, \texttt{manuscripts/\allowbreak{}comminution-studio/\allowbreak{}data/\allowbreak{}crushdem-jaw-study.json}, with its digest in \texttt{data/\allowbreak{}sha256.txt};
 \item \texttt{python data-pipeline/\allowbreak{}run.py models} draws the sweeps, trains and exports the two learned models and scores them held out (torch on the
