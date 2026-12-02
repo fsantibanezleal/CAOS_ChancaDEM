@@ -121,7 +121,7 @@ fine feed), 3 not met (the throughput at the middle feed, the reduction ratio at
   half the measured one; at the fine feed the spheres (13.2 to 16 mm) are smaller than the open side of 17.5 mm and part of them
   leave whole.
 - The second case, a calibration of the open side: the discharge per stroke falls with the open side (0.066 against 0.109 kg a
-  stroke on the middle feed, 0.61 against a ratio of the throws of 0.57). At the fine feed, where no sphere of the feed passes
+  stroke on the middle feed, 0.60 against a ratio of the throws of 0.57). At the fine feed, where no sphere of the feed passes
   the open side whole, its throughput and its net power are within their bands and the energy per kilogram is 0.82 of the
   measured one (328 against 397 J/kg): the one point at which the simulated jaw does about what the machine did. At the middle
   feed the throughput is still 65 percent above the measurement. Its product is finer than the product's case and coarser than
