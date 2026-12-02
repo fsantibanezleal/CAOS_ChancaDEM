@@ -77,7 +77,8 @@ def main() -> int:
         last = [ln for ln in f.read_text(encoding="utf-8", errors="replace").splitlines() if ln.startswith("{")][-1]
         rec = json.loads(last)
         rec["command"] = [Path(c).name if ("/" in c or "\\" in c) and Path(c).suffix == ".exe" else c for c in rec["command"]]
-        rec["command"] = ["<sandbox>" if "_Temp" in c else c for c in rec["command"]]
+        # no machine path enters the record: an argument that is an absolute path (a sandbox output root, a scratch folder) is named, not kept
+        rec["command"] = ["<sandbox>" if ("_Temp" in c or Path(c).is_absolute()) else c for c in rec["command"]]
         rec.pop("cwd", None)
         if rec["label"] in disk:
             rec["sizes"]["output"] = {"bytes": disk[rec["label"]]}

@@ -18,11 +18,11 @@ environments are directory junctions into the venvs root; the scripts do not car
 ## The bake
 
 ```bash
-./scripts/precompute.sh                 # all: the 27 cases, the HP500 documents, the index, the readiness (about 5 s, never trains)
+./scripts/precompute.sh                 # all: the 27 cases, the four HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains)
 ./scripts/precompute.sh S01             # one case
 ./scripts/precompute.sh S01 --output build/smoke   # into a sandbox; tests and smoke runs must pass --output
 ./scripts/precompute.sh readiness       # recompute data/derived/readiness.json from the catalog, no bake
-./scripts/precompute.sh hp500           # the two HP500 documents
+./scripts/precompute.sh hp500           # the four HP500 documents
 ./scripts/precompute.sh models          # train and evaluate the two models (the heavy lane, about a minute on the CPU)
 ./scripts/precompute.sh fixtures        # regenerate the provider tree docs/contracts/fixtures/data
 ```
@@ -44,6 +44,8 @@ product's case only). It is a release operation and never runs in CI, in the tes
 the command left it. The six runs of the 0.16.000 bake took, single-threaded each, on the bake's machine, 4095, 2507 and 6217 s
 of wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, and 6754, 4329 and 14424 s for
 `open_side_from_product` (read from the `.wall.json` files beside the raw records; 38326 s, about 10.6 hours, for the six);
+measured again from no stored run with `--jobs 3`, the whole stage took 2.9 hours with a peak of 600 MB
+(`docs/design/measured-resources.md`);
 the document holds no wall time or date, so a second bake of the same inputs writes the same bytes.
 
 The raw run records (what the package returned, with the wall times and dates removed, and the frames of the final attempt) are

@@ -533,6 +533,7 @@ def numbers_drift() -> None:
 RESOURCE_ROWS = [("bake", r"Bake (\texttt{run.py all}: 27 cases, the four HP500 documents, index, readiness)", "workstation"),
                  ("hp500", r"HP500 step alone (\texttt{run.py hp500}: backbone, CrusherCal, the CrusherBayes sampler, the paired comparison)", "workstation"),
                  ("dem", r"Particle document (\texttt{run.py dem}: the document and its replay files rebuilt from the stored runs)", "workstation"),
+                 ("demruns", r"Particle runs (\texttt{run.py dem} from no stored run: the six simulations, three at a time)", "workstation"),
                  ("models", r"Training (\texttt{run.py models}: sweeps, two networks, export, evaluation)", "workstation, CPU"),
                  ("tests", "Python tests, the whole suite", "workstation"),
                  ("install", r"Web install (\texttt{npm ci})", "workstation, CI"),
@@ -554,6 +555,8 @@ def tab_resources() -> None:
     st = {s["label"]: s for s in doc["stages"]}
     rows = []
     for label, name, where in RESOURCE_ROWS:
+        if label == "demruns" and label not in st:
+            continue   # a record measured without the particle runs from no stored run has no such row
         s = st[label]
         sizes = s.get("sizes", {})
         disk = next(iter(sizes.values()))["bytes"] if sizes else None
@@ -573,7 +576,10 @@ def tab_resources() -> None:
         f"\\newcommand{{\\resSite}}{{{doc['site']['bytes'] / 1e6:.1f}}}",
         f"\\newcommand{{\\resWasm}}{{{doc['site']['wasm_bytes'] / 1e6:.1f}}}",
         f"\\newcommand{{\\resDrift}}{{{124 * e['median_of_medians_ms'] / 1000:.2f}}}",
-    ]))
+        f"\\newcommand{{\\resSuiteMin}}{{{st['tests']['seconds'] / 60:.0f}}}",
+        f"\\newcommand{{\\resDemS}}{{{st['dem']['seconds']:.0f}}}",
+    ] + ([f"\\newcommand{{\\resDemRunsHours}}{{{st['demruns']['seconds'] / 3600:.1f}}}",
+          f"\\newcommand{{\\resDemRunsPeak}}{{{st['demruns']['peak_mb']:.0f}}}"] if "demruns" in st else [])))
 
 
 def numbers_fits() -> None:

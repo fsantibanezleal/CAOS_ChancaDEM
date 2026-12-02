@@ -42,6 +42,11 @@ not improve.
   arriving as a comma, a row break as one backslash); none has now.
 - Twelve other notebooks are re-executed on the bake of this release (the release label they print and the readiness line
   of the particle document, which counts six runs), and the committed outputs of the 52 notebooks equal a fresh run.
+- The measured resources are those of this release (`docs/design/measured-resources.md`, the Resources table of the design
+  document, the report's table): the bake 22.8 min and the HP500 step alone 22.5 min on a workstation with no other job, the
+  Python suite 16.8 min for 1976 tests, the web unit tests 7.0 s for 960. New in the record: the six particle runs from no
+  stored run, three at a time, took 2.9 hours with a peak of 600 MB and wrote a document and three replay files equal, byte
+  for byte, to the committed ones.
 - Template 0.15.016 adopted (from 0.15.015): its content guard refuses a control character in tracked text. It found four
   here: two backspaces in a test of the Particles view, where the word boundaries of a pattern had been written through a
   shell, so the pattern matched nothing and the test held nothing (it holds its rule now), and two raw bytes in a test of
@@ -85,7 +90,9 @@ not improve.
   package (thirteen runs, one change at a time) and the spheres the three stalled runs still held, with every number of
   the comparison generated from the document, the study record and the archived document of the runs of 0.15.000; a
   reader other than its writer read it again after every round of changes, until that reader accepted it, before its Zenodo
-  version.
+  version. It is deposited as version 0.16.000 (https://doi.org/10.5281/zenodo.24762486), published after CI had run on the
+  release code; the committed PDF is the deposited file. The report prints the contract `case-index` as 2.0.0, which
+  closes the erratum of the deposited 0.15.000.
 - The notebooks of the particle topic (`09-discrete-element`, three in English and three in Spanish) are rewritten for
   this release: the first reads the document of the two cases, the second teaches the method as `crushdem` 0.7.0 runs it
   (the contact of the single-particle curve, the two rules of the replacement, a live sweep of the overlap limit and where
@@ -105,6 +112,12 @@ not improve.
   measured sieve (on the other side of their line, or as the number alone, where a curve would cover them); on a phone the
   model card no longer scrolls sideways and the distribution's key stands under its chart.
 - The sentence the document carries about its bands names no requirement id.
+- Documents: the precompute guide and two architecture pages said that the bake takes about 5 seconds and writes two HP500
+  documents; it takes about 23 minutes, nearly all of it the sampler of the Bayesian calibration, and writes four. The
+  catalog's description of the fixture tree names the four and the particle document with its replay files.
+- The report's tables set the text of their narrow columns ragged right and the report loads microtype: its build has no
+  loose line, no overfull box and no warning (843 loose lines before, most of them in the generated tables of the contracts'
+  fields).
 
 ## [0.15.000] · 2026-11-24
 
