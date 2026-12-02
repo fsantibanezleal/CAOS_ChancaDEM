@@ -724,7 +724,8 @@ describe('the verdict summary, the stored rate, the plate between frames, the ov
     const c = verdictCounts(run);
     const un = c.unresolved ? ` (${c.unresolved} of them not resolved by the package\u2019s rule)` : '';
     expect(verdictSummary(run).en).toContain(`${c.met} met${un}, ${c.notMet} not met and ${c.notCompared} not compared`);
-    expect(verdictSummary(run).es).toContain(`${c.met} se cumplen${c.unresolved ? ` (${c.unresolved} de ellos sin resolver por la regla del paquete)` : ''}, ${c.notMet} no se cumplen y ${c.notCompared} no se comparan`);
+    const agree = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+    expect(verdictSummary(run).es).toContain(`${agree(c.met, 'se cumple', 'se cumplen')}${c.unresolved ?` (${c.unresolved} de ellos sin resolver por la regla del paquete)` : ''}, ${agree(c.notMet, 'no se cumple', 'no se cumplen')} y ${agree(c.notCompared, 'no se compara', 'no se comparan')}`);
     const d = copy();
     for (const p of d.points) for (const pair of ['simulation_vs_measured', 'population_balance_vs_measured', 'population_balance_vs_simulation'] as const) for (const q of ['throughput', 'net_power', 'reduction_ratio'] as const) if (p.verdicts[pair][q].verdict === 'met') p.verdicts[pair][q].resolved = true;
     expect(verdictSummary(d as DemRun).en).not.toContain('not resolved');
@@ -1305,4 +1306,252 @@ describe('the minor findings of the review of 2026-12-02, in the model', () => {
     d.engine_version = '0.0.1';
     expect(staleBakeNote(d as DemRun, run.engine_version)!.en).toContain('Baked by 0.0.1');
   });
+});
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// c8 (0.16.000): the marks and curves the view draws itself, the readouts, the key, and the findings N3, N4 and the residue of m4.
+// ----------------------------------------------------------------------------------------------------------------------------------
+import { comparisonKey, comparisonReadout, distributionChart, distributionCurves, distributionKey, distributionReadout, PAIRS, QUANTITIES as QUANTITIES3, SIDE_NAME as SIDE_NAME_C8, type KeyEntry } from './demModel';
+
+type Text2 = { en: string; es: string };
+const es = (v: number, o?: { decimals?: number; digits?: number }) => (o?.decimals !== undefined ? v.toFixed(o.decimals) : String(Number(v.toPrecision(o?.digits ?? 3)))).replace('.', ',');
+
+/** A copy of the document whose 27 verdicts of the product's case are planted: the first `met` of them met, then `notMet` not met, then `notCompared` not compared. */
+function plantProductVerdicts(counts: { met: number; notMet: number; notCompared: number }): DemRun {
+  const d = copy();
+  const order: ('met' | 'not met' | 'not compared')[] = [...Array(counts.met).fill('met'), ...Array(counts.notMet).fill('not met'), ...Array(counts.notCompared).fill('not compared')];
+  let k = 0;
+  for (const p of d.points)
+    for (const pair of PAIRS)
+      for (const q of QUANTITIES3) {
+        const verdict = order[k++];
+        Object.assign(p.verdicts[pair][q], { verdict, resolved: verdict === 'met' ? true : null, basis: verdict === 'not compared' ? 'run_incomplete' : null });
+      }
+  return d as DemRun;
+}
+const totalVerdicts = run.points.length * PAIRS.length * QUANTITIES3.length;
+const calibrationVerdicts = run.points.length * QUANTITIES3.length;
+
+describe('N3: the Spanish sentences that count decisions agree with the count', () => {
+  const word = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  for (const [met, notMet, notCompared] of [
+    [0, totalVerdicts - 1, 1],
+    [1, totalVerdicts - 2, 1],
+    [2, totalVerdicts - 3, 1],
+    [totalVerdicts - 1, 1, 0],
+    [totalVerdicts - 2, 1, 1],
+  ]) {
+    it(`the product's case at ${met} met, ${notMet} not met and ${notCompared} not compared`, () => {
+      const s = verdictSummary(plantProductVerdicts({ met, notMet, notCompared }));
+      expect(s.es).toContain(`${word(met, 'se cumple', 'se cumplen')}, ${word(notMet, 'no se cumple', 'no se cumplen')} y ${word(notCompared, 'no se compara', 'no se comparan')}`);
+      expect(s.en).toContain(`${met} met, ${notMet} not met and ${notCompared} not compared`);
+    });
+  }
+  for (const k of [0, 1, 2]) {
+    it(`the calibration's own counts at ${k} met`, () => {
+      const d = copy();
+      let n = 0;
+      for (const p of d.points)
+        for (const q of QS) {
+          const verdict = n++ < k ? 'met' : 'not met';
+          Object.assign(p.verdicts[SECOND_PAIR][q], { verdict, resolved: verdict === 'met' ? true : null, basis: null, held_out: true });
+        }
+      const s = secondCaseSummary(d as DemRun, plain);
+      expect(s.es).toContain(`${word(k, 'se cumple', 'se cumplen')}, ${word(calibrationVerdicts - k, 'no se cumple', 'no se cumplen')}`);
+      expect(s.es).toContain(`${calibrationVerdicts} de ellos son reservados`);
+    });
+  }
+  it('one held out is "1 de ellos es reservado"', () => {
+    const d = copy();
+    for (const p of d.points) for (const q of QS) p.verdicts[SECOND_PAIR][q].held_out = false;
+    d.points[0].verdicts[SECOND_PAIR].throughput.held_out = true;
+    expect(secondCaseSummary(d as DemRun, plain).es).toContain('1 de ellos es reservado');
+  });
+});
+
+describe('N4: a cell of a reader table without a value gives the side’s reason in words', () => {
+  for (const lang of ['en', 'es'] as const) {
+    it(`the distribution (${lang}): the particle simulation below its smallest sphere, a side with no curve, and the stop clause in a header`, () => {
+      const p = run.points[okIndex];
+      const r = distributionReader(run, p, plain, lang);
+      const d = distributionOf(run, p);
+      const prefix = lang === 'es' ? 'Simulación de partículas' : 'Particle simulation';
+      const col = r.head.findIndex((h) => h.toLowerCase().startsWith(prefix.toLowerCase()));
+      const below = d.simulation.findIndex((v) => v === null);
+      expect(below).toBeGreaterThanOrEqual(0);
+      const cell = r.rows[below][col];
+      expect(cell).not.toMatch(/^(no value|sin valor)$/);
+      expect(cell).toContain(plain(run.settings.minimum_sphere_mm, { digits: 2 }));
+      const gone = copy();
+      (gone.points[okIndex].simulation as { product: unknown }).product = null;
+      const rg = distributionReader(gone as DemRun, gone.points[okIndex] as DemPoint, plain, lang);
+      for (const row of rg.rows) {
+        expect(row[col]).not.toMatch(/^(no value|sin valor)$/);
+        expect(row[col].length).toBeGreaterThan(12);
+      }
+      const stop = copy();
+      plantStop(stop, okIndex, 'second_case');
+      const st = distributionReader(stop as DemRun, stop.points[okIndex] as DemPoint, plain, lang);
+      const mass = plain(finalAttemptOf(stop.points[okIndex].second_case as DemPoint['second_case']).mass_passed_kg, { digits: 3 });
+      const head = st.head.find((h) => h.startsWith(lang === 'es' ? 'Calibración' : 'Calibration'))!;
+      expect(head).toContain(`${mass} kg`);
+      expect(head).toContain(lang === 'es' ? 'antes de la detención' : 'before the stop');
+    });
+    it(`the comparison reader (${lang}): the paper's column at a point without it says why`, () => {
+      const s = comparisonSeries(run, 'throughput', plain);
+      expect(s.points.some((p) => p.paper !== null) && s.points.some((p) => p.paper === null)).toBe(true);
+      const r = comparisonReader(s, plain, lang);
+      const col = r.head.length - 1;
+      s.points.forEach((p, i) => {
+        if (p.paper === null) {
+          expect(r.rows[i][col]).not.toMatch(/^(no value|sin valor)$/);
+          expect(r.rows[i][col]).toMatch(lang === 'es' ? /artículo/ : /paper/);
+        }
+      });
+    });
+  }
+});
+
+describe('the residue of m4: the takeaway says a decision not met and not resolved is not resolved by the package’s rule', () => {
+  it('adversarial: planted unresolved not met says so in both languages; a resolved one does not', () => {
+    const d = copy();
+    const cell = d.points[okIndex].verdicts.simulation_vs_measured.net_power;
+    Object.assign(cell, { verdict: 'not met', resolved: false });
+    const t = takeaway(d.points[okIndex] as DemPoint, run.bands, plain);
+    expect(t.en).toContain('not resolved by the package’s rule');
+    expect(t.es).toContain('sin resolver por la regla del paquete');
+    expect((t.en.match(/not resolved by the package’s rule/g) ?? []).length).toBe(1);
+    Object.assign(cell, { verdict: 'not met', resolved: true });
+    expect(takeaway(d.points[okIndex] as DemPoint, run.bands, plain).en).not.toContain('not resolved');
+  });
+});
+
+describe('N1: every side of a chart has a shape of its own, in the key and in the plot', () => {
+  const sig = (e: KeyEntry) => `${e.shape}|${(e.dash ?? []).join(',')}`;
+  it('the comparison key: the measurement a square, the population balance a triangle, the paper a diamond, no two entries alike, in any state', () => {
+    for (const q of CHART_QUANTITIES) {
+      const d = copy();
+      plantStop(d, 0, 'second_case');
+      plantStop(d, 0, 'simulation');
+      for (const doc of [run, d as DemRun]) {
+        const key = comparisonKey(comparisonSeries(doc, q, plain));
+        const shape = (id: string) => key.find((e) => e.id === id)?.shape;
+        expect(shape('measurement')).toBe('square');
+        // a side that states no value anywhere in this chart (the population balance's net power) is not drawn and has no entry
+        if (key.some((e) => e.id === 'population-balance')) expect(shape('population-balance')).toBe('triangle');
+        else expect(comparisonSeries(doc, q, plain).points.every((p) => p.population_balance.value === null)).toBe(true);
+        if (key.some((e) => e.id === 'paper')) expect(shape('paper')).toBe('diamond');
+        expect(shape('simulation') ?? 'disc').toBe('disc');
+        expect(new Set(key.map(sig)).size).toBe(key.length);
+        expect(new Set(key.map((e) => e.shape)).size).toBe(key.length);
+      }
+    }
+  });
+  it('the distribution curves carry the patterns of the design and the measured sieves are squares', () => {
+    const p = run.points[okIndex];
+    const curves = distributionCurves(run, p, plain);
+    const by = (id: string) => curves.find((c) => c.id === id)!;
+    expect(curves.map((c) => c.id)).toEqual(['simulation', 'pb', 'pb-low', 'pb-high', 'second-case']);
+    expect(by('pb').dash).toEqual([9, 4]);
+    expect(by('pb').width).toBe(2.2);
+    expect(by('pb-low').dash).toEqual([4, 3]);
+    expect(by('pb-high').dash).toEqual([4, 3]);
+    expect(by('pb-low').width).toBe(1.2);
+    expect(by('second-case').dash).toEqual([8, 3, 2, 3]);
+    expect(by('second-case').width).toBe(2.2);
+    expect(by('simulation').dash).toBeUndefined();
+    expect(by('simulation').width).toBe(2.2);
+    const stopped = plantStop(copy(), okIndex, 'simulation') as DemRun;
+    const sc = distributionCurves(stopped, stopped.points[okIndex], plain).find((c) => c.id === 'simulation')!;
+    expect(sc.dash).toEqual([2, 4]);
+    expect(sc.color).toBe('--color-fg-subtle');
+    expect(sc.label.en).toContain('before the stop');
+    const key = distributionKey(run, p, plain);
+    expect(key[0]).toMatchObject({ id: 'measured', shape: 'square', color: '--color-fg' });
+    expect(new Set(key.map(sig)).size).toBe(key.length);
+    expect(key.map((e) => e.id)).toEqual(['measured', 'simulation', 'pb', 'pb-spread', 'second-case']);
+  });
+  it('the stopped particle simulation and the stopped calibration differ by pattern from each other and from the population balance', () => {
+    const d = copy();
+    plantStop(d, okIndex, 'simulation');
+    plantStop(d, okIndex, 'second_case');
+    const key = distributionKey(d as DemRun, d.points[okIndex] as DemPoint, plain);
+    expect(new Set(key.map(sig)).size).toBe(key.length);
+    expect(key.find((e) => e.id === 'simulation')!.dash).toEqual([2, 4]);
+  });
+});
+
+describe('the chart x of the distribution and the one shell series', () => {
+  it('x is the sorted union of the grid and the measured sieves; the measured series has a value where a sieve stands and null elsewhere; a sieve off the grid is kept and the curves are null there', () => {
+    const p = run.points[okIndex];
+    const c = distributionChart(run, p, plain);
+    const d = distributionOf(run, p);
+    expect(c.x).toEqual([...new Set([...d.sieves, ...d.measured.sieves])].sort((a, b) => a - b));
+    c.x.forEach((x, i) => {
+      const k = d.measured.sieves.indexOf(x);
+      expect(c.measured[i]).toBe(k < 0 ? null : d.measured.passing[k]);
+    });
+    const off = copy();
+    const q = off.points[okIndex];
+    q.measured.product.sieves_mm.push(2.5 as never);
+    q.measured.product.passing_pct.push(33 as never);
+    const co = distributionChart(off as DemRun, q as DemPoint, plain);
+    const at = co.x.indexOf(2.5);
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(co.measured[at]).toBe(33);
+    expect(co.curves.every((cv) => cv.values[at] === null)).toBe(true);
+    expect(co.curves.every((cv) => cv.values.length === co.x.length)).toBe(true);
+  });
+});
+
+describe('the readouts: every side drawn, at the position under the cursor', () => {
+  for (const lang of ['en', 'es'] as const) {
+    const f = lang === 'es' ? es : plain;
+    for (const q of CHART_QUANTITIES) {
+      it(`${q} (${lang}): the comparison readout names the feed class, the measurement first with its band, every side with its value or its reason`, () => {
+        const d = copy();
+        plantStop(d, 1, 'second_case');
+        for (const doc of [run, d as DemRun]) {
+          const s = comparisonSeries(doc, q, f);
+          s.points.forEach((p, i) => {
+            const t = comparisonReadout(s, i, f, lang);
+            expect(t.startsWith(`${feedClassText(p.feedClass, f)} mm`)).toBe(true);
+            const unit = s.unit[lang];
+            const all: [Text2, 'measurement' | 'simulation' | 'population_balance' | 'second_case'][] = [
+              [SIDE_NAME_C8.measurement, 'measurement'],
+              [SIDE_NAME_C8.simulation, 'simulation'],
+              [SIDE_NAME_C8.population_balance, 'population_balance'],
+              [s.calibration, 'second_case'],
+            ];
+            // the sides the chart draws: those that state a value at some feed class (a side with none anywhere is not drawn and has no column)
+            const sides = all.filter(([, side]) => s.points.some((q2) => q2[side].value !== null)).map(([name, side]): [Text2, (typeof p)['measurement']] => [name, p[side]]);
+            expect(sides.length).toBeGreaterThanOrEqual(3);
+            let last = -1;
+            for (const [name, m] of sides) {
+              const at = t.indexOf(name[lang]);
+              expect(at, name[lang]).toBeGreaterThan(last);
+              last = at;
+              if (m.value !== null) expect(t).toContain(`${f(m.value, { digits: 3 })} ${unit}`);
+              else expect(t).toContain(m.reason ? m.reason[lang] : lang === 'es' ? 'sin valor' : 'no value');
+            }
+            expect(t).toContain(f(p.band * 100, { digits: 2 }));
+            if (p.paper) expect(t).toContain(`${f(p.paper.value, { digits: 3 })} ${unit}`);
+          });
+        }
+      });
+    }
+    it(`the distribution readout (${lang}): the size and the passing of every curve that has a value there, none for a curve that has none`, () => {
+      const p = run.points[okIndex];
+      const c = distributionChart(run, p, f);
+      c.x.forEach((x, i) => {
+        const t = distributionReadout(run, p, i, f, lang);
+        expect(t.startsWith(`${f(x, { digits: 3 })} mm`)).toBe(true);
+        for (const cv of [{ label: { en: 'Measured sieves', es: 'Tamices medidos' }, values: c.measured }, ...c.curves]) {
+          const v = cv.values[i];
+          if (v === null) expect(t).not.toContain(cv.label[lang]);
+          else expect(t).toContain(`${cv.label[lang]} ${f(v, { digits: 3 })} %`);
+        }
+      });
+    });
+  }
 });

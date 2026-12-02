@@ -540,10 +540,15 @@ export function takeaway(p: DemPoint, bands: DemRun['bands'], num: Num): Text {
   }
   const t = cellOf(p, 'simulation_vs_measured', 'throughput');
   const w = cellOf(p, 'simulation_vs_measured', 'net_power');
-  const tw = verdictWord(verdictState(t));
-  const ww = verdictWord(verdictState(w));
+  // the word of a decision in lower case; one that is not met and not resolved by the package's rule says so, as the callout and the sentence do (the residue of m4)
+  const lower = (c: DemVerdictCell): Text => {
+    const word = verdictWord(verdictState(c));
+    return unresolvedNotMet(c) ? { en: `${word.en.toLowerCase()}, ${UNRESOLVED_CLAUSE.en},`, es: `${word.es.toLowerCase()}, ${UNRESOLVED_CLAUSE.es},` } : { en: word.en.toLowerCase(), es: word.es.toLowerCase() };
+  };
+  const tw = lower(t);
+  const ww = lower(w);
   const rr = cellOf(p, 'simulation_vs_measured', 'reduction_ratio');
-  const rw = verdictWord(verdictState(rr));
+  const rw = lower(rr);
   const e = (c: DemVerdictCell) => (c.relative_error === null ? '' : `${signedPct(c.relative_error, num)} percent`);
   return {
     en: `At the ${feed} mm feed the particle simulation passes ${num(s.throughput_kg_h ?? 0, { digits: 3 })} kg/h against ${num(t.second ?? 0, { digits: 3 })} measured (${e(t)}, ${tw.en.toLowerCase()} for the ${num(bands.throughput_relative * 100, { digits: 2 })} percent band) and draws ${num(s.net_power_kw ?? 0, { digits: 3 })} kW against ${num(w.second ?? 0, { digits: 3 })} kW (${e(w)}, ${ww.en.toLowerCase()} for the ${num(bands.net_power_relative * 100, { digits: 2 })} percent band); its reduction ratio F80/P80 is ${num(rr.first ?? 0, { digits: 3 })} against ${num(rr.second ?? 0, { digits: 3 })} (${rw.en.toLowerCase()} for the ${num(bands.reduction_ratio_relative * 100, { digits: 2 })} percent band).`,
@@ -691,8 +696,8 @@ export function comparisonSeries(run: DemRun, q: ChartQuantity, num: Num = plain
 /** The colour token of each side's mark. */
 export const MARK_COLORS = { measurement: '--color-fg', simulation: '--color-accent', population_balance: '--color-accent-2', stopped: '--color-fg-subtle', paper: '--color-magenta', second_case: '--color-step-5' } as const;
 
-/** The shape of a mark: `disc` (the plain mark of a side), `ring` (the calibration), `ring-cross` (the calibration's product before the stop), `disc-bar` (the particle simulation's product before the stop), `line` (a curve). */
-export type MarkShape = 'disc' | 'ring' | 'ring-cross' | 'disc-bar' | 'line';
+/** The shape of a mark: `square` (the measurement), `disc` (the particle simulation), `disc-bar` (its product before the stop), `triangle` (the population balance), `ring` (the calibration), `ring-cross` (its product before the stop), `diamond` (the paper's own simulation), `line` (a curve, told apart by its pattern). */
+export type MarkShape = 'square' | 'disc' | 'disc-bar' | 'triangle' | 'ring' | 'ring-cross' | 'diamond' | 'line';
 
 export interface KeyEntry {
   id: string;
@@ -707,13 +712,13 @@ export interface KeyEntry {
 /** The entries of a comparison chart's key, in the order its series are drawn; a side with no value anywhere has none. */
 export function comparisonKey(series: QuantitySeries): KeyEntry[] {
   const any = (side: 'simulation' | 'population_balance' | 'second_case', stopped: boolean) => series.points.some((p) => p[side].value !== null && p[side].stopped === stopped);
-  const out: KeyEntry[] = [{ id: 'measurement', label: SIDE_NAME.measurement, color: MARK_COLORS.measurement, shape: 'disc' }];
+  const out: KeyEntry[] = [{ id: 'measurement', label: SIDE_NAME.measurement, color: MARK_COLORS.measurement, shape: 'square' }];
   if (any('simulation', false)) out.push({ id: 'simulation', label: SIDE_NAME.simulation, color: MARK_COLORS.simulation, shape: 'disc' });
   if (any('simulation', true)) out.push({ id: 'simulation-stopped', label: { en: 'Particle simulation, product before the stop', es: 'Simulación de partículas, producto antes de la detención' }, color: MARK_COLORS.stopped, shape: 'disc-bar' });
-  if (any('population_balance', false)) out.push({ id: 'population-balance', label: SIDE_NAME.population_balance, color: MARK_COLORS.population_balance, shape: 'disc' });
+  if (any('population_balance', false)) out.push({ id: 'population-balance', label: SIDE_NAME.population_balance, color: MARK_COLORS.population_balance, shape: 'triangle' });
   if (any('second_case', false)) out.push({ id: 'second-case', label: series.calibration, color: MARK_COLORS.second_case, shape: 'ring' });
   if (any('second_case', true)) out.push({ id: 'second-case-stopped', label: { en: `${series.calibration.en}, product before the stop`, es: `${series.calibration.es}, producto antes de la detención` }, color: MARK_COLORS.second_case, shape: 'ring-cross' });
-  if (series.points.some((p) => p.paper !== null)) out.push({ id: 'paper', label: { en: 'The paper’s own simulation', es: 'La simulación propia del artículo' }, color: MARK_COLORS.paper, shape: 'disc' });
+  if (series.points.some((p) => p.paper !== null)) out.push({ id: 'paper', label: PAPER_NAME, color: MARK_COLORS.paper, shape: 'diamond' });
   return out;
 }
 
@@ -731,6 +736,9 @@ export interface ReaderLayer {
   /** The extremes the summary names, for the tests. */
   lowest: { value: number; side: string; at: string };
   highest: { value: number; side: string; at: string };
+  /** The side of each column after the first (`measurement`, `simulation`, ...), and for each row whether the cell holds a value: the browser measure counts the marks drawn against them. */
+  sides: string[];
+  present: boolean[][];
 }
 
 const NO_VALUE: Text = { en: 'no value', es: 'sin valor' };
@@ -745,14 +753,24 @@ function extremes(cells: { value: number; side: string; at: string }[]): { low: 
   return { low, high };
 }
 
-/** The table and the summary of a comparison chart: a row per feed class, a column per side drawn (measurement, particle simulation, population balance, the calibration, the paper's own simulation where drawn). */
-export function comparisonReader(series: QuantitySeries, num: Num, lang: Lang): ReaderLayer {
+const PAPER_NAME: Text = { en: 'The paper’s own simulation', es: 'La simulación propia del artículo' };
+const PAPER_NONE: Text = { en: 'the paper states no simulation of this quantity at this point', es: 'el artículo no da una simulación de esta cantidad en este punto' };
+
+interface ComparisonColumn {
+  /** The side: `measurement`, `simulation`, `population_balance`, `second_case` or `paper`. */
+  id: string;
+  name: string;
+  cell: (p: SeriesPoint) => { text: string; value: number | null };
+}
+
+/** The columns of a comparison chart's reader table and the sides of its readout: one per side drawn (measurement, particle simulation, population balance, the calibration, the paper's own simulation where drawn). A cell without a value says the side's reason in words. */
+function comparisonColumns(series: QuantitySeries, num: Num, lang: Lang): ComparisonColumn[] {
   const unit = pick(series.unit, lang);
   const val = (v: number) => `${num(v, { digits: 3 })} ${unit}`;
-  type Col = { name: string; cell: (p: SeriesPoint) => { text: string; value: number | null } };
-  const sideCol = (side: 'measurement' | 'simulation' | 'population_balance' | 'second_case', name: Text): Col | null => {
+  const sideCol = (side: 'measurement' | 'simulation' | 'population_balance' | 'second_case', name: Text): ComparisonColumn | null => {
     if (!series.points.some((p) => p[side].value !== null)) return null;
     return {
+      id: side,
       name: pick(name, lang),
       cell: (p) => {
         const m = p[side];
@@ -762,59 +780,185 @@ export function comparisonReader(series: QuantitySeries, num: Num, lang: Lang): 
       },
     };
   };
-  const cols: Col[] = [sideCol('measurement', SIDE_NAME.measurement), sideCol('simulation', SIDE_NAME.simulation), sideCol('population_balance', SIDE_NAME.population_balance), sideCol('second_case', series.calibration)].filter((c): c is Col => c !== null);
+  const cols: ComparisonColumn[] = [sideCol('measurement', SIDE_NAME.measurement), sideCol('simulation', SIDE_NAME.simulation), sideCol('population_balance', SIDE_NAME.population_balance), sideCol('second_case', series.calibration)].filter((c): c is ComparisonColumn => c !== null);
   if (series.points.some((p) => p.paper !== null)) {
-    cols.push({ name: lang === 'es' ? 'La simulación propia del artículo' : 'The paper’s own simulation', cell: (p) => (p.paper ? { text: val(p.paper.value), value: p.paper.value } : { text: pick(NO_VALUE, lang), value: null }) });
+    cols.push({ id: 'paper', name: pick(PAPER_NAME, lang), cell: (p) => (p.paper ? { text: val(p.paper.value), value: p.paper.value } : { text: pick(PAPER_NONE, lang), value: null }) });
   }
+  return cols;
+}
+
+/** The table and the summary of a comparison chart: a row per feed class, a column per side drawn (measurement, particle simulation, population balance, the calibration, the paper's own simulation where drawn). */
+export function comparisonReader(series: QuantitySeries, num: Num, lang: Lang): ReaderLayer {
+  const unit = pick(series.unit, lang);
+  const val = (v: number) => `${num(v, { digits: 3 })} ${unit}`;
+  const cols = comparisonColumns(series, num, lang);
   const name = pick(series.name, lang);
   const feed = (p: SeriesPoint) => `${feedClassText(p.feedClass, num)} mm`;
   const drawn: { value: number; side: string; at: string }[] = [];
-  const rows = series.points.map((p) => [
-    feed(p),
-    ...cols.map((c) => {
-      const r = c.cell(p);
-      if (r.value !== null) drawn.push({ value: r.value, side: c.name, at: feed(p) });
-      return r.text;
-    }),
-  ]);
+  const present: boolean[][] = [];
+  const rows = series.points.map((p) => {
+    const flags: boolean[] = [];
+    present.push(flags);
+    return [
+      feed(p),
+      ...cols.map((c) => {
+        const r = c.cell(p);
+        flags.push(r.value !== null);
+        if (r.value !== null) drawn.push({ value: r.value, side: c.name, at: feed(p) });
+        return r.text;
+      }),
+    ];
+  });
   const { low, high } = extremes(drawn);
   const summary =
     lang === 'es'
       ? `Gráfico de ${name} por clase de alimentación: ${series.points.length} clases, ${cols.length} lados dibujados (${cols.map((c) => c.name).join(', ')}). Mínimo ${val(low.value)}, ${low.side}, alimentación de ${low.at}; máximo ${val(high.value)}, ${high.side}, alimentación de ${high.at}.`
       : `Chart of ${name} by feed class: ${series.points.length} classes, ${cols.length} sides drawn (${cols.map((c) => c.name).join(', ')}). Lowest ${val(low.value)}, ${low.side}, ${low.at} feed; highest ${val(high.value)}, ${high.side}, ${high.at} feed.`;
-  return { caption: lang === 'es' ? `${name} (${unit}) por clase de alimentación` : `${name} (${unit}) by feed class`, head: [lang === 'es' ? 'Clase de alimentación' : 'Feed class', ...cols.map((c) => `${c.name} (${unit})`)], rows, summary, lowest: low, highest: high };
+  return { caption: lang === 'es' ? `${name} (${unit}) por clase de alimentación` : `${name} (${unit}) by feed class`, head: [lang === 'es' ? 'Clase de alimentación' : 'Feed class', ...cols.map((c) => `${c.name} (${unit})`)], rows, summary, lowest: low, highest: high, sides: cols.map((c) => c.id), present };
 }
 
-/** The table and the summary of the size distribution: a row per sieve size, a column per curve drawn, extremes over every curve. */
-export function distributionReader(run: DemRun, point: DemPoint, num: Num, lang: Lang): ReaderLayer {
-  const d = distributionOf(run, point);
-  const cols: { name: string; at: (size: number) => number | null }[] = [
-    { name: pick({ en: 'Measured sieves', es: 'Tamices medidos' }, lang), at: (s) => { const i = d.measured.sieves.indexOf(s); return i < 0 ? null : d.measured.passing[i]; } },
-    { name: pick(SIDE_NAME.simulation, lang), at: (s) => d.simulation[d.sieves.indexOf(s)] ?? null },
-    { name: pick(SIDE_NAME.population_balance, lang), at: (s) => d.populationBalance[d.sieves.indexOf(s)] ?? null },
-    { name: pick({ en: 'Population balance, low end of the spread', es: 'Balance poblacional, extremo bajo de la dispersión' }, lang), at: (s) => d.populationBalanceLow[d.sieves.indexOf(s)] ?? null },
-    { name: pick({ en: 'Population balance, high end of the spread', es: 'Balance poblacional, extremo alto de la dispersión' }, lang), at: (s) => d.populationBalanceHigh[d.sieves.indexOf(s)] ?? null },
-    { name: pick(secondCaseName(run, true, num), lang), at: (s) => d.secondCase[d.sieves.indexOf(s)] ?? null },
+/** What a hover or an arrow key reads on a comparison chart at feed class `i`: the feed class and the quantity, then every side drawn there, the measurement first with its band, each with its value and unit or the words of its reason (the cells of the reader table). */
+export function comparisonReadout(series: QuantitySeries, i: number, num: Num, lang: Lang): string {
+  const p = series.points[i];
+  const parts = comparisonColumns(series, num, lang).map((c) => {
+    const r = c.cell(p);
+    if (r.value === null) return `${c.name}: ${r.text}`;
+    return c.id === 'measurement' ? `${c.name} ${r.text}, ${lang === 'es' ? 'banda' : 'band'} ${num(p.band * 100, { digits: 2 })} %` : `${c.name} ${r.text}`;
+  });
+  return `${feedClassText(p.feedClass, num)} mm, ${pick(series.name, lang)}: ${parts.join('; ')}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The product size distribution as the view draws it: the shell chart holds one series, the measured sieves, on x values that are the sorted
+// union of the document's sieve grid and the measured sieves; every curve is drawn by the view in its own overlay, over the same x values.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** A curve of the distribution, over the chart's x values; a null value is a gap (the particle simulation states nothing below its smallest sphere). */
+export interface DistributionCurve {
+  id: 'simulation' | 'pb' | 'pb-low' | 'pb-high' | 'second-case';
+  label: Text;
+  color: string;
+  /** The line pattern; undefined is a solid line. */
+  dash?: number[];
+  width: number;
+  values: (number | null)[];
+}
+
+export interface DistributionChart {
+  /** The chart's x values [mm], ascending. */
+  x: number[];
+  /** The measured sieves' passing at the x values where a measured sieve stands, null elsewhere. */
+  measured: (number | null)[];
+  curves: DistributionCurve[];
+  css_mm: number;
+  oss_mm: number;
+}
+
+/** The long dashes of the population balance, the short dashes of the two ends of its spread, the dash-dot of the calibration and the dots of a run that stopped. */
+export const CURVE_PATTERNS = { populationBalance: [9, 4], spread: [4, 3], calibration: [8, 3, 2, 3], stopped: [2, 4] } as const;
+
+const stopClauseLabel = (name: Text, kg: string): Text => ({ en: `${name.en}, product of the ${kg} kg passed before the stop`, es: `${name.es}, producto de los ${kg} kg pasados antes de la detención` });
+
+/** The chart of a point's distribution: the x values, the measured series on them and the four curves (the population balance with the two ends of its spread) with the pattern each is drawn with. */
+export function distributionChart(run: DemRun, p: DemPoint, num: Num): DistributionChart {
+  const d = distributionOf(run, p);
+  const x = [...new Set([...d.sieves, ...d.measured.sieves])].sort((a, b) => a - b);
+  const onGrid = (values: (number | null)[]): (number | null)[] =>
+    x.map((s) => {
+      const k = d.sieves.indexOf(s);
+      return k < 0 ? null : (values[k] ?? null);
+    });
+  const measured = x.map((s) => {
+    const k = d.measured.sieves.indexOf(s);
+    return k < 0 ? null : (d.measured.passing[k] ?? null);
+  });
+  const kg = (s: DemRunBlock) => num(finalAttempt(s).mass_passed_kg, { digits: 3 });
+  const short = secondCaseName(run, true, num);
+  const curves: DistributionCurve[] = [
+    {
+      id: 'simulation',
+      label: d.simulationStopped ? stopClauseLabel(SIDE_NAME.simulation, kg(p.simulation)) : SIDE_NAME.simulation,
+      color: d.simulationStopped ? MARK_COLORS.stopped : MARK_COLORS.simulation,
+      dash: d.simulationStopped ? [...CURVE_PATTERNS.stopped] : undefined,
+      width: 2.2,
+      values: onGrid(d.simulation),
+    },
+    { id: 'pb', label: SIDE_NAME.population_balance, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.populationBalance], width: 2.2, values: onGrid(d.populationBalance) },
+    { id: 'pb-low', label: { en: 'Population balance, low end of the spread', es: 'Balance poblacional, extremo bajo de la dispersión' }, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.spread], width: 1.2, values: onGrid(d.populationBalanceLow) },
+    { id: 'pb-high', label: { en: 'Population balance, high end of the spread', es: 'Balance poblacional, extremo alto de la dispersión' }, color: MARK_COLORS.population_balance, dash: [...CURVE_PATTERNS.spread], width: 1.2, values: onGrid(d.populationBalanceHigh) },
+    { id: 'second-case', label: d.secondCaseStopped ? stopClauseLabel(short, kg(p.second_case)) : short, color: MARK_COLORS.second_case, dash: [...CURVE_PATTERNS.calibration], width: 2.2, values: onGrid(d.secondCase) },
   ];
-  const sizes = [...new Set([...d.sieves, ...d.measured.sieves])].sort((a, b) => a - b);
-  const none = pick(NO_VALUE, lang);
+  return { x, measured, curves, css_mm: d.css_mm, oss_mm: d.oss_mm };
+}
+
+/** The curves of a point's distribution (the chart's, without its x). */
+export const distributionCurves = (run: DemRun, p: DemPoint, num: Num): DistributionCurve[] => distributionChart(run, p, num).curves;
+
+const MEASURED_NAME: Text = { en: 'Measured sieves', es: 'Tamices medidos' };
+
+/** The key of the distribution: the measured sieves as squares, each curve with its pattern; the two ends of the spread, drawn alike, are one entry. No two entries have the same shape and pattern. */
+export function distributionKey(run: DemRun, p: DemPoint, num: Num): KeyEntry[] {
+  const out: KeyEntry[] = [{ id: 'measured', label: MEASURED_NAME, color: MARK_COLORS.measurement, shape: 'square' }];
+  for (const c of distributionCurves(run, p, num)) {
+    if (c.id === 'pb-high') continue;
+    const label: Text = c.id === 'pb-low' ? { en: 'Population balance, the two ends of its spread', es: 'Balance poblacional, los dos extremos de su dispersión' } : c.label;
+    out.push({ id: c.id === 'pb-low' ? 'pb-spread' : c.id, label, color: c.color, shape: 'line', dash: c.dash, width: c.width });
+  }
+  return out;
+}
+
+const OFF_GRID: Text = { en: 'no value: this size is not on the curve’s grid', es: 'sin valor: este tamaño no está en la malla de la curva' };
+const NOT_SIEVE: Text = { en: 'not a measured sieve', es: 'no es un tamiz medido' };
+const NO_CURVE: Text = { en: 'no product curve at this point', es: 'sin curva de producto en este punto' };
+
+/** The words of a curve's missing value at size `x` [mm]: a size off its grid, a run with no product, or a size below the smallest sphere of the particle simulation. */
+function curveReason(run: DemRun, p: DemPoint, curve: DistributionCurve, x: number, num: Num, lang: Lang): string {
+  if (!distributionOf(run, p).sieves.includes(x)) return pick(OFF_GRID, lang);
+  if (curve.id === 'simulation' || curve.id === 'second-case') {
+    const block = curve.id === 'simulation' ? p.simulation : p.second_case;
+    if (!block.product) return pick(NO_CURVE, lang);
+    const smallest = num(run.settings.minimum_sphere_mm, { digits: 2 });
+    return lang === 'es' ? `sin pasante bajo su esfera más pequeña (${smallest} mm)` : `no passing below its smallest sphere (${smallest} mm)`;
+  }
+  return pick(NO_VALUE, lang);
+}
+
+/** The table and the summary of the size distribution: a row per size, a column per curve drawn, extremes over every curve; a cell without a value says the curve's reason in words, and a header of a run that stopped says its product is that of the mass passed before the stop. */
+export function distributionReader(run: DemRun, point: DemPoint, num: Num, lang: Lang): ReaderLayer {
+  const c = distributionChart(run, point, num);
+  const cols = [{ id: 'measured', name: pick(MEASURED_NAME, lang), values: c.measured, curve: null as DistributionCurve | null }, ...c.curves.map((k) => ({ id: k.id as string, name: pick(k.label, lang), values: k.values, curve: k as DistributionCurve | null }))];
+  const sizeText = (s: number) => `${num(s, { digits: 3 })} mm`;
   const drawn: { value: number; side: string; at: string }[] = [];
-  const rows = sizes.map((s) => [
-    `${num(s, { digits: 3 })} mm`,
-    ...cols.map((c) => {
-      const v = c.at(s);
-      if (v === null) return none;
-      drawn.push({ value: v, side: c.name, at: `${num(s, { digits: 3 })} mm` });
-      return `${num(v, { digits: 3 })} %`;
-    }),
-  ]);
+  const present: boolean[][] = [];
+  const rows = c.x.map((s, i) => {
+    const flags: boolean[] = [];
+    present.push(flags);
+    return [
+      sizeText(s),
+      ...cols.map((col) => {
+        const v = col.values[i];
+        flags.push(v !== null);
+        if (v === null) return col.curve ? curveReason(run, point, col.curve, s, num, lang) : pick(NOT_SIEVE, lang);
+        drawn.push({ value: v, side: col.name, at: sizeText(s) });
+        return `${num(v, { digits: 3 })} %`;
+      }),
+    ];
+  });
   const { low, high } = extremes(drawn);
   const val = (v: number) => `${num(v, { digits: 3 })} %`;
   const summary =
     lang === 'es'
-      ? `Pasante acumulado contra tamaño: ${sizes.length} tamaños, ${cols.length} curvas (${cols.map((c) => c.name).join(', ')}). Mínimo ${val(low.value)}, ${low.side}, a ${low.at}; máximo ${val(high.value)}, ${high.side}, a ${high.at}.`
-      : `Cumulative passing against size: ${sizes.length} sizes, ${cols.length} curves (${cols.map((c) => c.name).join(', ')}). Lowest ${val(low.value)}, ${low.side}, at ${low.at}; highest ${val(high.value)}, ${high.side}, at ${high.at}.`;
-  return { caption: lang === 'es' ? 'Pasante acumulado contra tamaño' : 'Cumulative passing against size', head: [lang === 'es' ? 'Tamaño' : 'Size', ...cols.map((c) => `${c.name} (%)`)], rows, summary, lowest: low, highest: high };
+      ? `Pasante acumulado contra tamaño: ${c.x.length} tamaños, ${cols.length} curvas (${cols.map((k) => k.name).join(', ')}). Mínimo ${val(low.value)}, ${low.side}, a ${low.at}; máximo ${val(high.value)}, ${high.side}, a ${high.at}.`
+      : `Cumulative passing against size: ${c.x.length} sizes, ${cols.length} curves (${cols.map((k) => k.name).join(', ')}). Lowest ${val(low.value)}, ${low.side}, at ${low.at}; highest ${val(high.value)}, ${high.side}, at ${high.at}.`;
+  return { caption: lang === 'es' ? 'Pasante acumulado contra tamaño' : 'Cumulative passing against size', head: [lang === 'es' ? 'Tamaño' : 'Size', ...cols.map((k) => `${k.name} (%)`)], rows, summary, lowest: low, highest: high, sides: cols.map((k) => k.id), present };
+}
+
+/** What a hover or an arrow key reads on the distribution at position `i` of the chart's x values: the size, then the passing of every curve that has a value there. */
+export function distributionReadout(run: DemRun, point: DemPoint, i: number, num: Num, lang: Lang): string {
+  const c = distributionChart(run, point, num);
+  const series = [{ label: MEASURED_NAME, values: c.measured }, ...c.curves];
+  const parts = series.flatMap((s) => (s.values[i] === null ? [] : [`${pick(s.label, lang)} ${num(s.values[i] as number, { digits: 3 })} %`]));
+  return `${num(c.x[i], { digits: 3 })} mm: ${parts.join('; ')}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -1071,13 +1215,16 @@ export function verdictCounts(run: DemRun): { met: number; unresolved: number; n
   return { met, unresolved, notMet, notCompared, total: met + notMet + notCompared };
 }
 
+/** A count and the verb that agrees with it: "1 se cumple", "2 se cumplen" (N3 of the second reading of 2026-12-02). */
+const agree = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
 /** The summary sentence of the verdicts of the whole document, from its counts. */
 export function verdictSummary(run: DemRun): Text {
   const c = verdictCounts(run);
   const un: Text = c.unresolved ? { en: ` (${c.unresolved} of them not resolved by the package\u2019s rule)`, es: ` (${c.unresolved} de ellos sin resolver por la regla del paquete)` } : { en: '', es: '' };
   return {
     en: `Of the ${c.total} verdicts of the product’s case at the three points, ${c.met} met${un.en}, ${c.notMet} not met and ${c.notCompared} not compared. A verdict that is met is within the band; one that is not met or not compared is outside it or not judged.`,
-    es: `De los ${c.total} veredictos del caso del producto en los tres puntos, ${c.met} se cumplen${un.es}, ${c.notMet} no se cumplen y ${c.notCompared} no se comparan. Un veredicto que se cumple está dentro de la banda; uno que no se cumple o no se compara está fuera de ella o sin juzgar.`,
+    es: `De los ${c.total} veredictos del caso del producto en los tres puntos, ${agree(c.met, 'se cumple', 'se cumplen')}${un.es}, ${agree(c.notMet, 'no se cumple', 'no se cumplen')} y ${agree(c.notCompared, 'no se compara', 'no se comparan')}. Un veredicto que se cumple está dentro de la banda; uno que no se cumple o no se compara está fuera de ella o sin juzgar.`,
   };
 }
 
@@ -1221,7 +1368,7 @@ export function secondCaseSummary(run: DemRun, num: Num = plain): Text {
   const un: Text = c.unresolved ? { en: ` (${c.unresolved} of them not resolved by the package’s rule)`, es: ` (${c.unresolved} de ellos sin resolver por la regla del paquete)` } : { en: '', es: '' };
   return {
     en: `${name.en}. Of its ${c.total} verdicts, ${c.met} met${un.en}, ${c.notMet} not met and ${c.notCompared} not compared; ${c.heldOut} of them are held out. Not held out: ${informedNames(run, 'en')} (${NOT_HELD_OUT_NOTE.en.replace(/^not held out: /, '')}). These counts are the calibration’s own and are not added to those of the product’s case.`,
-    es: `${name.es}. De sus ${c.total} veredictos, ${c.met} se cumplen${un.es}, ${c.notMet} no se cumplen y ${c.notCompared} no se comparan; ${c.heldOut} de ellos son reservados. No reservado: ${informedNames(run, 'es')} (${NOT_HELD_OUT_NOTE.es.replace(/^no reservado: /, '')}). Estas cuentas son las propias de la calibración y no se suman a las del caso del producto.`,
+    es: `${name.es}. De sus ${c.total} veredictos, ${agree(c.met, 'se cumple', 'se cumplen')}${un.es}, ${agree(c.notMet, 'no se cumple', 'no se cumplen')} y ${agree(c.notCompared, 'no se compara', 'no se comparan')}; ${c.heldOut === 1 ? '1 de ellos es reservado' : `${c.heldOut} de ellos son reservados`}. No reservado: ${informedNames(run, 'es')} (${NOT_HELD_OUT_NOTE.es.replace(/^no reservado: /, '')}). Estas cuentas son las propias de la calibración y no se suman a las del caso del producto.`,
   };
 }
 
