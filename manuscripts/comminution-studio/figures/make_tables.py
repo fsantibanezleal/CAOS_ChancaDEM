@@ -22,8 +22,20 @@ Sources read (nothing else):
   data-pipeline/pipeline/model/crusher/labjaw.py, tests/test_labjaw.py  the laboratory-jaw module and the printed Table 2 of
                                                                       Sastri 1994 as the test holds it (tab-sastri-table2,
                                                                       numbers-labjaw)
-  data/derived/dem/jaw-lab.json                                       the laboratory-jaw document (tab-dem-runs, tab-dem-sides, tab-dem-pb,
-                                                                      tab-dem-decisions, numbers-dem-results)
+  data/derived/dem/jaw-lab.json                                       the laboratory-jaw document (tab-dem-runs, tab-dem-runs-second,
+                                                                      tab-dem-sides, tab-dem-pb, tab-dem-decisions, tab-dem-model,
+                                                                      tab-dem-limits, numbers-dem-results)
+  manuscripts/comminution-studio/data/crushdem-jaw-study.json         a copy of the study record of the package crushdem
+                                                                      (validation/results/jaw_study.json at its release), with its
+                                                                      digest in data/sha256.txt (tab-dem-study-design,
+                                                                      tab-dem-study-results, tab-dem-study-mechanics, tab-dem-held,
+                                                                      numbers-dem-study, and the cross-check of the product's runs
+                                                                      against the study's); skipped when the copy is absent
+  manuscripts/comminution-studio/data/dem-jaw-lab-tabulated-contact.json  the laboratory-jaw document of the runs with the contact
+                                                                      the paper tabulates and the replacement without the two
+                                                                      bounds (the package's settings released; the document of
+                                                                      the tag v0.15.000, byte for byte), with its digest in
+                                                                      data/sha256.txt (numbers-dem-tabulated)
   the installed package crushdem (crushdem.cases.barrios2020, crushdem.machines)  the laboratory jaw case: its machine, contacts,
                                                                       ore derivation and digitised measurements
                                                                       (tab-dem-parameters, tab-lab-measured); skipped, with the
@@ -1086,9 +1098,15 @@ HASHED = ["data/examples/hp500-surveys.csv", "data/examples/params.csv", "data/d
           "data/derived/dem/jaw-lab.json"]
 
 
+STUDY_COPY = "manuscripts/comminution-studio/data/crushdem-jaw-study.json"   # the copy of the package's study record, when it is there
+
+
+TABULATED_COPY = "manuscripts/comminution-studio/data/dem-jaw-lab-tabulated-contact.json"   # the document of the runs with the contact the paper tabulates
+
+
 def hashes() -> None:
     rows, lines = [], []
-    for rel in HASHED:
+    for rel in [*HASHED, *([STUDY_COPY] if (ROOT / STUDY_COPY).is_file() else []), TABULATED_COPY]:
         h = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
         lines.append(f"{h}  {rel}")
         rows.append([r"\texttt{" + tex(rel) + "}", r"\texttt{" + h[:16] + r"\ldots}"])
@@ -1213,64 +1231,105 @@ def _crushdem():
     return case, barrios_contact_table, jaw_barrios2020
 
 
+def _sci_math(x: float, digits: int = 3) -> str:
+    """A number as a mantissa times a power of ten, for math mode (no dollar signs): 1.58\times10^{9}."""
+    mant, _, exp = f"{x:.{digits - 1}e}".partition("e")
+    return f"{float(mant):g}\\times10^{{{int(exp)}}}"
+
+
+def _median_overlap(e50: float, rho: float, e_star: float, share: float, pair: bool = False) -> float:
+    """The overlap over the radius at which a sphere held by two contacts holds, as its share of their Hertz energy, the
+    specific energy e50 [J/kg]: between two plates (R* = R) or between two equal spheres (R* = R / 2)."""
+    geometry = math.sqrt(2.0) if pair else 1.0
+    return (e50 * 5.0 * math.pi * rho * geometry / (4.0 * share * e_star)) ** 0.4
+
+
 def tab_dem_parameters() -> None:
-    """Every parameter of the discrete element model of the laboratory jaw with its value as the installed package holds it, its
-    unit and where it comes from: the paper's tables, the package's derivation of the ore from the paper's single-particle
-    tests, or an assumption."""
+    """Every parameter of the discrete element model of the laboratory jaw with its value as the installed package holds it for
+    the settings of the product's case, its unit and where it comes from: the paper's tables and figures, the package's
+    derivation of the contact and of the ore from the paper's single-particle tests, an assumption, or a package default. Also
+    the numbers the method text states (the overlaps at which a sphere breaks with each contact, the failure overlap of the
+    tests, the two mappings of the ore), computed here from the package and never typed."""
     got = _crushdem()
     if got is None:
         return
-    case, contact_table, jaw = got
+    case, _, jaw = got
     import crushdem
+    from crushdem.breakage import median_fracture_energy
+    from crushdem.breakage import replacement as rep
+    from crushdem.core.materials import effective_modulus
 
+    first, second = case.SETTINGS["single_particle"], case.SETTINGS["open_side_from_product"]
+    dig = case.load_digitised()
     m = jaw()
     prov = {n: v for n, v, _ in m.provenance}
-    ore, der = case.paper_ore("A", seed=1)
-    ct = contact_table()
+    ore, der = case.paper_ore("A", seed=1, route=first.contact)
+    ore_tab, _ = case.paper_ore("A", seed=1, route="table3")
+    ct, ct_tab = case.contact_table(first.contact, dig), case.contact_table("table3", dig)
     ore_m, steel_m = ct.materials
+    ore_m_tab = ct_tab.materials[0]
+    bounds = case.bounds_for(first, dig)
+    fo, fo_tab = case.tests_failure_overlap(first.contact, dig), case.tests_failure_overlap("table3", dig)
     shear = lambda mat: mat.youngs_modulus / (2.0 * (1.0 + mat.poisson))  # noqa: E731
-    paper, derived, assumed = "paper", "derived from the paper", "assumption"
-    def g(x: float) -> str:
-        mant, _, exp = f"{x:.3e}".partition("e")
-        return f"${float(mant):g}\\times10^{{{int(exp)}}}$"
+    paper, derived, assumed, default = "paper", "derived from the paper", "assumption", "package default"
 
+    def g(x: float) -> str:
+        return "$" + _sci_math(x, 4) + "$"
+
+    y_star, y_pair = effective_modulus(ore_m, steel_m), effective_modulus(ore_m, ore_m)
+    y_star_tab, y_pair_tab = effective_modulus(ore_m_tab, steel_m), effective_modulus(ore_m_tab, ore_m_tab)
     rows = [
         ["Machine", "", "", "", ""],
         ["Feed opening, width and gap", r"$w$, $G$", f"{1e3 * prov['width_m']:g} and {1e3 * prov['top_gap_m']:g}", "mm", paper + ", Table 2"],
         ["Closed-side setting", r"$S$", f"{1e3 * prov['closed_side_setting_m']:g}", "mm", paper + ", Table 2"],
-        ["Swing jaw throw (read as the opening of the bottom edge)", r"$T$", f"{1e3 * prov['throw_m']:g}", "mm", paper + " (reading: " + assumed + ")"],
+        ["Swing jaw throw (read as the opening of the bottom edge)", r"$T$", f"{1e3 * first.throw_m:g}", "mm", paper + ", Table 2 (reading: " + assumed + ")"],
+        ["Throw of the second case (an open side of " + f"{1e3 * (prov['closed_side_setting_m'] + second.throw_m):g}" + "~mm)", r"$T$", f"{1e3 * second.throw_m:g}", "mm",
+         "calibration: the largest sieve of the measured product that holds any, paper, Fig.~7a"],
         ["Stroke frequency", r"$f$", f"{prov['frequency_hz']:g}", "Hz", paper + ", Table 2"],
-        ["Nip angle between the plates", r"$\psi_{\mathrm n}$", f"{prov['nip_angle_deg']:g}", "deg", assumed],
+        ["Nip angle between the plates", r"$\psi_{\mathrm n}$", f"{first.nip_angle_deg:g}", "deg", assumed],
         ["Plate height and length", r"$H_{\mathrm p}$, $L_{\mathrm p}$", f"{1e3 * prov['plate_height_m']:.1f} and {1e3 * prov['plate_length_m']:.1f}", "mm", "derived from the gaps and the nip angle"],
         ["Peak swing angle", r"$\theta_{\max}$", f"{prov['swing_angle_max_rad']:.5f}", "rad", "derived: the bottom edge opens by the throw"],
         ["Swing law", "", "harmonic rocking about the top pivot", "", assumed],
         ["Contacts", "", "", "", ""],
-        ["Ore density, shear modulus, Poisson ratio", r"$\rho$, $G_{\mathrm{sh}}$, $\nu_{\mathrm P}$", f"{ore_m.density:g}, {g(shear(ore_m))}, {ore_m.poisson:g}", "kg/m$^3$, Pa, --", paper + ", Table 3"],
+        ["Ore density and Poisson ratio", r"$\rho$, $\nu_{\mathrm P}$", f"{ore_m.density:g}, {ore_m.poisson:g}", "kg/m$^3$, --", paper + ", Table 3"],
+        ["Ore shear modulus of the contact", r"$G_{\mathrm{sh}}$", g(shear(ore_m)), "Pa", derived + ": Hertz fit of the calibrated sphere of Fig.~6a"],
+        ["Ore shear modulus as tabulated (not used by the case)", r"$G_{\mathrm{sh}}$", g(shear(ore_m_tab)), "Pa", paper + ", Table 3"],
         ["Steel density, shear modulus, Poisson ratio", r"$\rho$, $G_{\mathrm{sh}}$, $\nu_{\mathrm P}$", f"{steel_m.density:g}, {g(shear(steel_m))}, {steel_m.poisson:g}", "kg/m$^3$, Pa, --", paper + ", Table 3"],
+        ["Effective modulus, ore on steel and ore on ore", r"$Y^{\ast}$", f"{g(y_star)} and {g(y_pair)}", "Pa", "derived from the moduli above"],
         ["Restitution, friction, rolling friction of ore on ore", r"$e_{\mathrm r}$, $\mu_{\mathrm c}$, $\mu_{\mathrm r}$", f"{ct.restitution[0][0]:g}, {ct.mu[0][0]:g}, {ct.mu_r[0][0]:g}", "--", paper + ", Table 4"],
         ["Restitution, friction, rolling friction of steel on ore", r"$e_{\mathrm r}$, $\mu_{\mathrm c}$, $\mu_{\mathrm r}$", f"{ct.restitution[0][1]:g}, {ct.mu[0][1]:g}, {ct.mu_r[0][1]:g}", "--", paper + ", Table 4"],
-        ["Tangential damping ratio", r"$x_{\gamma,t}$", f"{ct.xt[0][0]:g}", "--", "package default"],
+        ["Tangential damping ratio", r"$x_{\gamma,t}$", f"{ct.xt[0][0]:g}", "--", default],
         ["Ore (breakage), derived in the package from the single-particle tests of Fig.~6b", "", "", "", ""],
-        ["Fracture energy at large size", r"$E_\infty$", f"{ore.e_inf:.2f}", "J/kg", derived + ", fit to the two coarse classes"],
+        ["Fracture energy at large size", r"$E_\infty$", f"{ore.e_inf:.2f}", "J/kg", derived + ", fit to the two coarse classes, mapped with the contact above"],
         ["Size scale of the size effect", r"$d_0$", f"{1e3 * ore.d0:.1f}", "mm", derived + ", same fit"],
         ["Size exponent", r"$\phi_E$", f"{ore.phi:g}", "--", assumed + ": the gneiss value of Tavares (2022), fixed"],
         ["Variance of the logarithm of the fracture energy", r"$\sigma_E^2$", f"{ore.variance:g}", "--",
          f"{derived}: the data give {der['variance_from_data']:.2f}, limited to the upper end of the range of Tavares (2022)"],
         ["Damage coefficient", r"$\gamma_D$", f"{ore.gamma:g}", "--", assumed + ": Tavares (2022), mean of 3 to 4"],
         ["Maximum $t_{10}$ of one event and exponent", r"$A$, $b'$", f"{ore.a_max:g}, {ore.b_prime:g}", "\\%, --", assumed + ": the gneiss row of Tavares (2022), Table 4"],
-        ["Upper truncation of the fracture energy", r"$E_{\max}/E_{50}$", r"$\infty$", "--", assumed + ": the plain lognormal"],
+        ["Upper truncation of the fracture energy", r"$E_{\max}/E_{50}$", r"$\infty$", "--", assumed + ": the plain lognormal (no value is published)"],
         ["Smallest sphere kept", r"$d_{\min}$", f"{1e3 * ore.min_diameter:g}", "mm", assumed],
+        ["The replacement and its bounds", "", "", "", ""],
+        ["Largest injected energy over the absorbed energy", r"$f_{\mathrm{inj}}$", f"{bounds.max_injection_fraction:g}", "--", default],
+        ["Fraction of the parent's load the pieces may keep", r"$r_{\mathrm{ld}}$", f"{bounds.retained_load_fraction:g}", "--", "the settings of the case: the pieces keep what the parent held"],
+        ["Failure overlap", r"$\varepsilon_{\mathrm{fail}}$", f"{bounds.failure_overlap:.4f}", "of the radius",
+         f"{derived}: the largest overlap of the {fo['n_tests']} single-particle tests of Fig.~6b with the contact above"],
+        ["Start regions of a placement", "", ", ".join(f"{x:g}" for x in rep.START_SCALES), "parent radii", default],
+        ["Tolerance on an overlap and sweeps of the relaxation", "", f"{g(bounds.max_relax_overlap)} and {bounds.max_relax_iterations}", "of the smaller radius, --", default],
+        ["Event energy below which no damage is taken", "", g(bounds.min_damage_energy_fraction), "of the energy the sphere can sustain", default],
         ["Run control", "", "", "", ""],
         ["Time step as a fraction of the Rayleigh time of the smallest sphere", "", "0.1", "--", "package default of the case"],
-        ["Steps between services of the feed, the discharge and the breakage", "", "50", "steps", "package default"],
-        ["Overlap limits tried in turn", "", " and ".join(f"{x:g}" for x in case.OVERLAP_LADDER), "of the smaller radius", "package default of the case"],
+        ["Steps between services of the feed, the discharge and the breakage", "", "the time of 50 steps of the tabulated contact", "", "package: the service keeps its interval in time"],
+        ["Overlap limits tried in turn", "", " and ".join(f"{x:g}" for x in first.overlap_ladder), "of the smaller radius", "the settings of the case"],
         ["Strokes without progress that stop a run as stalled", "", "40", "strokes", "package default of the case command"],
         ["Largest number of strokes", "", "400", "strokes", "package default of the case command"],
     ]
-    caption = (r"Parameters of the discrete element model of the laboratory jaw as the installed package \texttt{crushdem} holds them: the machine and "
-               "the contacts from the paper's tables, the ore derived in the package from the paper's single-particle tests (pass A of the two "
-               "digitisation passes), and the run control, each with its unit and its origin: the paper, a derivation from the paper, an "
-               "assumption or a package default. Generated from the installed package.")
+    caption = (r"Parameters of the discrete element model of the laboratory jaw as the installed package \texttt{crushdem} holds them for the "
+               r"settings of the product's case (\texttt{" + tex(first.name) + r"}): the machine from the paper's Table 2, the contact from its "
+               "single-particle curve, the ore and the failure overlap derived in the package from its single-particle tests (pass A of the two "
+               "digitisation passes), the bounds of the replacement and the run control, each with its unit and its origin: the paper, a "
+               "derivation from the paper, an assumption, a calibration (the throw of the second case alone) or a package default. Generated "
+               "from the installed package.")
     head = r"Parameter & Symbol & Value & Unit & Origin \\"
     lines = [r"\begingroup\scriptsize",
              r"\begin{longtable}{@{}p{0.28\textwidth} p{0.09\textwidth} p{0.13\textwidth} p{0.10\textwidth} p{0.26\textwidth}@{}}",
@@ -1284,13 +1343,60 @@ def tab_dem_parameters() -> None:
             lines.append(" & ".join(r) + r" \\")
     lines += [r"\end{longtable}", r"\endgroup"]
     write("tab-dem-parameters", "\n".join(lines))
-    stiff = case.contact_check_fig6a(case.load_digitised())["stiffness_ratio"]
-    write("numbers-dem", "\n".join([
+
+    # --- the numbers of the method text: computed from the package, never typed ----------------------------------------
+    chk = case.contact_check_fig6a(dig)
+    at = chk["at_8500_n"]
+    rho = ore_m.density
+    share, share_tab = float(ct.energy_share[0][1]), float(ct_tab.energy_share[0][1])
+    pair_share, pair_share_tab = float(ct.energy_share[0][0]), float(ct_tab.energy_share[0][0])
+
+    def eps(d_mm: float, o, e_star: float, sh: float, pair: bool = False) -> float:
+        return _median_overlap(float(median_fracture_energy(d_mm / 1000.0, o)), rho, e_star, sh, pair)
+
+    coarse_mm = 1e3 * case.SIZE_CLASS_MEAN_M["63/53"]
+    per = fo["per_class"]
+    mac = [
         f"\\newcommand{{\\demPackageVersion}}{{{'.'.join(str(int(x)) for x in crushdem.__version__.split('.'))}}}",
-        f"\\newcommand{{\\demStiffRatio}}{{{stiff:.1f}}}",
+        f"\\newcommand{{\\demStiffRatio}}{{{chk['stiffness_ratio']:.1f}}}",
         f"\\newcommand{{\\demSigmaData}}{{{der['variance_from_data']:.2f}}}",
         f"\\newcommand{{\\demPhiFree}}{{{der['free_three_class_fit']['phi']:.2f}}}",
-    ]))
+        f"\\newcommand{{\\demYstarTable}}{{{_sci_math(y_star_tab)}}}",
+        f"\\newcommand{{\\demYstarFig}}{{{_sci_math(y_star)}}}",
+        f"\\newcommand{{\\demYstarPairFig}}{{{_sci_math(y_pair)}}}",
+        f"\\newcommand{{\\demYoungFig}}{{{_sci_math(ore_m.youngs_modulus)}}}",
+        f"\\newcommand{{\\demYoungTable}}{{{_sci_math(ore_m_tab.youngs_modulus)}}}",
+        f"\\newcommand{{\\demShareWallFig}}{{{share:.2f}}}",
+        f"\\newcommand{{\\demShareWallTable}}{{{share_tab:.2f}}}",
+        f"\\newcommand{{\\demCoarseMeanMm}}{{{coarse_mm:g}}}",
+        f"\\newcommand{{\\demEpsTableCoarse}}{{{eps(coarse_mm, ore_tab, y_star_tab, share_tab):.3f}}}",
+        f"\\newcommand{{\\demEpsTableTen}}{{{eps(10.0, ore_tab, y_star_tab, share_tab):.2f}}}",
+        f"\\newcommand{{\\demEpsTableFine}}{{{eps(5.6, ore_tab, y_star_tab, share_tab):.2f}}}",
+        f"\\newcommand{{\\demEpsTableTenPair}}{{{eps(10.0, ore_tab, y_pair_tab, pair_share_tab, True):.2f}}}",
+        f"\\newcommand{{\\demEpsFigCoarse}}{{{eps(coarse_mm, ore, y_star, share):.3f}}}",
+        f"\\newcommand{{\\demEpsFigTen}}{{{eps(10.0, ore, y_star, share):.3f}}}",
+        f"\\newcommand{{\\demEpsFigFine}}{{{eps(5.6, ore, y_star, share):.3f}}}",
+        f"\\newcommand{{\\demEpsFigTenPair}}{{{eps(10.0, ore, y_pair, pair_share, True):.2f}}}",
+        f"\\newcommand{{\\demFailureOverlap}}{{{fo['value']:.3f}}}",
+        f"\\newcommand{{\\demFailureOverlapPassB}}{{{fo['pass_B']:.3f}}}",
+        f"\\newcommand{{\\demFailureTests}}{{{fo['n_tests']}}}",
+        f"\\newcommand{{\\demFailureCoarse}}{{{per['63/53']['max']:.3f}}}",
+        f"\\newcommand{{\\demFailureMid}}{{{per['31.5/26.5']['max']:.3f}}}",
+        f"\\newcommand{{\\demFailureFine}}{{{per['16.0/13.2']['max']:.3f}}}",
+        f"\\newcommand{{\\demFailureFineMedian}}{{{per['16.0/13.2']['median']:.3f}}}",
+        f"\\newcommand{{\\demFailureTable}}{{{fo_tab['value']:.2f}}}",
+        f"\\newcommand{{\\demFailureTableMedian}}{{{fo_tab['per_class']['16.0/13.2']['median']:.2f}}}",
+        f"\\newcommand{{\\demEinfTable}}{{{ore_tab.e_inf:.2f}}}",
+        f"\\newcommand{{\\demEinfFig}}{{{ore.e_inf:.2f}}}",
+        f"\\newcommand{{\\demOreRatio}}{{{ore.e_inf / ore_tab.e_inf:.2f}}}",
+        f"\\newcommand{{\\demFigSixaExperimentJ}}{{{at['experiment_energy_to_peak_j']:.1f}}}",
+        f"\\newcommand{{\\demFigSixaSphereJ}}{{{at['fig6a_dem_total_work_j']:.1f}}}",
+        f"\\newcommand{{\\demFigSixaTableJ}}{{{at['table3_total_work_j']:.1f}}}",
+        f"\\newcommand{{\\demThrowSecond}}{{{1e3 * second.throw_m:g}}}",
+        f"\\newcommand{{\\demOpenSideSecond}}{{{1e3 * (prov['closed_side_setting_m'] + second.throw_m):g}}}",
+        f"\\newcommand{{\\demOpenSideFirst}}{{{1e3 * (prov['closed_side_setting_m'] + first.throw_m):g}}}",
+    ]
+    write("numbers-dem", "\n".join(mac))
 
 
 def tab_lab_measured() -> None:
@@ -1310,10 +1416,24 @@ def tab_lab_measured() -> None:
                                                         "Product, largest and rms pass difference (points)"], rows))
     dig = case.load_digitised()
     noise = dig["fig6b_noise"]
+    fit = case.contact_check_fig6a(dig)                                   # the Hertz fit of the single-particle curve of Fig. 6a, both passes
+    pa, pb = fit["passes"]["A"], fit["passes"]["B"]
     write("numbers-lab", "\n".join([
         f"\\newcommand{{\\labFsixNoiseMax}}{{{100 * max(v['max_abs_ln_force'] for v in noise.values()):.1f}}}",
         f"\\newcommand{{\\labFsixN}}{{{noise['63/53']['n_pairs']}}}",
         "\\newcommand{\\labQcross}{%.0f}" % (0.5 * sum(dig["throughput_kg_h"]["cross_check_fig13a_time_mean_1_to_24_5_s"][k] for k in ("A", "B"))),
+        f"\\newcommand{{\\labFigSixaEstarA}}{{{_sci_math(pa['dem_e_star_pa'])}}}",
+        f"\\newcommand{{\\labFigSixaEstarB}}{{{_sci_math(pb['dem_e_star_pa'])}}}",
+        f"\\newcommand{{\\labFigSixaEstarNoisePct}}{{{100 * fit['fig6a_dem_e_star_pa']['noise'] / fit['fig6a_dem_e_star_pa']['mean']:.0f}}}",
+        f"\\newcommand{{\\labFigSixaPointsA}}{{{pa['dem_fit_points']}}}",
+        f"\\newcommand{{\\labFigSixaPointsB}}{{{pb['dem_fit_points']}}}",
+        f"\\newcommand{{\\labFigSixaRmsA}}{{{pa['dem_fit_rms_ln']:.2f}}}",
+        f"\\newcommand{{\\labFigSixaRmsB}}{{{pb['dem_fit_rms_ln']:.2f}}}",
+        f"\\newcommand{{\\labFigSixaSphereMm}}{{{1e3 * fit['sphere_diameter_m']:g}}}",
+        f"\\newcommand{{\\labFigSixaPeakKn}}{{{0.5e-3 * (pa['experiment_peak_force_n'] + pb['experiment_peak_force_n']):.2f}}}",
+        f"\\newcommand{{\\labFigSixaPeakMm}}{{{0.5e3 * (pa['experiment_peak_displacement_m'] + pb['experiment_peak_displacement_m']):.2f}}}",
+        f"\\newcommand{{\\labFigSixaTableTravelMm}}{{{1e3 * fit['at_8500_n']['table3_platen_travel_m']:.2f}}}",
+        f"\\newcommand{{\\labFigSixaSphereTravelMm}}{{{1e3 * fit['at_8500_n']['fig6a_dem_platen_travel_m']:.2f}}}",
     ]))
 
 
@@ -1325,9 +1445,16 @@ DEM_DOC = DER / "dem" / "jaw-lab.json"
 POINT_WORD = {"63-52": "Coarse", "31.5-26.5": "Mid", "16-13.2": "Fine"}
 PAIR_NAME = {"simulation_vs_measured": "particle simulation against measurement",
              "population_balance_vs_measured": "population balance against measurement",
-             "population_balance_vs_simulation": "population balance against particle simulation"}
-SIDE_SHORT = {"simulation_vs_measured": "sim/meas", "population_balance_vs_measured": "pb/meas", "population_balance_vs_simulation": "pb/sim"}
+             "population_balance_vs_simulation": "population balance against particle simulation",
+             "second_case_vs_measured": "second case against measurement"}
+SIDE_SHORT = {"simulation_vs_measured": "sim/meas", "population_balance_vs_measured": "pb/meas", "population_balance_vs_simulation": "pb/sim",
+              "second_case_vs_measured": "cal/meas"}
+PAIR_WORD = {"simulation_vs_measured": "SimMeas", "population_balance_vs_measured": "PbMeas", "population_balance_vs_simulation": "PbSim",
+             "second_case_vs_measured": "CalMeas"}
+FIRST_PAIRS = ("simulation_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation")   # the product's case
+SECOND_PAIR = "second_case_vs_measured"                                                                           # the calibration
 QUANTITY_NAME = {"throughput": ("throughput", "kg/h", 1), "net_power": ("net power", "kW", 3), "reduction_ratio": ("reduction ratio", "--", 2)}
+STATUS_WORD = {"complete": "complete", "overlap_error": "overlap error", "stalled": "stalled", "max_strokes": "stroke limit", "max_wall": "wall-time limit"}
 
 
 def _dem() -> dict:
@@ -1349,55 +1476,137 @@ def _v(x: object, nd: int = 2) -> str:
 
 
 def _limit_text(a: dict) -> str:
-    return f"{a['max_overlap_fraction']:g}: " + {"complete": "complete", "overlap_error": "overlap error"}.get(a["status"], a["status"]) + f" ({a['strokes']})"
+    return f"{a['max_overlap_fraction']:g}: " + STATUS_WORD.get(a["status"], a["status"].replace("_", " ")) + f" ({a['strokes']})"
 
 
-def tab_dem_results() -> None:
-    """The result tables and macros of the laboratory jaw, read from the committed document of the contract dem-run."""
-    d = _dem()
-    pts = d["points"]
-    names = {p["id"]: p["id"].replace("-", "/") for p in pts}
-    # --- the runs -------------------------------------------------------------------------------------------------------
-    head = ["Quantity"] + [r"$" + names[p["id"]] + r"$~mm" for p in pts]
+def _last_discharge(ser: dict, batch_kg: float) -> int:
+    """The last stroke of a run that counted as progress, 0 when none did, from the per-stroke series of the document: the rule of
+    the package's own stall count (a stroke at which the mass passed exceeds the mass passed at the last such stroke by more than
+    a thousandth of the batch). A run that stalls strokes on after it with nothing passing."""
+    last_passed, last = 0.0, 0
+    for k, passed in zip(ser["stroke"], ser["passed_kg"]):
+        if passed > last_passed + 1e-3 * batch_kg:
+            last_passed, last = passed, int(k)
+    return last
+
+
+def _kg_per_stroke(s: dict, batch_kg: float) -> float | None:
+    """The mass passed at the run's last discharge over the strokes up to it [kg per stroke]; None when nothing passed."""
+    last = _last_discharge(s["series"], batch_kg)
+    return s["series"]["passed_kg"][list(s["series"]["stroke"]).index(last)] / last if last else None
+
+
+def _runs_rows(pts: list[dict], key: str, batch_kg: float) -> list[list[str]]:
+    """The rows of the table of the three runs of one case (``key`` is the point's block: simulation or second_case)."""
     rows = []
 
     def row(label, fn):
-        rows.append([label] + [fn(p) for p in pts])
+        rows.append([label] + [fn(p[key]) for p in pts])
 
-    row("State of the final attempt", lambda p: tex(p["simulation"]["status"].replace("_", " ")))
-    row("Attempts (overlap limit: end, strokes)", lambda p: tex("; ".join(_limit_text(a) for a in p["simulation"]["attempts"])))
-    row("Strokes, steps ($10^6$) of the final attempt", lambda p: f"{p['simulation']['strokes']}, {num(p['simulation']['steps'] / 1e6, 2)}")
-    row("Simulated time (s)", lambda p: _v(p["simulation"]["simulated_s"], 2))
-    row("Mass fed and passed (kg)", lambda p: f"{num(p['simulation']['mass_fed_kg'], 3)} and {num(p['simulation']['mass_passed_kg'], 3)}")
-    row("Spheres and mass held at the end (kg)", lambda p: f"{p['simulation']['held_spheres']} and {num(p['simulation']['hold_up_kg'], 3)}")
-    row("Window (first and last stroke)", lambda p: (f"{p['simulation']['window']['first_stroke']} and {p['simulation']['window']['last_stroke']}" if p["simulation"]["window"] else DASH))
-    row("Window strokes above the reference overlap", lambda p: (str(p["simulation"]["window_strokes_above_overlap_reference"]) if p["simulation"]["window"] else DASH))
-    row("Power stationary in the window", lambda p: (num(p["simulation"]["power_trend_stationary"]) if p["simulation"]["window"] else DASH))
-    row("Whole-run throughput (kg/h)", lambda p: _v(p["simulation"]["throughput_whole_run_kg_h"], 0))
-    row("Whole-run net power (kW)", lambda p: _v(p["simulation"]["net_power_whole_run_kw"], 3))
-    row("Peak number of spheres (pool)", lambda p: f"{p['simulation']['breakage']['peak_particles']} ({p['simulation']['capacity_slots']})")
-    row("Breakage events and progeny", lambda p: f"{p['simulation']['breakage']['events']} and {p['simulation']['breakage']['progeny']}")
-    row("Placements deferred for want of room", lambda p: str(p["simulation"]["breakage"]["deferred_placements"]))
-    row("Injected and absorbed energy (J)", lambda p: f"{num(p['simulation']['breakage']['injected_energy_j'], 1)} and {num(p['simulation']['breakage']['absorbed_energy_j'], 0)}")
-    row("Fines below the smallest sphere (\\%)", lambda p: _v(p["simulation"]["fines_below_minimum_pct"], 1))
-    row("Largest product sphere (mm); spheres above the open side", lambda p: f"{num(p['simulation']['largest_product_mm'], 1)}; {p['simulation']['spheres_above_open_side']}")
-    row("Mass-balance residual (kg)", lambda p: _sci(p["simulation"]["mass_balance_residual_kg"]))
-    write("tab-dem-runs", tabular("@{}p{0.34\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth}@{}", head, rows))
+    row("State of the run", lambda s: tex(STATUS_WORD.get(s["status"], s["status"].replace("_", " "))))
+    row("Attempts (overlap limit: end, strokes)", lambda s: tex("; ".join(_limit_text(a) for a in s["attempts"])))
+    row("Largest overlap reached (of the smaller radius)", lambda s: _v(s["attempts"][-1]["max_overlap_reached"], 3))
+    row("Strokes, steps ($10^6$)", lambda s: f"{s['strokes']}, {num(s['steps'] / 1e6, 2)}")
+    row("Simulated time (s)", lambda s: _v(s["simulated_s"], 2))
+    row("Mass fed and passed (kg)", lambda s: f"{num(s['mass_fed_kg'], 3)} and {num(s['mass_passed_kg'], 3)}")
+    row("Last discharge (stroke); mass per stroke up to it (kg)", lambda s: f"{_last_discharge(s['series'], batch_kg)}; {_v(_kg_per_stroke(s, batch_kg), 3)}")
+    row("Spheres and mass held at the end (kg)", lambda s: f"{s['held_spheres']} and {num(s['hold_up_kg'], 3)}")
+    row("Window (first and last stroke)", lambda s: (f"{s['window']['first_stroke']} and {s['window']['last_stroke']}" if s["window"] else DASH))
+    row("Power stationary in the window", lambda s: (num(s["power_trend_stationary"]) if s["window"] else DASH))
+    row("Whole-run throughput (kg/h)", lambda s: _v(s["throughput_whole_run_kg_h"], 0))
+    row("Whole-run net power (kW)", lambda s: _v(s["net_power_whole_run_kw"], 3))
+    row("Peak number of spheres (pool)", lambda s: f"{s['breakage']['peak_particles']} ({s['capacity_slots']})")
+    row("Breakage events and progeny", lambda s: f"{s['breakage']['events']} and {s['breakage']['progeny']}")
+    row("Replacements in which the pieces kept load; energy kept (J)", lambda s: f"{s['breakage']['kept_load']}; {num(s['breakage']['kept_load_energy_j'], 1)}")
+    row("Spheres broken at the failure overlap (of them, left as fines)", lambda s: f"{s['breakage']['forced_breaks']} ({s['breakage']['forced_fines']})")
+    row("Services in which such a sphere could not be replaced", lambda s: str(s["breakage"]["forced_refused"]))
+    row("Placements deferred for want of room", lambda s: str(s["breakage"]["deferred_placements"]))
+    row("Injected and absorbed energy (J)", lambda s: f"{num(s['breakage']['injected_energy_j'], 1)} and {num(s['breakage']['absorbed_energy_j'], 0)}")
+    row("Fines below the smallest sphere (\\%)", lambda s: _v(s["fines_below_minimum_pct"], 1))
+    row("Largest product sphere (mm); spheres above the open side", lambda s: f"{_v(s['largest_product_mm'], 1)}; {s['spheres_above_open_side']}")
+    row("Mass-balance residual (kg)", lambda s: _sci(s["mass_balance_residual_kg"]))
+    return rows
 
-    # --- the three sides ------------------------------------------------------------------------------------------------
+
+def _case_macros(prefix: str, w: str, p: dict, s: dict, vs: dict, run: dict) -> list[str]:
+    """The macros of one run (a case at a point): ``\\dem<prefix><W><Name>``; an absent value defines no macro. ``run`` is the
+    document's ``settings`` (the batch and the stroke frequency of every run)."""
+    m = p["measured"]
+    batch_kg, freq = run["batch_kg"], run["frequency_hz"]
+    att = s["attempts"][-1]
+    br = s["breakage"]
+    pairs = {
+        "Qsim": (s["throughput_kg_h"], 0), "QsimSe": (s["throughput_se_kg_h"], 0),
+        "Psim": (s["net_power_kw"], 3), "PsimSe": (s["net_power_se_kw"], 3),
+        "RRsim": (s["reduction_ratio"], 2), "Dsim": (s["p80_mm"], 1), "Dfifty": (s["p50_mm"], 1),
+        "Fsim": (s["fines_below_minimum_pct"], 1), "Esim": (s["specific_energy_j_kg"], 0),
+        "Strokes": (s["strokes"], 0), "WinFirst": (s["window"]["first_stroke"] if s["window"] else None, 0),
+        "WinLast": (s["window"]["last_stroke"] if s["window"] else None, 0), "WinN": (s["window"]["strokes"] if s["window"] else None, 0),
+        "WinAbove": (s["window_strokes_above_overlap_reference"], 0), "Held": (s["held_spheres"], 0), "HoldKg": (s["hold_up_kg"], 2),
+        "Passed": (s["mass_passed_kg"], 2), "Peak": (br["peak_particles"], 0), "Events": (br["events"], 0),
+        "Deferred": (br["deferred_placements"], 0), "Above": (s["spheres_above_open_side"], 0), "Largest": (s["largest_product_mm"], 1),
+        "KeptLoad": (br["kept_load"], 0), "KeptLoadJ": (br["kept_load_energy_j"], 1), "Forced": (br["forced_breaks"], 0),
+        "ForcedFines": (br["forced_fines"], 0), "ForcedRefused": (br["forced_refused"], 0), "MaxOverlap": (att["max_overlap_reached"], 3),
+        "AbsorbedJ": (br["absorbed_energy_j"], 0), "InjectedJ": (br["injected_energy_j"], 1), "Progeny": (br["progeny"], 0),
+        "QwholeSim": (s["throughput_whole_run_kg_h"], 0), "PwholeSim": (s["net_power_whole_run_kw"], 3), "Slots": (s["capacity_slots"], 0),
+        "SimTime": (s["simulated_s"], 1), "Steps": (None if s["steps"] is None else s["steps"] / 1e6, 2),
+        "KgStroke": (_kg_per_stroke(s, batch_kg), 3), "LastDischarge": (_last_discharge(s["series"], batch_kg), 0),
+        "KgStrokeWindow": (None if s["throughput_kg_h"] is None else s["throughput_kg_h"] / (3600.0 * freq), 3),
+        "Qratio": (None if s["throughput_kg_h"] is None else s["throughput_kg_h"] / m["throughput_kg_h"], 2),
+        "Eratio": (None if s["specific_energy_j_kg"] is None else s["specific_energy_j_kg"] / m["specific_energy_j_kg"], 2),
+        "Pratio": (None if s["net_power_kw"] is None else s["net_power_kw"] / m["net_power_kw"], 2),
+        "ErrQsim": (None if vs["throughput"]["relative_error"] is None else 100 * vs["throughput"]["relative_error"], 0),
+        "ErrQsimAbs": (None if vs["throughput"]["relative_error"] is None else abs(100 * vs["throughput"]["relative_error"]), 0),
+        "ErrPsim": (None if vs["net_power"]["relative_error"] is None else 100 * vs["net_power"]["relative_error"], 1),
+        "ErrPsimAbs": (None if vs["net_power"]["relative_error"] is None else abs(100 * vs["net_power"]["relative_error"]), 1),
+        "ErrRRsim": (None if vs["reduction_ratio"]["relative_error"] is None else 100 * vs["reduction_ratio"]["relative_error"], 1),
+        "ErrRRsimAbs": (None if vs["reduction_ratio"]["relative_error"] is None else abs(100 * vs["reduction_ratio"]["relative_error"]), 1),
+        "EdgeQ": (vs["throughput"]["edge_distance_se"], 1), "EdgeP": (vs["net_power"]["edge_distance_se"], 1),
+    }
+    out = [f"\\newcommand{{\\dem{prefix}{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in pairs.items() if val is not None]
+    out.append(f"\\newcommand{{\\dem{prefix}{w}Status}}{{{STATUS_WORD.get(s['status'], s['status'].replace('_', ' '))}}}")
+    out.append(f"\\newcommand{{\\dem{prefix}{w}Att}}{{{len(s['attempts'])}}}")
+    for q, word in (("throughput", "Q"), ("net_power", "P"), ("reduction_ratio", "RR")):
+        v = vs[q]
+        out.append(f"\\newcommand{{\\dem{prefix}{w}Dec{word}}}{{{v['verdict']}}}")
+        if v["resolved"] is not None:
+            out.append(f"\\newcommand{{\\dem{prefix}{w}Res{word}}}{{{'resolved' if v['resolved'] else 'not resolved'}}}")
+    return out
+
+
+def tab_dem_results() -> None:
+    """The result tables and macros of the laboratory jaw, read from the committed document of the contract dem-run: the runs of
+    the two cases, the sides, the population balance, the decisions of the four pairs, the model of each case and the limits."""
+    d = _dem()
+    pts = d["points"]
+    names = {p["id"]: p["id"].replace("-", "/") for p in pts}
+    head = ["Quantity"] + [r"$" + names[p["id"]] + r"$~mm" for p in pts]
+    spec3 = "@{}p{0.34\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth}@{}"
+    # --- the runs of each case ------------------------------------------------------------------------------------------
+    write("tab-dem-runs", tabular(spec3, head, _runs_rows(pts, "simulation", d["settings"]["batch_kg"])))
+    write("tab-dem-runs-second", tabular(spec3, head, _runs_rows(pts, "second_case", d["settings"]["batch_kg"])))
+
+    # --- the sides ------------------------------------------------------------------------------------------------------
     srows = []
     for p in pts:
-        m, s, b = p["measured"], p["simulation"], p["population_balance"]
+        m, s, c, b = p["measured"], p["simulation"], p["second_case"], p["population_balance"]
         band = b["band"]
         nm = r"$" + names[p["id"]] + r"$"
-        srows.append([nm, "throughput (kg/h)", _v(m["throughput_kg_h"], 1), _pm(s["throughput_kg_h"], s["throughput_se_kg_h"], 0), _v(b["throughput_kg_h"], 0)])
-        srows.append(["", "net power (kW)", _v(m["net_power_kw"], 3), _pm(s["net_power_kw"], s["net_power_se_kw"], 3), DASH])
-        srows.append(["", "specific energy (J/kg)", _v(m["specific_energy_j_kg"], 0), _v(s["specific_energy_j_kg"], 0), DASH])
         dag = "" if s["status"] == "complete" else r"$^{\dagger}$"
-        srows.append(["", "$P_{80}$ (mm)", _v(m["p80_mm"], 2), _v(s["p80_mm"], 2) + dag, _rng(b["p80_mm"], band["p80_mm"], 2)])
-        srows.append(["", "$P_{50}$ (mm)", _v(m["p50_mm"], 2), _v(s["p50_mm"], 2) + dag, _rng(b["p50_mm"], band["p50_mm"], 2)])
-        srows.append(["", "reduction ratio", _v(m["reduction_ratio"], 2), _v(s["reduction_ratio"], 2) + dag, _rng(b["reduction_ratio"], band["reduction_ratio"], 2)])
-    write("tab-dem-sides", tabular("@{}l l r r r@{}", ["Point (mm)", "Quantity", "Measured", "Particle simulation", "Population balance [spread]"], srows))
+        dag2 = "" if c["status"] == "complete" else r"$^{\dagger}$"
+        srows.append([nm, "throughput (kg/h)", _v(m["throughput_kg_h"], 1), _pm(s["throughput_kg_h"], s["throughput_se_kg_h"], 0),
+                      _pm(c["throughput_kg_h"], c["throughput_se_kg_h"], 0), _v(b["throughput_kg_h"], 0)])
+        srows.append(["", "net power (kW)", _v(m["net_power_kw"], 3), _pm(s["net_power_kw"], s["net_power_se_kw"], 3),
+                      _pm(c["net_power_kw"], c["net_power_se_kw"], 3), DASH])
+        srows.append(["", "specific energy (J/kg)", _v(m["specific_energy_j_kg"], 0), _v(s["specific_energy_j_kg"], 0), _v(c["specific_energy_j_kg"], 0), DASH])
+        srows.append(["", "$P_{80}$ (mm)", _v(m["p80_mm"], 2), _v(s["p80_mm"], 2) + (dag if s["p80_mm"] is not None else ""),
+                      _v(c["p80_mm"], 2) + (dag2 if c["p80_mm"] is not None else ""), _rng(b["p80_mm"], band["p80_mm"], 2)])
+        srows.append(["", "$P_{50}$ (mm)", _v(m["p50_mm"], 2), _v(s["p50_mm"], 2) + (dag if s["p50_mm"] is not None else ""),
+                      _v(c["p50_mm"], 2) + (dag2 if c["p50_mm"] is not None else ""), _rng(b["p50_mm"], band["p50_mm"], 2)])
+        srows.append(["", "reduction ratio", _v(m["reduction_ratio"], 2), _v(s["reduction_ratio"], 2) + (dag if s["reduction_ratio"] is not None else ""),
+                      _v(c["reduction_ratio"], 2) + (dag2 if c["reduction_ratio"] is not None else ""), _rng(b["reduction_ratio"], band["reduction_ratio"], 2)])
+    write("tab-dem-sides", tabular("@{}l l r r r r@{}", ["Point (mm)", "Quantity", "Measured", "Particle simulation", "Second case (calibration)",
+                                                          "Population balance [spread]"], srows))
 
     # --- the population balance -----------------------------------------------------------------------------------------
     prow = []
@@ -1416,85 +1625,371 @@ def tab_dem_results() -> None:
     prow_add("Work index implied by the measured energy at the predicted sizes $W_i^{\\ast}$ (kWh/t)", lambda p: _v(p["population_balance"]["implied_work_index_kwh_t"], 2))
     prow_add("Work index implied at the measured sizes (kWh/t)", lambda p: _v(p["measured"]["implied_work_index_kwh_t"], 2))
     prow_add("Flags of the engine", lambda p: tex("; ".join(p["population_balance"]["flags"]) or "none"))
-    write("tab-dem-pb", tabular("@{}p{0.34\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth} p{0.19\\textwidth}@{}", head, prow))
+    write("tab-dem-pb", tabular(spec3, head, prow))
 
     # --- the decisions --------------------------------------------------------------------------------------------------
+    pairs_in_order = list(FIRST_PAIRS) + [SECOND_PAIR]
+    n_all = len(pts) * len(pairs_in_order) * len(QUANTITY_NAME)
+    bands = d["bands"]
+    dec_head = r"Point & Sides & Quantity & First & Second & Error (\%) & Decision & Basis & Resolved & Held out \\"
     lines = [r"\begingroup\scriptsize",
-             r"\begin{longtable}{@{}l l l r r r l p{0.17\textwidth} l@{}}",
-             r"\caption{The $27$ decisions of the laboratory jaw, read from the committed document: for each operating point, each pair of sides "
-             r"and each quantity (the bands are $10$ percent for the throughput, $30$ for the net power and $15$ for the reduction ratio RR; sides: sim is the particle simulation, meas the measurement, pb the population balance), the two values (the first side against the second), the relative error of Equation~\eqref{eq:proto-band}, the "
-             r"decision, the basis of a decision that is not compared and, for a decision that rests on a steady window, whether it is resolved (the "
-             r"nearer band edge more than two standard errors from the window mean) and that distance in standard errors. Generated from "
-             r"\texttt{jaw-lab.json}.}\label{tab:dem-decisions}\\",
-             r"\toprule", r"Point & Sides & Quantity & First & Second & Error (\%) & Decision & Basis & Resolved \\", r"\midrule", r"\endfirsthead",
-             r"\multicolumn{9}{@{}l}{\footnotesize Table~\thetable{} (continued)}\\", r"\toprule",
-             r"Point & Sides & Quantity & First & Second & Error (\%) & Decision & Basis & Resolved \\", r"\midrule", r"\endhead",
+             r"\setlength{\tabcolsep}{4pt}",
+             r"\begin{longtable}{@{}l l l r r r l p{0.12\textwidth} l l@{}}",
+             r"\caption{The $" + str(n_all) + r"$ decisions of the laboratory jaw, read from the committed document: for each operating point, each pair of sides "
+             r"and each quantity (the bands are $" + f"{100 * bands['throughput_relative']:g}" + r"$ percent for the throughput, $" + f"{100 * bands['net_power_relative']:g}"
+             + r"$ for the net power and $" + f"{100 * bands['reduction_ratio_relative']:g}" + r"$ for the reduction ratio RR; sides: sim is the particle simulation of the "
+             r"product's case, cal the second case, a calibration of the open side, meas the measurement, pb the population balance), the two values (the first side "
+             r"against the second), the relative error of Equation~\eqref{eq:proto-band}, the decision, the basis of a decision that is not compared, for a decision that "
+             r"rests on a steady window whether it is resolved (the nearer band edge more than two standard errors from the window mean) with that distance in standard "
+             r"errors, and whether the quantity is held out of every input of its case. Generated from \texttt{jaw-lab.json}.}\label{tab:dem-decisions}\\",
+             r"\toprule", dec_head, r"\midrule", r"\endfirsthead",
+             r"\multicolumn{10}{@{}l}{\footnotesize Table~\thetable{} (continued)}\\", r"\toprule", dec_head, r"\midrule", r"\endhead",
              r"\bottomrule", r"\endfoot"]
-    counts = {"met": 0, "not met": 0, "not compared": 0}
+    counts = {pair: {"met": 0, "not met": 0, "not compared": 0, "unresolved": 0, "held_out": 0} for pair in pairs_in_order}
     for p in pts:
-        for pair, label in PAIR_NAME.items():
+        for pair in pairs_in_order:
             for q, (qn, unit, nd) in QUANTITY_NAME.items():
                 v = p["verdicts"][pair][q]
-                counts[v["verdict"]] += 1
+                counts[pair][v["verdict"]] += 1
+                counts[pair]["held_out"] += int(v["held_out"])
+                counts[pair]["unresolved"] += int(v["verdict"] == "met" and v["resolved"] is False)
                 res = DASH if v["resolved"] is None else ("yes" if v["resolved"] else "no") + (f" ({num(v['edge_distance_se'], 1)})" if v["edge_distance_se"] is not None else "")
                 lines.append(" & ".join([r"$" + names[p["id"]] + r"$", SIDE_SHORT[pair], {"throughput": "throughput", "net_power": "power", "reduction_ratio": "RR"}[q], _v(v["first"], nd), _v(v["second"], nd),
                                          _v(None if v["relative_error"] is None else 100 * v["relative_error"], 1),
-                                         tex(v["verdict"].replace("verdict", "decision")), tex((v["basis"] or "").replace("_", " ")) or DASH, res]) + r" \\")
+                                         tex(v["verdict"].replace("verdict", "decision")), tex((v["basis"] or "").replace("_", " ")) or DASH, res,
+                                         "yes" if v["held_out"] else "no"]) + r" \\")
     lines += [r"\end{longtable}", r"\endgroup"]
     write("tab-dem-decisions", "\n".join(lines))
 
+    # --- the model of each case -----------------------------------------------------------------------------------------
+    m1, m2 = d["model"], d["second_case"]["model"]
+
+    def mrow(label, fn):
+        return [label, fn(m1), fn(m2)]
+
+    fo_classes = lambda m: "; ".join(f"{tex(c['size_class'])}: {c['largest']:.3f}" for c in m["failure_overlap"]["per_class"])  # noqa: E731
+    mrows = [
+        mrow("Settings of the package", lambda m: r"\texttt{" + tex(m["package_settings"]) + "}"),
+        mrow("Contact", lambda m: "the single-particle curve (Fig.~6a)" if m["contact"]["name"] == "fig6a" else "the tabulated moduli (Table 3)"),
+        mrow(r"Effective modulus $Y^{\ast}$, ore on steel (Pa)", lambda m: "$" + _sci_math(m["contact"]["e_star_ore_steel_pa"]) + "$"),
+        mrow(r"Effective modulus $Y^{\ast}$, ore on ore (Pa)", lambda m: "$" + _sci_math(m["contact"]["e_star_ore_ore_pa"]) + "$"),
+        mrow(r"Fraction of the parent's load the pieces may keep, $r_{\mathrm{ld}}$", lambda m: f"{m['retained_load_fraction']:g}"),
+        mrow(r"Failure overlap $\varepsilon_{\mathrm{fail}}$ (of the radius); tests", lambda m: f"{m['failure_overlap']['value']:.3f}; {m['failure_overlap']['n_tests']}"),
+        mrow("Largest test overlap per size class (of the radius)", fo_classes),
+        mrow("Throw at the bottom edge (mm)", lambda m: f"{m['throw_mm']:g}"),
+        mrow("Open side (mm)", lambda m: f"{m['open_side_mm']:g}"),
+        mrow("Nip angle (degrees)", lambda m: f"{m['nip_angle_deg']:g}"),
+        mrow("Time step (s)", lambda m: "$" + _sci_math(m["time_step_s"]) + "$"),
+        mrow("Interval between services (s)", lambda m: "$" + _sci_math(m["service_interval_s"]) + "$"),
+    ]
+    for r in mrows:                                                      # the rows in which the two cases differ carry a mark
+        if r[1] != r[2]:
+            r[0] += r"$^{\ast}$"
+    write("tab-dem-model", tabular("@{}p{0.40\\textwidth} p{0.27\\textwidth} p{0.27\\textwidth}@{}", ["Quantity", "The product's case", "The second case (calibration)"], mrows))
+
+    # --- the limits -----------------------------------------------------------------------------------------------------
+    limit_name = {"feed_protocol_not_stated": "How the batch was fed is not stated", "plates_toothed_modelled_flat": "The plates are toothed and are modelled flat",
+                  "throw_reference_not_stated": "Where the throw is measured is not stated", "nip_angle_assumed": "The nip angle is not given and is assumed",
+                  "spheres": "The particles are spheres"}
+    lrows = [[limit_name[x["code"]], r"\texttt{" + breakable(tex(x["code"])) + "}", tex(x["source"])] for x in d["limits"]]
+    write("tab-dem-limits", tabular("@{}p{0.22\\textwidth} p{0.20\\textwidth} p{0.52\\textwidth}@{}", ["What the comparison cannot settle", "Code in the document", "Source, as the document states it"], lrows))
+
     # --- macros ---------------------------------------------------------------------------------------------------------
-    geo = pts[0]["simulation"]["replay"]["geometry"]
-    mac = [f"\\newcommand{{\\demPlateHeight}}{{{geo['swing_pivot_mm'][1]:.1f}}}",
-           f"\\newcommand{{\\demPbDepthMm}}{{{1e3 * pts[0]['population_balance']['capacity']['depth_m']:.1f}}}",
+    geo = next((p["simulation"]["replay"]["geometry"] for p in pts if p["simulation"].get("replay")), None)
+    first_counts = {k: sum(counts[pair][k] for pair in FIRST_PAIRS) for k in ("met", "not met", "not compared", "unresolved")}
+    sec = counts[SECOND_PAIR]
+    freq = d["settings"]["frequency_hz"]
+    mac = [f"\\newcommand{{\\demPbDepthMm}}{{{1e3 * pts[0]['population_balance']['capacity']['depth_m']:.1f}}}",
            f"\\newcommand{{\\demEngineA}}{{{ENGINE_A:g}}}",
            f"\\newcommand{{\\demOreA}}{{{d['ore']['a_max_percent']:g}}}",
-           f"\\newcommand{{\\demDecMet}}{{{counts['met']}}}", f"\\newcommand{{\\demDecNotMet}}{{{counts['not met']}}}",
-           f"\\newcommand{{\\demDecNotComp}}{{{counts['not compared']}}}", f"\\newcommand{{\\demDecAll}}{{{sum(counts.values())}}}",
-           f"\\newcommand{{\\demDocVersion}}{{{d['engine_version']}}}", f"\\newcommand{{\\demSeed}}{{{d['seed']}}}"]
+           f"\\newcommand{{\\demDecAll}}{{{n_all}}}",
+           f"\\newcommand{{\\demDecPerPoint}}{{{len(pairs_in_order) * len(QUANTITY_NAME)}}}",
+           f"\\newcommand{{\\demDecFirstAll}}{{{first_counts['met'] + first_counts['not met'] + first_counts['not compared']}}}",
+           f"\\newcommand{{\\demDecMet}}{{{first_counts['met']}}}", f"\\newcommand{{\\demDecNotMet}}{{{first_counts['not met']}}}",
+           f"\\newcommand{{\\demDecNotComp}}{{{first_counts['not compared']}}}", f"\\newcommand{{\\demDecUnresolved}}{{{first_counts['unresolved']}}}",
+           f"\\newcommand{{\\demDecSecAll}}{{{sec['met'] + sec['not met'] + sec['not compared']}}}",
+           f"\\newcommand{{\\demDecSecMet}}{{{sec['met']}}}", f"\\newcommand{{\\demDecSecNotMet}}{{{sec['not met']}}}",
+           f"\\newcommand{{\\demDecSecNotComp}}{{{sec['not compared']}}}", f"\\newcommand{{\\demDecSecHeldOut}}{{{sec['held_out']}}}",
+           f"\\newcommand{{\\demDocVersion}}{{{d['engine_version']}}}", f"\\newcommand{{\\demSeed}}{{{d['seed']}}}",
+           f"\\newcommand{{\\demDocState}}{{{d['state']}}}", f"\\newcommand{{\\demRunsAll}}{{{2 * len(pts)}}}",
+           f"\\newcommand{{\\demRunsIncomplete}}{{{len(d['incomplete'])}}}",
+           f"\\newcommand{{\\demRunsComplete}}{{{2 * len(pts) - len(d['incomplete'])}}}",
+           f"\\newcommand{{\\demDt}}{{{_sci_math(m1['time_step_s'])}}}",
+           f"\\newcommand{{\\demStepsStroke}}{{{_sci_math(1.0 / (freq * m1['time_step_s']), 2)}}}",
+           f"\\newcommand{{\\demServiceSteps}}{{{round(m1['service_interval_s'] / m1['time_step_s'])}}}",
+           f"\\newcommand{{\\demServiceInterval}}{{{_sci_math(m1['service_interval_s'])}}}",
+           f"\\newcommand{{\\demOverlapLimit}}{{{d['settings']['overlap_ladder'][0]:g}}}",
+           f"\\newcommand{{\\demOverlapRungs}}{{{len(d['settings']['overlap_ladder'])}}}"]
+    if geo is not None:
+        mac.append(f"\\newcommand{{\\demPlateHeight}}{{{geo['swing_pivot_mm'][1]:.1f}}}")
+    for pair in pairs_in_order:
+        for k, word in (("met", "Met"), ("not met", "NotMet"), ("not compared", "NotComp")):
+            mac.append(f"\\newcommand{{\\demDec{PAIR_WORD[pair]}{word}}}{{{counts[pair][k]}}}")
     for p in pts:
         w = POINT_WORD[p["id"]]
         m, s, b = p["measured"], p["simulation"], p["population_balance"]
-        vs, vp = p["verdicts"]["simulation_vs_measured"], p["verdicts"]["population_balance_vs_measured"]
+        vp = p["verdicts"]["population_balance_vs_measured"]
+        mac += _case_macros("", w, p, s, p["verdicts"]["simulation_vs_measured"], d["settings"])
+        mac += _case_macros("Sec", w, p, p["second_case"], p["verdicts"][SECOND_PAIR], d["settings"])
         pairs = {
-            "Qsim": (s["throughput_kg_h"], 0), "QsimSe": (s["throughput_se_kg_h"], 0), "Qmeas": (m["throughput_kg_h"], 0), "Qpb": (b["throughput_kg_h"], 0),
-            "Psim": (s["net_power_kw"], 3), "PsimSe": (s["net_power_se_kw"], 3), "Pmeas": (m["net_power_kw"], 3),
-            "RRsim": (s["reduction_ratio"], 2), "RRmeas": (m["reduction_ratio"], 2), "RRpb": (b["reduction_ratio"], 2),
-            "Dsim": (s["p80_mm"], 1), "Dmeas": (m["p80_mm"], 1), "Dpb": (b["p80_mm"], 1), "DpbLo": (b["band"]["p80_mm"][0], 1), "DpbHi": (b["band"]["p80_mm"][1], 1),
-            "Fsim": (s["fines_below_minimum_pct"], 1), "Esim": (s["specific_energy_j_kg"], 0), "Emeas": (m["specific_energy_j_kg"], 0),
-            "Strokes": (s["strokes"], 0), "WinFirst": (s["window"]["first_stroke"] if s["window"] else None, 0),
-            "WinLast": (s["window"]["last_stroke"] if s["window"] else None, 0), "WinN": (s["window"]["strokes"] if s["window"] else None, 0),
-            "WinAbove": (s["window_strokes_above_overlap_reference"], 0), "Held": (s["held_spheres"], 0), "HoldKg": (s["hold_up_kg"], 2),
-            "Passed": (s["mass_passed_kg"], 2), "Peak": (s["breakage"]["peak_particles"], 0), "Events": (s["breakage"]["events"], 0),
-            "Deferred": (s["breakage"]["deferred_placements"], 0), "Above": (s["spheres_above_open_side"], 0), "Largest": (s["largest_product_mm"], 1),
-            "QwholeSim": (s["throughput_whole_run_kg_h"], 0), "PwholeSim": (s["net_power_whole_run_kw"], 3), "Slots": (s["capacity_slots"], 0),
+            "Qmeas": (m["throughput_kg_h"], 0), "Qpb": (b["throughput_kg_h"], 0), "Pmeas": (m["net_power_kw"], 3),
+            "RRmeas": (m["reduction_ratio"], 2), "RRpb": (b["reduction_ratio"], 2),
+            "Dmeas": (m["p80_mm"], 1), "Dpb": (b["p80_mm"], 1), "DpbLo": (b["band"]["p80_mm"][0], 1), "DpbHi": (b["band"]["p80_mm"][1], 1),
+            "Emeas": (m["specific_energy_j_kg"], 0),
             "Wi": (b["implied_work_index_kwh_t"], 1), "WiMeas": (m["implied_work_index_kwh_t"], 1), "Axb": (b["ore_axb"], 0), "Esub": (b["e50_j_kg"], 1),
-            "SimTime": (s["simulated_s"], 1), "Steps": (None if s["steps"] is None else s["steps"] / 1e6, 2),
             "FeightyMm": (p["feed_f80_mm"], 2),
+            "KgStrokeMeas": (m["throughput_kg_h"] / (3600.0 * freq), 3),
             "PaperP": (_paper(p, "net_power_kw"), 2), "PaperQ": (_paper(p, "throughput_kg_h"), 0),
             "PaperPerr": (None if _paper(p, "net_power_kw") is None else 100 * (_paper(p, "net_power_kw") / m["net_power_kw"] - 1), 1),
             "PaperQerr": (None if _paper(p, "throughput_kg_h") is None else 100 * (_paper(p, "throughput_kg_h") / m["throughput_kg_h"] - 1), 0),
             "PaperQratio": (None if _paper(p, "throughput_kg_h") is None or s["throughput_kg_h"] is None else s["throughput_kg_h"] / _paper(p, "throughput_kg_h"), 1),
             "TtenEng": (b["t10_pct"], 2),
             "TtenOreA": (d["ore"]["a_max_percent"] * (1 - math.exp(-(b["ore_axb"] / d["ore"]["a_max_percent"]) * b["specific_energy_kwh_t"])), 2),
-            "Qratio": (None if s["throughput_kg_h"] is None else s["throughput_kg_h"] / m["throughput_kg_h"], 2),
-            "Eratio": (None if s["specific_energy_j_kg"] is None else s["specific_energy_j_kg"] / m["specific_energy_j_kg"], 2),
-            "Pratio": (None if s["net_power_kw"] is None else s["net_power_kw"] / m["net_power_kw"], 2),
             "PbQerrAbs": (None if vp["throughput"]["relative_error"] is None else abs(100 * vp["throughput"]["relative_error"]), 1),
             "PbRRerrAbs": (None if vp["reduction_ratio"]["relative_error"] is None else abs(100 * vp["reduction_ratio"]["relative_error"]), 1),
-            "ErrPsimAbs": (None if vs["net_power"]["relative_error"] is None else abs(100 * vs["net_power"]["relative_error"]), 1),
-            "ErrQsim": (None if vs["throughput"]["relative_error"] is None else 100 * vs["throughput"]["relative_error"], 0),
-            "ErrPsim": (None if vs["net_power"]["relative_error"] is None else 100 * vs["net_power"]["relative_error"], 1),
-            "ErrRRsim": (None if vs["reduction_ratio"]["relative_error"] is None else 100 * vs["reduction_ratio"]["relative_error"], 1),
             "ErrQpb": (None if vp["throughput"]["relative_error"] is None else 100 * vp["throughput"]["relative_error"], 1),
             "ErrRRpb": (None if vp["reduction_ratio"]["relative_error"] is None else 100 * vp["reduction_ratio"]["relative_error"], 1),
         }
         for k, (val, nd) in pairs.items():
             if val is not None:
                 mac.append(f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}")
-        mac.append(f"\\newcommand{{\\dem{w}Status}}{{{s['status'].replace('_', ' ')}}}")
-        mac.append(f"\\newcommand{{\\dem{w}Att}}{{{len(s['attempts'])}}}")
     write("numbers-dem-results", "\n".join(mac))
+
+
+TABULATED_MET = {("simulation_vs_measured", "63-52", "net_power"), ("simulation_vs_measured", "16-13.2", "net_power"),
+                 ("population_balance_vs_measured", "31.5-26.5", "reduction_ratio")}   # the decisions the text names as met
+
+
+def numbers_dem_tabulated() -> None:
+    """The macros of the laboratory-jaw runs with the contact stiffness the paper tabulates and the replacement without the two
+    bounds (the package's settings ``released``, run with a ladder of two overlap limits), read from the archived document of
+    those runs (``data/dem-jaw-lab-tabulated-contact.json``, contract dem-run 1): ``\\demTabulated<W><Name>``. The text sets the
+    runs of the case against them, so no number of theirs is typed. An absent value defines no macro."""
+    d = _json(ROOT / TABULATED_COPY)
+    ladder = d["settings"]["overlap_ladder"]
+    if len(ladder) != 2:
+        raise SystemExit(f"{TABULATED_COPY}: the text describes a ladder of two overlap limits, the document has {ladder}")
+    freq = d["settings"]["frequency_hz"]
+    mac = [f"\\newcommand{{\\demTabulatedLimit}}{{{ladder[0]:g}}}", f"\\newcommand{{\\demTabulatedLimitRelaxed}}{{{ladder[1]:g}}}"]
+    met, n_all, sim_met = set(), 0, 0
+    for p in d["points"]:
+        w = POINT_WORD[p["id"]]
+        s, b = p["simulation"], p["population_balance"]
+        for pair, group in p["verdicts"].items():
+            for q, v in group.items():
+                n_all += 1
+                if v["verdict"] == "met":
+                    met.add((pair, p["id"], q))
+                    sim_met += pair == "simulation_vs_measured"
+        vs, vp = p["verdicts"]["simulation_vs_measured"], p["verdicts"]["population_balance_vs_measured"]
+        pairs = {
+            "Q": (s["throughput_kg_h"], ".0f"), "P": (s["net_power_kw"], ".3f"), "E": (s["specific_energy_j_kg"], ".0f"),
+            "D": (s["p80_mm"], ".1f"), "RR": (s["reduction_ratio"], ".2f"),
+            "WinN": (s["window"]["strokes"] if s["window"] else None, ".0f"), "WinAbove": (s["window_strokes_above_overlap_reference"], ".0f"),
+            "StrokesFirst": (s["attempts"][0]["strokes"], ".0f"), "StrokesRelaxed": (s["attempts"][-1]["strokes"], ".0f"),
+            "ErrP": (None if vs["net_power"]["relative_error"] is None else 100 * vs["net_power"]["relative_error"], "+.1f"),
+            "RRpb": (b["reduction_ratio"], ".2f"),
+            "ErrRRpb": (None if vp["reduction_ratio"]["relative_error"] is None else 100 * vp["reduction_ratio"]["relative_error"], "+.1f"),
+        }
+        for k, (val, fmt) in pairs.items():
+            if val is not None:
+                mac.append(f"\\newcommand{{\\demTabulated{w}{k}}}{{{format(val, fmt)}}}")
+        mac.append(f"\\newcommand{{\\demTabulated{w}StatusFirst}}{{{STATUS_WORD[s['attempts'][0]['status']]}}}")
+        mac.append(f"\\newcommand{{\\demTabulated{w}Status}}{{{STATUS_WORD[s['status']]}}}")
+    if met != TABULATED_MET:
+        raise SystemExit(f"{TABULATED_COPY}: the text names the decisions met as {sorted(TABULATED_MET)}, the document has {sorted(met)}")
+    dt = d["points"][0]["simulation"]["time_step_s"]
+    mac += [f"\\newcommand{{\\demTabulatedDecAll}}{{{n_all}}}", f"\\newcommand{{\\demTabulatedDecMet}}{{{len(met)}}}",
+            f"\\newcommand{{\\demTabulatedDecSimMeasMet}}{{{sim_met}}}",
+            f"\\newcommand{{\\demTabulatedDt}}{{{_sci_math(dt)}}}",
+            f"\\newcommand{{\\demTabulatedStepsStroke}}{{{_sci_math(1.0 / (freq * dt), 2)}}}"]
+    write("numbers-dem-tabulated", "\n".join(mac))
+
+
+STUDY_RECORD = DATA / "crushdem-jaw-study.json"
+STUDY_CASE_WORD = {"released": "Released", "contact": "Contact", "single_particle": "Single", "open_side_from_product": "Open",
+                   "nip_15": "NipLow", "nip_25": "NipHigh"}
+STUDY_FEED_WORD = {"63/52": "Coarse", "31.5/26.5": "Mid", "16/13.2": "Fine"}
+STUDY_SEED_WORD = {1: "", 2: "SeedTwo", 3: "SeedThree"}
+STUDY_VERDICT = {"met": "met", "not met": "not met", "not determined": "none"}
+
+
+def _study() -> dict | None:
+    """The copy of the study record of the package (validation/results/jaw_study.json of crushdem), or None when it is not there."""
+    if not STUDY_RECORD.is_file():
+        print(f"{STUDY_RECORD.name} is not beside the report: the study tables are not regenerated")
+        return None
+    return _json(STUDY_RECORD)
+
+
+def _pct(x: object, nd: int = 0) -> str:
+    return DASH if x is None else f"${100 * x:+.{nd}f}$"
+
+
+def tab_dem_study() -> None:
+    """The design of the study, its results run by run and what the two bounds did in each run, with the macros the text reads,
+    from the copy of the study record of the package. A value the record does not hold is a dash and defines no macro."""
+    rec = _study()
+    if rec is None:
+        return
+    design, settings, runs = rec["design"], rec["settings"], rec["runs"]
+    # --- the design -----------------------------------------------------------------------------------------------------
+    order = list(design["cases"]) + [e["case"] for e in design.get("extra", []) if e["case"] not in design["cases"]]
+    seen: list[str] = []
+    for c in order:
+        if c not in seen and c in settings:                              # a case of the design with no finished run has no settings in the record
+            seen.append(c)
+    drows = []
+    for c in seen:
+        st = settings[c]
+        mine = [r for r in runs if r["case"] == c]
+        feeds = [f for f in STUDY_FEED_WORD if any(r["feed_class"] == f for r in mine)]
+        seeds = sorted({r["seed"] for r in mine})
+        drows.append([r"\texttt{" + breakable(tex(c)) + "}",
+                      "Fig.~6a" if st["contact"] == "fig6a" else "Table 3",
+                      f"{st['retained_load_fraction']:g}",
+                      DASH if st["failure_overlap_value"] is None else f"{st['failure_overlap_value']:.3f}",
+                      f"{1e3 * st['throw_m']:g}", f"{st['nip_angle_deg']:g}", ", ".join(feeds), ", ".join(str(x) for x in seeds), tex(st["role"])])
+    write("tab-dem-study-design", tabular("@{}p{0.15\\textwidth} l r r r r p{0.10\\textwidth} l p{0.27\\textwidth}@{}",
+                                           ["Settings", "Contact", r"$r_{\mathrm{ld}}$", r"$\varepsilon_{\mathrm{fail}}$", "$T$ (mm)", r"$\psi_{\mathrm n}$ (deg)",
+                                            "Feeds (mm)", "Seeds", "Role in the study"], drows))
+
+    # --- the results and the mechanics, run by run ------------------------------------------------------------------------
+    def key(r):
+        return (seen.index(r["case"]), list(STUDY_FEED_WORD).index(r["feed_class"]), r["seed"])
+
+    rrows, mrows, mac = [], [], []
+    for r in sorted(runs, key=key):
+        a, v, pr, br = r["analysis"] or {}, r["verdict"], r["product"] or {}, r["breakage"]
+        q, p_w, se_w, e = a.get("throughput_kg_h"), a.get("mean_swing_plate_power_w"), a.get("swing_plate_power_standard_error_w"), a.get("specific_energy_window_j_kg")
+        last = r["last_discharge_stroke"]  # a run that stalls strokes on with nothing passing: those strokes are not counted
+        kg_stroke = r["series"][last - 1]["passed_kg"] / last if last else None
+        label = [r"\texttt{" + breakable(tex(r["case"])) + "}", tex(r["feed_class"]), str(r["seed"])]
+        word = lambda name: STUDY_VERDICT.get(v[name]["verdict"], tex(v[name]["verdict"]))  # noqa: E731
+        dag = "" if r["status"] == "complete" else r"$^{\dagger}$"  # the window of such a run is the strokes before its stop
+        rrows.append(label + [tex(STATUS_WORD.get(r["status"], r["status"].replace("_", " "))) + f" ({r['strokes']})" + dag,
+                              _v(q, 0), _pct(v["throughput"].get("relative_error")), word("throughput"),
+                              DASH if p_w is None else (f"{num(p_w / 1e3, 3)}" + ("" if se_w is None else f" $\\pm$ {num(se_w / 1e3, 3)}")),
+                              _pct(v["net_power"].get("relative_error")), word("net_power"),
+                              _v(e, 0), _pct(v["specific_energy"].get("relative_error_window")),
+                              _v(pr.get("d80_mm"), 1), DASH if pr.get("mass_fraction_above_13_2_mm") is None else num(100 * pr["mass_fraction_above_13_2_mm"], 1)])
+        mrows.append(label + [_v(r["max_overlap_reached"], 3), _v(kg_stroke, 3), str(br["peak_particles"]), str(br["n_events"]),
+                              f"{br['n_retained_load']}; {num(br['retained_energy_j'], 1)}", f"{br['n_failure_breaks']} ({br['n_failure_fines']})",
+                              str(br["n_failure_refused"]), str(br["n_deferred_placement"]), f"{num(br['injected_energy_j'], 1)}; {num(br['absorbed_energy_j'], 0)}"])
+        w = "Study" + STUDY_CASE_WORD.get(r["case"], "Other") + STUDY_FEED_WORD[r["feed_class"]] + STUDY_SEED_WORD.get(r["seed"], f"Seed{r['seed']}")
+        vals = {"Q": (q, 0), "P": (None if p_w is None else p_w / 1e3, 3), "E": (e, 0), "Dp": (pr.get("d80_mm"), 1),
+                "Qerr": (None if v["throughput"].get("relative_error") is None else 100 * v["throughput"]["relative_error"], 0),
+                "Perr": (None if v["net_power"].get("relative_error") is None else 100 * v["net_power"]["relative_error"], 0),
+                "Eerr": (None if v["specific_energy"].get("relative_error_window") is None else 100 * v["specific_energy"]["relative_error_window"], 0),
+                "Strokes": (r["strokes"], 0), "LastDischarge": (last, 0), "KgStroke": (kg_stroke, 3), "MaxOv": (r["max_overlap_reached"], 3),
+                "Kept": (br["n_retained_load"], 0), "Forced": (br["n_failure_breaks"], 0), "Deferred": (br["n_deferred_placement"], 0),
+                "Events": (br["n_events"], 0),
+                "Above": (None if pr.get("mass_fraction_above_13_2_mm") is None else 100 * pr["mass_fraction_above_13_2_mm"], 1)}
+        mac += [f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in vals.items() if val is not None]
+        mac.append(f"\\newcommand{{\\dem{w}Status}}{{{STATUS_WORD.get(r['status'], r['status'].replace('_', ' '))}}}")
+    write("tab-dem-study-results", tabular("@{}p{0.15\\textwidth} l r l r r l r r l r r r r@{}",
+                                            ["Settings", "Feed", "Seed", "End (strokes)", "$Q$ (kg/h)", "err (\\%)", "", r"$\bar P$ (kW)", "err (\\%)", "",
+                                             "$E$ (J/kg)", "err (\\%)", "$P_{80}$", "$>13.2$ (\\%)"], rrows))
+    write("tab-dem-study-mechanics", tabular("@{}p{0.15\\textwidth} l r r r r r r r r r r@{}",
+                                              ["Settings", "Feed", "Seed", "Largest overlap", "kg/stroke", "Peak spheres", "Events", "Kept load; J",
+                                               "At $\\varepsilon_{\\mathrm{fail}}$ (fines)", "Refused", "Deferred", "Injected; absorbed (J)"], mrows))
+
+    # --- the spheres the runs that did not complete still held (the record's held: where each is and what it touches) ------
+    hrows, where = [], {"hopper": 0, "throat": 0, "chamber": 0}
+    for h in rec.get("held", []):
+        w = "Held" + STUDY_CASE_WORD.get(h["case"], "Other") + STUDY_FEED_WORD[h["feed_class"]] + STUDY_SEED_WORD.get(h["seed"], f"Seed{h['seed']}")
+        sp = h["spheres"]
+        mine = {k: sum(s["region"] == k for s in sp) for k in where}
+        for k in where:
+            where[k] += mine[k]
+        run = next((r for r in runs if (r["case"], r["feed_class"], r["seed"]) == (h["case"], h["feed_class"], h["seed"])), None)
+        held_kg = None if run is None else run["series"][h["stroke"] - 1]["hold_up_kg"]      # the mass held, from the run's own series
+        for j, s in enumerate(sp):
+            label = ([r"\texttt{" + breakable(tex(h["case"])) + "}", tex(h["feed_class"]), str(h["seed"]),
+                      tex(STATUS_WORD.get(h["run"]["status"], h["run"]["status"].replace("_", " "))) + f" ({h['run']['strokes']})", str(h["stroke"])]
+                     if j == 0 else [""] * 5)
+            hrows.append(label + [num(s["diameter_mm"], 1), num(s["x_mm"], 1), num(s["y_mm"], 1), num(s["z_mm"], 1), num(s["above_pivot_mm"], 0),
+                                  tex(s["region"]), tex(", ".join(t.replace("_", " ") for t in s["touches"]) or "nothing")])
+        vals = {"N": (len(sp), 0), "Hopper": (mine["hopper"], 0), "Throat": (mine["throat"], 0), "Chamber": (mine["chamber"], 0),
+                "Stroke": (h["stroke"], 0), "LastDischarge": (h["last_discharge_stroke"], 0),
+                "RecordedStrokes": (h["stroke"] - h["first_stroke"], 0), "Kg": (held_kg, 2), "PendingKg": (h["pending_kg"], 2),
+                "Passed": (h["passed_kg"], 2), "Moved": (h["moved_mm"], 2), "PivotZ": (h["pivot_z_mm"], 1)}
+        if sp:
+            lowest = min(s["above_pivot_mm"] for s in sp)
+            vals.update({"Dmin": (min(s["diameter_mm"] for s in sp), 1), "Dmax": (max(s["diameter_mm"] for s in sp), 1),
+                         "AboveMin": (lowest, 0), "AboveMax": (max(s["above_pivot_mm"] for s in sp), 0),
+                         "BelowMax": (max(0.0, -lowest), 0),                               # how far the lowest sphere reaches below the pivot
+                         "Zmin": (min(s["z_mm"] for s in sp), 0), "Zmax": (max(s["z_mm"] for s in sp), 0)})
+        mac += [f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in vals.items() if val is not None]
+    if hrows:
+        write("tab-dem-held", tabular("@{}p{0.14\\textwidth} l r l r r r r r r l p{0.20\\textwidth}@{}",
+                                       ["Settings", "Feed", "Seed", "End (strokes)", "Read at stroke", "Sphere (mm)", "$x$ (mm)", "$y$ (mm)", "$z$ (mm)",
+                                        "Above the pivot (mm)", "Where", "Touches"], hrows))
+    stalled = sum(r["status"] == "stalled" for r in runs)
+    mac += [f"\\newcommand{{\\demHeldRuns}}{{{len(rec.get('held', []))}}}", f"\\newcommand{{\\demHeldSpheres}}{{{sum(where.values())}}}",
+            f"\\newcommand{{\\demHeldInHopper}}{{{where['hopper']}}}", f"\\newcommand{{\\demHeldInThroat}}{{{where['throat']}}}",
+            f"\\newcommand{{\\demHeldInChamber}}{{{where['chamber']}}}",
+            *([f"\\newcommand{{\\demHeldMovedMax}}{{{max(h['moved_mm'] for h in rec['held'] if h['moved_mm'] is not None):.2f}}}"]
+              if any(h["moved_mm"] is not None for h in rec.get("held", [])) else []),
+            f"\\newcommand{{\\demStudyStalled}}{{{stalled}}}", f"\\newcommand{{\\demStudyComplete}}{{{sum(r['status'] == 'complete' for r in runs)}}}"]
+
+    # --- the spread over seeds, where the design has more than one seed of a case and a feed ------------------------------
+    groups: dict[tuple, list] = {}
+    for r in runs:
+        groups.setdefault((r["case"], r["feed_class"]), []).append(r)
+    for (c, f), rs in groups.items():
+        if len(rs) < 2:
+            continue
+        w = "Study" + STUDY_CASE_WORD.get(c, "Other") + STUDY_FEED_WORD[f] + "Seeds"
+        for name, get, nd in (("Q", lambda r: (r["analysis"] or {}).get("throughput_kg_h"), 0),
+                              ("P", lambda r: None if (r["analysis"] or {}).get("mean_swing_plate_power_w") is None else r["analysis"]["mean_swing_plate_power_w"] / 1e3, 3)):
+            xs = [get(r) for r in rs]
+            if any(x is None for x in xs):
+                continue
+            mean = sum(xs) / len(xs)
+            sd = math.sqrt(sum((x - mean) ** 2 for x in xs) / (len(xs) - 1))
+            mac += [f"\\newcommand{{\\dem{w}{name}Mean}}{{{mean:.{nd}f}}}", f"\\newcommand{{\\dem{w}{name}Sd}}{{{sd:.{nd}f}}}",
+                    f"\\newcommand{{\\dem{w}{name}Min}}{{{min(xs):.{nd}f}}}", f"\\newcommand{{\\dem{w}{name}Max}}{{{max(xs):.{nd}f}}}",
+                    f"\\newcommand{{\\dem{w}{name}CvPct}}{{{100 * sd / mean:.1f}}}"]
+        mac.append(f"\\newcommand{{\\dem{w}N}}{{{len(rs)}}}")
+        mac.append(f"\\newcommand{{\\dem{w}Complete}}{{{sum(r['status'] == 'complete' for r in rs)}}}")
+    mac += [f"\\newcommand{{\\demStudyRuns}}{{{len(runs)}}}", f"\\newcommand{{\\demStudyMissing}}{{{len(rec['missing'])}}}",
+            f"\\newcommand{{\\demStudyPackageVersion}}{{{'.'.join(str(int(x)) for x in rec['crushdem_version'].split('.'))}}}",
+            f"\\newcommand{{\\demStudyCommit}}{{{(rec['commit'] or 'unknown')[:7]}}}",
+            f"\\newcommand{{\\demStudyBandQ}}{{{100 * rec['bands']['throughput_relative']:g}}}",
+            f"\\newcommand{{\\demStudyBandP}}{{{100 * rec['bands']['net_power_relative']:g}}}"]
+    mac += _dem_against_study(runs)
+    write("numbers-dem-study", "\n".join(mac))
+
+
+def _dem_against_study(runs: list[dict]) -> list[str]:
+    """The product's six runs set against the runs of the package's study with the same settings, feed class and seed: two
+    executions of one deterministic model through two commands (the product's stage, with the frames recorder on for its own
+    case, and the package's study command). How many pairs there are, in how many the state, the strokes and the last discharge
+    (the document's series read with the package's stall rule against the record's own number) are the same, and
+    the largest relative difference of a window throughput, a window net power or a mass passed (the document keeps six
+    significant digits, so a difference of a few parts in a million is its rounding)."""
+    if not DEM_DOC.is_file():
+        return []
+    d = _dem()
+    blocks = {"single_particle": "simulation", "open_side_from_product": "second_case"}
+    compared, same, worst = 0, 0, 0.0
+    for p in d["points"]:
+        for case_name, block in blocks.items():
+            r = next((x for x in runs if x["case"] == case_name and x["feed_class"] == p["feed_class"] and x["seed"] == d["seed"]), None)
+            if r is None:
+                continue
+            s, a = p[block], r["analysis"] or {}
+            compared += 1
+            same += int(s["status"] == r["status"] and s["strokes"] == r["strokes"]
+                        and _last_discharge(s["series"], d["settings"]["batch_kg"]) == r["last_discharge_stroke"])
+            pairs = ((s["throughput_kg_h"], a.get("throughput_kg_h")), (s["mass_passed_kg"], a.get("mass_passed_kg")),
+                     (s["net_power_kw"], None if a.get("mean_swing_plate_power_w") is None else a["mean_swing_plate_power_w"] / 1e3))
+            for mine, theirs in pairs:
+                if mine is not None and theirs:
+                    worst = max(worst, abs(mine / theirs - 1.0))
+    return [f"\\newcommand{{\\demCrossRuns}}{{{compared}}}", f"\\newcommand{{\\demCrossSame}}{{{same}}}",
+            f"\\newcommand{{\\demCrossWorst}}{{{_sci_math(worst, 1) if worst > 0 else '0'}}}"]
 
 
 def _paper(p: dict, key: str) -> float | None:
@@ -1546,5 +2041,7 @@ if __name__ == "__main__":
     tab_dem_parameters()
     tab_lab_measured()
     tab_dem_results()
+    tab_dem_study()
+    numbers_dem_tabulated()
     hashes()
     print("tables written to", OUT)
