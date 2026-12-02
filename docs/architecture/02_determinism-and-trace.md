@@ -30,11 +30,11 @@ view and to hold the live engine to the bake. Fields:
 |---|---|
 | `sieve_mm`, `mid_mm` | the 29 grid edges and the 28 class mid-sizes |
 | `feed_passing`, `product_passing`, `feed_mass`, `product_mass` | the feed and the product on the grid |
-| `classification` | $C(d)$ at the class mid-sizes |
-| `appearance_t10` | the $t_{10}$ of the case |
-| `summary` | $F_{80}$, $P_{80}$, $P_{50}$, $P_{20}$, reduction ratio, percent passing at 1, 4, 8, 16, 32 mm, throughput, power, specific energy, open-side setting, nip angle and limit, regime, validity, envelope flags, mass closure, conditioning proxy |
+| `classification` | $`C(d)`$ at the class mid-sizes |
+| `appearance_t10` | the $`t_{10}`$ of the case |
+| `summary` | $`F_{80}`$, $`P_{80}`$, $`P_{50}`$, $`P_{20}`$, reduction ratio, percent passing at 1, 4, 8, 16, 32 mm, throughput, power, specific energy, open-side setting, nip angle and limit, regime, validity, envelope flags, mass closure, conditioning proxy |
 | `speed_sweep` | 31 speeds from 0.5 to 1.5 times the case speed, with throughput and power |
-| `css_sweep` | 31 settings from 0.5 to 1.5 times the case setting (the lower end at least 1 mm), with $P_{80}$, throughput and power |
+| `css_sweep` | 31 settings from 0.5 to 1.5 times the case setting (the lower end at least 1 mm), with $`P_{80}`$, throughput and power |
 
 Every number is written to six significant digits as a float (`r6`) and the file is compact JSON (`io/formats.py`,
 `write_json`), so a rebake is byte-identical and each trace is small: the committed 27 traces are 3.9 to 4.1 KB each.

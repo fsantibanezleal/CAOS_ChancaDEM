@@ -285,14 +285,16 @@ def test_state_missing_model_metrics(repo):
 
 
 def test_adversarial_state_dem_run(repo):
-    """DM-011: missing when the document is absent, stale when its engine_version is not VERSION, partial (naming how many) when a run
-    did not complete, available otherwise; in the order of the catalog's table (absent, stale, partial)."""
+    """DM-011: missing when the document is absent, stale when its engine_version is not VERSION, partial (naming how many of the six runs
+    of the two cases at the three points, and which, as ``<package settings>/<point id>``) when a run of either case did not complete,
+    available otherwise; in the order of the catalog's table (absent, stale, partial)."""
     path = derived(repo, "dem/jaw-lab.json")
-    ids = ["63-52", "31.5-26.5", "16-13.2"]
+    ids = ["single_particle/63-52", "open_side_from_product/31.5-26.5", "single_particle/16-13.2"]
 
     def plant(**fields) -> dict:
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_json(path, {"engine_version": VERSION, "state": "available", "incomplete": [], "points": [{} for _ in ids], **fields})
+        three = [{"second_case": {}} for _ in range(3)]                  # a point holds the product's case and the second case: six runs
+        write_json(path, {"engine_version": VERSION, "state": "available", "incomplete": [], "points": three, **fields})
         return entry(run(repo), "dem-run")
 
     path.unlink(missing_ok=True)
@@ -304,8 +306,11 @@ def test_adversarial_state_dem_run(repo):
     assert (e["state"], e["provenance"], e["reason"], e["missing"]) == ("available", "real", None, [])
     e = plant(state="partial", incomplete=[ids[2], ids[1]])
     assert (e["state"], e["provenance"]) == ("partial", "real")
-    assert e["reason"] == fill(template("the document's `state` is `partial`"), n=2, total=3)
-    assert e["missing"] == sorted([ids[1], ids[2]])
+    assert e["reason"] == fill(template("the document's `state` is `partial`"), n=2, total=6)
+    assert e["reason"]["en"].startswith("2 of 6 particle runs") and e["reason"]["es"].startswith("Hay 2 de 6 corridas")
+    assert e["missing"] == sorted([ids[1], ids[2]])             # each named <package settings>/<point id>, sorted
+    one = plant(state="partial", incomplete=["open_side_from_product/63-52"])                  # a run of the second case alone makes the row partial
+    assert (one["state"], one["missing"]) == ("partial", ["open_side_from_product/63-52"])
     e = plant(engine_version=OLDER)
     assert (e["state"], e["provenance"], e["missing"]) == ("stale", "real", [])
     assert e["reason"] == fill(template("the document's `engine_version` differs"), engine_version=OLDER, version=VERSION)

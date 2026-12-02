@@ -4,6 +4,108 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.16.000] · 2026-12-02
+
+A study of what the particle simulation of the laboratory jaw did not reproduce in 0.15.000, the changes of the model it led to,
+and the result with them, stated as it is: the runs now stay inside the contact law and the comparison with the measurement did
+not improve.
+
+### Changed
+
+- The particle simulation runs on `crushdem` 0.7.0 with three changes of its model, made after the results of 0.15.000 were
+  known and none selected by its effect on a throughput, a power or a product of the jaw (the stiffness and the failure overlap from the paper's single-particle
+  data, the rule for pieces under load from an energy balance; the package's study, `docs/STUDY.md` of `crushdem`): the contact of the
+  paper's single-particle curve (Fig. 6a, about six times stiffer than the tabulated moduli of 0.15.000, with the ore mapped by
+  the same contact); the pieces of a sphere broken while it is held may keep the load the parent held, never more; a sphere
+  pressed to the largest overlap the paper's 90 single-particle tests survived (0.238 of its radius) breaks whatever its drawn
+  fracture energy.
+- The three runs of the product's case complete at the one overlap limit of 0.3, in 55, 57 and 49 strokes, and no stroke of a
+  steady window is above the reference overlap. In 0.15.000 the 63/52 and the 16/13.2 mm runs completed only at the relaxed limit
+  of 0.5 with most window strokes above 0.3, and the 31.5/26.5 mm run stopped with the overlap error at both limits.
+- The comparison with the measurement of Barrios et al. 2020 is not better than in 0.15.000. Throughput: 2620, 2523 and 2828 kg/h
+  against 798.7, 937.2 and 1220.4 kg/h measured (+228, +169 and +132 percent; not met at the three feeds). Net power: 0.204, 0.183
+  and 0.0890 kW against 0.340, 0.1656 and 0.1346 kW (-40, +10 and -34 percent; met at the middle feed only; the two net-power
+  decisions that 0.15.000 counted as met are not met). Reduction ratio: 4.61, 2.32 and 1.02 against 8.60, 4.02 and 1.99 (not met).
+  Of the 27 decisions of the product's case and the population balance, 1 is met, 20 are not met and 6 are not compared.
+- The population balance of the laboratory jaw is evaluated on the ore of this version: reduction ratio 10.56, 5.28 and 1.64
+  (none within its band; 10.41, 4.39 and 1.50 before, the middle one within it); its throughput is unchanged (547, 826 and
+  877 kg/h, not met).
+- Contract `dem-run` 2.0.0 (schema `chancadem.dem.run/v2`): the model of each case (contact, the two rules of the replacement,
+  throw, open side, nip angle, time step), a second case with its own runs and its own group of decisions, the limits of the
+  comparison as five codes each with its place in the paper, whether each decision is held out of the inputs of its case, and
+  what the two rules did in each run (replacements that kept load and the energy kept, spheres broken at the failure overlap).
+- The Methodology topic on the particle simulation, the framework card of the discrete element method, the architecture
+  overview and the precompute guide state the model, the two cases and the result of this release.
+- The mathematics of the 24 documentation pages that hold it is written in the two forms GitHub's Markdown leaves intact,
+  a fenced `math` block and the dollar-backtick span: 374 formulas, their tokens unchanged. Read through GitHub's Markdown
+  API, 15 of the pages had formulas that reached the renderer changed or were not taken as mathematics (a thin space
+  arriving as a comma, a row break as one backslash); none has now.
+- Twelve other notebooks are re-executed on the bake of this release (the release label they print and the readiness line
+  of the particle document, which counts six runs), and the committed outputs of the 52 notebooks equal a fresh run.
+- Template 0.15.016 adopted (from 0.15.015): its content guard refuses a control character in tracked text. It found four
+  here: two backspaces in a test of the Particles view, where the word boundaries of a pattern had been written through a
+  shell, so the pattern matched nothing and the test held nothing (it holds its rule now), and two raw bytes in a test of
+  the pipeline. The shell stays at 0.26.3: the template release checks the executive brief against the schema of that
+  shell, and the next shell changes the schema.
+- The replay's x range is two gapes on each side of the opening (one before): a discharged fragment of the 63/52 mm run is
+  107 mm beyond the fixed plate below the plates' bottom edge, in free flight to the discharge level. Nothing is clipped.
+
+### Added
+
+- A second case of the particle simulation, named a calibration wherever it appears and judged apart: the open side read from the
+  top size of the measured product (13.2 mm, a throw of 5.7 mm), nothing else changed. At the 16/13.2 mm feed its throughput and
+  its net power are within their bands (1144 kg/h, -6 percent; 0.104 kW, -23 percent); at the 31.5/26.5 mm feed the throughput is
+  65 percent above the measurement and the net power within its band, not resolved; its reduction ratio reads the observation it
+  was calibrated on and is not held out. Its 63/52 mm run does not complete: it stalls with three feed-size spheres bridged at
+  the throat of the chamber, level with the pivot of the swing plate, where the plate hardly moves, and none inside the
+  crushing chamber (measured by the package's study, which finds the same in its other two stalled runs, their spheres in
+  the feed hopper and at the throat; a defect of the package's feed model, backlog BL-041), so the document's state is
+  `partial` and that run has no decision.
+- The Particles view draws the second case beside the product's case in the three comparison charts, the size distribution and
+  the per-stroke series, with a card of the model of each case, the calibration's decisions in a table of their own and the list
+  of what the comparison cannot settle with its sources.
+- Particles view, every side by its shape: in the three comparison charts the measurement is a square, the particle simulation
+  a disc, the population balance a triangle, the calibration a ring and the paper's own simulation a diamond (a run that
+  stopped carries a bar or a cross), and in the size distribution every curve has its own line pattern, in the plot and in the
+  key, so nothing is told apart by colour alone. The shell's chart is handed the measurement alone and the view draws the
+  rest, because the shell's chart leaves a series with its own positions out of its summary and cannot omit its key or give
+  a series a glyph (known shell defect 74, CAOS_APP_SHELL#244; backlog BL-042).
+- Particles view, for a keyboard and a screen reader: every chart is reachable; under the crosshair the chart's own line
+  reads the measurement and a line of fixed height under the chart reads every other side at that feed class or sieve, so
+  a reading never resizes a plot; each chart has a table with a row per feed class or sieve and a column per side, with
+  the reason where a side states no value, and what the shell says of its one series is true of it.
+- Particles view, zoom is off on its four charts and each says why: the shell's chart re-ranges its vertical axis on a
+  zoom and publishes only its horizontal range, so the marks and curves the view draws over it could not follow
+  (known shell defect 75, CAOS_APP_SHELL#245). The view's browser check hovers, presses keys, drags, double clicks and
+  wheels every chart before it measures.
+- Particles view: the model card says what the calibration read from the jaw and where (the document's own source), a
+  document baked by another version than the build is said to be stale, and a decision that is not met and not resolved
+  says so wherever it is read.
+- The technical report covers the release: the laboratory-jaw sections rewritten for the two cases, the study of the
+  package (thirteen runs, one change at a time) and the spheres the three stalled runs still held, with every number of
+  the comparison generated from the document, the study record and the archived document of the runs of 0.15.000; a
+  reader other than its writer read it again after every round of changes, until that reader accepted it, before its Zenodo
+  version.
+- The notebooks of the particle topic (`09-discrete-element`, three in English and three in Spanish) are rewritten for
+  this release: the first reads the document of the two cases, the second teaches the method as `crushdem` 0.7.0 runs it
+  (the contact of the single-particle curve, the two rules of the replacement, a live sweep of the overlap limit and where
+  the method breaks), the third sets the three answers for one jaw side by side with the calibration apart. Each was read
+  by a reader other than its writer until it passed.
+- A guard of how the pages write mathematics, `scripts/check_docs_math.py`, with a fixer (`--fix`), run by CI, and a test
+  that parses every formula of the pages with KaTeX (`frontend/src/docs-math.test.ts`); requirements RM-001 to RM-015.
+  The guard is the one written for another CAOS product, with this repository's manuscripts as the source of the macros
+  it refuses and every tracked Markdown page outside `notebooks/` as its pages.
+
+### Fixed
+
+- Particles view, the three comparison charts stand on one zero line: the note of a chart without a value has its own slot of
+  equal height under the three (BL-036).
+- Particles view, the leader of the P80 callout ends on the drawn product of the frame when the frame holds one (BL-037).
+- Particles view, the labels of the closed and the open side in the size distribution stand where they cover no curve and no
+  measured sieve (on the other side of their line, or as the number alone, where a curve would cover them); on a phone the
+  model card no longer scrolls sideways and the distribution's key stands under its chart.
+- The sentence the document carries about its bands names no requirement id.
+
 ## [0.15.000] · 2026-11-24
 
 ### Added

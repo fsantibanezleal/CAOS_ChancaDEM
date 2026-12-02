@@ -12,6 +12,7 @@ committed scientific evidence.
     python data-pipeline/run.py models               # train then evaluate the two model slots (heavy lane, needs torch)
     python data-pipeline/run.py fixtures             # regenerate the provider tree docs/contracts/fixtures/data
     python data-pipeline/run.py dem --runs <folder>  # the particle simulation of the laboratory jaw (hours; needs crushdem): the dem-run document
+    python data-pipeline/run.py dem --runs <folder> --only single_particle/31.5-26.5  # run and store one run only, no document
 
 ``all`` never trains and never simulates: the models are read as they stand in ``<derived>/models`` and the particle-simulation
 document as the ``dem`` command left it.
@@ -330,6 +331,12 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=None, help=f"the seed (default {SEED}; {DEM_SEED} for dem)")
     ap.add_argument("--runs", type=Path, help="dem: the folder of the raw particle-run records (default <CAOS_DATA_ROOT>/chancadem/dem-runs)")
     ap.add_argument("--jobs", type=int, default=3, help="dem: the runs that go in parallel, one process each (default 3)")
+    ap.add_argument("--threads", type=int, default=1,
+                    help="dem: the threads each run may use (default 1). Only the 16/13.2 mm runs, whose pool reaches the package's "
+                         "threaded kernels, use more than one; the result does not depend on it, the cores taken (jobs times threads) do")
+    ap.add_argument("--only", action="append", metavar="SETTINGS/POINT",
+                    help="dem: run and store only this run, named <package settings>/<point id> (for example single_particle/31.5-26.5); "
+                         "repeatable; no document is written")
     ap.add_argument("--output", type=Path,
                     help="sandbox output root (for fixtures: the fixtures data folder); omit only for an intentional canonical run")
     ap.add_argument("--params", type=Path, help="the params table (default data/examples/params.csv)")
@@ -366,11 +373,15 @@ def main() -> None:
         from .stages import dem as dem_stage
 
         try:
-            dem_stage.run(paths, seed=args.seed, runs_dir=dem_stage.runs_folder(args.runs), jobs=args.jobs)
+            doc = dem_stage.run(paths, seed=args.seed, runs_dir=dem_stage.runs_folder(args.runs), jobs=args.jobs, only=args.only,
+                                threads=args.threads)
         except dem_stage.PackageMissing as exc:
             raise SystemExit(f"dem: {exc}") from exc
-        refresh_files(paths)
-        write_readiness(paths)
+        except ValueError as exc:                                  # a run named outside the six
+            raise SystemExit(f"dem: {exc}") from exc
+        if doc is not None:                                        # --only writes no document, so there is nothing to index
+            refresh_files(paths)
+            write_readiness(paths)
     elif args.command == "fixtures":
         print(f"fixtures -> {write_fixtures(args.output)}")
     else:

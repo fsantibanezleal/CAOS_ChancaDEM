@@ -5,7 +5,9 @@
 //   pixels of the stage, and the anchors are those points, exact;
 // - ChartCallouts, over a shell chart: each anchor is the data point on the chart as uPlot rendered it, in the callout layer's own pixels.
 //   The x scale is the one uPlot rendered (the chart publishes it as `data-view-x`), the y scale the chart's fixed `y.range` (every
-//   callout chart passes the frame's y as its range, so uPlot renders exactly it), and the plot area is uPlot's `.u-over` measured
+//   callout chart passes the frame's y as its range, so uPlot renders exactly it; on a zoom the shell re-ranges y to the visible data and
+//   publishes only x, so a chart whose overlay draws values turns its zoom off: `zoomOff`, and an overlay drops a point that `inView` refuses
+//   instead of clamping it to the edge), and the plot area is uPlot's `.u-over` measured
 //   against the callout layer at the same instant, so a transform of the stage (the story's entry) or a band that moves the chart
 //   without resizing it (the band is first sized for the default width, then for the measured one) cannot leave an anchor behind:
 //   the anchors are re-measured after every render, when the host, the layer or the plot resizes, and when uPlot's scale changes
@@ -226,6 +228,33 @@ export function measureChart(host: HTMLElement): ChartGeom {
   return { layer, plot, viewX };
 }
 
+/** What an overlay is given: `at` (a data point to the layer's pixels on the scales uPlot rendered, clamped to the plot), `plot` (the plot area in the layer's pixels, so a drawing can be kept inside it), `view` (the scales rendered, the x range of a zoomed chart included, so a curve can be cut at the edge in the axis's own scale) and `inView` (whether a data point lies inside those scales: a mark that does not is dropped, never clamped to the edge, where `at` would put it). */
+export interface OverlayContext {
+  at: (p: { x: number; y: number }) => { x: number; y: number };
+  plot: PlotBox;
+  view: ChartFrame;
+  inView: (p: { x: number; y: number }) => boolean;
+}
+
+/** Whether `v` lies on the scale [lo, hi], to a rounding error of its span. */
+const within = (v: number, [lo, hi]: [number, number]): boolean => {
+  const eps = 1e-9 * Math.abs(hi - lo || 1);
+  return Number.isFinite(v) && v >= lo - eps && v <= hi + eps;
+};
+
+/** The overlay's context for a measured chart, or null while there is no plot area: the same geometry as the anchors (`layerAnchor`). */
+export function chartOverlayContext(geom: ChartGeom, frame: ChartFrame): OverlayContext | null {
+  const plot = geom.plot;
+  if (!plot) return null;
+  const view: ChartFrame = { ...frame, x: geom.viewX ?? frame.x };
+  const at = (p: { x: number; y: number }) => {
+    const a = layerAnchor({ id: '', ...p }, view, plot, geom.layer);
+    return { x: a.x * geom.layer.width, y: a.y * geom.layer.height };
+  };
+  const inView = (p: { x: number; y: number }) => within(p.x, view.x) && within(p.y, view.y);
+  return { at, plot, view, inView };
+}
+
 /** A shell chart with its callouts: the band at the top, the chart below it, the anchors on the chart as uPlot rendered it. */
 export function ChartCallouts({
   callouts,
@@ -239,7 +268,7 @@ export function ChartCallouts({
   frame: ChartFrame;
   /** A drawing of the product's own over the chart (the comparison's interval bracket, N6), placed by `at`: a data point to the layer's
    * pixels on the scales uPlot rendered, the same geometry as the anchors; drawn once the plot area is measured. */
-  overlay?: (at: (p: { x: number; y: number }) => { x: number; y: number }) => ReactNode;
+  overlay?: (at: OverlayContext['at'], plot: OverlayContext['plot'], view: OverlayContext['view'], inView: OverlayContext['inView']) => ReactNode;
   children: ReactNode;
 }) {
   const lang = useShellLang();
@@ -301,11 +330,7 @@ export function ChartCallouts({
     // before the chart is drawn there is no plot area to anchor to: the callout waits at the middle of the drawing
     return toCallout(c, p && geom.plot ? layerAnchor(p, scale, geom.plot, geom.layer) : { x: 0.5, y: 0.7 }, lang);
   });
-  const plot = geom.plot;
-  const at = (p: { x: number; y: number }) => {
-    const a = plot ? layerAnchor({ id: '', ...p }, scale, plot, geom.layer) : { x: 0, y: 0 };
-    return { x: a.x * geom.layer.width, y: a.y * geom.layer.height };
-  };
+  const drawing = chartOverlayContext(geom, frame);
   return (
     <div
       ref={host}
@@ -322,9 +347,9 @@ export function ChartCallouts({
       <div className="cdem-callout-drawing" style={{ top: band }}>
         {children}
       </div>
-      {overlay && plot && (
+      {overlay && drawing && (
         <svg className="cdem-callout-overlay" width={geom.layer.width} height={geom.layer.height} aria-hidden="true" data-callout-overlay="">
-          {overlay(at)}
+          {overlay(drawing.at, drawing.plot, drawing.view, drawing.inView)}
         </svg>
       )}
       <SceneCallouts items={items} placement="header" onLayout={onLayout} />

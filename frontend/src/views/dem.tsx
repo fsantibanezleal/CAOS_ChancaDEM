@@ -9,27 +9,51 @@
 // marked as such (translate="no", lang="en"), never rewritten.
 import { LinkedViewProvider, PlotCard, prefersReducedMotion, runStagedTransition, ViewsRow, useLinkedCursor, useShellLang, useWorkbenchState, type BiText, type MotionStage } from '@fasl-work/caos-app-shell';
 import { UPlotChart, type ChartSeries } from '@fasl-work/caos-app-shell/chart';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadDemFrames, loadDemRun, useArtifact, type Loaded } from '../api/artifacts';
 import type { DemRun, Readiness, Text } from '../lib/contract.types';
 import { NoteLine } from '../readiness/ReadinessNote';
 import { viewState } from '../readiness/readiness';
 import { useReadiness } from '../readiness/useReadiness';
-import { ChartCallouts, type CalloutSpec } from './callouts';
+import { ChartCallouts, type CalloutSpec, type ChartFrame, type PlotBox } from './callouts';
 import {
   calloutSource,
   calloutState,
+  capitalised,
+  comparisonReadout,
+  comparisonSlot,
+  curveRuns,
+  distributionChart,
+  distributionKey,
+  distributionReadout,
+  distributionSlot,
+  markOf,
+  settingLabelPlacement,
+  SLOT_HINT,
   CHART_QUANTITIES,
+  calibrationNote,
+  calibrationObservation,
+  pointButtonText,
+  ruleStops,
+  staleBakeNote,
+  stopClause,
+  stoppedSimulationNote,
+  comparisonKey,
+  comparisonReader,
   comparisonSeries,
   cursorOfStrokeIndex,
   DEFAULT_SPEED,
-  distributionOf,
+  distributionReader,
   feedClassText,
   finalAttempt,
   frameBelow,
   hasPaperSimulation,
+  heldOutWord,
   isComplete,
   labMachine,
+  limitRows,
+  MARK_COLORS,
+  modelRows,
   nearerSentence,
   noValueNote,
   openingCursor,
@@ -40,10 +64,14 @@ import {
   pointCallouts,
   powerRange,
   QUANTITIES,
+  ruleRows,
+  secondCaseName,
+  secondCaseRows,
+  secondCaseSentence,
+  secondCaseSummary,
   QUANTITY_DECIMALS,
   QUANTITY_NAME,
   QUANTITY_UNIT,
-  runStateText,
   runStatusText,
   SIDE_NAME,
   signedPct,
@@ -59,6 +87,11 @@ import {
   type ChartQuantity,
   type DemFrames,
   type DemPoint,
+  type DistributionChart,
+  type KeyEntry,
+  type MarkSide,
+  type ModelCell,
+  type ReaderLayer,
   type Num,
   type QuantitySeries,
 } from './demModel';
@@ -121,7 +154,7 @@ function PointChoice({ run, pointId, onPick }: { run: DemRun; pointId: string; o
     <div className="cdem-controls cdem-points" role="group" aria-label={t('Operating point: the feed class of the test', 'Punto de operación: la clase de alimentación del ensayo')} data-point-choice="">
       {run.points.map((p) => (
         <button key={p.id} type="button" className="btn cdem-pointbtn" aria-pressed={p.id === pointId} data-point={p.id} data-run-status={p.simulation.status} onClick={() => onPick(p.id)}>
-          {feedClassText(p.feed_class, num)} mm: {pick(runStateText(p.simulation, true), lang)}
+          {pick(pointButtonText(p, num), lang)}
         </button>
       ))}
     </div>
@@ -149,7 +182,19 @@ export function pointStages(set: (step: number) => void): MotionStage[] {
 export const cursorMark = (cursor: number): { x: number; label: BiText } => ({ x: cursor, label: { en: 'cursor', es: 'cursor' } });
 
 /** The hint under the comparison and distribution charts: it says what a touch does as well as a pointer. */
-const READ_HINT: BiText = { en: 'Hover or touch a point to read its values', es: 'Pase el cursor o toque un punto para leer sus valores' };
+export const READ_HINT = { en: 'Hover or touch a point to read its values', es: 'Pase el cursor o toque un punto para leer sus valores' } as const;
+
+/** Why zoom, pan and the brush are off on the three comparison charts (R1 and Z1 of the third reading): the shell re-ranges a chart's y axis to the visible data on a zoom and publishes only its x view, so the marks of the other sides, which the view draws over the plot on the chart's fixed range, would stand at wrong values; and three feed classes are compared on one zero line. Until the shell publishes its y view or draws these series itself (a shell defect), the chart does not zoom. */
+export const ZOOM_OFF_COMPARISON = {
+  en: 'Zoom is off: three feed classes are compared on one zero line, and the marks of the other sides are drawn by the view on that fixed range.',
+  es: 'Sin zoom: tres clases de alimentación se comparan sobre una misma línea de cero, y las marcas de los otros lados las dibuja la vista en ese rango fijo.',
+} as const;
+
+/** The same for the size distribution: the view draws its curves over the whole range of sizes. */
+export const ZOOM_OFF_DISTRIBUTION = {
+  en: 'Zoom is off: the curves are drawn by the view over the whole range of sizes and cannot follow a zoom of this chart yet.',
+  es: 'Sin zoom: la vista dibuja las curvas sobre todo el rango de tamaños y aún no pueden seguir un zoom de este gráfico.',
+} as const;
 
 const SERIES_HINT: BiText = { en: 'Choose a stroke on the chart to move the replay', es: 'Elija un golpe en el gráfico para mover la repetición' };
 
@@ -305,6 +350,28 @@ function StatusLine({ run, point }: { run: DemRun; point: DemPoint }) {
   );
 }
 
+/** The state of the calibration's run at the chosen point, said whenever either of the point's two runs did not complete; it stands under the stage card so the stage keeps its measured shares. */
+function SecondCaseStatus({ run, point }: { run: DemRun; point: DemPoint }) {
+  const lang = useShellLang();
+  const num = useNum();
+  const t = useT();
+  if (isComplete(point.simulation) && isComplete(point.second_case)) return null;
+  const calib = pick(secondCaseName(run, true, num), lang);
+  const message = packageMessage(point.second_case);
+  return (
+    <p className="cdem-status" data-second-case-status="" data-second-case={calib} data-run-status={point.second_case.status}>
+      {calib}: {pick(runStatusText(point.second_case, num, false), lang)}
+      {message && (
+        <>
+          {' '}
+          {t('The package’s message, in English: ', 'Mensaje del paquete, en inglés: ')}
+          <Q>{message}</Q>
+        </>
+      )}
+    </p>
+  );
+}
+
 function MainRow({ run, point, frames, speed, onSpeed, reducedMotion, choice, cursor }: { run: DemRun; point: DemPoint; frames: Loaded<DemFrames>; speed: number; onSpeed: (s: number) => void; reducedMotion?: boolean; choice: ReactNode; cursor: number | null }) {
   const lang = useShellLang();
   const num = useNum();
@@ -344,7 +411,7 @@ function MainRow({ run, point, frames, speed, onSpeed, reducedMotion, choice, cu
 }
 
 /** The takeaway sentence and the readiness line: the first block after the stage card. */
-function AfterStage({ run, point, readiness }: { run: DemRun; point: DemPoint; readiness: ReactNode }) {
+function AfterStage({ run, point, readiness, stale }: { run: DemRun; point: DemPoint; readiness: ReactNode; stale: Text | null }) {
   const lang = useShellLang();
   const num = useNum();
   return (
@@ -352,6 +419,12 @@ function AfterStage({ run, point, readiness }: { run: DemRun; point: DemPoint; r
       <p className="cdem-takeaway" data-takeaway="">
         {pick(takeaway(point, run.bands, num), lang)}
       </p>
+      <SecondCaseStatus run={run} point={point} />
+      {stale && (
+        <p className="caos-plot-note" data-readiness="stale" data-engine-version-check="">
+          {pick(stale, lang)}
+        </p>
+      )}
       {readiness}
     </div>
   );
@@ -393,9 +466,138 @@ function usePanelHeight(): [(el: HTMLDivElement | null) => void] {
   return [ref];
 }
 
-const COLORS = { measurement: '--color-fg', simulation: '--color-accent', population_balance: '--color-accent-2', stopped: '--color-fg-subtle', paper: '--color-magenta' } as const;
+const COLORS = MARK_COLORS;
 
 type At = (p: { x: number; y: number }) => { x: number; y: number };
+
+/** Half the side of the measurement's square [px]. */
+export const SQUARE_HALF = 5.5;
+
+/** The size across of the marker the shell draws for the one series it is given [px]: the view's square is drawn over it and covers it wholly, in every theme (the square's half side is more than half this size plus the marker's own edge). */
+export const SHELL_MARKER_PX = 8;
+
+/** The glyph of a mark, in the key and in the plot (one drawing for both): a square (the measurement), a disc (the particle simulation), a disc with a bar across it (its product before the stop), a triangle pointing up (the population balance), a ring (the calibration), a ring with a cross (its product before the stop), a diamond (the paper's own simulation) or a line with the curve's pattern. Drawn around (0, 0), 14 by 14. */
+export function MarkGlyph({ entry }: { entry: KeyEntry }) {
+  const c = `var(${entry.color})`;
+  switch (entry.shape) {
+    case 'line':
+      return <line x1={-7} y1={0} x2={7} y2={0} stroke={c} strokeWidth={entry.width ?? 2} strokeDasharray={entry.dash?.join(' ')} />;
+    case 'square':
+      return <rect x={-SQUARE_HALF} y={-SQUARE_HALF} width={2 * SQUARE_HALF} height={2 * SQUARE_HALF} fill={c} />;
+    case 'triangle':
+      return <path d="M0 -6L5.5 4.5L-5.5 4.5Z" fill={c} />;
+    case 'diamond':
+      return <path d="M0 -6.5L6.5 0L0 6.5L-6.5 0Z" fill={c} />;
+    case 'ring':
+      return (
+        <>
+          <circle r={4.5} fill={c} />
+          <circle r={3} fill="var(--color-surface)" />
+        </>
+      );
+    case 'ring-cross':
+      return (
+        <>
+          <circle r={4.5} fill={c} />
+          <circle r={3} fill="var(--color-surface)" />
+          <path d="M-5.5 -5.5L5.5 5.5M-5.5 5.5L5.5 -5.5" stroke={c} strokeWidth={1.4} fill="none" />
+        </>
+      );
+    case 'disc-bar':
+      return (
+        <>
+          <circle r={4.5} fill={c} />
+          <rect x={-4.5} y={-1} width={9} height={2} fill="var(--color-surface)" />
+        </>
+      );
+    default:
+      return <circle r={4.5} fill={c} />;
+  }
+}
+
+/** The key under a chart: one entry per series with the glyph of its mark (a ring for the calibration, a cross on its stopped product, a bar on the particle simulation's), so no entry differs from another by colour alone. The shell draws no key of its own for these charts (it is given one series). */
+function SeriesKey({ entries }: { entries: KeyEntry[] }) {
+  const lang = useShellLang();
+  return (
+    <ul className="cdem-key" data-cdem-key="" aria-label={lang === 'es' ? 'Series del gráfico' : 'Series of the chart'}>
+      {entries.map((e) => (
+        <li key={e.id} className="cdem-key-item" data-key-id={e.id} data-glyph={e.shape} data-color={e.color} data-dash={e.dash ? e.dash.join(' ') : undefined}>
+          <svg className="cdem-key-glyph" width={14} height={14} viewBox="-7 -7 14 14" aria-hidden="true">
+            <MarkGlyph entry={e} />
+          </svg>
+          {capitalised(pick(e.label, lang))}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * What the view's readout slot holds for the index the shell reports under the cursor or the keyboard crosshair: the text of the reading, or null (the
+ * hint) when the cursor is on no point or on an index the chart no longer has (the point changed under it).
+ */
+export function cursorSlotRead(cursor: number | null, count: number, read: (i: number) => string): string | null {
+  const i = cursorSlotIndex(cursor, count);
+  return i === null ? null : read(i);
+}
+
+/** The index the slot reads: the one the shell reports when it is an index of the chart, else null (the hint). */
+export function cursorSlotIndex(cursor: number | null, count: number): number | null {
+  return cursor !== null && Number.isInteger(cursor) && cursor >= 0 && cursor < count ? cursor : null;
+}
+
+/**
+ * The view's readout under a chart, above its key (R1 of the third reading): what a hover or an arrow key reads of the sides the shell's one-line
+ * readout does not name. It has one height (workbench.css, `--cdem-slot-lines`), its text wraps inside it and never grows it, so a reading cannot
+ * move the plot, the key or the note; at rest it holds a short hint. A live region of its own, announced whole.
+ */
+export function CursorSlot({ id, text, hint, index = null }: { id: string; text: string | null; hint: string; index?: number | null }) {
+  // the index is declared so that a measure reads which position the readings are of: the shell's keyboard crosshair visits the x values
+  // where its one series has a value, not every x of the chart
+  return (
+    <p className="cdem-cursor-slot" data-cursor-slot={id} data-state={text === null ? 'rest' : 'read'} data-index={text === null || index === null ? undefined : index} aria-live="polite" aria-atomic="true">
+      {text ?? hint}
+    </p>
+  );
+}
+
+/** What a screen reader gets beside a chart, on top of the shell's own summary and table (which describe the one series the shell is given, the measurement): the summary and one table (a row per feed class or size, a column per side drawn, each column marked with its side and each cell with whether it holds a value). */
+function ReaderLayerView({ id, layer }: { id: string; layer: ReaderLayer }) {
+  return (
+    <div className="sr-only" data-reader-layer={id}>
+      <p data-reader-summary="">{layer.summary}</p>
+      <table data-reader-table="">
+        <caption>{layer.caption}</caption>
+        <thead>
+          <tr>
+            {layer.head.map((h, i) => (
+              <th key={i} scope="col" data-side={i === 0 ? undefined : layer.sides[i - 1]}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {layer.rows.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, c) =>
+                c === 0 ? (
+                  <th key={c} scope="row">
+                    {cell}
+                  </th>
+                ) : (
+                  <td key={c} data-has-value={String(layer.present[r][c - 1])}>
+                    {cell}
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function Whisker({ x, lo, hi, color, at }: { x: number; lo: number; hi: number; color: string; at: At }) {
   const a = at({ x, y: lo });
@@ -409,19 +611,33 @@ function Whisker({ x, lo, hi, color, at }: { x: number; lo: number; hi: number; 
   );
 }
 
-/** The x position of a side's mark within its category: the three sides of a point are a little apart so none hides another. */
-export const sideOffset = (side: 'measurement' | 'simulation' | 'population_balance', dx: number): number => (side === 'simulation' ? -dx : side === 'population_balance' ? dx : 0);
+/** The x position of a side's mark within its category: the sides of a point are a little apart so none hides another (the paper's own simulation two steps left of the measurement). */
+export const sideOffset = (side: MarkSide, dx: number): number => (side === 'simulation' ? -dx : side === 'population_balance' ? dx : side === 'second_case' ? 2 * dx : side === 'paper' ? -2 * dx : 0);
 
 /** The horizontal offset of a side's mark [categories] and the half width of the measurement's band: the three feed classes are equally spaced positions 1, 2 and 3. */
 export const CATEGORY = { dx: 0.17, half: 0.3 } as const;
 
+/** One mark of a side in the plot: the glyph of its key entry (the same drawing) at the pixel of its value. A calibration mark also carries `data-calibration-mark`, a run that stopped `data-stopped`. */
+function SideMark({ id, side, stopped, at }: { id: string; side: MarkSide; stopped?: boolean; at: { x: number; y: number } }) {
+  const m = markOf(side, stopped);
+  return (
+    <g data-mark={id} data-side={side} data-shape={m.shape} data-calibration-mark={side === 'second_case' ? id : undefined} data-stopped={stopped ? '' : undefined} transform={`translate(${at.x} ${at.y})`}>
+      <MarkGlyph entry={{ id: side, label: { en: '', es: '' }, ...m }} />
+    </g>
+  );
+}
+
 /**
- * What the comparison draws over the chart, in the plot's own scales (`at` maps a data point to pixels): the measurement's band shaded and the
- * standard error of the particle simulation and the spread of the population balance as bars. A side that states no value has no mark here at
- * all: it is said in words in the chart's own note (noValueNote), a line of its own under the chart.
+ * What the comparison draws over the chart, in the plot's own scales (`at` maps a data point to pixels): the measurement's band shaded, the
+ * standard error of the particle simulation, the calibration and the spread of the population balance as bars, and the mark of every side that
+ * states a value, each with a shape of its own (the shell is given the measurement alone; its marker lies under the measurement's square). A
+ * side that states no value has no mark at all: it is said in words in the chart's own note (noValueNote), a line of its own under the chart.
  */
-export function ComparisonOverlay({ series, at }: { series: QuantitySeries; at: At }) {
+export function ComparisonOverlay({ series, at, inView = () => true }: { series: QuantitySeries; at: At; inView?: (p: { x: number; y: number }) => boolean }) {
   const rows = series.points.map((p, i) => ({ p, c: i + 1 }));
+  // a mark or a bar whose point lies outside the rendered view is not drawn (Z1: `at` would clamp it onto the plot's edge, where the marks of several classes stack)
+  const whisker = (x: number, lo: number, hi: number, color: string) => (inView({ x, y: lo }) && inView({ x, y: hi }) ? <Whisker x={x} lo={lo} hi={hi} color={color} at={at} /> : null);
+  const mark = (id: string, side: MarkSide, x: number, y: number, stopped?: boolean) => (inView({ x, y }) ? <SideMark id={id} side={side} stopped={stopped} at={at({ x, y })} /> : null);
   return (
     <g data-comparison-overlay={series.quantity}>
       {rows.map(({ p, c }) => {
@@ -429,66 +645,79 @@ export function ComparisonOverlay({ series, at }: { series: QuantitySeries; at: 
         if (m.lo === null || m.hi === null) return null;
         const lo = at({ x: c - CATEGORY.half, y: m.hi });
         const hi = at({ x: c + CATEGORY.half, y: m.lo });
+        // a band wholly outside the view has both its edges clamped onto one edge of the plot: it has no width and is not drawn; one that reaches into the view is cut at its edge
+        if (hi.x - lo.x < 1e-6) return null;
         return <rect key={`b${p.id}`} data-measurement-band={p.id} x={lo.x} y={Math.min(lo.y, hi.y)} width={hi.x - lo.x} height={Math.abs(hi.y - lo.y)} fill="color-mix(in oklab, var(--color-fg) 12%, transparent)" stroke="var(--color-fg-subtle)" strokeWidth={1} strokeDasharray="4 3" />;
       })}
       {rows.map(({ p, c }) => (
         <g key={`w${p.id}`}>
-          {p.simulation.lo !== null && p.simulation.hi !== null && <Whisker x={c + sideOffset('simulation', CATEGORY.dx)} lo={p.simulation.lo} hi={p.simulation.hi} color={`var(${COLORS.simulation})`} at={at} />}
-          {p.population_balance.lo !== null && p.population_balance.hi !== null && <Whisker x={c + sideOffset('population_balance', CATEGORY.dx)} lo={p.population_balance.lo} hi={p.population_balance.hi} color={`var(${COLORS.population_balance})`} at={at} />}
+          {p.simulation.lo !== null && p.simulation.hi !== null && whisker(c + sideOffset('simulation', CATEGORY.dx), p.simulation.lo, p.simulation.hi, `var(${COLORS.simulation})`)}
+          {p.population_balance.lo !== null && p.population_balance.hi !== null && whisker(c + sideOffset('population_balance', CATEGORY.dx), p.population_balance.lo, p.population_balance.hi, `var(${COLORS.population_balance})`)}
+          {p.second_case.lo !== null && p.second_case.hi !== null && whisker(c + sideOffset('second_case', CATEGORY.dx), p.second_case.lo, p.second_case.hi, `var(${COLORS.second_case})`)}
+        </g>
+      ))}
+      {rows.map(({ p, c }) => (
+        <g key={`m${p.id}`}>
+          {p.measurement.value !== null && mark(p.id, 'measurement', c + sideOffset('measurement', CATEGORY.dx), p.measurement.value)}
+          {p.simulation.value !== null && mark(p.id, 'simulation', c + sideOffset('simulation', CATEGORY.dx), p.simulation.value, p.simulation.stopped)}
+          {p.population_balance.value !== null && mark(p.id, 'population_balance', c + sideOffset('population_balance', CATEGORY.dx), p.population_balance.value)}
+          {p.second_case.value !== null && mark(p.id, 'second_case', c + sideOffset('second_case', CATEGORY.dx), p.second_case.value, p.second_case.stopped)}
+          {p.paper !== null && mark(p.id, 'paper', c + sideOffset('paper', CATEGORY.dx), p.paper.value)}
         </g>
       ))}
     </g>
   );
 }
 
+/** The one series the shell is given for a comparison chart: the measurement at the feed classes. With one series the shell draws no key of its own, and its summary and table describe what they hold; every other side is drawn by ComparisonOverlay. */
+export function comparisonShellSeries(series: QuantitySeries): ChartSeries[] {
+  return [{ id: 'measurement', label: SIDE_NAME.measurement, values: series.points.map((p) => p.measurement.value), mode: 'points', size: SHELL_MARKER_PX, color: COLORS.measurement }];
+}
+
 function ComparisonChart({ series }: { series: QuantitySeries }) {
   const lang = useShellLang();
   const num = useNum();
-  const pts = series.points.map((p, i) => ({ ...p, c: i + 1 }));
-  const xs = pts.map((p) => p.c);
-  const xRange: [number, number] = [0.45, 3.55];
-  const all = pts.flatMap((p) => [p.measurement.hi, p.simulation.hi, p.simulation.value, p.population_balance.hi, p.population_balance.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
-  const yMax = Math.max(...all) * 1.12;
-  const mk = (side: 'simulation' | 'population_balance', stopped: boolean): { values: number[]; xv: number[] } => {
-    const rows = pts.filter((p) => p[side].value !== null && p[side].stopped === stopped);
-    return { values: rows.map((p) => p[side].value as number), xv: rows.map((p) => p.c + sideOffset(side, CATEGORY.dx)) };
-  };
-  const sim = mk('simulation', false);
-  const stopped = mk('simulation', true);
-  const pb = mk('population_balance', false);
-  const list: ChartSeries[] = [{ id: 'measurement', label: SIDE_NAME.measurement, values: pts.map((p) => p.measurement.value), mode: 'points', size: 10, color: COLORS.measurement }];
-  if (sim.values.length) list.push({ id: 'simulation', label: SIDE_NAME.simulation, values: sim.values, x: sim.xv, mode: 'points', size: 9, color: COLORS.simulation });
-  if (stopped.values.length) list.push({ id: 'simulation-stopped', label: { en: 'Particle simulation, product before the stop', es: 'Simulación de partículas, producto antes de la detención' }, values: stopped.values, x: stopped.xv, mode: 'points', size: 9, color: COLORS.stopped });
-  if (pb.values.length) list.push({ id: 'population-balance', label: SIDE_NAME.population_balance, values: pb.values, x: pb.xv, mode: 'points', size: 9, color: COLORS.population_balance });
-  // the paper's own simulation, where the point has it: its own mark and its own legend entry, two steps left of the measurement
-  const paperRows = pts.filter((p) => p.paper !== null);
-  if (paperRows.length) list.push({ id: 'paper', label: { en: 'The paper’s own simulation', es: 'La simulación propia del artículo' }, values: paperRows.map((p) => p.paper!.value), x: paperRows.map((p) => p.c - 2 * CATEGORY.dx), mode: 'points', size: 9, color: COLORS.paper });
+  // the index under the pointer or the keyboard crosshair, as the shell's chart reports it: it drives the view's readout slot and nothing else
+  const [cursor, setCursor] = useState<number | null>(null);
   // a side with no value has no mark and no key entry; the sides that state none are said in words on a line of their own under the axis title
   const axisNote = noValueNote(series, num);
-  const ticks = pts.map((p) => ({ value: p.c, label: { en: `${feedClassText(p.feedClass, num)} mm`, es: `${feedClassText(p.feedClass, num)} mm` } as BiText }));
-  const name = pick(series.name, lang);
-  const unit = pick(series.unit, lang);
-  const bandPct = num(series.points[0].band * 100, { digits: 2 });
+  // the chart is built once per series and language: a move of the cursor re-renders the slot, never the shell's chart (handed new props for nothing, it would be redrawn under the pointer)
+  const chart = useMemo(() => {
+    const pts = series.points.map((p, i) => ({ ...p, c: i + 1 }));
+    const xs = pts.map((p) => p.c);
+    const xRange: [number, number] = [0.45, 3.55];
+    const all = pts.flatMap((p) => [p.measurement.hi, p.simulation.hi, p.simulation.value, p.population_balance.hi, p.population_balance.value, p.second_case.hi, p.second_case.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
+    const yMax = Math.max(...all) * 1.12;
+    const ticks = pts.map((p) => ({ value: p.c, label: { en: `${feedClassText(p.feedClass, num)} mm`, es: `${feedClassText(p.feedClass, num)} mm` } as BiText }));
+    return (
+      <div className="cdem-axis-chart">
+        <ChartCallouts callouts={[]} points={[]} frame={{ x: xRange, y: [0, yMax] }} overlay={(at, _plot, _view, inView) => <ComparisonOverlay series={series} at={at} inView={inView} />}>
+          <UPlotChart
+            title={{ en: `${series.name.en} by feed class`, es: `${series.name.es} por clase de alimentación` }}
+            height="fill"
+            x={{ values: xs, label: { en: 'Feed class', es: 'Clase de alimentación' }, ticks, range: xRange }}
+            y={{ label: series.name, unit: series.unit, range: [0, yMax], format: { digits: 3 } }}
+            series={comparisonShellSeries(series)}
+            hint={READ_HINT}
+            readout={(i) => comparisonReadout(series, i, num, lang)}
+            onCursor={setCursor}
+            zoomOff={ZOOM_OFF_COMPARISON}
+          />
+        </ChartCallouts>
+      </div>
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [series, lang]);
   return (
     <>
-    <div className="cdem-axis-chart">
-    <ChartCallouts callouts={[]} points={[]} frame={{ x: xRange, y: [0, yMax] }} overlay={(at) => <ComparisonOverlay series={series} at={at} />}>
-      <UPlotChart
-        title={{ en: `${series.name.en} by feed class`, es: `${series.name.es} por clase de alimentación` }}
-        height="fill"
-        x={{ values: xs, label: { en: 'Feed class', es: 'Clase de alimentación' }, ticks, range: xRange }}
-        y={{ label: series.name, unit: series.unit, range: [0, yMax], format: { digits: 3 } }}
-        series={list}
-        hint={READ_HINT}
-        readout={(i) => `${feedClassText(pts[i].feedClass, num)} mm: ${name} ${pts[i].measurement.value === null ? '' : `${num(pts[i].measurement.value as number, { digits: 3 })} ${unit}`}, ${lang === 'es' ? 'banda' : 'band'} ${bandPct} %`}
-      />
-    </ChartCallouts>
-    </div>
-    {axisNote && (
-      <p className="cdem-axis-note" data-axis-note="">
-        {pick(axisNote, lang)}
+      {chart}
+      <ReaderLayerView id={series.quantity} layer={comparisonReader(series, num, lang)} />
+      <CursorSlot id={series.quantity} index={cursorSlotIndex(cursor, series.points.length)} text={cursorSlotRead(cursor, series.points.length, (i) => comparisonSlot(series, i, num, lang))} hint={pick(SLOT_HINT.comparison, lang)} />
+      <SeriesKey entries={comparisonKey(series)} />
+      {/* the slot is always there, of one height for the three charts, so the three plots have one height and one zero line whatever the note says */}
+      <p className="cdem-axis-note" data-axis-note="" aria-hidden={axisNote ? undefined : 'true'}>
+        {axisNote ? pick(axisNote, lang) : ''}
       </p>
-    )}
     </>
   );
 }
@@ -503,8 +732,10 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
   const bandNote =
     q === 'p80'
       ? t(`Shaded: the band of the reduction ratio F80/P80 (${num(series.points[0].band * 100, { digits: 2 })} percent) written as a band on P80. Bars: the population balance’s P80 with ${SPREAD_NAME.en} (its classification parameters), a sensitivity band and not a confidence interval.`, `Sombreado: la banda de la razón de reducción F80/P80 (${num(series.points[0].band * 100, { digits: 2 })} por ciento) escrita como banda de P80. Barras: el P80 del balance poblacional con ${SPREAD_NAME.es} (sus parámetros de clasificación), una banda de sensibilidad y no un intervalo de confianza.`)
-      : t(`Shaded: the measurement plus or minus the ${num(series.points[0].band * 100, { digits: 2 })} percent band. Bars: one standard error of the particle simulation over its steady window. The three sides of a feed class are drawn a little apart so none hides another.`, `Sombreado: la medición más o menos la banda de ${num(series.points[0].band * 100, { digits: 2 })} por ciento. Barras: un error estándar de la simulación de partículas sobre su ventana estacionaria. Los tres lados de una clase de alimentación se dibujan algo separados para que ninguno oculte a otro.`);
-  const paperNote = series.points.some((p) => p.paper !== null) ? t('Magenta mark: the paper’s own simulation, as context only; no verdict rests on it.', 'Marca magenta: la simulación propia del artículo, solo como contexto; ningún veredicto se apoya en ella.') : null;
+      : t(`Shaded: the measurement plus or minus the ${num(series.points[0].band * 100, { digits: 2 })} percent band. Bars: one standard error of the particle simulation over its steady window. The sides of a feed class are drawn a little apart so none hides another.`, `Sombreado: la medición más o menos la banda de ${num(series.points[0].band * 100, { digits: 2 })} por ciento. Barras: un error estándar de la simulación de partículas sobre su ventana estacionaria. Los lados de una clase de alimentación se dibujan algo separados para que ninguno oculte a otro.`);
+  const calibNote = pick(calibrationNote(run, q, num), lang);
+  const stoppedNote = stoppedSimulationNote(run, q);
+  const paperNote = series.points.some((p) => p.paper !== null) ? t('Diamond: the paper’s own simulation, as context only; no verdict rests on it.', 'Rombo: la simulación propia del artículo, solo como contexto; ningún veredicto se apoya en ella.') : null;
   return (
     <PlotCard title={{ en: `${series.name.en} (${series.unit.en}) against the feed`, es: `${series.name.es} (${series.unit.es}) contra la alimentación` }} lane="replay" provenance="published" dataKey={stateKey}>
       <div data-comparison={q} className="cdem-comparison">
@@ -518,12 +749,31 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
             </li>
           ))}
         </ul>
+        <ul className="cdem-sentences" data-calibration-sentences={q}>
+          {run.points.map((p, i) => (
+            <li key={p.id} data-point={p.id} data-second-case={pick(secondCaseName(run, true, num), lang)} aria-current={p.id === pointId ? 'true' : undefined}>
+              {pick(secondCaseSentence(run, i, q, num), lang)}
+            </li>
+          ))}
+        </ul>
         <p className="caos-plot-note">{bandNote}</p>
+        <p className="caos-plot-note" data-calibration-note="" data-second-case={pick(secondCaseName(run, true, num), lang)}>
+          {calibNote}
+        </p>
+        {stoppedNote && (
+          <p className="caos-plot-note" data-stopped-simulation-note="">
+            {pick(stoppedNote, lang)}
+          </p>
+        )}
         {paperNote && (
           <p className="caos-plot-note" data-paper-note="">
             {paperNote}
           </p>
         )}
+        {/* the shell keeps the reason of a chart whose zoom is off in an attribute only (Z2 of the fourth reading): the view prints it */}
+        <p className="caos-plot-note" data-zoom-note={q}>
+          {pick(ZOOM_OFF_COMPARISON, lang)}
+        </p>
         {noValues.length > 0 && (
           <p className="caos-plot-note" data-no-value-reasons="">
             {t('No value (the line under the chart): ', 'Sin valor (la línea bajo el gráfico): ')}
@@ -539,47 +789,128 @@ function ComparisonCard({ run, q, pointId }: { run: DemRun; q: ChartQuantity; po
 // The product size distribution and the verdict table of the chosen point.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
+/** The one series the shell is given for the distribution: the measured sieves, on the chart's x values (the sorted union of the document's grid and the measured sieves), a value where a measured sieve stands and none elsewhere. Every curve is drawn by DistributionOverlay. */
+export function distributionSeries(run: DemRun, point: DemPoint, num: Num): ChartSeries[] {
+  const d = distributionChart(run, point, num);
+  return [{ id: 'measured', label: { en: 'Measured sieves', es: 'Tamices medidos' }, values: d.measured, mode: 'points', size: SHELL_MARKER_PX, color: COLORS.measurement }];
+}
+
+/** The width one character of a setting mark's label takes at its 11 px size, and the half size kept clear around a measured square [px]: generous, so a label is placed with room. */
+const SETTING_LABEL_CHAR_PX = 6.4;
+const SETTING_MARK_CLEAR_PX = 7;
+
+/**
+ * What the distribution draws over its chart, in the plot's own scales on the log x axis: every curve as a path (a missing value ends a piece, a
+ * piece is cut where it leaves the rendered range, so nothing is drawn outside the plot box, zoomed or not), the measured sieves as squares over
+ * the shell's marker, the two setting marks as vertical dashed lines and their labels inside the plot: the closed side's to the left of its line and
+ * the open side's to the right when there is room, else on the other side of the line, else as its number alone (m11, settingLabelPlacement), at
+ * the lowest height where the label covers no curve, no measured sieve and no other label. A point outside the rendered view (`inView`, the
+ * context's own test, or the x range of `view` when none is given) is not drawn.
+ */
+export function DistributionOverlay({ chart, at, plot, view, labels, inView }: { chart: DistributionChart; at: At; plot: PlotBox; view: ChartFrame; labels: { closed: string; open: string }; inView?: (p: { x: number; y: number }) => boolean }) {
+  const xIn = (mm: number) => mm >= view.x[0] && mm <= view.x[1];
+  const pointIn = (p: { x: number; y: number }) => xIn(p.x) && (inView ? inView(p) : true);
+  // every curve in the pixels of the layer, once: the paths are drawn from them and the labels of the setting marks are placed clear of them
+  const drawn = chart.curves.map((c) => ({ c, runs: curveRuns(chart.x, c.values, view.x, view.xLog === true).map((r) => r.map((p) => at(p))) }));
+  const squares = chart.x.flatMap((x, i) => {
+    const v = chart.measured[i];
+    return v === null || !pointIn({ x, y: v }) ? [] : [{ ...at({ x, y: v }), r: SETTING_MARK_CLEAR_PX }];
+  });
+  // a label's number alone: the text after the last space ("closed 7.5" is "7.5")
+  const shortOf = (text: string) => text.slice(text.lastIndexOf(' ') + 1);
+  const specs = (['closed', 'open'] as const).flatMap((w) => {
+    const mm = w === 'closed' ? chart.css_mm : chart.oss_mm;
+    if (!xIn(mm)) return [];
+    return [{ id: w, x: at({ x: mm, y: view.y[0] }).x, width: labels[w].length * SETTING_LABEL_CHAR_PX, shortWidth: shortOf(labels[w]).length * SETTING_LABEL_CHAR_PX, side: w === 'closed' ? ('left' as const) : ('right' as const) }];
+  });
+  const placement = settingLabelPlacement(specs, drawn.flatMap((d) => d.runs), squares, plot);
+  return (
+    <g data-distribution-overlay="">
+      {drawn.map(({ c, runs }) => {
+        if (runs.length === 0) return null;
+        const d = runs.map((r) => `M${r.map((q) => `${q.x} ${q.y}`).join('L')}`).join('');
+        return <path key={c.id} data-curve={c.id} d={d} fill="none" stroke={`var(${c.color})`} strokeWidth={c.width} strokeDasharray={c.dash?.join(' ')} strokeLinejoin="round" />;
+      })}
+      {chart.x.map((x, i) => {
+        const v = chart.measured[i];
+        if (v === null || !pointIn({ x, y: v })) return null;
+        const m = markOf('measurement');
+        return (
+          <g key={`m${x}`} data-mark={String(x)} data-side="measured" data-shape={m.shape} transform={`translate(${at({ x, y: v }).x} ${at({ x, y: v }).y})`}>
+            <MarkGlyph entry={{ id: 'measured', label: { en: '', es: '' }, ...m }} />
+          </g>
+        );
+      })}
+      {(['closed', 'open'] as const).map((w) => {
+        const mm = w === 'closed' ? chart.css_mm : chart.oss_mm;
+        if (!xIn(mm)) return null;
+        const a = at({ x: mm, y: view.y[1] });
+        const b = at({ x: mm, y: view.y[0] });
+        const p = placement[w];
+        return (
+          <g key={w}>
+            <line data-setting-mark={w} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-fg-subtle)" strokeWidth={1.2} strokeDasharray="6 4" />
+            <text data-setting-label={w} data-label-side={p.side} data-label-short={String(p.short)} data-label-covers={p.covers} x={p.side === 'left' ? a.x - 4 : a.x + 4} y={p.baseline} textAnchor={p.side === 'left' ? 'end' : 'start'} fontSize={11} fill="var(--color-fg-subtle)" style={{ fontFamily: 'var(--font-sans)' }}>
+              {p.short ? shortOf(labels[w]) : labels[w]}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
 function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
+  const lang = useShellLang();
   const num = useNum();
   const stateKey = useWorkbenchState()?.stateKey;
   const feed = feedClassText(point.feed_class, num);
-  const d = distributionOf(run, point);
-  const stopped = d.simulationStopped;
-  const a = finalAttempt(point.simulation);
-  const list: ChartSeries[] = [
-    { id: 'measured', label: { en: 'Measured sieves', es: 'Tamices medidos' }, values: d.measured.passing, x: d.measured.sieves, mode: 'points', size: 9, color: '--color-fg' },
-    {
-      id: 'simulation',
-      label: stopped ? { en: `Particle simulation, product of the ${num(a.mass_passed_kg, { digits: 3 })} kg passed before the stop`, es: `Simulación de partículas, producto de los ${num(a.mass_passed_kg, { digits: 3 })} kg pasados antes de la detención` } : SIDE_NAME.simulation,
-      values: d.simulation,
-      color: stopped ? '--color-fg-subtle' : '--color-accent',
-      dash: stopped ? [6, 3] : undefined,
-      width: 2.2,
-    },
-    { id: 'pb', label: SIDE_NAME.population_balance, values: d.populationBalance, color: '--color-accent-2', width: 2.2 },
-    { id: 'pb-low', label: { en: 'Population balance, low end of the spread', es: 'Balance poblacional, extremo bajo de la dispersión' }, values: d.populationBalanceLow, color: '--color-accent-2', dash: [4, 3], width: 1.2 },
-    { id: 'pb-high', label: { en: 'Population balance, high end of the spread', es: 'Balance poblacional, extremo alto de la dispersión' }, values: d.populationBalanceHigh, color: '--color-accent-2', dash: [4, 3], width: 1.2 },
-  ];
-  const marks = [
-    { x: d.css_mm, label: { en: `closed ${num(d.css_mm, { digits: 3 })}`, es: `cerrada ${num(d.css_mm, { digits: 3 })}` } },
-    { x: d.oss_mm, label: { en: `open ${num(d.oss_mm, { digits: 3 })}`, es: `abierta ${num(d.oss_mm, { digits: 3 })}` } },
-  ];
+  const d = distributionChart(run, point, num);
+  const stopped = !isComplete(point.simulation);
+  const secondCaseStopped = !isComplete(point.second_case);
+  // the index under the pointer or the keyboard crosshair, as the shell's chart reports it: it drives the view's readout slot and nothing else
+  // (kept with the point it was read on: another point's chart has other sizes, so an index of the old one reads nothing)
+  const [read, setRead] = useState<{ point: string; index: number | null }>({ point: point.id, index: null });
+  const cursor = read.point === point.id ? read.index : null;
+  const setCursor = (index: number | null) => setRead({ point: point.id, index });
+  const labels = { closed: lang === 'es' ? `cerrada ${num(d.css_mm, { digits: 3 })}` : `closed ${num(d.css_mm, { digits: 3 })}`, open: lang === 'es' ? `abierta ${num(d.oss_mm, { digits: 3 })}` : `open ${num(d.oss_mm, { digits: 3 })}` };
+  const calib = secondCaseName(run, false, num);
   const note: BiText = {
-    en: `Cumulative passing against size, ${feed} mm feed; the marks are the closed and the open side setting in mm. ${stopped ? `The particle run did not complete: its curve is the product of the mass passed before the stop. ` : ''}The particle simulation states no passing below its smallest sphere (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), so its curve starts there. Dashed: the population balance with ${SPREAD_NAME.en} (its classification parameters).`,
-    es: `Pasante acumulado contra tamaño, alimentación de ${feed} mm; las marcas son la abertura cerrada y la abierta en mm. ${stopped ? 'La corrida de partículas no se completó: su curva es el producto de la masa pasada antes de la detención. ' : ''}La simulación de partículas no entrega pasante bajo su esfera más pequeña (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), así que su curva parte ahí. Segmentadas: el balance poblacional con ${SPREAD_NAME.es} (sus parámetros de clasificación).`,
+    en: `Cumulative passing against size, ${feed} mm feed; the vertical dashed lines are the closed and the open side setting in mm. ${stopped ? `The particle run did not complete: its curve is the product of the mass passed before the stop. ` : ''}The particle simulation states no passing below its smallest sphere (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), so its curve starts there. Squares: the measured sieves. Solid line: the particle simulation (dotted, in grey, where its run did not complete). Long dashes: the population balance. Short dashes: the two ends of its spread, with ${SPREAD_NAME.en} (its classification parameters). Dash-dot: ${calib.en}.${secondCaseStopped ? ' The calibration run did not complete: its curve is the product of the mass passed before the stop.' : ''}`,
+    es: `Pasante acumulado contra tamaño, alimentación de ${feed} mm; las líneas verticales segmentadas son la abertura cerrada y la abierta en mm. ${stopped ? 'La corrida de partículas no se completó: su curva es el producto de la masa pasada antes de la detención. ' : ''}La simulación de partículas no entrega pasante bajo su esfera más pequeña (${num(run.settings.minimum_sphere_mm, { digits: 2 })} mm), así que su curva parte ahí. Cuadrados: los tamices medidos. Línea continua: la simulación de partículas (punteada, en gris, donde su corrida no se completó). Rayas largas: el balance poblacional. Rayas cortas: los dos extremos de su dispersión, con ${SPREAD_NAME.es} (sus parámetros de clasificación). Raya y punto: ${calib.es}.${secondCaseStopped ? ' La corrida de la calibración no se completó: su curva es el producto de la masa pasada antes de la detención.' : ''}`,
   };
+  // the shell keeps the reason of a chart whose zoom is off in an attribute only (Z2 of the fourth reading): the card's note ends with it
+  note.en = `${note.en} ${ZOOM_OFF_DISTRIBUTION.en}`;
+  note.es = `${note.es} ${ZOOM_OFF_DISTRIBUTION.es}`;
+  // the chart is built once per point and language: a move of the cursor re-renders the slot, never the shell's chart
+  const chart = useMemo(() => {
+    const list = distributionSeries(run, point, num);
+    return (
+      <div className="cdem-distribution-chart">
+        <ChartCallouts callouts={[]} points={[]} frame={{ x: [0.8, 80], y: [0, 105], xLog: true }} overlay={(at, plot, view, inView) => <DistributionOverlay chart={d} at={at} plot={plot} view={view} labels={labels} inView={inView} />}>
+          <UPlotChart
+            title={{ en: 'Cumulative passing against size', es: 'Pasante acumulado contra tamaño' }}
+            height="fill"
+            x={{ values: d.x, label: { en: 'Size', es: 'Tamaño' }, unit: { en: 'mm', es: 'mm' }, log: true, range: [0.8, 80] }}
+            y={{ label: { en: 'Cumulative passing', es: 'Pasante acumulado' }, unit: { en: '%', es: '%' }, range: [0, 105], format: { digits: 3 } }}
+            series={list}
+            hint={READ_HINT}
+            readout={(i) => distributionReadout(run, point, i, num, lang)}
+            onCursor={setCursor}
+            zoomOff={ZOOM_OFF_DISTRIBUTION}
+          />
+        </ChartCallouts>
+      </div>
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, point, lang]);
   return (
     <PlotCard title={{ en: `Product size distribution, ${feed} mm feed`, es: `Distribución de tamaños del producto, alimentación de ${feed} mm` }} lane="replay" provenance="published" dataKey={stateKey} note={note}>
       <div className="cdem-distribution" data-distribution={point.id}>
-        <UPlotChart
-          title={{ en: 'Cumulative passing against size', es: 'Pasante acumulado contra tamaño' }}
-          height="fill"
-          x={{ values: d.sieves, label: { en: 'Size', es: 'Tamaño' }, unit: { en: 'mm', es: 'mm' }, log: true, range: [0.8, 80] }}
-          y={{ label: { en: 'Cumulative passing', es: 'Pasante acumulado' }, unit: { en: '%', es: '%' }, range: [0, 105], format: { digits: 3 } }}
-          series={list}
-          marks={marks}
-          hint={READ_HINT}
-        />
+        {chart}
+        <ReaderLayerView id="distribution" layer={distributionReader(run, point, num, lang)} />
+        <CursorSlot id="distribution" index={cursorSlotIndex(cursor, d.x.length)} text={cursorSlotRead(cursor, d.x.length, (i) => distributionSlot(run, point, i, num, lang))} hint={pick(SLOT_HINT.distribution, lang)} />
+        <SeriesKey entries={distributionKey(run, point, num)} />
       </div>
     </PlotCard>
   );
@@ -637,6 +968,84 @@ export function VerdictTable({ run, point }: { run: DemRun; point: DemPoint }) {
   );
 }
 
+/** The calibration's verdicts at a point: a group of its own under the full calibration name, with its own summary and a held-out word on every row, never counted with the product's case. */
+export function SecondCaseTable({ run, point }: { run: DemRun; point: DemPoint }) {
+  const lang = useShellLang();
+  const num = useNum();
+  const t = useT();
+  const rows = secondCaseRows(point);
+  const full = pick(secondCaseName(run, false, num), lang);
+  const short = pick(secondCaseName(run, true, num), lang);
+  const fmt = (q: (typeof QUANTITIES)[number], v: number | null) => (v === null ? t('no value', 'sin valor') : `${num(v, { decimals: QUANTITY_DECIMALS[q] })}${q === 'reduction_ratio' ? '' : ` ${pick(QUANTITY_UNIT[q], lang)}`}`);
+  const head = [t('Comparison', 'Comparación'), t('Quantity', 'Cantidad'), t('Verdict', 'Veredicto'), t('First', 'Primero'), t('Second', 'Segundo'), t('Relative error', 'Error relativo'), t('Band', 'Banda'), t('Resolved', 'Resuelto'), t('Held out', 'Reservado')];
+  return (
+    <div data-second-case-table={point.id} data-second-case={full} className="cdem-vt">
+      <h3 className="cdem-vt-heading" data-second-case={full}>
+        {full}
+      </h3>
+      <p className="cdem-vt-summary" data-second-case-summary="" data-second-case={full}>
+        {pick(secondCaseSummary(run, num), lang)}
+      </p>
+      <div className="cdem-tablewrap">
+        <table className="caos-table" data-state="ready" aria-label={full}>
+          <thead>
+            <tr>
+              {head.map((h) => (
+                <th key={h}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r, i) => (
+              <tr key={r.quantity} data-pair={r.pair} data-quantity={r.quantity} data-verdict={r.state} data-held-out={String(r.heldOut)}>
+                {i === 0 && (
+                  <th scope="rowgroup" rowSpan={rows.length} className="cdem-vt-pair" data-second-case={short}>
+                    {short}
+                  </th>
+                )}
+                <td data-label={head[1]} className="cdem-vt-qty">{pick(QUANTITY_NAME[r.quantity], lang)}</td>
+                <td data-label={head[2]} className="cdem-vt-verdict">
+                  <span aria-hidden="true">{VERDICT_MARK[r.state]} </span>
+                  {pick(verdictWord(r.state), lang)}
+                  {r.basis && <div className="cdem-basis">{pick(r.basis, lang)}</div>}
+                </td>
+                <td data-label={head[3]}>{fmt(r.quantity, r.first)}</td>
+                <td data-label={head[4]}>{fmt(r.quantity, r.second)}</td>
+                <td data-label={head[5]}>{r.relativeError === null ? t('none', 'ninguno') : `${signedPct(r.relativeError, (v) => num(v, { decimals: 1 }))} %`}</td>
+                <td data-label={head[6]}>{`±${num(r.band * 100, { digits: 2 })} %`}</td>
+                <td data-label={head[7]}>{r.resolved === null ? t('not applicable', 'no aplica') : r.resolved ? t('yes', 'sí') : t('no', 'no')}</td>
+                <td data-label={head[8]} className="cdem-held-out">{pick(heldOutWord(r.heldOut), lang)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** What this comparison cannot settle: one item per limit of the document, its sentence in the reader's language and its source as the document wrote it. */
+export function LimitsList({ run }: { run: DemRun }) {
+  const lang = useShellLang();
+  const t = useT();
+  return (
+    <section className="cdem-limits" data-limits="">
+      <h3 className="cdem-vt-heading">{t('What this comparison cannot settle', 'Lo que esta comparación no puede zanjar')}</h3>
+      <ul className="cdem-limit-list">
+        {limitRows(run).map((r) => (
+          <li key={r.code} data-limit={r.code}>
+            <span>{pick(r.sentence, lang)}</span>{' '}
+            <span className="cdem-limit-source">
+              {t('Source: ', 'Fuente: ')}
+              <Q>{r.source}</Q>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function VerdictCard({ run, point }: { run: DemRun; point: DemPoint }) {
   const num = useNum();
   const stateKey = useWorkbenchState()?.stateKey;
@@ -644,6 +1053,104 @@ function VerdictCard({ run, point }: { run: DemRun; point: DemPoint }) {
   return (
     <PlotCard title={{ en: `Verdicts, ${feed} mm feed`, es: `Veredictos, alimentación de ${feed} mm` }} lane="replay" provenance="published" dataKey={stateKey} note={hasPaperSimulation(run) ? VERDICT_SCOPE : undefined}>
       <VerdictTable run={run} point={point} />
+      <SecondCaseTable run={run} point={point} />
+      <LimitsList run={run} />
+    </PlotCard>
+  );
+}
+
+/** One cell of the model table: the value in the reader's words (the package's setting name as code), then the document's own English words that go with it, quoted. */
+function ModelValue({ cell, lang }: { cell: ModelCell; lang: 'en' | 'es' }) {
+  return (
+    <>
+      {cell.code ? <code>{cell.text[lang]}</code> : cell.text[lang]}
+      {cell.quoted.map((q) => (
+        <div key={q} className="cdem-basis">
+          <Q>{q}</Q>
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** The model of each case, side by side from the document, and what the two breakage rules did in each of the chosen point's two runs. */
+export function ModelCard({ run, point }: { run: DemRun; point: DemPoint }) {
+  const lang = useShellLang();
+  const num = useNum();
+  const t = useT();
+  const stateKey = useWorkbenchState()?.stateKey;
+  const short = pick(secondCaseName(run, true, num), lang);
+  const feed = feedClassText(point.feed_class, num);
+  const head = [t('Setting', 'Ajuste'), t('Product’s case', 'Caso del producto'), short];
+  const rules = ruleRows(point);
+  const stops = ruleStops(point);
+  const withStop = (name: string, stop: { stroke: number } | null) => (stop ? `${name}, ${pick(stopClause(stop), lang)}` : name);
+  const rhead = [t('Rule', 'Regla'), withStop(t('Product’s case', 'Caso del producto'), stops.product), withStop(short, stops.calibration)];
+  const count = (v: number, unit: string) => (unit ? `${num(v, { digits: 3 })} ${unit}` : num(v, { decimals: 0 }));
+  return (
+    <PlotCard title={{ en: 'The model of each case', es: 'El modelo de cada caso' }} lane="replay" provenance="published" dataKey={stateKey}>
+      <div className="cdem-vt cdem-model" data-model-card="">
+        <div className="cdem-tablewrap">
+          <table className="caos-table" data-state="ready" data-model-table="">
+            <thead>
+              <tr>
+                {head.map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {modelRows(run, num).map((r) => (
+                <tr key={r.id} data-model-row={r.id} data-differs={String(r.differs)}>
+                  <th scope="row" className="cdem-model-name">{pick(r.name, lang)}</th>
+                  <td data-label={head[1]}>
+                    <ModelValue cell={r.product} lang={lang} />
+                  </td>
+                  <td data-label={head[2]} data-second-case={short}>
+                    <ModelValue cell={r.calibration} lang={lang} />
+                    {r.differs && <span className="cdem-differs">{t('differs', 'difiere')}</span>}
+                  </td>
+                </tr>
+              ))}
+              <tr data-observation-row="" data-observation-sieve={run.second_case.observation.sieve_mm} data-observation-source={run.second_case.observation.source}>
+                <th scope="row" className="cdem-model-name">{t('What the calibration read from the measured product', 'Lo que leyó la calibración del producto medido')}</th>
+                <td data-label={head[1]}>
+                  {t('nothing', 'nada')}
+                  <div className="cdem-basis">{t('the product’s case reads no observation of the jaw', 'el caso del producto no lee ninguna observación de la mandíbula')}</div>
+                </td>
+                <td data-label={head[2]} data-second-case={short}>
+                  {pick(calibrationObservation(run, num).text, lang)}
+                  {/* the source wraps under the value, like the sources of the other rows: a long source on one line widened the card */}
+                  <div className="cdem-basis">
+                    <Q>{run.second_case.observation.source}</Q>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <h3 className="cdem-vt-heading">{t(`What the two breakage rules did at the ${feed} mm point`, `Lo que hicieron las dos reglas de quiebre en el punto de ${feed} mm`)}</h3>
+        <div className="cdem-tablewrap">
+          <table className="caos-table" data-state="ready" data-rules-table={point.id} data-second-case={short}>
+            <thead>
+              <tr>
+                {rhead.map((h) => (
+                  <th key={h}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rules.map((r) => (
+                <tr key={r.id} data-rule={r.id}>
+                  <th scope="row" className="cdem-model-name">{pick(r.name, lang)}</th>
+                  <td data-label={rhead[1]}>{count(r.product, r.unit.en)}</td>
+                  <td data-label={rhead[2]}>{count(r.calibration, r.unit.en)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </PlotCard>
   );
 }
@@ -651,6 +1158,7 @@ function VerdictCard({ run, point }: { run: DemRun; point: DemPoint }) {
 /** The sources of the measured values, the package and its seed, and what the bands are and when they were set; the document's own words are quoted in English, verbatim. */
 export function Sources({ run, point }: { run: DemRun; point: DemPoint }) {
   const t = useT();
+  const lang = useShellLang();
   const num = useNum();
   const stateKey = useWorkbenchState()?.stateKey;
   const m = point.measured;
@@ -684,6 +1192,12 @@ export function Sources({ run, point }: { run: DemRun; point: DemPoint }) {
           </>,
         )}
         {row(t('Measured product', 'Producto medido'), <Q>{m.product_source}</Q>)}
+        <div className="cdem-source" data-calibration-observation="">
+          <dt>{t('What the calibration read', 'Lo que leyó la calibración')}</dt>
+          <dd>
+            {pick(calibrationObservation(run, num).text, lang)}: <Q>{run.second_case.observation.source}</Q>
+          </dd>
+        </div>
         {row(
           t('Paper', 'Artículo'),
           <>
@@ -736,10 +1250,12 @@ export interface DemBodyProps {
   initialPoint?: string;
   initialCursor?: number | null;
   reducedMotion?: boolean;
+  /** The build's version, against which the document's `engine_version` is compared (default: the version injected at build). */
+  buildVersion?: string;
 }
 
 /** The loaded document: the stage with the operating point choice, the per-stroke series, the comparison, the distribution, the verdicts and the sources. */
-export function DemBody({ run, readiness, frames, initialPoint, initialCursor, reducedMotion }: DemBodyProps) {
+export function DemBody({ run, readiness, frames, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
   const { index } = useView();
   const lang = useShellLang();
   const [pointId, setPointId] = useState(initialPoint ?? run.points[0].id);
@@ -789,7 +1305,7 @@ export function DemBody({ run, readiness, frames, initialPoint, initialCursor, r
                 />
               </div>
               <div className="cdem-dem-rest cdem-reveal" data-on={on(2)}>
-                <AfterStage run={run} point={point} readiness={readiness !== undefined ? <NoteLine view={view} lang={lang} /> : null} />
+                <AfterStage run={run} point={point} readiness={readiness !== undefined ? <NoteLine view={view} lang={lang} /> : null} stale={view.state === 'stale' ? null : staleBakeNote(run, buildVersion ?? __APP_VERSION__)} />
                 <LabNote run={run} />
                 {cursor !== null && <SeriesCard point={point} cursor={cursor} onPick={(stroke) => scrub(cursorOfStrokeIndex(point.simulation, point.simulation.series.stroke.indexOf(stroke)) ?? stroke)} />}
               </div>
@@ -805,6 +1321,7 @@ export function DemBody({ run, readiness, frames, initialPoint, initialCursor, r
         </ViewsRow>
         <DistributionCard run={run} point={point} />
         <VerdictCard run={run} point={point} />
+        <ModelCard run={run} point={point} />
         <Sources run={run} point={point} />
       </div>
     </div>
@@ -813,7 +1330,8 @@ export function DemBody({ run, readiness, frames, initialPoint, initialCursor, r
 
 /** The row's reason without the path the loader prefixes it with, so the sentence reads once: "dem/jaw-lab.json is not available yet: the bake was not run." becomes "the bake was not run". */
 export function bareReason(reason: Text, lang: 'en' | 'es'): string {
-  return reason[lang].replace(/^\S+\s+(?:is not available yet|aún no está disponible):\s*/i, '');
+  // the reason follows a colon inside one sentence: its first letter is lower-case unless it begins an acronym or a name written in capitals
+  return reason[lang].replace(/^\S+\s+(?:is not available yet|aún no está disponible):\s*/i, '').replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase());
 }
 
 /** A document that is not in this build: the reader's reason, with nothing drawn. */

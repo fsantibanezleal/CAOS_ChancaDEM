@@ -32,7 +32,7 @@ const tally = (words: DemVerdictWord[]): VerdictCounts => ({
   total: words.length,
 });
 
-/** Every verdict of the document (three points, three pairs of sides, three quantities), optionally of one pair of sides. */
+/** Every verdict of the product's case (three points, its three pairs of sides, three quantities), optionally of one pair of sides; the verdicts of the second case are not among them. */
 export function verdictCounts(doc: DemRun, pair?: DemPair): VerdictCounts {
   const words: DemVerdictWord[] = [];
   for (const p of doc.points) {
@@ -41,7 +41,7 @@ export function verdictCounts(doc: DemRun, pair?: DemPair): VerdictCounts {
   return tally(words);
 }
 
-/** The points whose particle run did not complete, in the document's order. */
+/** The points whose particle run of the product's case did not complete, in the document's order. The calibration's runs (the second case) are the particle view's and are never counted here: this module reads the product's case and its three groups of verdicts only. */
 export function incompletePoints(doc: DemRun): DemPoint[] {
   return doc.points.filter((p) => p.simulation.status !== 'complete');
 }

@@ -24,6 +24,9 @@ LEVELS = 65535                    # the largest 16-bit value: the number of step
 MM_PER_M = 1000.0                 # [mm/m]
 RADIUS_MARGIN = 1.05              # the radius range is the feed class's largest radius with this margin [dimensionless]
 DECIMALS_MM = 3                   # the ranges are held to a micrometre [mm]
+FLIGHT_GAPES = 2.0                # the x range reaches this many gapes beyond each side of the opening [dimensionless]: one gape was
+                                  # the range up to 0.15.000; a fragment of the 63/52 mm run of 0.16.000 is at -107.4 mm (1.19 gapes
+                                  # beyond the fixed plate) below the plates, where it is in free flight to the discharge level
 
 
 class RangeError(ValueError):
@@ -39,11 +42,13 @@ def file_name(point: Point) -> str:
 
 
 def ranges_mm(chamber: dict, point: Point) -> dict:
-    """The linear ranges of the 16-bit scales [mm]: one gape on each side of the opening in x, the cheeks' width on each side of the
-    centre plane in y, one gape below the discharge level and up to the hopper's top in z, and the feed class's largest radius."""
+    """The linear ranges of the 16-bit scales [mm]: ``FLIGHT_GAPES`` gapes on each side of the opening in x, the cheeks' width on
+    each side of the centre plane in y, one gape below the discharge level and up to the hopper's top in z, and the feed class's
+    largest radius. Between the bottom edge of the plates and the discharge level no wall bounds x, and a fragment thrown out of
+    the nip crosses more than one gape before it reaches that level (see ``FLIGHT_GAPES``)."""
     gape = chamber["top_gap_m"] * MM_PER_M
     width = chamber["width_m"] * MM_PER_M
-    x = (chamber["fixed_plate_x_m"] * MM_PER_M - gape, chamber["top_gap_m"] * MM_PER_M + gape)
+    x = (chamber["fixed_plate_x_m"] * MM_PER_M - FLIGHT_GAPES * gape, chamber["top_gap_m"] * MM_PER_M + FLIGHT_GAPES * gape)
     y = (-width, width)
     z = (chamber["discharge_z_m"] * MM_PER_M - gape, (chamber["fixed_plate_z_m"][1] + chamber["hopper_height_m"]) * MM_PER_M)
     return {"x_range_mm": [round(v, DECIMALS_MM) for v in x], "y_range_mm": [round(v, DECIMALS_MM) for v in y],
@@ -129,4 +134,4 @@ def decode(data: bytes, block: dict) -> dict:
     return out
 
 
-__all__ = ["BudgetError", "RangeError", "decode", "encode", "file_name", "geometry_mm", "ranges_mm"]
+__all__ = ["FLIGHT_GAPES", "BudgetError", "RangeError", "decode", "encode", "file_name", "geometry_mm", "ranges_mm"]

@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.6.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.7.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
@@ -30,16 +30,21 @@ environments are directory junctions into the venvs root; the scripts do not car
 ### The particle simulation (hours)
 
 ```bash
-python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: the laboratory jaw at three points, then the document
+python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: the laboratory jaw, two cases at three points, then the document
 python data-pipeline/run.py dem --runs <folder> --output <sandbox>   # the same into a sandbox
 ```
 
-`run.py dem` runs the laboratory-jaw case of the package `crushdem` at the three feed classes (63/52, 31.5/26.5 and 16/13.2 mm)
-with the fixed seed 1, one process per point (`--jobs`, default 3), and writes `data/derived/dem/jaw-lab.json` (catalog row
-`dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point. It is a release operation and never runs in CI, in the
-tests or in `all`, which only reads the document as the command left it. The three runs of the 0.15.000 bake took 2624, 375 and
-4210 s of wall time (about two hours in all, 70 minutes with the three in parallel processes) on the bake's machine; the
-document holds no wall time or date, so a second bake of the same inputs writes the same bytes.
+`run.py dem` runs the laboratory-jaw case of the package `crushdem` in its two named settings, `single_particle` (the product's
+case) and `open_side_from_product` (the second case, a calibration of the open side), each at the three feed classes (63/52,
+31.5/26.5 and 16/13.2 mm) with the fixed seed 1: six runs, one process per run. `--jobs` (default 3) is the number of runs that go
+in parallel and `--threads` (default 1) the threads each run may use (only the 16/13.2 mm runs reach the package's threaded
+kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
+`data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
+product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
+the command left it. The six runs of the 0.16.000 bake took, single-threaded each, on the bake's machine, 4095, 2507 and 6217 s
+of wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, and 6754, 4329 and 14424 s for
+`open_side_from_product` (read from the `.wall.json` files beside the raw records; 38326 s, about 10.6 hours, for the six);
+the document holds no wall time or date, so a second bake of the same inputs writes the same bytes.
 
 The raw run records (what the package returned, with the wall times and dates removed, and the frames of the final attempt) are
 kept outside the repository, in the folder of `--runs` or in `<data root>/chancadem/dem-runs` when `CAOS_DATA_ROOT` is set, and
@@ -47,7 +52,9 @@ saved the moment each run ends, before anything is encoded. A later bake loads a
 key matches: the digest of the point, the settings, the package version and the bytes of every file of the installed package, so
 a different build never matches, and a record that fails to load is run again and replaced. With neither the option nor the
 variable no record is kept and every point is simulated again. A run that does not complete (the package's overlap error after
-its ladder, a stall, the stroke limit) is recorded as it stopped, not repaired, and the document's state is `partial`. The
+its ladder, a stall, the stroke limit) is recorded as it stopped, not repaired, and the document's state is `partial`. The bake
+of 0.16.000 has one such run: the second case's 63/52 mm run stalls after 114 strokes with three feed-size spheres bridged at
+the throat of the chamber, level with the pivot of the swing plate (measured by the package's study), and has no decision. The
 release bake through `scripts/precompute.sh` has the stage `dem` after `all`.
 
 `scripts/precompute.ps1` is the same on Windows. Both call `data-pipeline/run.py` in `.venv-pipeline`. A bake without

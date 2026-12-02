@@ -2,31 +2,35 @@
 
 ## What it is
 
-The classification function $C(d)$ is the probability that a particle of size $d$ entering the chamber is nipped and
-broken instead of passing straight through. It is the diagonal of $C$ in the [Whiten solve](../01_whiten-engine/whiten.md).
+The classification function $`C(d)`$ is the probability that a particle of size $`d`$ entering the chamber is nipped and
+broken instead of passing straight through. It is the diagonal of $`C`$ in the [Whiten solve](../01_whiten-engine/whiten.md).
 
 ## Theory
 
-With three parameters (Whiten 1972; the $K_1, K_2, K_3$ form of Andersen and Napier-Munn 1988; Napier-Munn et al. 1996):
+With three parameters (Whiten 1972; the $`K_1, K_2, K_3`$ form of Andersen and Napier-Munn 1988; Napier-Munn et al. 1996):
 
-$$C(d) = \begin{cases} 0 & d \le K_1 \\ 1 - \left(\dfrac{K_2 - d}{K_2 - K_1}\right)^{K_3} & K_1 < d < K_2 \\ 1 & d \ge K_2 \end{cases}$$
+```math
+C(d) = \begin{cases} 0 & d \le K_1 \\ 1 - \left(\dfrac{K_2 - d}{K_2 - K_1}\right)^{K_3} & K_1 \lt d \lt K_2 \\ 1 & d \ge K_2 \end{cases}
+```
 
-Below $K_1$ every particle escapes, above $K_2$ every particle is broken, and $K_3$ shapes the rise between. On the
-synthetic machines $K_1$ is linear in the closed-side setting and $K_2$ is linear in the setting and in the throw
+Below $`K_1`$ every particle escapes, above $`K_2`$ every particle is broken, and $`K_3`$ shapes the rise between. On the
+synthetic machines $`K_1`$ is linear in the closed-side setting and $`K_2`$ is linear in the setting and in the throw
 (`classification_params`):
 
-$$K_1 = a_1 + b_1\,\mathrm{CSS}, \qquad K_2 = a_2 + b_2\,\mathrm{CSS} + b_2\,\tfrac12\,(T - T_{ref})$$
+```math
+K_1 = a_1 + b_1\,\mathrm{CSS}, \qquad K_2 = a_2 + b_2\,\mathrm{CSS} + b_2\,\tfrac12\,(T - T_{ref})
+```
 
-with $T$ the throw and $T_{ref}$ the machine's design throw. $K_2$ therefore tracks the open-side setting
-$\mathrm{OSS} = \mathrm{CSS} + T$: a wider throw lets larger particles escape in the open phase and coarsens the product
-at a fixed setting, and at the design throw the term vanishes (the Evertsson direction, Evertsson 1999). $K_2$ is
-floored at $1.05\,K_1$ so the window never inverts.
+with $`T`$ the throw and $`T_{ref}`$ the machine's design throw. $`K_2`$ therefore tracks the open-side setting
+$`\mathrm{OSS} = \mathrm{CSS} + T`$: a wider throw lets larger particles escape in the open phase and coarsens the product
+at a fixed setting, and at the design throw the term vanishes (the Evertsson direction, Evertsson 1999). $`K_2`$ is
+floored at $`1.05\,K_1`$ so the window never inverts.
 
 ## The constants as the code has them
 
 `KMODEL` in `classification.py`; the throw fraction `K2_THROW_FRAC` is 0.5.
 
-| Machine | $a_1$ | $b_1$ | $a_2$ | $b_2$ | $K_3$ |
+| Machine | $`a_1`$ | $`b_1`$ | $`a_2`$ | $`b_2`$ | $`K_3`$ |
 |---|---|---|---|---|---|
 | cone-sec | 0.2 | 0.90 | 6.0 | 1.95 | 2.3 |
 | cone-tert | 0.1 | 0.85 | 3.0 | 1.75 | 2.5 |
@@ -36,11 +40,11 @@ floored at $1.05\,K_1$ so the window never inverts.
 
 The per-machine slopes are provisional literature-typical values (the code says so); they are illustrative, not
 vendor data. The calibrated HP500 lane replaces them by the fitted form in the [calibration card](../16_hp500-calibration/hp500-calibration.md).
-At the reference case S01 (cone-sec, CSS 32 mm, design throw): $K_1 = 29.0$ mm, $K_2 = 68.4$ mm, $K_3 = 2.3$.
+At the reference case S01 (cone-sec, CSS 32 mm, design throw): $`K_1 = 29.0`$ mm, $`K_2 = 68.4`$ mm, $`K_3 = 2.3`$.
 
 ## Where it runs
 
-Both lanes: `classification.py` offline, `frontend/src/engine/classification.ts` live. The trace carries $C$ at the
+Both lanes: `classification.py` offline, `frontend/src/engine/classification.ts` live. The trace carries $`C`$ at the
 class mid-sizes (`classification`), which the Product view draws.
 
 ## Tests

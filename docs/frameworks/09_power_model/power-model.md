@@ -9,18 +9,20 @@ the ten HP500 surveys. The card exists so the negative is documented, not buried
 
 `bond_power` in `capacity.py` computes the Bond net comminution draw (Bond 1952), with sizes in micrometres:
 
-$$W = 10\,W_i\left(\frac{1}{\sqrt{P_{80}}} - \frac{1}{\sqrt{F_{80}}}\right)\ [\mathrm{kWh/t}], \qquad P = W\,Q\ [\mathrm{kW}]$$
+```math
+W = 10\,W_i\left(\frac{1}{\sqrt{P_{80}}} - \frac{1}{\sqrt{F_{80}}}\right)\ [\mathrm{kWh/t}], \qquad P = W\,Q\ [\mathrm{kW}]
+```
 
-with $W_i$ the work index and $Q$ the throughput; the draw is floored at 0. On the synthetic lane this is the power. At
+with $`W_i`$ the work index and $`Q`$ the throughput; the draw is floored at 0. On the synthetic lane this is the power. At
 case S01 it gives 287.4 kW (`data/derived/manifests/S01.json`). Bond's law was developed for grinding and is a poor
-descriptor of coarse crushing duty; Morrell's size-specific energy ($M_{ic}$,
+descriptor of coarse crushing duty; Morrell's size-specific energy ($`M_{ic}`$,
 [doi:10.1016/j.mineng.2009.01.005](https://doi.org/10.1016/j.mineng.2009.01.005)) is the documented alternative; it is implemented
 and held out on the ten surveys (card [Morrell](../18_morrell-size-specific-energy/morrell.md), M14), where it does not beat the setting-only line.
 
 ## The paper's calibrated form
 
-On the calibrated lane `calibrated_power` applies $P_c = 1.30\,P_d + 110$ kW with $P_d$ the Bond draw, the engine's
-reading of the current-based form of Rocha et al. (2024). In the paper $P_d$ is a size-specific net power from the
+On the calibrated lane `calibrated_power` applies $`P_c = 1.30\,P_d + 110`$ kW with $`P_d`$ the Bond draw, the engine's
+reading of the current-based form of Rocha et al. (2024). In the paper $`P_d`$ is a size-specific net power from the
 paper's own model, not the classical Bond draw, so the constants 1.30 and 110 do not transfer (the backbone document says
 so in its `note`; the paper's own text was not re-read in this unit, UNVERIFIED).
 
@@ -31,8 +33,8 @@ In sample, against the ten measured values (187 to 355 kW), from `data/derived/h
 | Power estimate | MAPE (percent) | R2 | What it shows |
 |---|---|---|---|
 | bare Bond draw | 26.88 | -1.29 | nearly flat, 196 to 237 kW; it does not track the measured spread |
-| $P_c = 1.30\,P_d + 110$ on the Bond $P_d$ | 47.58 | -3.64 | overshoots: the paper's constants are for the paper's $P_d$ |
-| refit $P_c = \zeta P_d + P_n$ on the ten | 19.28 | 0.21 | the best the form can do; the fit has $\zeta = -2.41$ and $P_n = 828.6$ kW, a negative slope that collapses toward the mean |
+| $`P_c = 1.30\,P_d + 110`$ on the Bond $`P_d`$ | 47.58 | -3.64 | overshoots: the paper's constants are for the paper's $`P_d`$ |
+| refit $`P_c = \zeta P_d + P_n`$ on the ten | 19.28 | 0.21 | the best the form can do; the fit has $`\zeta = -2.41`$ and $`P_n = 828.6`$ kW, a negative slope that collapses toward the mean |
 | constant mean | 22.03 | 0.00 | the baseline |
 
 Out of sample the picture is the same (strict LOO, kW: backbone 25.94 percent against the constant mean 24.48; see the
@@ -58,7 +60,7 @@ ceiling (`core/unit_gate.py`), not as an accuracy claim.
 
 ## What it is not
 
-- Not a validated power model. Reconstructing the paper's size-specific $P_d$ so that its constants apply would be the next step
+- Not a validated power model. Reconstructing the paper's size-specific $`P_d`$ so that its constants apply would be the next step
   (the size-specific energy model of Morrell was tried and does not beat the setting-only line); until then power is a documented
   limitation.
 

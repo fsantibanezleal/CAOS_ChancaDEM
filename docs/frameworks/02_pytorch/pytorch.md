@@ -35,7 +35,7 @@ python data-pipeline/run.py models --output <sandbox>   # the same into a sandbo
    canonical engine, dropping the degenerate draws (6430 remain), plus an independent held-out draw (seed 67890,
    480 points per machine, 2196 remain);
 3. standardises inputs and outputs with statistics of the training draw only, stored as float32;
-4. trains the surrogate (Adam, learning rate $2 \times 10^{-3}$, weight decay $10^{-5}$, 500 full-batch epochs, MSE in
+4. trains the surrogate (Adam, learning rate $`2 \times 10^{-3}`$, weight decay $`10^{-5}`$, 500 full-batch epochs, MSE in
    standardised space) and the autoencoder (the same optimiser, 400 epochs, MSE of the reconstruction of the input
    noised by Gaussian noise of standard deviation 0.05);
 5. exports both with `torch.onnx.export(..., opset_version=17, dynamo=False)` and a dynamic batch axis, and the

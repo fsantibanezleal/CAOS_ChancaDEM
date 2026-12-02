@@ -10,17 +10,19 @@ falls past it, because the gyrating head obstructs free fall faster than gravity
 A reduced parametric form of the Evertsson cone-crusher flow model (Evertsson 2000), implemented in `capacity.py`
 (`throughput`):
 
-$$Q = Q_{ref}\;\frac{\mathrm{CSS} + T/2}{g_{ref}}\;s\,e^{\,1 - s}, \qquad s = \frac{N}{N_{opt}}$$
+```math
+Q = Q_{ref}\;\frac{\mathrm{CSS} + T/2}{g_{ref}}\;s\,e^{\,1 - s}, \qquad s = \frac{N}{N_{opt}}
+```
 
-The factor $s\,e^{1-s}$ peaks at $s = 1$ with value 1 (the hump); the opening factor is proportional to the mean
-discharge gap $\mathrm{CSS} + T/2$. The result is floored at 0. Absolute numbers are illustrative per machine; the shape
-(unimodal in speed, increasing in setting and throw) is the claim. `optimal_speed` returns $N_{opt}$.
+The factor $`s\,e^{1-s}`$ peaks at $`s = 1`$ with value 1 (the hump); the opening factor is proportional to the mean
+discharge gap $`\mathrm{CSS} + T/2`$. The result is floored at 0. Absolute numbers are illustrative per machine; the shape
+(unimodal in speed, increasing in setting and throw) is the claim. `optimal_speed` returns $`N_{opt}`$.
 
 ## The constants as the code has them
 
 `CAP` in `capacity.py`:
 
-| Machine | $Q_{ref}$ [t/h] | $N_{opt}$ [rpm] | $g_{ref}$ [mm] |
+| Machine | $`Q_{ref}`$ [t/h] | $`N_{opt}`$ [rpm] | $`g_{ref}`$ [mm] |
 |---|---|---|---|
 | cone-sec | 520 | 360 | 38 |
 | cone-tert | 240 | 400 | 16 |
@@ -28,9 +30,9 @@ discharge gap $\mathrm{CSS} + T/2$. The result is floored at 0. Absolute numbers
 | gyratory | 4500 | 150 | 175 |
 | jaw | 700 | 300 | 110 |
 
-On the calibrated cone-sec lane $Q_{ref}$ is `HP500_QREF` = 647 t/h (the code attributes it to Table 4 of Rocha et al.
+On the calibrated cone-sec lane $`Q_{ref}`$ is `HP500_QREF` = 647 t/h (the code attributes it to Table 4 of Rocha et al.
 2024; UNVERIFIED here, the paper page returned HTTP 403 to the documenting session). At the reference case S01
-(CSS 32 mm, throw 30 mm, 360 rpm) the formula gives $520 \times 47/38 = 643.16$ t/h, the value in
+(CSS 32 mm, throw 30 mm, 360 rpm) the formula gives $`520 \times 47/38 = 643.16`$ t/h, the value in
 `data/derived/manifests/S01.json`.
 
 ## Where it runs

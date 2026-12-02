@@ -10,20 +10,20 @@ asserted.
 
 ## The models, on the two measured targets (t/h and kW)
 
-For survey $i$ the models are fitted on the other nine:
+For survey $`i`$ the models are fitted on the other nine:
 
 - **M0, calibrated backbone.** The engine with its global scalar refit on the nine: for throughput
-  $Q = Q_T \cdot s_i$, with $s_i$ the engine's capacity factor and $Q_T$ the least-squares scalar
-  $Q_T = \sum s m / \sum s^2$; for power the paper's form $P_c = \zeta P_d + P_n$ with $(\zeta, P_n)$ refit by ordinary
+  $`Q = Q_T \cdot s_i`$, with $`s_i`$ the engine's capacity factor and $`Q_T`$ the least-squares scalar
+  $`Q_T = \sum s m / \sum s^2`$; for power the paper's form $`P_c = \zeta P_d + P_n`$ with $`(\zeta, P_n)`$ refit by ordinary
   least squares.
-- **M1, backbone plus a bounded residual.** A ridge regression ($\lambda = 1$) of the residual on the standardised
-  setting and $f_{80}$, clipped to $\pm 20$ percent of the backbone value, added to M0.
-- **M2, free-form.** Ordinary least squares on setting and $f_{80}$ predicting the raw target, with no physics.
+- **M1, backbone plus a bounded residual.** A ridge regression ($`\lambda = 1`$) of the residual on the standardised
+  setting and $`f_{80}`$, clipped to $`\pm 20`$ percent of the backbone value, added to M0.
+- **M2, free-form.** Ordinary least squares on setting and $`f_{80}`$ predicting the raw target, with no physics.
 
 The controls: a **constant-mean** baseline (the mean of the nine); a **label-shuffle** (M1 trained on permuted residual
 targets, seeded) that must not beat the backbone; and a **leaky** variant (fit on all ten) beside the strict one, to show
 the optimism gap. P80 is reported as a self-consistency target only. The 80 percent band is
-$M_0 \pm 1.2816\,\sigma$, with $\sigma$ the sample standard deviation of the strict held-out residual of M0; with ten
+$`M_0 \pm 1.2816\,\sigma`$, with $`\sigma`$ the sample standard deviation of the strict held-out residual of M0; with ten
 surveys its empirical coverage is a coarse estimate. Constants: `RESID_CLIP_FRAC` 0.20, `RIDGE_LAMBDA` 1.0, seed 42.
 
 ## The results

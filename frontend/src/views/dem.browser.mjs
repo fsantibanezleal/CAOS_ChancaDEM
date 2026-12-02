@@ -15,9 +15,27 @@
 //             gutter to its subject, crosses no other callout card and no label box, shares no line with another leader, and ends on a painted pixel; classes: the six size classes are at 3 to 1 or more against the stage's background in the theme (R2); note: the
 //             sentence that says which sides state no value stands on a line of its own under the axis title, which stays "Feed class", and overlaps none (R3, T3); staged: a change of
 //             operating point shows the stage, the series and the rest at three times, 200 ms apart at least (R5);
-//   decimals  on the Spanish page no number is written with a decimal point outside the blocks marked lang="en" (M2).
+//   zero      where the three comparison cards share a row, the zero tick of their three plots is at one y, within a pixel (BL-036);
+//   calibration the marks of the second case lie inside their chart's plotting range, a side without a value has no mark, and the calibration's
+//             group of the verdict table stands inside its card like the product's (DM-014);
+//   product   the end of the P80 leader lies inside a drawn sphere whenever the frame shows product below the discharge level (BL-037);
+//   limits    the limits list and the model card are on the page, inside their cards, and the Spanish page holds no English limit sentence (DM-020);
+//   decimals  on the Spanish page no number is written with a decimal point outside the blocks marked lang="en" (M2);
+//   shell     (second reading of 2026-12-02) each of the four charts hands the shell one series: the shell draws no key, its data table has one series
+//             column and its description names the measurement and holds its lowest and highest value; no element that takes focus lies inside an
+//             aria-hidden subtree of the view (B1);
+//   marks     the sides of a chart have shapes of their own, in the plot and in the key, no two entries of a key have the same shape and pattern, each
+//             side has as many marks as the reader table has values, and nothing the view draws over a chart lies outside its plot box (N1);
+//   setting   the labels of the two setting marks of the distribution cover no curve, no measured sieve and no other label (m11);
+//   overflow  no card of the view, no table and no table body in it scrolls sideways, at either size (N2);
+//   interaction (third reading of 2026-12-02: Z1 and R1) each of the four charts is hovered, left, walked with the arrow keys through every index,
+//             tabbed away from, dragged across, double clicked and sent a wheel event, and the point is changed, at both sizes, in both themes and both
+//             languages; after every action the plot of each chart has its rest height, the three comparison plots one zero line, every mark and curve
+//             vertex the view draws is where it was at rest and the published x view is the full range, no key, note or slot has moved, the shell's
+//             readout line has not grown, the view's slot holds its text at its height, and at every index the two readouts together name every side
+//             the chart draws there; every chart that draws over its plot has its zoom off with a reason.
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, chartOverlapProblems, classContrastProblems, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -60,6 +78,32 @@ async function openContext(browser, { size, lang, theme }) {
 async function measure(page) {
   return page.evaluate(() => {
     const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    // the shell's own chart inside a block: its keys, the series columns of its data table, the text its plot names with aria-describedby
+    const shellOf = (scope) => {
+      const plotEl = scope.querySelector('.caos-chart-plot');
+      const described = plotEl?.getAttribute('aria-describedby');
+      const detail = (plotEl?.getAttribute('aria-details') ?? '').split(' ')[0];
+      const table = detail ? document.getElementById(detail) : null;
+      return {
+        legends: scope.querySelectorAll('.caos-chart-legend').length,
+        seriesColumns: table ? Math.max(0, table.querySelectorAll('thead th').length - 1) : -1,
+        description: described ? (document.getElementById(described)?.textContent ?? '') : '',
+      };
+    };
+    // the view's own screen-reader table of a block: the side of each column, its header, and the cells that hold a value
+    const readerOf = (scope, side) => {
+      const layer = scope.querySelector('[data-reader-layer]');
+      if (!layer) return null;
+      const heads = [...layer.querySelectorAll('thead th')];
+      const at = heads.findIndex((th) => th.getAttribute('data-side') === side);
+      const cells = at < 0 ? [] : [...layer.querySelectorAll('tbody tr')].map((tr) => tr.children[at]).filter((c) => c && c.getAttribute('data-has-value') === 'true').map((c) => c.textContent ?? '');
+      const sides = heads.slice(1).map((th) => th.getAttribute('data-side') ?? '');
+      const withValue = Object.fromEntries(sides.map((sd, k) => [sd, [...layer.querySelectorAll('tbody tr')].filter((tr) => tr.children[k + 1]?.getAttribute('data-has-value') === 'true').length]));
+      return { label: at < 0 ? '' : (heads[at].textContent ?? '').replace(/\s*\([^)]*\)\s*$/, ''), column: cells, withValue };
+    };
+    // the marks the view draws in a block, with their shape and side, and the key's entries
+    const marksOf = (scope) => [...scope.querySelectorAll('[data-mark]')].map((g) => ({ id: g.getAttribute('data-mark'), side: g.getAttribute('data-side'), shape: g.getAttribute('data-shape'), box: box(g.getBoundingClientRect()) }));
+    const keyOf = (scope) => [...scope.querySelectorAll('[data-cdem-key] [data-key-id]')].map((li) => ({ id: li.getAttribute('data-key-id'), shape: li.getAttribute('data-glyph'), color: li.getAttribute('data-color'), dash: li.getAttribute('data-dash') }));
     const table = document.querySelector('[data-verdict-table]');
     const card = table?.closest('figure.caos-plot');
     const wrapper = table?.querySelector('.cdem-tablewrap');
@@ -75,10 +119,58 @@ async function measure(page) {
           stacked,
         }
       : null;
+    // the calibration's group of the verdict card: the same measures as the product's table
+    const sec = document.querySelector('[data-second-case-table]');
+    const secWrapper = sec?.querySelector('.cdem-tablewrap');
+    const secSummary = sec?.querySelector('[data-second-case-summary]');
+    const secCells = stacked ? [...(sec?.querySelectorAll('tbody td') ?? [])] : [...(sec?.querySelectorAll('thead th') ?? [])];
+    const second = sec && card && secWrapper && secSummary
+      ? {
+          card: box(card.getBoundingClientRect()),
+          columns: secCells.map((c, i) => ({ name: (stacked ? c.getAttribute('data-label') : c.textContent) ?? String(i), left: c.getBoundingClientRect().left, right: c.getBoundingClientRect().right })),
+          wrapper: { scrollWidth: secWrapper.scrollWidth, clientWidth: secWrapper.clientWidth },
+          summary: { ...box(secSummary.getBoundingClientRect()), scrollWidth: secSummary.scrollWidth, clientWidth: secSummary.clientWidth, text: secSummary.textContent ?? '' },
+          stacked,
+        }
+      : null;
+    // the limits list and the model card, each with its own card
+    const limitsEl = document.querySelector('[data-limits]');
+    const modelEl = document.querySelector('[data-model-card]');
+    const modelWrap = modelEl?.querySelector('.cdem-tablewrap');
+    const limits = limitsEl && limitsEl.closest('figure.caos-plot')
+      ? { box: box(limitsEl.getBoundingClientRect()), card: box(limitsEl.closest('figure.caos-plot').getBoundingClientRect()), items: limitsEl.querySelectorAll('[data-limit]').length, scrollWidth: limitsEl.scrollWidth, clientWidth: limitsEl.clientWidth }
+      : null;
+    const model = modelEl && modelEl.closest('figure.caos-plot') && modelWrap
+      ? { box: box(modelEl.getBoundingClientRect()), card: box(modelEl.closest('figure.caos-plot').getBoundingClientRect()), scrollWidth: modelWrap.scrollWidth, clientWidth: modelWrap.clientWidth }
+      : null;
+    // M3: the row of the model card that says what the calibration read, with the document's sieve and source (raw values are attributes of the row)
+    const obsEl = document.querySelector('[data-observation-row]');
+    const observation = obsEl ? { text: obsEl.textContent ?? '', sieve: obsEl.getAttribute('data-observation-sieve'), source: obsEl.getAttribute('data-observation-source') ?? '' } : null;
+    // m5: the values of the rule table stand under their own header (the text's box against the header's); m6: the held-out cells of the calibration's table (desktop only: a phone restacks them)
+    const textBox = (el) => {
+      const r = document.createRange();
+      r.selectNodeContents(el);
+      return box(r.getBoundingClientRect());
+    };
+    const rulesTable = document.querySelector('[data-rules-table]');
+    const rulesCols = rulesTable && !stacked
+      ? [...rulesTable.querySelectorAll('thead th')].slice(1).map((th, i) => ({ id: th.textContent ?? String(i), header: box(th.getBoundingClientRect()), cells: [...rulesTable.querySelectorAll('tbody tr')].map((tr) => textBox(tr.children[i + 1])) }))
+      : [];
+    const heldCells = stacked
+      ? []
+      : [...document.querySelectorAll('.cdem-held-out')].map((td, i) => {
+          const r = document.createRange();
+          r.selectNodeContents(td);
+          return { id: `held out, row ${i + 1}: ${(td.textContent ?? '').slice(0, 30)}`, width: td.getBoundingClientRect().width, lines: new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size };
+        });
+    const limitItems = [...document.querySelectorAll('[data-limit]')].map((li) => ({ code: li.getAttribute('data-limit'), text: li.querySelector('span')?.textContent ?? '' }));
     const charts = [...document.querySelectorAll('[data-comparison]')].map((root) => {
       const plot = root.querySelector('.u-over');
-      // a side with no value has no mark at all: no element of the chart's overlay stands for one
-      const nullMarks = root.querySelectorAll('[data-no-value], [data-comparison-overlay] circle').length;
+      // a side with no value has no mark at all: no element of the chart's overlay stands for one (the calibration's rings are its marks, counted apart)
+      const nullMarks = root.querySelectorAll('[data-no-value]').length;
+      const rings = [...root.querySelectorAll('[data-calibration-mark]')].map((c) => ({ id: c.getAttribute('data-calibration-mark'), box: box(c.getBoundingClientRect()) }));
+      const cardEl = root.closest('figure.caos-plot');
+      const cardBox = cardEl ? cardEl.getBoundingClientRect() : null;
       // the tick labels of the x axis: the canvas texts below the plot that end in "mm" (the feed classes), as boxes in page pixels
       const labels = [];
       for (const canvas of root.querySelectorAll('canvas')) {
@@ -106,7 +198,85 @@ async function measure(page) {
       const noteEl = root.querySelector('[data-axis-note]');
       const note = noteEl ? box(noteEl.getBoundingClientRect()) : null;
       const title = below.find((t) => /^(Feed class|Clase de alimentación)$/.test(t.text)) ?? null;
-      return { q: root.getAttribute('data-comparison'), plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, labels, below, note, title };
+      const keyHeight = root.querySelector('[data-cdem-key]')?.getBoundingClientRect().height ?? 0;
+      // the view's readout slot stands between the chart and the key, so the note under the key is that much further from the axis title
+      const cursorSlotHeight = root.querySelector('[data-cursor-slot]')?.getBoundingClientRect().height ?? 0;
+      const slot = noteEl ? { height: noteEl.getBoundingClientRect().height, scrollHeight: noteEl.scrollHeight, clientHeight: noteEl.clientHeight } : null;
+      // B1: what a screen reader gets (the view's own table and summary) and M1/M2: the key's entries and the stopped marks
+      const layer = root.querySelector('[data-reader-layer]');
+      const reader = layer
+        ? { head: [...layer.querySelectorAll('thead th')].map((th) => th.textContent ?? ''), rows: [...layer.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent ?? '')), summary: layer.querySelector('[data-reader-summary]')?.textContent ?? '' }
+        : null;
+      const key = keyOf(root);
+      const stoppedRings = [...root.querySelectorAll('[data-calibration-mark][data-stopped]')].map((c) => c.getAttribute('data-calibration-mark'));
+      const crosses = [...root.querySelectorAll('[data-shape="ring-cross"]')].map((c) => c.getAttribute('data-mark'));
+      const shell = shellOf(root);
+      const measurementReader = readerOf(root, 'measurement');
+      const marks = marksOf(root);
+      const overlayItems = [...root.querySelectorAll('[data-callout-overlay] [data-mark], [data-callout-overlay] [data-measurement-band]')].map((el, i) => ({ id: `${el.getAttribute('data-mark') ? `${el.getAttribute('data-side')} mark at ${el.getAttribute('data-mark')}` : `band at ${el.getAttribute('data-measurement-band')}`}#${i}`, box: box(el.getBoundingClientRect()) }));
+      const sideCounts = measurementReader ? Object.entries(readerOf(root, 'measurement').withValue).map(([side, withValue]) => ({ side, drawn: marks.filter((m) => m.side === side).length, withValue })) : [];
+      return { q: root.getAttribute('data-comparison'), reader, key, stoppedRings, crosses, shell, measurementReader, marks, overlayItems, sideCounts, keyHeight, cursorSlotHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
+    });
+    // the distribution: the shell's chart, the view's curves (their pieces as polylines in page pixels), measured sieves, setting marks and labels
+    const distEl = document.querySelector('[data-distribution]');
+    const distPlot = distEl?.querySelector('.u-over');
+    const toPage = (el, x, y) => {
+      const m = el.getScreenCTM();
+      const q = new DOMPoint(x, y).matrixTransform(m ?? undefined);
+      return { x: q.x, y: q.y };
+    };
+    const curvePieces = distEl
+      ? [...distEl.querySelectorAll('path[data-curve]')].flatMap((path) =>
+          (path.getAttribute('d') ?? '')
+            .split('M')
+            .filter(Boolean)
+            .map((piece, k) => ({
+              id: `${path.getAttribute('data-curve')}#${k}`,
+              points: piece.split('L').map((pt) => {
+                const [x, y] = pt.trim().split(/\s+/).map(Number);
+                return toPage(path, x, y);
+              }),
+            })),
+        )
+      : [];
+    const distribution = distEl && distPlot
+      ? {
+          plot: box(distPlot.getBoundingClientRect()),
+          shell: shellOf(distEl),
+          reader: readerOf(distEl, 'measured'),
+          key: keyOf(distEl),
+          marks: marksOf(distEl),
+          curves: curvePieces,
+          labels: [...distEl.querySelectorAll('[data-setting-label]')].map((t) => ({ text: t.textContent ?? '', box: box(t.getBoundingClientRect()) })),
+          items: [...distEl.querySelectorAll('[data-callout-overlay] [data-mark], [data-callout-overlay] [data-curve], [data-callout-overlay] [data-setting-mark], [data-callout-overlay] [data-setting-label]')].map((el, i) => ({ id: `${el.getAttribute('data-curve') ? `curve ${el.getAttribute('data-curve')}` : el.getAttribute('data-setting-mark') ? `${el.getAttribute('data-setting-mark')} setting line` : el.getAttribute('data-setting-label') ? `${el.getAttribute('data-setting-label')} setting label` : `${el.getAttribute('data-side')} mark at ${el.getAttribute('data-mark')}`}#${i}`, box: box(el.getBoundingClientRect()) })),
+        }
+      : null;
+    // B1: no element that takes focus inside an aria-hidden subtree of the view
+    const FOCUS = 'a[href], button, input, select, textarea, summary, iframe, [tabindex]:not([tabindex^="-"]), [contenteditable=""], [contenteditable="true"]';
+    const nameOf = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}${el.hasAttribute('tabindex') ? `[tabindex=${el.getAttribute('tabindex')}]` : ''}`;
+    const hidden = [...document.querySelectorAll('.cdem-dem [aria-hidden="true"]')].map((el, i) => ({ id: `${nameOf(el)}#${i}`, focusable: [...(el.matches(FOCUS) ? [el] : []), ...el.querySelectorAll(FOCUS)].map(nameOf) }));
+    // the key of each chart against the lowest edge of what the chart above it draws (the shell's plot, axis title, hint and readout)
+    const keyClear = [...document.querySelectorAll('.cdem-dem [data-cdem-key]')].flatMap((key, k) => {
+      const chart = key.parentElement?.querySelector('.cdem-axis-chart, .cdem-distribution-chart');
+      if (!chart) return [];
+      // what a reader sees of the shell's chart: its plot, its axis title and its foot (hint and readout); its data table is for a screen reader and has no place on the screen
+      const bottoms = [...chart.querySelectorAll('.caos-chart-plot, .caos-chart-axis-title, .caos-chart-foot, .caos-chart-readout, canvas')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => r.bottom);
+      const name = (key.closest('figure.caos-plot')?.getAttribute('data-plot') ?? `chart ${k}`).slice(0, 48);
+      return bottoms.length ? [{ id: `the key of "${name}"`, keyTop: key.getBoundingClientRect().top, contentBottom: Math.max(...bottoms) }] : [];
+    });
+    // N2: the cards of the view, and the tables and table bodies in them, against their own boxes
+    const overflow = [...document.querySelectorAll('.cdem-dem figure.caos-plot')].flatMap((card, k) => {
+      const name = (card.getAttribute('data-plot') ?? `card ${k}`).slice(0, 48);
+      return [
+        { id: `the card "${name}"`, scrollWidth: card.scrollWidth, clientWidth: card.clientWidth },
+        ...[...card.querySelectorAll('table')].flatMap((t, i) => {
+          const head = (t.querySelector('th')?.textContent ?? `table ${i}`).slice(0, 30);
+          return [
+            { id: `the table "${head}" of the card "${name}"`, scrollWidth: t.scrollWidth, clientWidth: t.clientWidth },
+            ...[...t.querySelectorAll('tbody')].map((b) => ({ id: `the tbody of the table "${head}" of the card "${name}"`, scrollWidth: b.scrollWidth, clientWidth: b.clientWidth })),
+          ];
+        }),
+      ];
     });
     // every chart root of the view, each with its plot, tick labels, axis title, key and hint
     const roots = [...document.querySelectorAll('.cdem-dem .uplot')].map((el, i) => ({ id: `${el.closest('[data-stroke-series]') ? 'series' : el.closest('[data-comparison]') ? 'comparison' : el.closest('[data-distribution]') ? 'distribution' : 'chart'}#${i}`, box: box(el.getBoundingClientRect()) }));
@@ -145,7 +315,12 @@ async function measure(page) {
     if (mainCanvas?.getAttribute('data-shapes')) {
       const cr = mainCanvas.getBoundingClientRect();
       const raw = JSON.parse(mainCanvas.getAttribute('data-shapes'));
-      shapes = { circles: raw.circles.map(([x, y, r]) => [cr.left + x, cr.top + y, r]), plates: raw.plates.map(([a, b, c, d]) => [cr.left + a, cr.top + b, cr.left + c, cr.top + d]) };
+      shapes = {
+        circles: raw.circles.map(([x, y, r]) => [cr.left + x, cr.top + y, r]),
+        plates: raw.plates.map(([a, b, c, d]) => [cr.left + a, cr.top + b, cr.left + c, cr.top + d]),
+        level: cr.top + raw.level,
+        area: { left: cr.left + raw.area[0], top: cr.top + raw.area[1], right: cr.left + raw.area[2], bottom: cr.top + raw.area[3] },
+      };
     }
     const stopLabels = [...document.querySelectorAll('[data-stop-label]')].map((el) => box(el.getBoundingClientRect()));
     const css = getComputedStyle(document.documentElement);
@@ -173,6 +348,17 @@ async function measure(page) {
     }
     return {
       verdict,
+      second,
+      limits,
+      model,
+      distribution,
+      hidden,
+      overflow,
+      keyClear,
+      limitItems,
+      observation,
+      rulesCols,
+      heldCells,
       charts,
       roots,
       leaders,
@@ -190,6 +376,41 @@ async function measure(page) {
       viewport: { width: window.innerWidth, height: window.innerHeight },
     };
   });
+}
+
+/** The P80 leader's end and the stage's shapes (page pixels) with the stroke cursor at the given fractions of its range: the opening frame of a point may hold no product below the discharge level, so the check walks the replay. */
+async function leaderFrames(page, fractions) {
+  const out = [];
+  for (const f of fractions) {
+    await page.evaluate((frac) => {
+      const el = document.querySelector('.cdem-controls input[type="range"]');
+      if (!el) return;
+      const lo = Number(el.min);
+      const hi = Number(el.max);
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      set.call(el, String(lo + frac * (hi - lo)));
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, f);
+    await page.waitForTimeout(350);
+    out.push(
+      await page.evaluate(() => {
+        const svg = document.querySelector('[data-chart="dem-callout-leaders"]');
+        const sv = svg ? svg.getBoundingClientRect() : null;
+        const leader = svg?.querySelector('[data-callout-leader="p80"]');
+        const canvas = document.querySelector('canvas[data-chart="dem-replay"]');
+        if (!sv || !leader || !canvas?.getAttribute('data-shapes')) return null;
+        const cr = canvas.getBoundingClientRect();
+        const raw = JSON.parse(canvas.getAttribute('data-shapes'));
+        return {
+          end: { x: sv.left + Number(leader.getAttribute('data-end-x')), y: sv.top + Number(leader.getAttribute('data-end-y')) },
+          circles: raw.circles.map(([x, y, r]) => [cr.left + x, cr.top + y, r]),
+          level: cr.top + raw.level,
+          area: { left: cr.left + raw.area[0], top: cr.top + raw.area[1], right: cr.left + raw.area[2], bottom: cr.top + raw.area[3] },
+        };
+      }),
+    );
+  }
+  return out;
 }
 
 /** R5: the time, from the click, at which the stage, the series and the rest are shown after a change of operating point (motion allowed). */
@@ -230,6 +451,271 @@ async function stagedTimes(browser, base, ok) {
   }
 }
 
+/** The four charts of the view, in the order they are measured. */
+const CHART_IDS = ['throughput', 'net_power', 'p80', 'distribution'];
+
+/** The selector of a chart's plot area (uPlot's `.u-over`), of the shell's focusable plot, and of the element that holds everything of the chart's card: the chart, the slot, the key and the note. */
+const plotOf = (id) => (id === 'distribution' ? '[data-distribution] .u-over' : `[data-comparison="${id}"] .u-over`);
+const focusOf = (id) => (id === 'distribution' ? '[data-distribution] .caos-chart-plot' : `[data-comparison="${id}"] .caos-chart-plot`);
+
+/**
+ * The state of the four charts, measured the same way before and after every action (R1 and Z1 of the third reading). What the view draws over a
+ * chart is read from its overlay in the overlay's own pixels (a scroll of the page cannot move them): every element's id and the numbers of its
+ * geometry, in document order. A key, a note or a slot is placed against the top of its chart's own box, for the same reason.
+ */
+async function chartState(page) {
+  return page.evaluate((ids) => {
+    const NUM = /-?\d+(?:\.\d+)?(?:e-?\d+)?/g;
+    const GEOMETRY = ['x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'cx', 'cy', 'r', 'd', 'transform'];
+    return ids.map((id) => {
+      const container = id === 'distribution' ? document.querySelector('[data-distribution]') : document.querySelector(`[data-comparison="${id}"] .cdem-comparison-chart`);
+      if (!container) return { id, missing: true };
+      const top = container.getBoundingClientRect().top;
+      const part = (sel) => {
+        const el = container.querySelector(sel);
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: r.top - top, height: r.height };
+      };
+      const host = container.querySelector('.caos-chart');
+      const over = container.querySelector('.u-over');
+      const or = over ? over.getBoundingClientRect() : null;
+      const card = container.closest('figure.caos-plot');
+      const svg = container.querySelector('[data-callout-overlay]');
+      const elements = svg
+        ? [...svg.querySelectorAll('g[data-mark], path, rect, line, circle, text')].map((el, i) => {
+            const owner = el.closest('[data-mark]');
+            const name = owner ? `${owner.getAttribute('data-side')} at ${owner.getAttribute('data-mark')}` : (el.getAttribute('data-curve') ?? el.getAttribute('data-setting-mark') ?? el.getAttribute('data-setting-label') ?? el.getAttribute('data-measurement-band') ?? '');
+            const nums = [];
+            for (const a of GEOMETRY) {
+              const v = el.getAttribute(a);
+              if (v !== null) for (const n of v.match(NUM) ?? []) nums.push(Number(n));
+            }
+            return { id: `${el.tagName.toLowerCase()} ${name}#${i}`, nums };
+          })
+        : [];
+      const readout = container.querySelector('.caos-chart-readout');
+      const slotEl = container.querySelector('[data-cursor-slot]');
+      const slot = slotEl ? { ...part('[data-cursor-slot]'), scrollHeight: slotEl.scrollHeight, clientHeight: slotEl.clientHeight, text: slotEl.textContent ?? '', state: slotEl.getAttribute('data-state') } : null;
+      return {
+        id,
+        plotHeight: or ? or.height : null,
+        zeroY: or ? or.bottom : null,
+        cardTop: card ? card.getBoundingClientRect().top : null,
+        viewX: host ? host.getAttribute('data-view-x') : null,
+        zoomable: host ? host.getAttribute('data-zoomable') : null,
+        why: host ? host.getAttribute('data-zoom-off') : null,
+        // Z2 of the fourth reading: the reason is in the visible text of the chart's own card (the nearest ancestor that holds this chart and no other)
+        shown: (() => {
+          const why = host ? host.getAttribute('data-zoom-off') : null;
+          if (!why) return false;
+          const squash = (s) => s.replace(/\s+/g, ' ');
+          let el = container;
+          for (let up = 0; up < 6 && el; up++, el = el.parentElement) {
+            if (el.querySelectorAll('[data-view-x]').length > 1) break;
+            if (squash(el.innerText ?? '').includes(squash(why))) return true;
+          }
+          return false;
+        })(),
+        overlay: container.querySelectorAll('[data-callout-overlay] [data-mark], [data-callout-overlay] path[data-curve]').length > 0,
+        readout: readout ? readout.getBoundingClientRect().height : null,
+        key: part('[data-cdem-key]'),
+        note: part('[data-axis-note]'),
+        slot,
+        rows: container.querySelectorAll('[data-reader-layer] tbody tr').length,
+        elements,
+      };
+    });
+  }, CHART_IDS);
+}
+
+/** What the two readouts say at the index the keyboard crosshair is on, with the reader table's row of that index (the sides, their names as the headers write them, their values). */
+async function readoutAt(page, id) {
+  return page.evaluate(
+    ([chart]) => {
+      const container = chart === 'distribution' ? document.querySelector('[data-distribution]') : document.querySelector(`[data-comparison="${chart}"] .cdem-comparison-chart`);
+      const shellEl = container?.querySelector('.caos-chart-readout');
+      const slotEl = container?.querySelector('[data-cursor-slot]');
+      const layer = container?.querySelector('[data-reader-layer]');
+      const heads = layer ? [...layer.querySelectorAll('thead th')].slice(1) : [];
+      // the index the slot declares: the position the shell's cursor is at (its keyboard crosshair visits the x values where its one series has a value)
+      const declared = slotEl?.getAttribute('data-index');
+      const index = declared === null || declared === undefined || declared === '' ? null : Number(declared);
+      const rows = layer ? [...layer.querySelectorAll('tbody tr')] : [];
+      const row = index === null ? null : (rows[index] ?? null);
+      // the rows where the measurement has a value: the positions the keyboard can reach on a chart whose one shell series is the measurement
+      const measuredAt = rows.map((tr, i) => ([...tr.children].slice(1).some((td, c) => /^(measurement|measured)$/.test(heads[c]?.getAttribute('data-side') ?? '') && td.getAttribute('data-has-value') === 'true') ? i : -1)).filter((i) => i >= 0);
+      const cols = row
+        ? heads.map((th, c) => {
+            const cell = row.children[c + 1];
+            const has = cell?.getAttribute('data-has-value') === 'true';
+            return {
+              id: th.getAttribute('data-side') ?? '',
+              // the header's name without its unit, and for a curve of a run that stopped without the clause of the stop (the slot names it in a few words)
+              name: (th.textContent ?? '').replace(/\s*\([^)]*\)\s*$/, '').replace(/,\s*(product|producto)\b.*$/, ''),
+              value: has ? (cell.textContent ?? '').replace(/\s*\(.*$/, '') : null,
+            };
+          })
+        : [];
+      return { shell: shellEl?.textContent ?? '', shellHeight: shellEl ? shellEl.getBoundingClientRect().height : null, slot: slotEl?.textContent ?? '', slotHeight: slotEl ? slotEl.getBoundingClientRect().height : null, scrollHeight: slotEl?.scrollHeight ?? 0, clientHeight: slotEl?.clientHeight ?? 0, state: slotEl?.getAttribute('data-state') ?? null, cols, index, measuredAt };
+    },
+    [id],
+  );
+}
+
+/** What every chart must still be after an action: the problems of the rules, each named with the chart. `rest` is the state before any action on the page, `base` the state of this point before its actions (the drawing's own rest). */
+function afterActionProblems(rest, base, now) {
+  const out = [];
+  const byId = (list) => Object.fromEntries(list.map((c) => [c.id, c]));
+  const r = byId(rest);
+  const b = byId(base);
+  for (const c of now) {
+    if (c.missing) {
+      out.push(`the chart "${c.id}" is not on the page`);
+      continue;
+    }
+    for (const p of plotHeightProblems([{ id: c.id, rest: r[c.id].plotHeight, now: c.plotHeight }])) out.push(p);
+    for (const p of viewRangeProblems([{ id: c.id, full: r[c.id].viewX, now: c.viewX }])) out.push(p);
+    for (const p of readoutLineProblems([{ id: c.id, rest: r[c.id].readout, now: c.readout }])) out.push(p);
+    // the key of the distribution names the stop of a run at the point where one stopped, so its lines are the point's: an action must not change it
+    // (against the point's own state before any action); every other box, and every plot, is held to the rest state of the first point
+    const held = (k) => (c.id === 'distribution' && k === 'key' && b[c.id] && !b[c.id].missing ? b[c.id][k] : r[c.id][k]);
+    const boxes = ['key', 'note', 'slot'].filter((k) => held(k) && c[k]).map((k) => ({ id: `the ${k} of "${c.id}"`, rest: held(k), now: c[k] }));
+    for (const p of stableBoxProblems(boxes)) out.push(p);
+    if (c.slot && r[c.id].slot) for (const p of slotHoldProblems([{ id: c.id, height: c.slot.height, rest: r[c.id].slot.height, scrollHeight: c.slot.scrollHeight, clientHeight: c.slot.clientHeight }])) out.push(p);
+    if (b[c.id] && !b[c.id].missing) for (const p of markDriftProblems(c.id, b[c.id].elements, c.elements)) out.push(p);
+  }
+  const zeroed = now.filter((c) => !c.missing && c.id !== 'distribution' && c.zeroY !== null && c.cardTop !== null).map((c) => ({ id: c.id, zeroY: c.zeroY, card: { left: 0, top: c.cardTop } }));
+  for (const p of zeroLineProblems(zeroed)) out.push(p);
+  return out;
+}
+
+/**
+ * Z1 and R1 of the third reading, measured on the built page: the actions a reader makes on the four charts, then the state of the four charts
+ * against their rest. The view's own check had never hovered, pressed a key or dragged before it measured, which is why a hover that shrank a plot
+ * from 131 to 36 px and a zoom that put every mark off its value passed it. Each action is named in the failure with the page, the chart and the
+ * numbers the rule measured.
+ */
+export async function interactionChecks({ browser, base, ok }) {
+  let pages = 0;
+  let actions = 0;
+  let steps = 0;
+  const reach = [];
+  const wait = (page, ms = 110) => page.waitForTimeout(ms);
+  for (const size of SIZES) {
+    for (const theme of ['dark', 'light']) {
+      for (const lang of ['en', 'es']) {
+        const ctx = await openContext(browser, { size, lang, theme });
+        try {
+          const page = await ctx.newPage();
+          await page.goto(base + URL_PATH, { waitUntil: 'domcontentloaded' });
+          await page.waitForSelector('[data-point-choice]', { timeout: 20000 });
+          await page.waitForSelector('[data-comparison] .u-over', { timeout: 20000 });
+          await page.waitForTimeout(900);
+          // the rest state: before any pointer or key event on a chart
+          const rest = await chartState(page);
+          pages += 1;
+          const head = `${size.width} by ${size.height}, ${theme}, ${lang}`;
+          ok(rest.length === 4 && rest.every((c) => !c.missing && c.plotHeight !== null), `${head}: the four charts are measured at rest`);
+          for (const p of zoomOffProblems(rest.filter((c) => !c.missing).map((c) => ({ id: c.id, overlay: c.overlay, zoomable: c.zoomable, why: c.why, shown: c.shown })))) ok(false, `${head}: ${p}`);
+          for (const point of POINTS) {
+            const where = `${point} at ${head}`;
+            if (point !== POINTS[0]) {
+              await page.click(`button[data-point="${point}"]`);
+              await page.waitForSelector(`.cdem-dem[data-point="${point}"] [data-dem-stage]`, { timeout: 20000 });
+              await page.waitForTimeout(900);
+            }
+            const base0 = await chartState(page);
+            // the choice of another operating point: the plots, the zero line, the keys, notes and slots are those of the rest
+            for (const p of afterActionProblems(rest, base0, base0)) ok(false, `${where}, after the choice of the point: ${p}`);
+            const check = async (chart, action) => {
+              const now = await chartState(page);
+              actions += 1;
+              for (const p of afterActionProblems(rest, base0, now)) ok(false, `${where}, ${chart}, after ${action}: ${p}`);
+            };
+            for (const id of CHART_IDS) {
+              const plot = page.locator(plotOf(id));
+              await plot.scrollIntoViewIfNeeded();
+              // a hover over the plot's middle
+              await plot.hover({ force: true });
+              await wait(page);
+              await check(id, 'a hover');
+              // the pointer leaves
+              await page.mouse.move(2, 2);
+              await wait(page);
+              await check(id, 'the pointer leaving');
+              // the arrow keys through every index of the chart: Home, then one arrow key per index
+              await page.locator(focusOf(id)).focus();
+              const n = base0.find((c) => c.id === id).rows;
+              ok(n >= 3, `${where}, ${id}: the reader table has the rows of the chart (${n})`);
+              const visited = [];
+              let measuredAt = [];
+              for (let k = 0; k < n; k++) {
+                await page.keyboard.press(k === 0 ? 'Home' : 'ArrowRight');
+                await page.waitForTimeout(70);
+                const at = await readoutAt(page, id);
+                measuredAt = at.measuredAt;
+                if (at.index !== null) visited.push(at.index);
+                steps += 1;
+                const rest0 = rest.find((c) => c.id === id);
+                for (const p of readoutLineProblems([{ id, rest: rest0.readout, now: at.shellHeight ?? 0 }])) ok(false, `${where}, ${id}, arrow walk at index ${k}: ${p}`);
+                for (const p of slotHoldProblems([{ id, height: at.slotHeight ?? 0, rest: rest0.slot.height, scrollHeight: at.scrollHeight, clientHeight: at.clientHeight }])) ok(false, `${where}, ${id}, arrow walk at index ${k}: ${p}`);
+                ok(at.state === 'read' && at.index !== null, `${where}, ${id}, arrow walk, key press ${k}: the slot reads an index (state ${at.state}, index ${at.index})`);
+                if (at.index !== null) for (const p of readoutNamesProblems({ id, index: at.index, shell: at.shell, slot: at.slot, cols: at.cols, mode: id === 'distribution' ? 'omit' : 'say', noValue: lang === 'es' ? 'sin valor' : 'no value' })) ok(false, `${where}, ${id}, arrow walk, key press ${k}: ${p}`);
+              }
+              // the walk goes forward and reads every position where the measurement has a value, from the first to the last; the other positions of the
+              // distribution (a size that is no measured sieve) are read in the reader table: the shell's crosshair cannot stand on them (known shell defect 75)
+              // forward until the walk first reads the last position with a measurement; past it the shell's crosshair stands on x values where its
+              // one series has no value and reads the nearest measured point in the plane (on a narrow plot an earlier sieve): the shell's rule for a
+              // chart of points (known shell defect 75), and the two readouts are still one reading (checked above at the index the slot declares)
+              const last = measuredAt.length ? Math.max(...measuredAt) : -1;
+              const first = visited.indexOf(last);
+              const forward = first < 0 ? visited : visited.slice(0, first + 1);
+              ok(forward.every((v, i) => i === 0 || v >= forward[i - 1]), `${where}, ${id}: the arrow walk goes forward up to the last position with a measurement (${visited.join(', ')})`);
+              const reached = [...new Set(visited)];
+              ok(measuredAt.length > 0 && measuredAt.every((i) => reached.includes(i)), `${where}, ${id}: the arrow walk reads every position with a measurement (${measuredAt.join(', ')}; read ${reached.join(', ')})`);
+              ok(reached.every((i) => measuredAt.includes(i)), `${where}, ${id}: the arrow walk reads only positions with a measurement (read ${reached.join(', ')}; with a measurement ${measuredAt.join(', ')})`);
+              reach.push({ where, id, rows: n, reached: reached.length, back: visited.slice(first + 1).some((v) => v < last) });
+              await check(id, 'the arrow walk');
+              await page.keyboard.press('Tab');
+              await wait(page);
+              await check(id, 'Tab away');
+              // a drag across the plot, a double click and a wheel event: zoom is off, so none of them moves anything
+              await plot.scrollIntoViewIfNeeded();
+              const box = await plot.boundingBox();
+              ok(box !== null, `${where}, ${id}: the plot has a box`);
+              if (box) {
+                const y = box.y + box.height / 2;
+                await page.mouse.move(box.x + box.width * 0.2, y);
+                await page.mouse.down();
+                await page.mouse.move(box.x + box.width * 0.5, y, { steps: 4 });
+                await page.mouse.move(box.x + box.width * 0.8, y, { steps: 4 });
+                await page.mouse.up();
+                await wait(page);
+                await check(id, 'a drag across the plot');
+                await plot.dblclick({ force: true });
+                await wait(page);
+                await check(id, 'a double click');
+                await page.mouse.move(box.x + box.width / 2, y);
+                await page.mouse.wheel(0, -300);
+                await wait(page, 200);
+                await check(id, 'a wheel event');
+                await page.mouse.move(2, 2);
+                await wait(page);
+              }
+            }
+            const done = await chartState(page);
+            for (const p of afterActionProblems(rest, base0, done)) ok(false, `${where}, after every action on the four charts: ${p}`);
+          }
+        } finally {
+          await ctx.close();
+        }
+      }
+    }
+  }
+  return { pages, actions, steps, reach };
+}
+
 export async function demChecks({ browser, base, ok }) {
   const shares = [];
   const boxes = [];
@@ -238,9 +724,15 @@ export async function demChecks({ browser, base, ok }) {
   const paths = [];
   const shapeCounts = [];
   const contrasts = [];
+  const zeros = [];
+  const rings = [];
+  const ends = [];
+  const limitCounts = [];
   let combos = 0;
   for (const size of SIZES) {
     for (const theme of ['dark', 'light']) {
+      // the English limit sentences of this size and theme, read from the English page, against which the Spanish page is held
+      let english = null;
       for (const lang of ['en', 'es']) {
         const ctx = await openContext(browser, { size, lang, theme });
         try {
@@ -257,18 +749,66 @@ export async function demChecks({ browser, base, ok }) {
             combos += 1;
             ok(m.verdict !== null, `${where}: the verdict table is on the page`);
             if (m.verdict) for (const p of verdictLayoutProblems(m.verdict)) ok(false, `${where}: ${p}`);
+            ok(m.second !== null, `${where}: the calibration's group of the verdict table is on the page`);
+            if (m.second) for (const p of verdictLayoutProblems(m.second)) ok(false, `${where}, calibration: ${p}`);
+            for (const p of limitsLayoutProblems({ limits: m.limits, model: m.model })) ok(false, `${where}: ${p}`);
+            if (lang === 'en') english = Object.fromEntries(m.limitItems.map((i) => [i.code, i.text]));
+            for (const p of limitLanguageProblems({ lang, items: m.limitItems, english })) ok(false, `${where}: ${p}`);
+            for (const p of observationRowProblems({ lang, row: m.observation ? m.observation.text : null, sieve: m.observation ? new Intl.NumberFormat(lang, { maximumSignificantDigits: 3 }).format(Number(m.observation.sieve)) : '', source: m.observation ? m.observation.source : '' })) ok(false, `${where}: ${p}`);
+            for (const p of columnAlignmentProblems(m.rulesCols)) ok(false, `${where}, rule table: ${p}`);
+            for (const p of columnWidthProblems(m.heldCells)) ok(false, `${where}, calibration table: ${p}`);
+            limitCounts.push({ where, items: m.limits ? m.limits.items : 0 });
+            // BL-036: the zero tick of the three plots, where the three cards share a row
+            ok(m.charts.every((c) => c.zeroY !== null && c.card !== null), `${where}: the zero line of every comparison plot is measured`);
+            const zeroed = m.charts.filter((c) => c.zeroY !== null && c.card !== null).map((c) => ({ id: c.q, zeroY: c.zeroY, card: c.card }));
+            for (const p of zeroLineProblems(zeroed)) ok(false, `${where}: ${p}`);
+            zeros.push({ where, zeros: zeroed.map((z) => [z.id, Math.round(z.zeroY * 10) / 10, Math.round(z.card.top)]) });
             ok(m.charts.length === 3, `${where}: three comparison charts`);
+            for (const p of hiddenFocusProblems(m.hidden)) ok(false, `${where}: ${p}`);
+            for (const p of overflowProblems(m.overflow)) ok(false, `${where}: ${p}`);
+            ok(m.keyClear.length === 4, `${where}: the keys of the four charts are measured against their charts`);
+            for (const p of keyClearProblems(m.keyClear)) ok(false, `${where}: ${p}`);
+            ok(m.distribution !== null, `${where}: the distribution chart and its overlay are on the page`);
+            if (m.distribution) {
+              const d = m.distribution;
+              for (const p of shellChartProblems({ id: 'distribution', ...d.shell })) ok(false, `${where}: ${p}`);
+              ok(d.reader !== null, `${where}, distribution: the measured sieves' column of the screen-reader table is on the page`);
+              if (d.reader) {
+                for (const p of shellDescriptionProblems({ id: 'distribution', lang, description: d.shell.description, label: d.reader.label, column: d.reader.column })) ok(false, `${where}: ${p}`);
+                for (const p of markCountProblems({ id: 'distribution', sides: [{ side: 'measured', drawn: d.marks.filter((q) => q.side === 'measured').length, withValue: d.reader.withValue.measured ?? 0 }] })) ok(false, `${where}: ${p}`);
+              }
+              for (const p of keyGlyphProblems(d.key)) ok(false, `${where}, distribution: ${p}`);
+              for (const p of overlayInsideProblems(d.items, d.plot)) ok(false, `${where}, distribution: ${p}`);
+              ok(d.labels.length === 2, `${where}, distribution: the labels of the two setting marks are drawn (${d.labels.length})`);
+              for (const p of settingLabelProblems({ labels: d.labels, curves: d.curves, marks: d.marks.map((q) => ({ id: `${q.id} mm`, box: q.box })) })) ok(false, `${where}, distribution: ${p}`);
+            }
             ok(m.roots.length >= 6, `${where}: the charts of the view are on the page (${m.roots.length})`);
             for (const p of chartOverlapProblems(m.roots)) ok(false, `${where}: ${p}`);
             boxes.push({ point, size: `${size.width}x${size.height}`, lang, roots: m.roots.filter((r) => r.id.startsWith('series')).map((r) => [Math.round(r.box.top), Math.round(r.box.bottom)]) });
             for (const c of m.charts) {
               ok(c.plot !== null, `${where}: the ${c.q} chart has its plot`);
+              for (const p of shellChartProblems({ id: c.q, ...c.shell })) ok(false, `${where}: ${p}`);
+              ok(c.measurementReader !== null, `${where}, ${c.q}: the measurement's column of the screen-reader table is on the page`);
+              if (c.measurementReader) for (const p of shellDescriptionProblems({ id: c.q, lang, description: c.shell.description, label: c.measurementReader.label, column: c.measurementReader.column })) ok(false, `${where}: ${p}`);
+              for (const p of markShapeProblems(c.marks, c.key)) ok(false, `${where}, ${c.q}: ${p}`);
+              for (const p of markCountProblems({ id: c.q, sides: c.sideCounts })) ok(false, `${where}: ${p}`);
+              if (c.plot) for (const p of overlayInsideProblems(c.overlayItems, c.plot)) ok(false, `${where}, ${c.q}: ${p}`);
+              ok(c.reader !== null, `${where}, ${c.q}: the view's own screen-reader table is on the page`);
+              if (c.reader) {
+                const expected = c.labels.slice().sort((a, b) => a.left - b.left).map((l) => l.text);
+                for (const p of readerTableProblems({ id: c.q, lang, expected, ...c.reader })) ok(false, `${where}: ${p}`);
+              }
+              for (const p of keyGlyphProblems(c.key)) ok(false, `${where}, ${c.q}: ${p}`);
+              ok(c.stoppedRings.every((id) => c.crosses.includes(id)), `${where}, ${c.q}: a stopped calibration mark (${c.stoppedRings.join(', ')}) is a ring with a cross (crosses at ${c.crosses.join(', ') || 'none'})`);
               ok(c.nullMarks === 0, `${where}, ${c.q}: a side with no value has no mark (${c.nullMarks} found)`);
+              if (c.plot) for (const p of calibrationMarkProblems(c.rings, c.plot)) ok(false, `${where}, ${c.q}: ${p}`);
+              rings.push({ where, q: c.q, marks: c.rings.length });
+              ok(c.slot !== null && c.slot.scrollHeight <= c.slot.clientHeight + 1, `${where}, ${c.q}: the note's slot holds its text (${c.slot ? `${c.slot.scrollHeight} px of text in ${c.slot.clientHeight} px` : 'no slot'})`);
               const missing = c.q !== 'p80';
               ok(!missing || c.note !== null || c.q === 'throughput' || c.q === 'net_power', `${where}, ${c.q}: the note of the missing sides is on the chart`);
               if (c.note) {
                 ok(c.title !== null, `${where}, ${c.q}: the axis title stays "Feed class"`);
-                for (const p of axisNoteProblems(c.note, c.labels.map((l) => ({ text: l.text, box: l })), 110, c.title))  ok(false, `${where}, ${c.q}: ${p}`);
+                for (const p of axisNoteProblems(c.note, c.labels.map((l) => ({ text: l.text, box: l })), 110 + c.keyHeight + c.cursorSlotHeight, c.title))  ok(false, `${where}, ${c.q}: ${p}`);
                 gaps.push(Math.round(c.note.top - (c.title ? c.title.box.bottom : Math.max(...c.labels.map((l) => l.bottom)))));
               }
               ok(c.labels.length >= 3, `${where}, ${c.q}: the three feed classes are labelled on the axis (${c.labels.length} labels read)`);
@@ -290,8 +830,18 @@ export async function demChecks({ browser, base, ok }) {
               if (m.shapes) for (const p of labelShapeProblems(m.stageLabels, m.shapes.circles, m.shapes.plates)) ok(false, `${where}: ${p}`);
               shapeCounts.push({ where, spheres: m.shapes ? m.shapes.circles.length : 0, labels: m.stageLabels.length, covered: m.shapes ? labelShapeProblems(m.stageLabels, m.shapes.circles, m.shapes.plates).length : -1 });
               for (const l of m.leaders) ok(l.painted === true, `${where}: the leader of "${l.id}" ends on something drawn`);
+              // BL-037: the P80 leader ends on a drawn sphere whenever the frame shows product below the discharge level (checked along the replay below)
               paths.push({ where, leaders: m.leaders.map((l) => ({ id: l.id, points: l.points.map((q) => [Math.round(q.x), Math.round(q.y)]), painted: l.painted })) });
               reach.push(m.leaders.map((l) => ({ id: l.id, inside: l.box ? l.end.x >= l.box.left - 4 && l.end.x <= l.box.right + 4 && l.end.y >= l.box.top - 4 && l.end.y <= l.box.bottom + 4 : false, ends: [Math.round(l.end.x), Math.round(l.end.y)] })));
+            }
+            // BL-037 along the replay: the cursor at six places of its range, the leader's end against the spheres of each frame
+            for (const f of await leaderFrames(page, [0.15, 0.3, 0.45, 0.6, 0.8, 1])) {
+              if (!f) {
+                ok(false, `${where}: the P80 leader and the stage's shapes could not be read`);
+                continue;
+              }
+              for (const p of leaderProductProblems(f)) ok(false, `${where}: ${p}`);
+              ends.push({ where, end: [Math.round(f.end.x), Math.round(f.end.y)], product: f.circles.filter(([x, y]) => y > f.level && x >= f.area.left && x <= f.area.right && y >= f.area.top && y <= f.area.bottom).length });
             }
             if (theme === 'dark' || theme === 'light') contrasts.push({ theme, ratios: m.classes.map((c) => c) });
             if (lang === 'es') for (const p of decimalProblems(m.texts)) ok(false, `${where}: ${p}`);
@@ -303,7 +853,8 @@ export async function demChecks({ browser, base, ok }) {
     }
   }
   const times = await stagedTimes(browser, base, ok);
-  return { combos, shares, boxes, gaps, reach, paths, shapeCounts, contrasts, times };
+  const interaction = await interactionChecks({ browser, base, ok });
+  return { combos, shares, boxes, gaps, reach, paths, shapeCounts, contrasts, times, zeros, rings, ends, limitCounts, interaction };
 }
 
 if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(/^\//, '')}`) {
@@ -320,9 +871,12 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   try {
     const out = await demChecks({ browser, base, ok });
     for (const f of failures) console.log(`FAIL ${f}`);
-    if (process.env.DEM_BOXES === '1') console.log(JSON.stringify({ boxes: out.boxes, gaps: out.gaps, reach: out.reach.slice(0, 4), paths: out.paths, shapeCounts: out.shapeCounts, contrasts: out.contrasts.slice(0, 2), times: out.times }));
+    if (process.env.DEM_BOXES === '1') console.log(JSON.stringify({ zeros: out.zeros, rings: out.rings, ends: out.ends, limitCounts: out.limitCounts, boxes: out.boxes, gaps: out.gaps, reach: out.reach.slice(0, 4), paths: out.paths, shapeCounts: out.shapeCounts, contrasts: out.contrasts.slice(0, 2), times: out.times }));
     const range = (key) => `${Math.min(...out.shares.map((x) => x[key])).toFixed(key === 'card' || key === 'drawing' ? 3 : 0)} to ${Math.max(...out.shares.map((x) => x[key])).toFixed(key === 'card' || key === 'drawing' ? 3 : 0)}`;
-    console.log(`dem.browser: ${checks} checks over ${out.combos} measured pages, ${failures.length} failed; at 1280 by 800 the stage card is ${range('card')}, the drawing region ${range('drawing')} of the viewport, the section ${range('section')} px and the magnified zone ${range('zone')} px high`);
+    const sameRow = out.zeros.filter((z) => Math.max(...z.zeros.map((a) => a[2])) - Math.min(...z.zeros.map((a) => a[2])) <= 1);
+    const zeroSpread = Math.max(0, ...sameRow.map((z) => Math.max(...z.zeros.map((a) => a[1])) - Math.min(...z.zeros.map((a) => a[1]))));
+    const onProduct = out.ends.filter((e) => e.product > 0).length;
+    console.log(`dem.browser: ${checks} checks over ${out.combos} measured pages, ${failures.length} failed; the zero lines of the three plots differ by at most ${zeroSpread.toFixed(1)} px, ${out.rings.reduce((a, r) => a + r.marks, 0)} calibration marks inside their plots, the P80 leader checked on ${onProduct} frames with product, ${Math.min(...out.limitCounts.map((l) => l.items))} limits listed, ${out.interaction.actions} actions and ${out.interaction.steps} arrow steps on the charts of ${out.interaction.pages} pages; at 1280 by 800 the stage card is ${range('card')}, the drawing region ${range('drawing')} of the viewport, the section ${range('section')} px and the magnified zone ${range('zone')} px high`);
     if (failures.length) process.exitCode = 1;
   } finally {
     await browser.close();

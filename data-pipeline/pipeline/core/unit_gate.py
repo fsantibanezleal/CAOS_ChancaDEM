@@ -138,10 +138,11 @@ def lab_observables(doc: dict) -> dict[str, tuple[str, Any]]:
 
     for p in doc.get("points", []):
         pid = p.get("id", "?")
-        sim = p.get("simulation", {})
-        for field in ("throughput_kg_h", "throughput_whole_run_kg_h", "net_power_kw", "net_power_whole_run_kw", "specific_energy_kwh_t",
-                      "p80_mm", "p50_mm", "largest_product_mm", "reduction_ratio"):
-            take(f"{pid}.simulation.{field}", field, sim.get(field))
+        for block in ("simulation", "second_case"):             # the product's case and the second case, in the same laboratory domain
+            sim = p.get(block) or {}
+            for field in ("throughput_kg_h", "throughput_whole_run_kg_h", "net_power_kw", "net_power_whole_run_kw", "specific_energy_kwh_t",
+                          "p80_mm", "p50_mm", "largest_product_mm", "reduction_ratio"):
+                take(f"{pid}.{block}.{field}", field, sim.get(field))
         pb = p.get("population_balance", {})
         for field in ("throughput_kg_h", "f80_mm", "p80_mm", "p50_mm", "reduction_ratio", "specific_energy_kwh_t"):
             take(f"{pid}.population_balance.{field}", field, pb.get(field))

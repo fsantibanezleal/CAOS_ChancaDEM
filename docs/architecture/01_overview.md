@@ -6,10 +6,10 @@ stage names, the lanes, the guards, the shared shell) is carried by the template
 the crusher engine, the 27 cases, the HP500 validation, the two learned models and the content.
 
 The question it answers: for one crushing case, how do the closed-side setting, the eccentric throw, the eccentric speed
-and the feed size distribution set the product size $P_{80}$, the throughput and the power, and how far can that answer
+and the feed size distribution set the product size $`P_{80}`$, the throughput and the power, and how far can that answer
 be trusted against ten measured surveys of an HP500 secondary cone. What it is and is not is stated in
 [design/SDD.md](../design/SDD.md) (Problem and non-goals): a studio and a validation, not a sizing tool, not a
-grinding model, not a backend. It does run one discrete element method, offline, on a laboratory jaw crusher, through the
+grinding model, not a backend. It does run one discrete element method, offline, on a laboratory jaw crusher (two cases of its model, one of them a calibration), through the
 published package `crushdem`, to compare it with its own population balance and a measurement ([card 07](../frameworks/07_dem_pbm_landscape/dem-pbm.md));
 the plant engine and the live lane hold no particle simulation.
 
@@ -30,7 +30,7 @@ raw tables (data/examples/*.csv)
   contract 2 (index, manifests, traces)               core/manifest.py, core/trace.py
   HP500 documents (backbone, CrusherCal)              hp500/backbone.py, hp500/loo.py
   models (train, evaluate)                            stages/train.py, stages/evaluate.py   [run.py models]
-  particle simulation, laboratory jaw (dem-run)       stages/dem.py, dem/, crushdem 0.6.0   [run.py dem]
+  particle simulation, laboratory jaw (dem-run)       stages/dem.py, dem/, crushdem 0.7.0   [run.py dem]
   readiness                                           core/readiness.py
 committed into data/derived/
   copied exactly as declared into the site            frontend/scripts/copy-data.mjs
@@ -43,7 +43,7 @@ which cases are light enough to re-run live; in the committed bake all 27 are.
 ## The method ladder
 
 Twelve methods, classical to learned, each with an acceptance criterion and a gate (the table is in the SDD,
-Method ladder): the Rosin-Rammler feed on the sieve grid (M1), the JKMRC $t_{10}$ and Austin breakage (M2), the Andersen
+Method ladder): the Rosin-Rammler feed on the sieve grid (M1), the JKMRC $`t_{10}`$ and Austin breakage (M2), the Andersen
 and Napier-Munn classification (M3), the Whiten population balance (M4), the Evertsson capacity (M5), the regimes and
 nip angle (M6), Bond power (M7), the HP500 calibration (M8), the envelope gate (M9), CrusherCal (M10), the surrogate
 MLP (M11) and the denoising autoencoder (M12). Each has a card in [frameworks](../frameworks.md).
@@ -51,7 +51,7 @@ MLP (M11) and the denoising autoencoder (M12). Each has a card in [frameworks](.
 ## The workbench
 
 A single App route on the shell's `CaseWorkbench`: a rail with the case, the closed-side variant and six knobs (setting,
-throw, speed, feed $x_{63}$, feed $m$, ore $A \times b$), and an instrument with the groups Chamber, Product,
+throw, speed, feed $`x_{63}`$, feed $`m`$, ore $`A \times b`$), and an instrument with the groups Chamber, Product,
 Performance, Learned, Validation and the case's Context. Every view states whether it is live or replayed and whether its
 data are synthetic or real. The header order is App, Introduction, Methodology, Implementation, Experiments, Benchmark.
 The five diagrams of the in-app Architecture modal are in `frontend/src/architecture/` (the app, the lanes, the web
