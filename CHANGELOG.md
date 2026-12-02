@@ -90,7 +90,9 @@ not improve.
   package (thirteen runs, one change at a time) and the spheres the three stalled runs still held, with every number of
   the comparison generated from the document, the study record and the archived document of the runs of 0.15.000; a
   reader other than its writer read it again after every round of changes, until that reader accepted it, before its Zenodo
-  version.
+  version. It is deposited as version 0.16.000 (https://doi.org/10.5281/zenodo.24762486), published after CI had run on the
+  release code; the committed PDF is the deposited file. The report prints the contract `case-index` as 2.0.0, which
+  closes the erratum of the deposited 0.15.000.
 - The notebooks of the particle topic (`09-discrete-element`, three in English and three in Spanish) are rewritten for
   this release: the first reads the document of the two cases, the second teaches the method as `crushdem` 0.7.0 runs it
   (the contact of the single-particle curve, the two rules of the replacement, a live sweep of the overlap limit and where
