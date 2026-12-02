@@ -26,7 +26,7 @@ same in both cases; what changes from 0.15.000 is the stiffness. The contact in 
 single-particle curve (Fig. 6a, p. 7), with the ore mapped by that contact: the document's `model.contact` holds the effective
 modulus against the steel, 1.58359e9 Pa, and between two spheres of the ore, 8.5988e8 Pa. The tabulated moduli of the paper's
 Table 3 are about six times softer (an effective modulus of 2.63e8 Pa against 1.58e9 Pa, the package's study,
-`docs/STUDY.md` section 1), which the paper's own Fig. 6a contradicts.
+the STUDY document of the package, section 1), which the paper's own Fig. 6a contradicts.
 
 **Breakage.** The single-particle model of Tavares 2022 ([doi:10.14356/kona.2022012](https://doi.org/10.14356/kona.2022012),
 equation numbers of that paper): the specific fracture energy $E$ (J/kg) is an upper-truncated lognormal with median
@@ -39,7 +39,7 @@ Each sphere draws one uniform number when it appears, which fixes its fracture e
 the compressive work of its contacts divided by its mass. The replacement conserves the parent's mass (the part below the
 smallest kept sphere leaves as fines), conserves momentum, and bounds the Hertz energy that the placement leaves in the
 overlaps. Two rules were added to the replacement in `crushdem` 0.7.0, each taken from the paper's single-particle data or from a
-statement of the model (`docs/breakage.md` of the package). First, the pieces of a sphere broken between plates, or in a packed
+statement of the model (the breakage document of the package). First, the pieces of a sphere broken between plates, or in a packed
 bed, may keep the load the parent held towards the outside (the fraction is 1), never more; the energy they hold in excess of that is
 what the replacement injects, and it stays under its bound. Second, a sphere pressed to the largest overlap that any of the 90
 single-particle tests survived (0.238 of its radius with the contact in use) breaks whatever its drawn fracture energy.
@@ -49,7 +49,7 @@ the contact in use, and not calibrated to the jaw: $E_\infty$ and $d_0$ are fitt
 left out and its misfit reported), and $\varphi$, $\sigma^2$, $\gamma$, $A$ and $b'$ are assumptions, most of them taken from one
 rock of Tavares 2022 (the variance is limited to the upper end of the range of that paper); the document's `ore.derivation`
 states each. No ore property was tuned to reach a band. The three changes of the model were made after the jaw results of
-0.15.000 were known, as the package's study discloses (`docs/STUDY.md` section 2); each takes its value from the paper's
+0.15.000 were known, as the package's study discloses (the STUDY document of the package, section 2); each takes its value from the paper's
 single-particle data or from a statement of the model, and none was selected by its effect on a throughput, a power or a product
 of the jaw.
 
@@ -187,4 +187,4 @@ verdicts follow the bands, the population-balance block is the engine at the poi
 - Quist and Evertsson 2016, [doi:10.1016/j.mineng.2015.11.004](https://doi.org/10.1016/j.mineng.2015.11.004) (bonded particles, a cone)
 - Johansson et al. 2017, [doi:10.1016/j.mineng.2016.09.015](https://doi.org/10.1016/j.mineng.2016.09.015) (DEM against laboratory experiments)
 - Tsuji et al. 1992, Mindlin 1949, Cundall and Strack 1979 (above)
-- `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/); its study of the laboratory jaw case, `docs/STUDY.md` in [the repository](https://github.com/fsantibanezleal/CAOS_CrushDEM)
+- `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/); its study of the laboratory jaw case, the STUDY document in the `docs` folder of [the repository](https://github.com/fsantibanezleal/CAOS_CrushDEM)
