@@ -70,9 +70,14 @@ not improve.
   key, so nothing is told apart by colour alone. The shell's chart is handed the measurement alone and the view draws the
   rest, because the shell's chart leaves a series with its own positions out of its summary and cannot omit its key or give
   a series a glyph (known shell defect 74, CAOS_APP_SHELL#244; backlog BL-042).
-- Particles view, for a keyboard and a screen reader: every chart is reachable, the readout of the crosshair names every
-  side at the feed class or the sieve under it, each chart has a table with a row per feed class or sieve and a column per
-  side, with the reason where a side states no value, and what the shell says of its one series is true of it.
+- Particles view, for a keyboard and a screen reader: every chart is reachable; under the crosshair the chart's own line
+  reads the measurement and a line of fixed height under the chart reads every other side at that feed class or sieve, so
+  a reading never resizes a plot; each chart has a table with a row per feed class or sieve and a column per side, with
+  the reason where a side states no value, and what the shell says of its one series is true of it.
+- Particles view, zoom is off on its four charts and each says why: the shell's chart re-ranges its vertical axis on a
+  zoom and publishes only its horizontal range, so the marks and curves the view draws over it could not follow
+  (known shell defect 75, CAOS_APP_SHELL#245). The view's browser check hovers, presses keys, drags, double clicks and
+  wheels every chart before it measures.
 - Particles view: the model card says what the calibration read from the jaw and where (the document's own source), a
   document baked by another version than the build is said to be stale, and a decision that is not met and not resolved
   says so wherever it is read.
@@ -97,7 +102,8 @@ not improve.
   equal height under the three (BL-036).
 - Particles view, the leader of the P80 callout ends on the drawn product of the frame when the frame holds one (BL-037).
 - Particles view, the labels of the closed and the open side in the size distribution stand where they cover no curve and no
-  measured sieve; on a phone the model card no longer scrolls sideways and the distribution's key stands under its chart.
+  measured sieve (on the other side of their line, or as the number alone, where a curve would cover them); on a phone the
+  model card no longer scrolls sideways and the distribution's key stands under its chart.
 - The sentence the document carries about its bands names no requirement id.
 
 ## [0.15.000] · 2026-11-24
