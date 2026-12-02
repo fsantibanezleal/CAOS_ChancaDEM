@@ -1012,8 +1012,8 @@ def test_the_index_lists_a_replay_file_only_when_the_document_names_it_and_it_ex
     dem.mkdir()
     doc = {"points": [{"simulation": {"replay": {"file": f"dem/jaw-lab-{i}.frames.bin"}}} for i in ("a", "b")] + [{"simulation": {"replay": None}}]}
     (dem / "jaw-lab.json").write_text(json.dumps(doc), encoding="utf-8")
-    (dem / "jaw-lab-a.frames.bin").write_bytes(b"")
-    (dem / "jaw-lab-stale.frames.bin").write_bytes(b"")          # in the folder, named by no point: never listed
+    (dem / "jaw-lab-a.frames.bin").write_bytes(b"\x01")
+    (dem / "jaw-lab-stale.frames.bin").write_bytes(b"\x02")          # in the folder, named by no point: never listed
     assert pipeline.index_files(tmp_path) == ["dem/jaw-lab.json", "dem/jaw-lab-a.frames.bin"]       # "b" is named but absent: not listed
     (dem / "jaw-lab.json").unlink()
     assert pipeline.index_files(tmp_path) == []                       # no document, no replay file

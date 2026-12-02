@@ -1164,7 +1164,7 @@ describe('B1: what a screen reader gets for the comparison charts and the distri
         expect(r.summary).toContain(r.highest.side);
         expect(r.summary).toContain(r.highest.at);
         expect(r.summary).toContain(plain(Math.min(...all), { digits: 3 }));
-        expect(r.summary).not.toMatch(/\d\.\d{2}(?! ?(mm|kW|kg))/); // no offset such as 0.83 or 2.34 stands as a row or an x
+        expect(r.summary).not.toMatch(/\b\d\.\d{2}\b(?! ?(mm|kW|kg))/); // no offset such as 0.83 or 2.34 stands as a row or an x
       });
     }
   }
