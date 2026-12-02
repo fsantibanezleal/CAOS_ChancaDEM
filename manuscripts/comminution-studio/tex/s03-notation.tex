@@ -31,7 +31,7 @@ standard deviation of the training surveys of the fold. In CrusherBayes, $\bolds
 engine scalars and the two noise scales, and $\mathbf d_t$ the three discrepancy coefficients of target $t$.
 
 \begingroup\footnotesize
-\begin{longtable}{@{}p{0.27\textwidth} p{0.49\textwidth} p{0.17\textwidth}@{}}
+\begin{longtable}{@{}L{0.27\textwidth} L{0.49\textwidth} L{0.17\textwidth}@{}}
 \caption{Notation. Every symbol used in the equations of the report, its meaning and its unit; a dash marks a
 dimensionless quantity. Symbols local to one derivation are defined where they appear. The symbols of the discrete element model and of the laboratory-jaw capacity model are the last rows; where a letter already has a meaning above (shear modulus against gape, the $K$ of the capacity factors against the $K$ of the classification), the later symbol carries a subscript or another letter.}\label{tab:notation}\\
 \toprule
@@ -113,6 +113,10 @@ $D$ (Section~\ref{sec:m-dem}), $\gamma_D$, $\chi$ & damage of a sphere, damage c
 $A$, $b'$, $\alpha_n$, $\beta_n$, $t_n$ & maximum $t_{10}$ of one event (the engine's own $A$ is $A_{\mathrm e}$), its exponent, parameters of the incomplete-beta family and cumulative progeny passing $1/n$ of the parent size & \%, --, --, --, \% \\
 $Z$, $W^{\mathrm{ld}}_i$ & contact modulus $Y/(1-\nu_{\mathrm P}^2)$ and loading work of sphere $i$ since the last service & Pa, J \\
 $d_{\min}$, $o_{\max}$ & smallest sphere kept; overlap limit as a fraction of the smaller radius & mm, -- \\
+$\varepsilon=\delta_{\mathrm c}/R$, $\varepsilon_{50}$, $\varepsilon_{\mathrm{test}}$, $\varepsilon_{\mathrm{fail}}$ (Section~\ref{sec:m-dem}) & overlap of a contact over the sphere's radius; its value at which the median sphere of a size breaks; the value a single-particle test reached at its breakage force; the failure overlap, the largest of the tests (in Section~\ref{sec:protocol-dem} the symbol $\varepsilon$ without a subscript is the relative error of a comparison) & -- \\
+$e_{\mathrm{el}}$, $\kappa$ & elastic energy of the two contacts of a held sphere per unit of its mass; a drawn fracture energy over the median of its size & J/kg, -- \\
+$U_{\mathrm{par}}$, $U_{\mathrm{in}}$, $U_{\mathrm{out}}$, $U_{\mathrm{inj}}$, $U_c$ & Hertz energy the parent holds towards the walls and the spheres around it; of the progeny among themselves; of the progeny towards the same walls and spheres; the energy a replacement injects; the energy of one overlap $c$ & J \\
+$f_{\mathrm{inj}}$, $r_{\mathrm{ld}}$ & largest injected energy over the energy the parent absorbed; fraction of the parent's load the pieces may keep & --, -- \\
 $M_k$, $M$, $k_a$, $k_b$ & cumulative mass passed after stroke $k$, its total, and the strokes that bound the steady window & kg, kg, -- \\
 $r_1$, $n_{\mathrm{eff}}$, $\mathrm{se}$, $z$ & lag-1 autocorrelation of the per-stroke power, effective number of strokes, standard error and distance of the nearer band edge in standard errors & --, --, W or kg/h, -- \\
 $G$, $w$, $D$ (Section~\ref{sec:m-labjaw}), $S$, $T$ & gape, jaw width, depth between the jaws, closed-side setting and throw of a jaw in the capacity model of Sastri (metres there) & m \\

@@ -14,12 +14,12 @@ bundle is released, is the [envelope gate](../15_envelope-gate/envelope.md).
 - encoder: Linear(14, 16), GELU, Linear(16, 6), GELU;
 - decoder: Linear(6, 16), GELU, Linear(16, 14).
 
-The 14 features, in the order of the contract: $\log_{10}P_{80}$, $\log_{10}P_{50}$, $\log_{10}P_{20}$, the percent
-passing at 1, 4, 8, 16 and 32 mm, throughput, power, reduction ratio, $\log_{10}F_{80}$, specific energy and the feed
-$m$, standardised by the means and deviations of the training draw.
+The 14 features, in the order of the contract: $`\log_{10}P_{80}`$, $`\log_{10}P_{50}`$, $`\log_{10}P_{20}`$, the percent
+passing at 1, 4, 8, 16 and 32 mm, throughput, power, reduction ratio, $`\log_{10}F_{80}`$, specific energy and the feed
+$`m`$, standardised by the means and deviations of the training draw.
 
-Training (`stages/train.py`): the same 6430 labelled points as the surrogate, Adam at $2 \times 10^{-3}$, weight decay
-$10^{-5}$, 400 full-batch epochs, mean squared error between the reconstruction of the input noised by Gaussian noise
+Training (`stages/train.py`): the same 6430 labelled points as the surrogate, Adam at $`2 \times 10^{-3}`$, weight decay
+$`10^{-5}`$, 400 full-batch epochs, mean squared error between the reconstruction of the input noised by Gaussian noise
 (standard deviation 0.05) and the clean input. The alarm threshold is the 99th percentile of the training scores,
 0.24454 in the committed contract (mean training score 0.05181); a score above it, or a non-finite score, is an alarm.
 The score is the mean squared error over the 14 standardised values.

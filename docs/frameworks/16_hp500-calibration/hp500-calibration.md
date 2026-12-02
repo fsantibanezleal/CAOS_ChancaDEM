@@ -12,25 +12,29 @@ fit is then judged out of sample by [CrusherCal](../08_calibration_validation/ca
 The ten surveys are transcribed into `data/examples/hp500-surveys.csv` (columns `survey`, `f80_mm`, `css_mm`, `feed_tph`,
 `power_kw`) from Table A1, licensed CC BY 4.0, and validated by contract `hp500-survey`
 (`data-pipeline/pipeline/hp500/surveys.py`): each value parsed, never coerced, inside its bounds, survey numbers 1 to n
-without a gap. Measured ranges: feed rate 813 to 1639 t/h, power 187 to 355 kW, setting 38 to 55 mm, feed $f_{80}$ 47
+without a gap. Measured ranges: feed rate 813 to 1639 t/h, power 187 to 355 kW, setting 38 to 55 mm, feed $`f_{80}`$ 47
 to 140 mm (`data/derived/hp500/backbone.json`).
 
 ## The fit, as the code has it
 
-On the calibrated lane the surveys vary only the setting and the feed $f_{80}$; the throw (34 mm) and the speed (360 rpm)
-are machine constants (`HP500_NOMINAL`), the feed is rebuilt from the measured $f_{80}$ as a Rosin-Rammler distribution
-with $m = 0.9$ and $x_{63} = f_{80}/(\ln 5)^{1/m}$ (`operating_from_survey`), the ore competence is the compact itabirite
-$A \times b = 677.3$ (metadata only: the calibrated $t_{10}$ does not use it) and the blend work index is 9.0 kWh/t. The
+On the calibrated lane the surveys vary only the setting and the feed $`f_{80}`$; the throw (34 mm) and the speed (360 rpm)
+are machine constants (`HP500_NOMINAL`), the feed is rebuilt from the measured $`f_{80}`$ as a Rosin-Rammler distribution
+with $`m = 0.9`$ and $`x_{63} = f_{80}/(\ln 5)^{1/m}`$ (`operating_from_survey`), the ore competence is the compact itabirite
+$`A \times b = 677.3`$ (metadata only: the calibrated $`t_{10}`$ does not use it) and the blend work index is 9.0 kWh/t. The
 engine then replaces three synthetic relations by the fit, with sizes in millimetres:
 
-$$K_1 = 0.23\,\mathrm{CSS} + 0.30\,f_{80}, \qquad K_2 = 12.0 + 0.55\,\mathrm{CSS} + 0.40\,f_{80}, \qquad K_3 = 2.3$$
+```math
+K_1 = 0.23\,\mathrm{CSS} + 0.30\,f_{80}, \qquad K_2 = 12.0 + 0.55\,\mathrm{CSS} + 0.40\,f_{80}, \qquad K_3 = 2.3
+```
 
-($K_2$ floored at $1.05\,K_1$; independent of the throw),
+($`K_2`$ floored at $`1.05\,K_1`$; independent of the throw),
 
-$$t_{10}\,[\%] = 64 - 0.12\,\mathrm{CSS} - 0.23\,f_{80}$$
+```math
+t_{10}\,[\%] = 64 - 0.12\,\mathrm{CSS} - 0.23\,f_{80}
+```
 
 (as a fraction, capped at 0.44, see the [breakage card](../11_breakage-function/breakage.md)), the capacity base
-$Q_{ref} = 647$ t/h, and the power form $P_c = 1.30\,P_d + 110$ kW with $P_d$ the Bond draw (see the
+$`Q_{ref} = 647`$ t/h, and the power form $`P_c = 1.30\,P_d + 110`$ kW with $`P_d`$ the Bond draw (see the
 [power card](../09_power_model/power-model.md)). The constants are in `classification.py` (`hp500_params`), `breakage.py`
 (`t10_calibrated`), `capacity.py` (`HP500_QREF`, `calibrated_power`) and `model/crusher/hp500.py`. The values were
 carried from the code and the cards of earlier releases; the paper itself could not be opened by the documenting session
@@ -40,9 +44,9 @@ UNVERIFIED in this unit.
 ## The backbone
 
 `hp500/backbone.py` runs the engine at each survey and writes `data/derived/hp500/backbone.json`
-(`chancadem.hp500.backbone/v1`): the measured values and, per survey, the modelled $P_{80}$, throughput, Bond power,
-calibrated power and the engine's own $F_{80}$. The paper reports the particle size distributions only as figures, so the
-$P_{80}$ is a model output and is judged by a physical relation (0.35 to 1.1 times the setting) rather than by a
+(`chancadem.hp500.backbone/v1`): the measured values and, per survey, the modelled $`P_{80}`$, throughput, Bond power,
+calibrated power and the engine's own $`F_{80}`$. The paper reports the particle size distributions only as figures, so the
+$`P_{80}`$ is a model output and is judged by a physical relation (0.35 to 1.1 times the setting) rather than by a
 measurement. At its shipped constants the backbone reproduces the ten measured throughputs with a MAPE of 11.55 percent
 (`data/derived/hp500/loo.json`, `tph_parity.backbone`); its base-case capacity of 647 t/h comes from a Bruno simulation, so
 nothing of it is fitted to the surveys. The in-sample figure, the capacity base fitted on all ten surveys, is 10.95 percent

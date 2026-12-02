@@ -60,9 +60,9 @@
     "sha256": "66a09c59bbfd285a98f34901c506280540fa2b79de53fa86bb79dd1f4c94ab77"
   },
   "dem-run": {
-    "version": "1.1.1",
+    "version": "2.0.0",
     "schema": "docs/contracts/schemas/dem-run.schema.json",
-    "sha256": "644867cc25f421a1bd5d9184c7a88d6231daf45a9a7449071bb63b6ea8cc5922"
+    "sha256": "7eb3db296752221e6ee64f8795cc323ffd560dda5e2e9151ab75c5aa8e394390"
   },
   "readiness": {
     "version": "1.0.1",

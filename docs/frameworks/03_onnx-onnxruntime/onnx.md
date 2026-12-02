@@ -40,7 +40,7 @@ A train and serve mismatch. The Python encodings (`model/crusher/encoding.py`) r
 byte for byte against the frozen contract values (float32 rounding included), and `frontend/src/lib/ort.test.ts` checks
 the browser functions against `tests/fixtures/engine-reference.json`. The export itself is checked twice: the maximum
 absolute difference between the trained torch module and the float32 graph on the held-out draw is recorded by the train
-stage ($1.7 \times 10^{-6}$ in the committed contract), and the evaluation recomputes every metric through onnxruntime on the
+stage ($`1.7 \times 10^{-6}`$ in the committed contract), and the evaluation recomputes every metric through onnxruntime on the
 shipped graphs.
 
 ## Opset

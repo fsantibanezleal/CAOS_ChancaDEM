@@ -1,7 +1,7 @@
 # The live lane
 
 The live lane re-runs a case in the reader's browser with the reader's values: the six knobs of the rail (closed-side
-setting, throw, speed, feed $x_{63}$, feed $m$, ore $A \times b$) and the chosen variant (the canonical setting, a tight
+setting, throw, speed, feed $`x_{63}`$, feed $`m`$, ore $`A \times b`$) and the chosen variant (the canonical setting, a tight
 setting 15 percent lower, an open setting 15 percent higher). It is a TypeScript port of the pipeline's engine,
 `frontend/src/engine/`, written module for module: `engine.ts`, `feed.ts`, `sieve.ts`, `breakage.ts`,
 `classification.ts`, `whiten.ts`, `linalg.ts`, `capacity.ts`, `envelope.ts`, `machines.ts`, `types.ts`.
@@ -14,12 +14,12 @@ live port. They are held equal in three places:
 
 | Gate | What it compares | Where |
 |---|---|---|
-| The shared reference | 124 operating points (each machine's reference point and its setting, throw, speed and ore variations, the 17 circuit cases, the ten surveys, and calibrated-lane edge and implausible points): every result field and every feature vector, within $10^{-9}$ relative | `tests/fixtures/engine-reference.json`; `tests/test_crusher_engine.py::test_python_engine_reproduces_the_reference` and `frontend/src/engine/reference.test.ts` |
+| The shared reference | 124 operating points (each machine's reference point and its setting, throw, speed and ore variations, the 17 circuit cases, the ten surveys, and calibrated-lane edge and implausible points): every result field and every feature vector, within $`10^{-9}`$ relative | `tests/fixtures/engine-reference.json`; `tests/test_crusher_engine.py::test_python_engine_reproduces_the_reference` and `frontend/src/engine/reference.test.ts` |
 | Parity with the traces | the TypeScript engine at each manifest's point against the committed trace and manifest metrics, to the six digits the trace is written with | `frontend/src/engine/crusher.parity.test.ts`, over `data/derived` and the provider tree |
 | The comparison is itself tested | a one percent change of one passing value fails the parity test; a perturbation of the reference fails the Python comparison | `crusher.parity.test.ts`; `tests/test_crusher_engine.py::test_adversarial_reference_comparison_detects_a_perturbation` |
 
 Measured on 2026-11-24 the largest relative difference between the Python engine and the fixture, over its 124 points, is
-$2.3 \times 10^{-12}$. The fixture is written by the TypeScript side
+$`2.3 \times 10^{-12}`$. The fixture is written by the TypeScript side
 (`CHANCADEM_WRITE_REFERENCE=1 npx vitest run src/engine/reference.test.ts` in `frontend/`), so it is the TypeScript
 engine's output that the Python port reproduces; a deliberate change of the engine regenerates the fixture on that side
 and the Python test then fails until its port is updated, which is the point.
@@ -36,7 +36,7 @@ the same. An out-of-domain operating point returns a flagged result in both lang
   of the views. Everything baked stays baked; the replay curves are drawn dashed beside the live ones.
 - The two ONNX models run in the browser through onnxruntime-web 1.31.1 (single-threaded WASM served by the site). They
   load only when the Learned group opens, and each answer is labelled with the model that gave it
-  ([framework card](../frameworks/03_onnx-onnxruntime/onnx.md)). The inverse "target $P_{80}$ to a setting" is a bisection on
+  ([framework card](../frameworks/03_onnx-onnxruntime/onnx.md)). The inverse "target $`P_{80}`$ to a setting" is a bisection on
   the engine, not on a model (`recommendCss` in `frontend/src/engine/surrogate.ts`).
 - Every view shows its lane, live (computed in the browser) or replay (read from an artifact), and its provenance,
   synthetic or real. A view still showing an earlier selection is overlaid as recomputing, through the selection key.

@@ -1,18 +1,25 @@
-"""The bake stage of the discrete element runs (requirements DM-001 to DM-011, DM-018): the points, the runs with their raw records,
-the replay encoding, the document builder, the units gate of the laboratory machine and the command ``dem``.
+"""The bake stage of the discrete element runs (requirements DM-001 to DM-011, DM-018, DM-019): the points, the two named settings of the
+package, the runs with their raw records, the replay encoding, the document builder, the units gate of the laboratory machine and the
+command ``dem``.
 
 The simulation is the published package ``crushdem`` (requirements-precompute.txt); the tests that need it skip with that reason, the
 others (the replay encoding, the units gate, the sources, the web bundle) run without it. Every test that runs the simulation keeps
-it short: a 1 kg batch, two strokes, one overlap limit.
+it short: a 1 kg batch, one stroke, one overlap limit (a stroke is about half a minute of a loaded workstation). Six such runs
+(two cases at three points) are the fixture ``short``; the environment variable ``CAOS_DEM_TEST_RAW``, read only by this module, names
+a folder that keeps their raw records between sessions, so a session on a slow machine fills it a few runs at a time
+(``run.py dem --only``) and the tests then load them (the key of a record covers the settings, so a stale record is never read).
 """
 from __future__ import annotations
 
+import ast
+import concurrent.futures as concurrent_futures
 import copy
 import dataclasses
 import hashlib
 import importlib.util
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -31,7 +38,10 @@ from contract_schemas import ROOT, errors  # noqa: E402
 
 HAS_PACKAGE = importlib.util.find_spec("crushdem") is not None
 needs_package = pytest.mark.skipif(not HAS_PACKAGE, reason="crushdem is not installed: install requirements-precompute.txt")
-SHORT = points.RunSettings(mass_kg=1.0, max_strokes=2, overlaps=(0.3,))   # a 1 kg batch, two strokes, one overlap limit
+SHORT = points.RunSettings(mass_kg=1.0, max_strokes=1, overlaps=(0.3,))   # a 1 kg batch, one stroke, one overlap limit
+RAW_FOLDER = os.environ.get("CAOS_DEM_TEST_RAW", "").strip()               # a folder that keeps the short raw records between sessions (this module only)
+PRODUCT, SECOND = points.CASES
+SIX = [points.run_id(c, p) for c in points.CASES for p in points.POINTS]   # the runs, in the order the stage lists them
 PIPELINE = ROOT / "data-pipeline" / "pipeline"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
@@ -88,13 +98,127 @@ def test_adversarial_a_piece_of_a_particle_engine_in_the_stage_is_found():
     assert engine_findings(own_stats) == [f"{DOCUMENT_SRC} does not take the window statistics and the comparison from the package"]
 
 
+MODEL_NAME = re.compile(r"stiff|modulus|e_star|youngs|failure_overlap|retained|throw|overlap_ladder|nip_angle", re.I)
+
+
+def _is_number(node: ast.AST) -> bool:
+    """A numeric literal, or a tuple, list, negation or arithmetic of numeric literals only."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (int, float)) and not isinstance(node.value, bool)
+    if isinstance(node, ast.UnaryOp):
+        return _is_number(node.operand)
+    if isinstance(node, ast.BinOp):
+        return _is_number(node.left) and _is_number(node.right)
+    if isinstance(node, (ast.Tuple, ast.List)):
+        return bool(node.elts) and all(_is_number(e) for e in node.elts)
+    return False
+
+
+def _package_numbers() -> list[float]:
+    """The values of the two cases' models that must never be written in the product: the failure overlap (value and per size class), the
+    effective moduli of the contact and the second case's throw in both of its units."""
+    from crushdem.cases import barrios2020 as case
+    from crushdem.core.materials import effective_modulus
+
+    out: list[float] = []
+    for name in points.CASES:
+        s = case.SETTINGS[name]
+        fo = case.tests_failure_overlap(s.contact)
+        ore = case.contact_table(s.contact).materials[0]
+        out += [fo["value"], fo["pass_B"], effective_modulus(ore, case.STEEL_MATERIAL), effective_modulus(ore, ore)]
+        out += [v[k] for v in fo["per_class"].values() for k in ("max", "median")]
+    second = case.SETTINGS[SECOND]
+    return out + [second.throw_m, 1e3 * second.throw_m]
+
+
+def restated_findings(src: dict[str, str], numbers: list[float] | None = None) -> list[str]:
+    """Where a source writes a value of a case's model instead of reading it from the package: a number given to a name that says
+    stiffness, modulus, failure overlap, retained fraction, throw, overlap ladder or nip angle (an assignment, a keyword, a dictionary
+    key), and any number equal to a value the package returns for the two cases."""
+    numbers = _package_numbers() if numbers is None else numbers
+    out: list[str] = []
+    for name, text in src.items():
+        for node in ast.walk(ast.parse(text)):
+            pairs: list[tuple[str, ast.AST, int]] = []
+            if isinstance(node, ast.Assign):
+                pairs = [(t.id if isinstance(t, ast.Name) else t.attr, node.value, node.lineno) for t in node.targets if isinstance(t, (ast.Name, ast.Attribute))]
+            elif isinstance(node, ast.AnnAssign) and node.value is not None and isinstance(node.target, ast.Name):
+                pairs = [(node.target.id, node.value, node.lineno)]
+            elif isinstance(node, ast.keyword) and node.arg:
+                pairs = [(node.arg, node.value, node.value.lineno)]
+            elif isinstance(node, ast.Dict):
+                pairs = [(k.value, v, v.lineno) for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+            for label, value, line in pairs:
+                if MODEL_NAME.search(label) and _is_number(value):
+                    out.append(f"{name}:{line} writes {label} as a number")
+            if isinstance(node, ast.Constant) and isinstance(node.value, float) and any(math.isclose(node.value, v, rel_tol=1e-6) for v in numbers):
+                out.append(f"{name}:{node.lineno} writes {node.value}, a value the package returns for a case")
+    return out
+
+
+@needs_package
+def test_adversarial_no_model_setting_is_restated_in_the_product():
+    """DM-002: no stiffness, modulus, failure overlap, retained fraction, throw or ladder of either case is written in the modules of the
+    stage, and a source that writes one is found by name or by value."""
+    src = _sources()
+    assert restated_findings(src) == []
+    assert "settings=" in src[RUNS_SRC] and "package_settings(" in src[RUNS_SRC]            # the cases are passed by their package settings
+    planted = {
+        "a throw": ("data-pipeline/pipeline/dem/points.py", "\nTHROW_MM = 10.0\n"),
+        "a second throw": ("data-pipeline/pipeline/dem/points.py", "\nSECOND_THROW = (0.0132 - 0.0075)\n\nSECOND = 0.0057\n"),
+        "a retained fraction": ("data-pipeline/pipeline/dem/runs.py", "\nRETAINED_LOAD_FRACTION = 1.0\n"),
+        "a failure overlap by name": ("data-pipeline/pipeline/dem/document.py", "\nFAILURE_OVERLAP = 0.2\n"),
+        "a failure overlap by value": ("data-pipeline/pipeline/dem/document.py", "\nx = 0.23836901342592323\n"),
+        "a modulus as a dictionary key": ("data-pipeline/pipeline/dem/document.py", "\nM = {'e_star': 1.58e9}\n"),
+        "a stiffness as a keyword": ("data-pipeline/pipeline/stages/dem.py", "\nrun(contact_stiffness=2.0e9)\n"),
+        "a ladder": ("data-pipeline/pipeline/dem/points.py", "\nOVERLAP_LADDER = (0.3, 0.5)\n"),
+        "a nip angle": ("data-pipeline/pipeline/dem/runs.py", "\nNIP_ANGLE_DEG = 20.0\n"),
+    }
+    for what, (name, text) in planted.items():
+        bad = {**src, name: src[name] + text}
+        found = restated_findings(bad)
+        assert found and all(f.startswith(name) for f in found), (what, found)
+    assert restated_findings({**src, "x.py": "ladder = OVERLAP_REFERENCE\nthrow = package.throw_m\n"}) == []         # a name given a value read elsewhere is fine
+
+
+def test_adversarial_the_cores_of_a_bake_are_chosen_never_taken():
+    """The pool of the finest point is at the size of the package's threaded kernels, which give the serial result bit for bit
+    (the package's own tests/test_determinism.py), so the key of a raw record needs no thread count; but such a run takes every
+    core unless it is bounded. The bake bounds each run to ``threads`` threads, one by default, in the process of the run."""
+    import inspect
+
+    pytest.importorskip("crushdem")
+    from crushdem.backends.numba_cpu import PARALLEL_MIN_SPHERES
+
+    assert [p.capacity >= PARALLEL_MIN_SPHERES for p in points.POINTS] == [False, False, True]
+    assert inspect.signature(runs.run_points).parameters["threads"].default == 1
+    assert inspect.signature(stage.run).parameters["threads"].default == 1
+    assert "threads" not in dataclasses.asdict(points.DEFAULT_SETTINGS), "the thread count is no part of a record's key: the result does not depend on it"
+    numba = pytest.importorskip("numba")
+    before = numba.get_num_threads()
+    try:
+        assert runs.limit_threads(1) == 1 and numba.get_num_threads() == 1
+        assert runs.limit_threads(0) == 1, "never fewer than one"
+        asked = runs.limit_threads(10**6)
+        assert asked == numba.config.NUMBA_NUM_THREADS == numba.get_num_threads(), "never more than the machine gives"
+    finally:
+        numba.set_num_threads(before)
+    # a process that has not imported numba yet gets the bound through the variable numba reads when it is imported
+    code = ("import os, sys; sys.path.insert(0, sys.argv[1]); from pipeline.dem import runs; assert 'numba' not in sys.modules; "
+            "assert runs.limit_threads(3) == 3 and os.environ['NUMBA_NUM_THREADS'] == '3'")
+    done = subprocess.run([sys.executable, "-c", code, str(ROOT / "data-pipeline")], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+
+
 def test_the_points_and_settings_are_the_definitions_and_read_no_measurement():
     """DM-007: nothing in the points, the settings or the preset texts reads a measured throughput, power or product."""
-    assert [(p.id, p.feed_class, p.capacity) for p in points.POINTS] == [("63-52", "63/52", 1500), ("31.5-26.5", "31.5/26.5", 1500),
-                                                                           ("16-13.2", "16/13.2", 3000)]
+    assert [(p.id, p.feed_class, p.capacity) for p in points.POINTS] == [("63-52", "63/52", 2000), ("31.5-26.5", "31.5/26.5", 2000),
+                                                                           ("16-13.2", "16/13.2", 4000)]
+    assert points.CASES == ("single_particle", "open_side_from_product") and len(points.RUN_IDS) == 6
+    assert points.RUN_IDS[0] == "single_particle/63-52" and points.RUN_IDS[-1] == "open_side_from_product/16-13.2"
     s = points.DEFAULT_SETTINGS
     assert (s.seed, s.ore, s.backend, s.mass_kg, s.frequency_hz, s.closed_side_setting_m) == (1, "paper", "numba", 6.0, 6.0, 0.0075)
-    assert (s.overlaps, s.stall_strokes, s.max_strokes, s.frames) == ((0.3, 0.5), 40, 400, (1, 400, 12))
+    assert (s.overlaps, s.stall_strokes, s.max_strokes, s.frames) == (None, 40, 400, (1, 400, 12))   # no ladder of its own: the package's, per case
     assert points.SPEED_RPM == 360.0 and points.BANDS == {"throughput": 0.10, "net_power": 0.30, "reduction_ratio": 0.15}
     assert measured_numbers_in((PIPELINE / "dem" / "points.py").read_text(encoding="utf-8")) == []
 
@@ -130,9 +254,10 @@ def test_the_points_are_the_packages_feed_classes():
     for p in points.POINTS:
         c = BARRIOS_FEED_CLASSES[p.feed_class]
         assert (round(c.d_min * 1000, 6), round(c.d_max * 1000, 6)) == (p.lower_mm, p.upper_mm)
-    assert tuple(case.OVERLAP_LADDER) == points.OVERLAP_LADDER and case.OVERLAP_REFERENCE == points.OVERLAP_REFERENCE
+    assert case.OVERLAP_REFERENCE == points.OVERLAP_REFERENCE
     assert case.BANDS["throughput_relative"] == points.BANDS["throughput"] and case.BANDS["net_power_relative"] == points.BANDS["net_power"]
-    assert case.OPEN_SIDE_MM == points.OSS_MM
+    assert set(points.CASES) <= set(case.SETTINGS)                  # the two cases are named settings of the package
+    assert case.SETTINGS[PRODUCT].describe()["open_side_mm"] == case.OPEN_SIDE_MM
 
 
 def test_the_web_bundle_holds_no_simulation():
@@ -211,13 +336,15 @@ def _mini_doc() -> dict:
            "specific_energy_kwh_t": 0.5, "p80_mm": 6.0, "p50_mm": 3.0, "largest_product_mm": 20.0, "reduction_ratio": 10.0}
     pb = {"throughput_kg_h": 547.0, "p80_mm": 5.9, "p50_mm": 3.0, "f80_mm": 60.0, "reduction_ratio": 10.4, "specific_energy_kwh_t": 1.0,
           "band": {"p80_mm": [3.3, 8.9], "p50_mm": [1.0, 5.0], "reduction_ratio": [6.0, 18.0]}}
-    return {"points": [{"id": "63-52", "simulation": sim, "population_balance": pb}]}
+    return {"points": [{"id": "63-52", "simulation": sim, "second_case": copy.deepcopy(sim), "population_balance": pb}]}
 
 
 def test_the_units_gate_refuses_a_value_outside_the_laboratory_domain():
     doc = _mini_doc()
     assert unit_gate.blocking(unit_gate.check_lab_units(doc)) == []
     for path, value, observable in ((("simulation", "net_power_kw"), 300.0, "net_power_kw"),             # watts written as kilowatts
+                                    (("second_case", "net_power_kw"), 300.0, "second_case.net_power_kw"),    # the second case is held to the same domain
+                                    (("second_case", "p80_mm"), 6000.0, "second_case.p80_mm"),
                                     (("simulation", "throughput_kg_h"), 0.6, None),                         # inside the domain: tonnes per hour is not caught here
                                     (("simulation", "throughput_kg_h"), 600000.0, "throughput_kg_h"),     # grams per hour
                                     (("simulation", "p80_mm"), 6000.0, "p80_mm"),                          # micrometres
@@ -312,6 +439,28 @@ def test_the_ranges_come_from_the_geometry_and_the_feed_class_not_from_the_data(
     assert g["discharge_z_mm"] == -50.0 and g["hopper_height_mm"] == 300.0 and g["width_mm"] == 140.0
 
 
+def test_a_fragment_thrown_below_the_plates_is_inside_the_range_up_to_two_gapes_from_the_opening():
+    # below the bottom edge of the plates nothing bounds x until the discharge level: a fragment that leaves the nip at about one
+    # metre per second crosses more than one gape before it reaches that level (the coarse run of 0.16.000 holds one at -107.4 mm,
+    # 17 mm beyond a range of one gape, which stopped the stage). The range is two gapes on each side of the opening, still fixed
+    # from the geometry; beyond it a sphere is an error as before
+    frames = _synthetic_frames(strokes=1, per_stroke=12)
+    a = frames["arrays"]
+    a["x_m"][3], a["z_m"][3] = -0.107424, -0.030
+    a["x_m"][4], a["z_m"][4] = 0.262, -0.045
+    data, block = replay.encode(frames, points.POINTS[0], 10**7)
+    gape = 1000.0 * CHAMBER["top_gap_m"]
+    assert block["encoding"]["x_range_mm"] == [-2.0 * gape, 3.0 * gape]
+    dec = replay.decode(data, block)
+    step = 5.0 * gape / 65535.0
+    assert dec["x"][3] == pytest.approx(-107.424, abs=step / 2 + 1e-4) and dec["x"][4] == pytest.approx(262.0, abs=step / 2 + 1e-4)
+    for x_out in (-0.181, 0.271):
+        frames = _synthetic_frames(strokes=1, per_stroke=12)
+        frames["arrays"]["x_m"][3], frames["arrays"]["z_m"][3] = x_out, -0.030
+        with pytest.raises(replay.RangeError, match="not clipped"):
+            replay.encode(frames, points.POINTS[0], 10**7)
+
+
 def test_a_sphere_outside_its_range_is_an_error_never_clipped():
     frames = _synthetic_frames(strokes=1, per_stroke=12)
     frames["arrays"]["x_m"][3] = 1.0                      # one metre: far outside the chamber
@@ -355,23 +504,23 @@ def test_the_plate_bottom_edge_is_the_rotation_of_the_closed_edge_by_the_recorde
         assert b["plate_bottom_z_mm"][i] == pytest.approx(z * 1000.0, abs=2e-3)   # z from the pivot, the plate's length and x
 
 
-# --- the runs of the package: DM-008, DM-010 -------------------------------------------------------------------------------------
+# --- the runs of the package: DM-001, DM-008, DM-010 -----------------------------------------------------------------------------
 
 @pytest.fixture(scope="module")
 def short(tmp_path_factory):
-    """Three short runs through the stage (one folder of raw records, three processes), a second run of the first point in another
+    """The six short runs through the stage (one folder of raw records, one process at a time), a second run of the first point in another
     process, and a third without frames."""
     base = tmp_path_factory.mktemp("short")
-    folder = base / "raw"
-    first = runs.run_points(points.POINTS, SHORT, folder, jobs=3, log=lambda s: None)
-    again = runs.run_points([points.POINTS[0]], SHORT, None, jobs=1, log=lambda s: None)
-    bare = runs.run_points([points.POINTS[0]], dataclasses.replace(SHORT, frames=None), None, jobs=1, log=lambda s: None)
-    return {"folder": folder, "first": first, "again": again.runs["63-52"], "bare": bare.runs["63-52"], "base": base}
+    folder = Path(RAW_FOLDER) if RAW_FOLDER else base / "raw"
+    first = runs.run_points(points.POINTS, SHORT, folder, jobs=1, log=lambda s: None)
+    again = runs.run_points([points.POINTS[0]], SHORT, None, jobs=1, log=lambda s: None, cases=(PRODUCT,))
+    bare = runs.run_points([points.POINTS[0]], dataclasses.replace(SHORT, frames=None), None, jobs=1, log=lambda s: None, cases=(PRODUCT,))
+    return {"folder": folder, "first": first, "again": again.runs[SIX[0]], "bare": bare.runs[SIX[0]], "base": base}
 
 
 @needs_package
 def test_a_short_run_is_reproduced_bit_for_bit(short):
-    a, b = short["first"].runs["63-52"], short["again"]
+    a, b = short["first"].runs[SIX[0]], short["again"]
     assert a.record == b.record
     assert a.frames["chamber"] == b.frames["chamber"] and a.frames["reason"] == b.frames["reason"]
     for name, arr in a.frames["arrays"].items():
@@ -384,7 +533,7 @@ def test_adversarial_another_seed_gives_another_record_under_another_key(short):
     """DM-008: the equality of the two processes is not vacuous: the same point with another seed gives another record, another
     per-stroke series and other frames, under another key (so the raw records of one seed are never read for another). The
     document's side of the requirement (no wall time, no date) is planted in ``tests/contracts/test_dem_run.py``."""
-    other = runs.run_points([points.POINTS[0]], dataclasses.replace(SHORT, seed=2), None, jobs=1, log=lambda s: None).runs["63-52"]
+    other = runs.run_points([points.POINTS[0]], dataclasses.replace(SHORT, seed=2), None, jobs=1, log=lambda s: None, cases=(PRODUCT,)).runs[SIX[0]]
     same = short["again"]
     assert other.record != same.record and other.key != same.key
     assert other.record["attempts"][-1]["series"] != same.record["attempts"][-1]["series"]
@@ -401,42 +550,59 @@ def test_frames_do_not_change_the_run(short):
 
 
 @needs_package
+def test_the_runs_record_the_settings_they_ran_and_only_the_product_case_records_frames(short):
+    """DM-001: every record names the package's settings it ran, the bounds the engine held and the service interval; frames are the product's."""
+    from crushdem.cases import barrios2020 as case
+
+    for rid, raw in short["first"].runs.items():
+        name = rid.split("/")[0]
+        att = raw.record["attempts"][-1]
+        assert raw.case == name and raw.record["settings"]["name"] == name and att["settings"] == case.SETTINGS[name].describe()
+        assert att["bounds"]["failure_overlap"] == case.SETTINGS[name].failure_overlap_value() and att["feed_every"] >= 1
+        assert (raw.frames is not None) == (name == PRODUCT), rid
+
+
+@needs_package
 def test_raw_records_are_reused_and_a_changed_setting_or_package_build_misses(short, monkeypatch):
     folder = short["folder"]
-    second = runs.run_points(points.POINTS, SHORT, folder, jobs=3, log=lambda s: None)
-    assert second.ran == [] and second.loaded == ["63-52", "31.5-26.5", "16-13.2"]
-    for pid, raw in second.runs.items():
-        assert raw.record == short["first"].runs[pid].record
-        assert all(np.array_equal(v, short["first"].runs[pid].frames["arrays"][k]) for k, v in raw.frames["arrays"].items())
+    second = runs.run_points(points.POINTS, SHORT, folder, jobs=1, log=lambda s: None)
+    assert second.ran == [] and second.loaded == SIX
+    for rid, raw in second.runs.items():
+        assert raw.record == short["first"].runs[rid].record
+        if raw.frames is not None:
+            assert all(np.array_equal(v, short["first"].runs[rid].frames["arrays"][k]) for k, v in raw.frames["arrays"].items())
     p = points.POINTS[0]
-    key = runs.run_key(p, SHORT)
-    assert runs.run_key(p, dataclasses.replace(SHORT, max_strokes=4)) != key                    # a changed setting misses
-    assert runs.run_key(points.POINTS[1], SHORT) != key
-    assert runs.load_raw(folder, p, runs.run_key(p, dataclasses.replace(SHORT, max_strokes=4))) is None
+    key = runs.run_key(p, SHORT, PRODUCT)
+    assert runs.run_key(p, dataclasses.replace(SHORT, max_strokes=4), PRODUCT) != key                    # a changed setting misses
+    assert runs.run_key(points.POINTS[1], SHORT, PRODUCT) != key
+    assert runs.run_key(p, SHORT, SECOND) != key                                                          # the settings' name is part of the key
+    assert runs.load_raw(folder, p, runs.run_key(p, dataclasses.replace(SHORT, max_strokes=4), PRODUCT)) is None
+    assert runs.load_raw(folder, p, key, SECOND) is None                                                    # a record of one case is never read as the other's
     monkeypatch.setattr(runs, "package_digest", lambda: "another build")                        # a different package build never matches
-    assert runs.run_key(p, SHORT) != key and runs.load_raw(folder, p, runs.run_key(p, SHORT)) is None
+    assert runs.run_key(p, SHORT, PRODUCT) != key and runs.load_raw(folder, p, runs.run_key(p, SHORT, PRODUCT)) is None
 
 
 @needs_package
 def test_a_record_that_fails_to_load_is_run_again_and_replaced(tmp_path):
     p = points.POINTS[1]
-    out = runs.run_points([p], SHORT, tmp_path, jobs=1, log=lambda s: None)
+    out = runs.run_points([p], SHORT, tmp_path, jobs=1, log=lambda s: None, cases=(PRODUCT,))
     js = next(tmp_path.glob("*.json"))
     npz = next(tmp_path.glob("*.npz"))
     js_text = js.read_text(encoding="utf-8")
     npz.write_bytes(b"not an npz")
-    again = runs.run_points([p], SHORT, tmp_path, jobs=1, log=lambda s: None)
-    assert again.ran == ["31.5-26.5"] and again.loaded == []
-    assert again.runs["31.5-26.5"].record == out.runs["31.5-26.5"].record and js.read_text(encoding="utf-8") == js_text
-    assert runs.load_raw(tmp_path, p, runs.run_key(p, SHORT)) is not None
+    again = runs.run_points([p], SHORT, tmp_path, jobs=1, log=lambda s: None, cases=(PRODUCT,))
+    rid = points.run_id(PRODUCT, p)
+    assert again.ran == [rid] and again.loaded == []
+    assert again.runs[rid].record == out.runs[rid].record and js.read_text(encoding="utf-8") == js_text
+    assert runs.load_raw(tmp_path, p, runs.run_key(p, SHORT, PRODUCT)) is not None
 
 
 @needs_package
 def test_the_replay_of_a_real_run_decodes_to_the_recorded_positions_and_clips_nothing(short):
-    raw = short["first"].runs["63-52"]
+    raw = short["first"].runs[SIX[0]]
     data, block = replay.encode(raw.frames, raw.point, points.REPLAY_BUDGET_BYTES)
     a = raw.frames["arrays"]
-    assert block["spheres"] == len(a["x_m"]) and block["frames_per_stroke"] == 12 and block["last_stroke"] == 2
+    assert block["spheres"] == len(a["x_m"]) and block["frames_per_stroke"] == 12 and block["last_stroke"] == 1
     dec = replay.decode(data, block)
     lo, hi = block["encoding"]["z_range_mm"]
     assert np.abs(dec["z"] - a["z_m"].astype(np.float64) * 1000.0).max() <= (hi - lo) / 65535.0 / 2 + 1e-9
@@ -450,53 +616,79 @@ def test_the_replay_of_a_real_run_decodes_to_the_recorded_positions_and_clips_no
         assert block["plate_bottom_x_mm"][i] == pytest.approx(rx, abs=2e-3) and block["plate_bottom_z_mm"][i] == pytest.approx(rz, abs=2e-3)
 
 
-# --- the document builder: DM-003, DM-005, DM-007 ---------------------------------------------------------------------------------
+# --- the document builder: DM-003, DM-005, DM-007, DM-019, DM-020 ----------------------------------------------------------------
 
-def _fake_record(point: points.Point, status: str, strokes: int = 24, with_window: bool = True) -> runs.RawRun:
-    """A raw record in the shape of the package's run_case, built here (no simulation): a series with a window of discharge."""
+_ORE: dict[str, dict] = {}
+
+
+def _fake_result(point: points.Point, case_name: str, status: str, strokes: int = 24, with_window: bool = True, base_w: float = 300.0) -> dict:
+    """What the package's ``run_case`` returns for a run of the named settings, built here (no simulation): a series with a window of
+    discharge, the record of the settings, the bounds and the service interval, and the counters of the two breakage rules."""
     from crushdem.cases import barrios2020 as case
 
-    ore = runs._jsonable(case.paper_ore("A", seed=1)[0].describe())
+    named = case.SETTINGS[case_name]
+    if named.contact not in _ORE:
+        _ORE[named.contact] = runs._jsonable(case.paper_ore("A", seed=1, route=named.contact)[0].describe())
     rows = []
     for k in range(1, strokes + 1):
         passed = 6.0 * min(1.0, k / (strokes - 2)) if with_window else 0.0
-        rows.append({"stroke": k, "t_s": k / 6.0, "swing_plate_w": 300.0 + 20.0 * math.sin(k), "passed_kg": passed, "n_hold": 100,
+        rows.append({"stroke": k, "t_s": k / 6.0, "swing_plate_w": base_w + 20.0 * math.sin(k), "passed_kg": passed, "n_hold": 100,
                      "hold_up_kg": 6.0 - passed, "pending_kg": 0.0, "max_overlap": 0.1})
     sizes = [0.004 + 0.0005 * i for i in range(60)]
     prod_total = rows[-1]["passed_kg"]
     cum = [(i + 1) / len(sizes) for i in range(len(sizes))]
+    describe = runs._jsonable(named.describe())
     att = {"status": status, "error": "the run is unstable or the time step too large" if status == "overlap_error" else None,
-           "max_overlap_fraction": 0.5, "max_overlap_reached": 0.25, "stopped_during_stroke": strokes + 1 if status == "overlap_error" else None,
+           "max_overlap_fraction": 0.3, "max_overlap_reached": 0.25, "stopped_during_stroke": strokes + 1 if status == "overlap_error" else None,
            "backend": "numba", "strokes": strokes, "steps": 1000 * strokes, "dt_s": 1e-6, "sim_time_s": strokes / 6.0, "capacity": point.capacity,
            "series": rows, "flow": {"mass_in_kg": 6.0, "mass_out_kg": prod_total * 0.9, "fines_kg": prod_total * 0.1, "hold_up_kg": 6.0 - prod_total,
                                     "balance_residual_kg": 0.0, "n_in": 100, "n_out": 80, "n_hold": 100, "pending_kg": 0.0},
            "product": {"total_kg": prod_total, "fines_kg": prod_total * 0.1, "sizes_m": sizes if prod_total else [],
                        "cum_mass_passing": cum if prod_total else []},
            "breakage": {"n_events": 50, "n_progeny": 400, "mass_broken_kg": 5.0, "fines_kg": 0.1, "n_deferred_cap": 0, "n_deferred_placement": 3,
-                        "peak_particles": 300, "injected_energy_j": 1.0, "absorbed_energy_j": 40.0},
-           "mass_balance_residual_kg": 0.0}
-    record = {"name": point.id, "role": points.ROLE, "ore": ore, "mass_requested_kg": 6.0, "frequency_hz": 6.0, "seed": 1, "attempts": [att],
-              "final_attempt": 0}
-    return runs.RawRun(point=point, record=record, frames=None, key="k" * 64)
+                        "peak_particles": 300, "injected_energy_j": 1.0, "absorbed_energy_j": 40.0, "n_retained_load": 7, "retained_energy_j": 2.5,
+                        "n_failure_breaks": 4, "n_failure_fines": 1, "n_failure_refused": 0, "mean_t10_percent": 20.0},
+           "mass_balance_residual_kg": 0.0, "settings": describe, "bounds": {"retained_load_fraction": named.retained_load_fraction},
+           "feed_every": 50, "frames": None}
+    return {"name": f"{case_name}/{point.id}", "role": points.ROLE, "ore": _ORE[named.contact], "mass_requested_kg": 6.0, "frequency_hz": 6.0, "seed": 1,
+            "attempts": [att], "final_attempt": 0, "settings": describe}
 
 
-def _fake_runs(statuses=("complete", "complete", "complete")) -> dict:
-    return {p.id: _fake_record(p, s) for p, s in zip(points.POINTS, statuses)}
+def _fake_record(point: points.Point, status: str, strokes: int = 24, with_window: bool = True, case_name: str = PRODUCT,
+                 base_w: float = 300.0) -> runs.RawRun:
+    record = runs._drop_wall(runs._jsonable(_fake_result(point, case_name, status, strokes, with_window, base_w)))
+    for att in record["attempts"]:
+        att.pop("frames")
+    return runs.RawRun(point=point, case=case_name, record=record, frames=None, key="k" * 64)
+
+
+def _fake_runs(statuses=("complete", "complete", "complete"), second=("complete", "complete", "complete"), second_w: float = 150.0) -> dict:
+    """The six raw runs by run id: the product's case with ``statuses`` and the second case with ``second`` (a lower power by default)."""
+    out = {points.run_id(PRODUCT, p): _fake_record(p, s) for p, s in zip(points.POINTS, statuses)}
+    out.update({points.run_id(SECOND, p): _fake_record(p, s, case_name=SECOND, base_w=second_w) for p, s in zip(points.POINTS, second)})
+    return out
+
+
+def fake_document(**kw) -> dict:
+    """A document built from the fake runs: for the document-level tests of ``tests/contracts/test_dem_run.py``."""
+    return document.build(_fake_runs(**kw), VERSION)
 
 
 @needs_package
 def test_a_run_that_does_not_complete_is_recorded_as_such():
     """DM-003: a record ending in overlap_error gives partial, no window statistic and not compared with the basis run_incomplete,
-    even though the package would find a window in its series."""
+    even though the package would find a window in its series; the run is named by its case and its point, and the same holds for the
+    second case."""
     from crushdem import comparison
 
-    raws = _fake_runs(("complete", "overlap_error", "complete"))
-    series = raws["31.5-26.5"].record["attempts"][0]["series"]
+    pid = "31.5-26.5"
+    raws = _fake_runs(("complete", "overlap_error", "complete"), second=("complete", "complete", "stalled"))
+    series = raws[f"{PRODUCT}/{pid}"].record["attempts"][0]["series"]
     assert comparison.window_statistics(series, 1.0 / 6.0)["window"] is not None          # the package computes a window for it
     doc = document.build(raws, VERSION)
     assert errors("dem-run", doc) == []
-    assert doc["state"] == "partial" and doc["incomplete"] == ["31.5-26.5"]
-    p = next(p for p in doc["points"] if p["id"] == "31.5-26.5")
+    assert doc["state"] == "partial" and doc["incomplete"] == sorted([f"{PRODUCT}/{pid}", f"{SECOND}/16-13.2"])
+    p = next(p for p in doc["points"] if p["id"] == pid)
     sim = p["simulation"]
     assert sim["status"] == "overlap_error" and sim["error"] and sim["window"] is None and sim["strokes"] == 24
     for key in ("throughput_kg_h", "throughput_se_kg_h", "net_power_kw", "net_power_se_kw", "power_trend_stationary", "specific_energy_j_kg",
@@ -512,17 +704,22 @@ def test_a_run_that_does_not_complete_is_recorded_as_such():
     ok = next(p for p in doc["points"] if p["id"] == "63-52")
     assert ok["verdicts"]["simulation_vs_measured"]["throughput"]["verdict"] in ("met", "not met")
     assert ok["verdicts"]["simulation_vs_measured"]["throughput"]["resolved"] in (True, False)
+    stopped = next(p for p in doc["points"] if p["id"] == "16-13.2")                       # the second case stopped at this point, the first did not
+    assert stopped["second_case"]["status"] == "stalled" and stopped["second_case"]["window"] is None and stopped["second_case"]["net_power_kw"] is None
+    for q, v in stopped["verdicts"]["second_case_vs_measured"].items():
+        assert (v["verdict"], v["basis"], v["relative_error"], v["resolved"], v["edge_distance_se"]) == ("not compared", "run_incomplete", None, None, None), q
+    assert stopped["simulation"]["status"] == "complete" and stopped["verdicts"]["simulation_vs_measured"]["throughput"]["verdict"] != "not compared"
 
 
 @needs_package
 def test_a_complete_run_without_a_window_and_a_run_that_passed_nothing():
     rec = _fake_record(points.POINTS[0], "complete", strokes=4)               # fewer strokes than a window needs
-    doc = document.build({**_fake_runs(), "63-52": rec}, VERSION)
+    doc = document.build({**_fake_runs(), SIX[0]: rec}, VERSION)
     v = doc["points"][0]["verdicts"]["simulation_vs_measured"]
     assert (v["throughput"]["basis"], v["net_power"]["basis"]) == ("no_window", "no_window")
     assert doc["points"][0]["simulation"]["window"] is None and doc["state"] == "available"
     nothing = _fake_record(points.POINTS[2], "stalled", strokes=45, with_window=False)
-    doc = document.build({**_fake_runs(), "16-13.2": nothing}, VERSION)
+    doc = document.build({**_fake_runs(), SIX[2]: nothing}, VERSION)
     s = doc["points"][2]["simulation"]
     assert s["product"] is None and s["p80_mm"] is None and s["reduction_ratio"] is None and s["largest_product_mm"] is None
     assert doc["points"][2]["verdicts"]["simulation_vs_measured"]["reduction_ratio"]["basis"] == "run_incomplete"
@@ -539,7 +736,7 @@ def test_every_population_balance_power_verdict_is_not_compared_for_want_of_a_wo
 
 
 @needs_package
-def test_the_document_is_a_function_of_the_records(short):
+def test_the_document_is_a_function_of_the_records():
     a = document.build(_fake_runs(), VERSION)
     b = document.build(copy.deepcopy(_fake_runs()), VERSION)
     assert json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
@@ -549,7 +746,7 @@ def test_the_document_is_a_function_of_the_records(short):
 
 @needs_package
 def test_no_input_reads_the_measured_outcome(monkeypatch):
-    """DM-007: with the measured values replaced, only the measured block and the verdicts move."""
+    """DM-007: with the measured values replaced, only the measured block and the verdicts move, in both cases."""
     from crushdem.cases import barrios2020 as case
 
     raws = _fake_runs()
@@ -564,16 +761,46 @@ def test_no_input_reads_the_measured_outcome(monkeypatch):
     monkeypatch.setattr(case, "measured", other)
     moved = document.build(raws, VERSION)
     assert moved["points"][0]["measured"] != base["points"][0]["measured"] and moved["points"][0]["verdicts"] != base["points"][0]["verdicts"]
-    for name in ("machine", "source", "package", "seed", "bands", "settings", "ore", "preset", "state", "incomplete"):
+    assert moved["points"][0]["verdicts"]["second_case_vs_measured"] != base["points"][0]["verdicts"]["second_case_vs_measured"]
+    for name in ("machine", "source", "package", "seed", "bands", "settings", "ore", "preset", "model", "second_case", "limits", "state", "incomplete"):
         assert moved[name] == base[name], name
     for a, b in zip(base["points"], moved["points"]):
-        assert a["simulation"] == b["simulation"]
+        assert a["simulation"] == b["simulation"] and a["second_case"] == b["second_case"]
         pa, pb = dict(a["population_balance"]), dict(b["population_balance"])
         # the work index the measured energy implies is a reading of the measurement (the schema says so): it moves with it
         assert pa.pop("implied_work_index_kwh_t") != pb.pop("implied_work_index_kwh_t")
         assert pa == pb
-        assert {k: v for k, v in a.items() if k not in ("measured", "verdicts", "simulation", "population_balance")} == \
-               {k: v for k, v in b.items() if k not in ("measured", "verdicts", "simulation", "population_balance")}
+        assert {k: v for k, v in a.items() if k not in ("measured", "verdicts", "simulation", "second_case", "population_balance")} == \
+               {k: v for k, v in b.items() if k not in ("measured", "verdicts", "simulation", "second_case", "population_balance")}
+
+
+@needs_package
+def test_adversarial_the_second_case_reads_one_observation_and_touches_nothing_of_the_first():
+    """DM-007: the second case differs from the product's in its throw alone, which it reads from one observation it names with its
+    source; with its runs replaced by others no block and no verdict of the product's case changes, byte for byte."""
+    from crushdem.cases import barrios2020 as case
+
+    a, b = case.SETTINGS[PRODUCT], case.SETTINGS[SECOND]
+    changed = {f.name for f in dataclasses.fields(a) if getattr(a, f.name) != getattr(b, f.name)}
+    assert changed == {"name", "role", "sources", "throw_m"}                                  # one setting differs
+    assert dict(b.sources).keys() - dict(a.sources).keys() == {"throw_m"}                      # and its one source is named
+    base = document.build(_fake_runs(), VERSION)
+    sc = base["second_case"]
+    assert sc["observation"]["source"] == dict(b.sources)["throw_m"] and sc["observation"]["quantity"] == "largest_sieve_with_product"
+    assert sc["read"] == {"open_side_mm": sc["observation"]["sieve_mm"], "throw_mm": pytest.approx(1e3 * b.throw_m)}
+    assert (sc["held_out"], sc["informed"]) == (["throughput", "net_power"], ["reduction_ratio"])
+    replaced = document.build(_fake_runs(second=("overlap_error", "stalled", "complete"), second_w=90.0), VERSION)
+    assert replaced["state"] == "partial" and replaced["second_case"] == base["second_case"]          # the second case's runs moved ...
+    assert [p["second_case"] for p in replaced["points"]] != [p["second_case"] for p in base["points"]]
+    dump = lambda x: json.dumps(x, sort_keys=True)                                            # noqa: E731
+    for name in ("machine", "source", "package", "seed", "bands", "settings", "ore", "preset", "model", "limits"):
+        assert dump(replaced[name]) == dump(base[name]), name
+    for x, y in zip(base["points"], replaced["points"]):
+        for key in ("measured", "paper_simulation", "simulation", "population_balance", "id", "feed_mm", "feed_f80_mm"):
+            assert dump(x[key]) == dump(y[key]), (x["id"], key)                                    # ... and none of the product's blocks did
+        for group in ("simulation_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation"):
+            assert dump(x["verdicts"][group]) == dump(y["verdicts"][group]), (x["id"], group)
+        assert dump(x["verdicts"]["second_case_vs_measured"]) != dump(y["verdicts"]["second_case_vs_measured"])
 
 
 @needs_package
@@ -584,30 +811,134 @@ def test_the_window_and_the_resolved_rule_are_the_packages_on_the_recorded_serie
     raws = _fake_runs()
     doc = document.build(raws, VERSION)
     for p in doc["points"]:
-        series = raws[p["id"]].record["attempts"][0]["series"]
         m = case.measured(p["feed_class"])
-        ref = comparison.compare_with_measurement(series, 1.0 / 6.0, {"power": m.net_power_kw * 1e3, "throughput": m.throughput_kg_h},
-                                                  {"power": points.BANDS["net_power"], "throughput": points.BANDS["throughput"]})
-        stats = comparison.window_statistics(series, 1.0 / 6.0)
-        s, v = p["simulation"], p["verdicts"]["simulation_vs_measured"]
-        assert s["window"] == {"first_stroke": ref["window"][0], "last_stroke": ref["window"][1], "strokes": stats["window"].n}
-        assert s["throughput_kg_h"] == pytest.approx(ref["throughput"]["simulated"], rel=2e-5)
-        assert s["throughput_se_kg_h"] == pytest.approx(ref["throughput"]["se"], rel=2e-5)
-        assert s["net_power_kw"] == pytest.approx(ref["power"]["simulated"] / 1e3, rel=2e-5)
-        assert s["net_power_se_kw"] == pytest.approx(ref["power"]["se"] / 1e3, rel=2e-5)
-        for q, key in (("throughput", "throughput"), ("net_power", "power")):
-            assert v[q]["resolved"] is ref[key]["resolved"] and v[q]["verdict"] == ref[key]["verdict"]
-            assert v[q]["edge_distance_se"] == pytest.approx(ref[key]["z_edge"], rel=2e-5)
-            assert v[q]["relative_error"] == pytest.approx(ref[key]["relative_error"], rel=2e-5)
+        for block, group, name in (("simulation", "simulation_vs_measured", PRODUCT), ("second_case", "second_case_vs_measured", SECOND)):
+            series = raws[f"{name}/{p['id']}"].record["attempts"][0]["series"]
+            ref = comparison.compare_with_measurement(series, 1.0 / 6.0, {"power": m.net_power_kw * 1e3, "throughput": m.throughput_kg_h},
+                                                      {"power": points.BANDS["net_power"], "throughput": points.BANDS["throughput"]})
+            stats = comparison.window_statistics(series, 1.0 / 6.0)
+            s, v = p[block], p["verdicts"][group]
+            assert s["window"] == {"first_stroke": ref["window"][0], "last_stroke": ref["window"][1], "strokes": stats["window"].n}
+            assert s["throughput_kg_h"] == pytest.approx(ref["throughput"]["simulated"], rel=2e-5)
+            assert s["throughput_se_kg_h"] == pytest.approx(ref["throughput"]["se"], rel=2e-5)
+            assert s["net_power_kw"] == pytest.approx(ref["power"]["simulated"] / 1e3, rel=2e-5)
+            assert s["net_power_se_kw"] == pytest.approx(ref["power"]["se"] / 1e3, rel=2e-5)
+            for q, key in (("throughput", "throughput"), ("net_power", "power")):
+                assert v[q]["resolved"] is ref[key]["resolved"] and v[q]["verdict"] == ref[key]["verdict"]
+                assert v[q]["edge_distance_se"] == pytest.approx(ref[key]["z_edge"], rel=2e-5)
+                assert v[q]["relative_error"] == pytest.approx(ref[key]["relative_error"], rel=2e-5)
+
+
+@needs_package
+def test_the_breakage_counters_and_the_open_side_are_those_of_each_runs_own_settings():
+    """DM-019: the five counters of the two rules are the run's record, and the spheres above the open side count against the open side of
+    the case's own settings (17.5 mm against 13.2 mm)."""
+    from crushdem.cases import barrios2020 as case
+
+    doc = document.build(_fake_runs(), VERSION)
+    for p in doc["points"]:
+        for block in ("simulation", "second_case"):
+            b = p[block]["breakage"]
+            assert (b["kept_load"], b["kept_load_energy_j"], b["forced_breaks"], b["forced_fines"], b["forced_refused"]) == (7, 2.5, 4, 1, 0)
+    assert doc["model"]["open_side_mm"] == pytest.approx(case.SETTINGS[PRODUCT].describe()["open_side_mm"])
+    assert doc["second_case"]["model"]["open_side_mm"] < doc["model"]["open_side_mm"] and doc["settings"]["oss_mm"] == doc["model"]["open_side_mm"]
+    p = doc["points"][0]
+    sizes = [0.004 + 0.0005 * i for i in range(60)]                                             # the fake product's spheres, largest 33.5 mm
+    first = sum(s > doc["model"]["open_side_mm"] * 1e-3 for s in sizes)
+    second = sum(s > doc["second_case"]["model"]["open_side_mm"] * 1e-3 for s in sizes)
+    assert p["simulation"]["spheres_above_open_side"] == first and p["second_case"]["spheres_above_open_side"] == second and second > first > 0
 
 
 # --- the stage: DM-001, DM-010, DM-011 --------------------------------------------------------------------------------------------
+
+class _InlinePool:
+    """A stand-in for the process pool that runs each submitted call in this process, so that a spy on the package's ``run_case`` sees it."""
+
+    def __init__(self, *args, **kw):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def submit(self, fn, *args):
+        future = concurrent_futures.Future()
+        try:
+            future.set_result(fn(*args))
+        except BaseException as exc:                                                             # noqa: BLE001
+            future.set_exception(exc)
+        return future
+
+
+@pytest.fixture
+def spy(monkeypatch):
+    """The package's ``run_case`` replaced by a recorder that answers with the shape of a real result, and the pool by an inline one."""
+    from crushdem.cases import barrios2020 as case
+
+    calls: list[dict] = []
+
+    def run_case(name, spec, seed, backend, overlaps, capacity, max_strokes, max_wall_s, stall_strokes, dig, progress=True, **kw):
+        point = next(p for p in points.POINTS if p.feed_class == kw["feed_class"])
+        calls.append({"name": name, "overlaps": overlaps, "capacity": capacity, "point": point.id, "spec": spec, **kw})
+        return _fake_result(point, kw["settings"].name, "complete")
+
+    monkeypatch.setattr(case, "run_case", run_case)
+    monkeypatch.setattr(runs.concurrent.futures, "ProcessPoolExecutor", _InlinePool)
+    return calls
+
+
+@needs_package
+def test_adversarial_the_stage_runs_the_two_named_settings_of_the_package(spy, tmp_path):
+    """DM-001, DM-002: the stage runs the product's case and the second case at the three points through the package's ``run_case`` with the
+    package's own settings objects, each with its own ladder, slots and the frames of the product's case only, and writes the document."""
+    from crushdem.cases import barrios2020 as case
+
+    paths = pipeline.PipelinePaths.from_output(tmp_path / "out")
+    doc = stage.run(paths, seed=points.SEED, runs_dir=tmp_path / "raw", jobs=1, log=lambda s: None)
+    assert [(c["settings"].name, c["point"]) for c in spy] == [(r.split("/")[0], r.split("/")[1]) for r in SIX]
+    for c in spy:
+        name = c["settings"].name
+        assert c["settings"] is case.SETTINGS[name]                                           # the package's object, not a copy built here
+        assert c["overlaps"] == list(case.SETTINGS[name].overlap_ladder)                       # the ladder is the settings'
+        assert c["capacity"] == next(p.capacity for p in points.POINTS if p.id == c["point"])
+        assert (c["frames"] is not None) == (name == PRODUCT)                                   # frames for the product's case only
+        assert c["name"] == f"{name}/{c['point']}" and c["spec"]["ore"] == "paper"
+    assert (doc["model"]["package_settings"], doc["second_case"]["model"]["package_settings"]) == (PRODUCT, SECOND)
+    assert errors("dem-run", doc) == [] and doc["state"] == "available" and doc["incomplete"] == []
+    assert json.loads((paths.root / "dem" / "jaw-lab.json").read_text(encoding="utf-8")) == doc
+    assert all("replay" not in p["second_case"] for p in doc["points"])
+
+
+@needs_package
+def test_only_runs_and_stores_the_named_runs_and_writes_no_document(spy, tmp_path, monkeypatch):
+    """The command option ``--only <package settings>/<point id>`` (repeatable) runs and stores those records and writes no document; a name
+    outside the six is refused, naming them; the next full command loads what was stored and runs the rest."""
+    names = [f"{SECOND}/16-13.2", f"{PRODUCT}/31.5-26.5"]
+    raw, out = tmp_path / "raw", tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["run.py", "dem", "--output", str(out), "--runs", str(raw), "--jobs", "1", "--only", names[0], "--only", names[1]])
+    pipeline.main()
+    assert sorted(f"{c['settings'].name}/{c['point']}" for c in spy) == sorted(names)
+    assert not (out / "dem").exists() and not (out / "readiness.json").exists() and len(list(raw.glob("*.json"))) == 4     # 2 records, 2 wall sidecars
+    spy.clear()
+    paths = pipeline.PipelinePaths.from_output(out)
+    log: list[str] = []
+    stage.run(paths, seed=points.SEED, runs_dir=raw, jobs=1, log=log.append)
+    assert sorted(f"{c['settings'].name}/{c['point']}" for c in spy) == sorted(set(SIX) - set(names))
+    assert any("loaded from the raw records" in line and all(n in line for n in names) for line in log)
+    assert (out / "dem" / "jaw-lab.json").is_file()
+    monkeypatch.setattr(sys, "argv", ["run.py", "dem", "--output", str(tmp_path / "o2"), "--runs", str(raw), "--only", "single_particle/99-1"])
+    with pytest.raises(SystemExit) as refused:
+        pipeline.main()
+    assert "unknown run" in str(refused.value) and all(r in str(refused.value) for r in SIX)
+
 
 @pytest.fixture(scope="module")
 def baked(short, tmp_path_factory):
     out = tmp_path_factory.mktemp("sandbox")
     paths = pipeline.PipelinePaths.from_output(out)
-    doc = stage.run(paths, seed=points.SEED, runs_dir=short["folder"], jobs=3, settings=SHORT)
+    doc = stage.run(paths, seed=points.SEED, runs_dir=short["folder"], jobs=1, settings=SHORT)
     return {"doc": doc, "root": out, "paths": paths}
 
 
@@ -616,12 +947,13 @@ def test_the_stage_writes_the_document_and_one_replay_file_per_point(baked):
     root, doc = baked["root"], baked["doc"]
     written = json.loads((root / "dem" / "jaw-lab.json").read_text(encoding="utf-8"))
     assert written == doc and errors("dem-run", written) == []
-    assert written["state"] == "partial" and written["incomplete"] == ["63-52", "31.5-26.5", "16-13.2"]    # three strokes are not a batch
+    assert written["state"] == "partial" and written["incomplete"] == sorted(SIX)    # one stroke is not a batch
     for p in written["points"]:
         r = p["simulation"]["replay"]
         data = (root / r["file"]).read_bytes()
         assert r["file"] == f"dem/jaw-lab-{p['id']}.frames.bin" and len(data) == r["bytes"] == 8 * r["spheres"]
         assert hashlib.sha256(data).hexdigest() == r["sha256"]
+        assert "replay" not in p["second_case"]                                           # no replay file is written for the second case
     assert sorted(f.name for f in (root / "dem").iterdir()) == ["jaw-lab-16-13.2.frames.bin", "jaw-lab-31.5-26.5.frames.bin",
                                                                "jaw-lab-63-52.frames.bin", "jaw-lab.json"]
 
@@ -629,7 +961,7 @@ def test_the_stage_writes_the_document_and_one_replay_file_per_point(baked):
 @needs_package
 def test_two_bakes_of_the_same_records_are_byte_identical_and_the_index_lists_the_replay_files(baked, short, tmp_path):
     second = pipeline.PipelinePaths.from_output(tmp_path / "again")
-    stage.run(second, seed=points.SEED, runs_dir=short["folder"], jobs=3, settings=SHORT)
+    stage.run(second, seed=points.SEED, runs_dir=short["folder"], jobs=1, settings=SHORT)
     for f in (baked["root"] / "dem").iterdir():
         assert f.read_bytes() == (tmp_path / "again" / "dem" / f.name).read_bytes(), f.name
     listed = pipeline.index_files(baked["root"])
@@ -648,7 +980,7 @@ def test_the_stage_refuses_a_value_outside_the_laboratory_domain(short, tmp_path
 
     monkeypatch.setattr(stage.document, "build", wrong_unit)
     with pytest.raises(unit_gate.UnitGateError):
-        stage.run(pipeline.PipelinePaths.from_output(tmp_path / "bad"), seed=points.SEED, runs_dir=short["folder"], jobs=3, settings=SHORT)
+        stage.run(pipeline.PipelinePaths.from_output(tmp_path / "bad"), seed=points.SEED, runs_dir=short["folder"], jobs=1, settings=SHORT)
     assert not (tmp_path / "bad" / "dem" / "jaw-lab.json").exists()           # nothing is written after a refusal
 
 
@@ -658,19 +990,20 @@ def test_the_command_refreshes_the_index_and_the_readiness(short, tmp_path):
     shutil_copy = __import__("shutil").copytree
     shutil_copy(ROOT / "data" / "derived" / "models", out / "models")
     pipeline.run_all(seed=42, output_root=out)
-    code = ("import sys, runpy; sys.argv = ['run.py', 'dem', '--output', sys.argv[1], '--runs', sys.argv[2], '--jobs', '3']; "
-            "import pipeline.dem.points as P; P.DEFAULT_SETTINGS = P.RunSettings(mass_kg=1.0, max_strokes=2, overlaps=(0.3,)); "
+    code = ("import sys, runpy; sys.argv = ['run.py', 'dem', '--output', sys.argv[1], '--runs', sys.argv[2], '--jobs', '1']; "
+            "import pipeline.dem.points as P; P.DEFAULT_SETTINGS = P.RunSettings(mass_kg=1.0, max_strokes=1, overlaps=(0.3,)); "
             "import pipeline.stages.dem as D; D.DEFAULT_SETTINGS = P.DEFAULT_SETTINGS; "
             "runpy.run_path('data-pipeline/run.py', run_name='__main__')")
     p = subprocess.run([sys.executable, "-c", code, str(out), str(short["folder"])], capture_output=True, text=True, cwd=ROOT,
                        env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "data-pipeline")})
     assert p.returncode == 0, p.stdout + p.stderr
-    assert "loaded from the raw records 63-52, 31.5-26.5, 16-13.2" in p.stdout
+    assert f"loaded from the raw records {', '.join(SIX)}" in p.stdout
     index = json.loads((out / "manifests" / "index.json").read_text(encoding="utf-8"))
     assert "dem/jaw-lab.json" in index["files"]
     ready = json.loads((out / "readiness.json").read_text(encoding="utf-8"))
     entry = next(e for e in ready["contracts"] if e["id"] == "dem-run")
-    assert entry["state"] == "partial" and entry["missing"] == ["16-13.2", "31.5-26.5", "63-52"]
+    assert entry["state"] == "partial" and entry["missing"] == sorted(SIX)
+    assert entry["reason"]["en"].startswith("6 of 6 particle runs")                     # over the six runs of the two cases
 
 
 def test_the_index_lists_a_replay_file_only_when_the_document_names_it_and_it_exists(tmp_path):
@@ -679,8 +1012,8 @@ def test_the_index_lists_a_replay_file_only_when_the_document_names_it_and_it_ex
     dem.mkdir()
     doc = {"points": [{"simulation": {"replay": {"file": f"dem/jaw-lab-{i}.frames.bin"}}} for i in ("a", "b")] + [{"simulation": {"replay": None}}]}
     (dem / "jaw-lab.json").write_text(json.dumps(doc), encoding="utf-8")
-    (dem / "jaw-lab-a.frames.bin").write_bytes(b"")
-    (dem / "jaw-lab-stale.frames.bin").write_bytes(b"")          # in the folder, named by no point: never listed
+    (dem / "jaw-lab-a.frames.bin").write_bytes(b"\x01")
+    (dem / "jaw-lab-stale.frames.bin").write_bytes(b"\x02")          # in the folder, named by no point: never listed
     assert pipeline.index_files(tmp_path) == ["dem/jaw-lab.json", "dem/jaw-lab-a.frames.bin"]       # "b" is named but absent: not listed
     (dem / "jaw-lab.json").unlink()
     assert pipeline.index_files(tmp_path) == []                       # no document, no replay file

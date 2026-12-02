@@ -54,7 +54,8 @@ T_NO_SURROGATE = ("No released surrogate; the engine itself answers.",
 T_NO_ANOMALY = ("No released autoencoder; the envelope gate answers.",
                 "No hay un autocodificador publicado; responde la compuerta de envolvente.")
 T_NO_DEM = ("The particle simulation was not baked in this build.", "La simulación de partículas no se generó en esta versión.")
-T_DEM_PARTIAL = ("{n} of {total} particle runs did not complete.", "Hay {n} de {total} corridas de partículas sin completar.")
+T_DEM_PARTIAL = ("{n} of {total} particle runs (two cases at three points) did not complete.",
+                "Hay {n} de {total} corridas de partículas (dos casos en tres puntos) sin completar.")
 T_NO_METRICS = ("The models were not evaluated in this build.", "Los modelos no se evaluaron en esta versión.")
 T_API = ("The API lane is dormant; the site reads the committed documents.",
          "La API está inactiva; el sitio lee los documentos versionados.")
@@ -203,7 +204,9 @@ def _rule(row: dict[str, str], f: _Facts) -> dict:
     if rid in (*hp500, "model-metrics", "dem-run") and isinstance(doc, dict) and _engine_version(doc) != f.version:
         return _entry(row, "stale", "real", _fill(T_STALE, engine_version=_engine_version(doc), version=f.version))
     if rid == "dem-run" and f.dem.get("state") == "partial":
-        return _entry(row, "partial", "real", _fill(T_DEM_PARTIAL, n=len(f.dem.get("incomplete", [])), total=len(f.dem.get("points", []))),
+        points = f.dem.get("points", [])
+        total = sum(1 + ("second_case" in p) for p in points)      # one run of the product's case per point, one of the second case
+        return _entry(row, "partial", "real", _fill(T_DEM_PARTIAL, n=len(f.dem.get("incomplete", [])), total=total),
                       [str(i) for i in f.dem.get("incomplete", [])])
     if rid == "surrogate-model" and not f.slots["surrogate-model"]:
         return _entry(row, "training", "baseline", _fill(T_NO_SURROGATE))

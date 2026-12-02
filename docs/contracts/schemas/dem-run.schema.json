@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-run.schema.json",
   "title": "DemRun",
-  "description": "Catalog row dem-run 1.1.1: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
+  "description": "Catalog row dem-run 2.0.0: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with two named settings of the package (the product's case and a second case, a calibration named as one), beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,14 +16,17 @@
     "settings",
     "ore",
     "preset",
+    "model",
+    "second_case",
+    "limits",
     "state",
     "incomplete",
     "points"
   ],
   "properties": {
     "schema": {
-      "const": "chancadem.dem.run/v1",
-      "description": "The document schema identifier, chancadem.dem.run/v1."
+      "const": "chancadem.dem.run/v2",
+      "description": "The document schema identifier, chancadem.dem.run/v2."
     },
     "engine_version": {
       "type": "string",
@@ -316,7 +319,7 @@
           "description": "How the package derives the ore from the paper's single-particle tests, and which values are assumptions."
         }
       },
-      "description": "The ore of the particle simulation, derived in the package from the paper's single-particle tests; no value is fitted to the jaw."
+      "description": "The ore of the particle simulation, derived in the package from the paper's single-particle tests; no value is fitted to the jaw. It is the ore of the single-particle tests mapped with the contact of the product's case; its name says so."
     },
     "preset": {
       "type": "object",
@@ -415,18 +418,22 @@
         "available",
         "partial"
       ],
-      "description": "available when every run completed; partial when at least one did not."
+      "description": "available when the six runs (two cases at three points) completed; partial when at least one did not."
     },
     "incomplete": {
       "type": "array",
+      "uniqueItems": true,
       "items": {
         "enum": [
-          "63-52",
-          "31.5-26.5",
-          "16-13.2"
+          "open_side_from_product/16-13.2",
+          "open_side_from_product/31.5-26.5",
+          "open_side_from_product/63-52",
+          "single_particle/16-13.2",
+          "single_particle/31.5-26.5",
+          "single_particle/63-52"
         ]
       },
-      "description": "The operating points whose run did not complete, in the order of points; empty when the state is available."
+      "description": "The runs that did not complete, each named <package settings>/<point id> (for example single_particle/31.5-26.5), sorted; empty when the state is available."
     },
     "points": {
       "type": "array",
@@ -436,6 +443,158 @@
       "description": "The three operating points, coarsest feed first.",
       "minItems": 3,
       "maxItems": 3
+    },
+    "model": {
+      "$ref": "#/$defs/case_model",
+      "properties": {
+        "package_settings": {
+          "const": "single_particle"
+        }
+      },
+      "description": "The model of the product's case: the package's settings single_particle."
+    },
+    "second_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "observation",
+        "read",
+        "held_out",
+        "informed"
+      ],
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/case_model",
+          "properties": {
+            "package_settings": {
+              "const": "open_side_from_product"
+            }
+          },
+          "description": "The model of the second case: the package's settings open_side_from_product."
+        },
+        "observation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "quantity",
+            "sieve_mm",
+            "source"
+          ],
+          "properties": {
+            "quantity": {
+              "const": "largest_sieve_with_product",
+              "description": "The one observation of the jaw the second case reads: the largest sieve with product on it."
+            },
+            "sieve_mm": {
+              "type": "number",
+              "description": "The sieve above which the measured product has nothing [mm].",
+              "exclusiveMinimum": 0
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The figure and page of the paper the observation is read from."
+            }
+          },
+          "description": "The single observation of the jaw the second case reads."
+        },
+        "read": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "open_side_mm",
+            "throw_mm"
+          ],
+          "properties": {
+            "open_side_mm": {
+              "type": "number",
+              "description": "The open side the case takes from the observation [mm].",
+              "exclusiveMinimum": 0
+            },
+            "throw_mm": {
+              "type": "number",
+              "description": "The throw that follows from that open side and the closed side [mm].",
+              "exclusiveMinimum": 0
+            }
+          },
+          "description": "What the case takes from the observation."
+        },
+        "held_out": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "throughput",
+              "net_power"
+            ]
+          },
+          "description": "The quantities no setting of the second case read, so its verdicts on them are held out."
+        },
+        "informed": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "enum": [
+              "reduction_ratio"
+            ]
+          },
+          "description": "The quantity the observation informs: the reduction ratio, because the observation is a size of the product."
+        }
+      },
+      "description": "The second case: a calibration, named as one, that reads one observation of the jaw; it is drawn and judged beside the product's case, never in its place."
+    },
+    "limits": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": false,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/limit",
+          "properties": {
+            "code": {
+              "const": "feed_protocol_not_stated"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/limit",
+          "properties": {
+            "code": {
+              "const": "plates_toothed_modelled_flat"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/limit",
+          "properties": {
+            "code": {
+              "const": "throw_reference_not_stated"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/limit",
+          "properties": {
+            "code": {
+              "const": "nip_angle_assumed"
+            }
+          }
+        },
+        {
+          "$ref": "#/$defs/limit",
+          "properties": {
+            "code": {
+              "const": "spheres"
+            }
+          }
+        }
+      ],
+      "description": "What the comparison cannot settle, one object per limit, each of the five codes once and in this order: how the batch was fed is not stated (feed_protocol_not_stated); the plates are toothed and are modelled flat (plates_toothed_modelled_flat); where the throw is measured is not stated (throw_reference_not_stated); the nip angle is not given (nip_angle_assumed); the particles are spheres (spheres)."
     }
   },
   "$defs": {
@@ -509,7 +668,8 @@
         "verdict",
         "basis",
         "resolved",
-        "edge_distance_se"
+        "edge_distance_se",
+        "held_out"
       ],
       "properties": {
         "first": {
@@ -589,6 +749,10 @@
             }
           ],
           "description": "The distance of the nearer band edge from the window mean, in standard errors of the mean [dimensionless]; null when the verdict rests on no window statistic."
+        },
+        "held_out": {
+          "type": "boolean",
+          "description": "true when the quantity was read by no setting of the case it judges before the run: every verdict of the product's case, of the population balance and the throughput and net power of the second case; false for the reduction ratio of the second case, because the observation its open side was read from is a size of the product."
         }
       },
       "description": "The verdict of one quantity for one pair of sides."
@@ -1236,7 +1400,7 @@
               "type": "null"
             }
           ],
-          "description": "The product spheres larger than the open side setting, which leave only by overlapping a plate; null when nothing passed."
+          "description": "The product spheres larger than the open side of the case's own settings, which leave only by overlapping a plate; null when nothing passed."
         },
         "breakage": {
           "type": "object",
@@ -1247,7 +1411,12 @@
             "peak_particles",
             "deferred_placements",
             "injected_energy_j",
-            "absorbed_energy_j"
+            "absorbed_energy_j",
+            "kept_load",
+            "kept_load_energy_j",
+            "forced_breaks",
+            "forced_fines",
+            "forced_refused"
           ],
           "properties": {
             "events": {
@@ -1279,6 +1448,31 @@
               "type": "number",
               "description": "The energy the breakage events absorbed [J].",
               "minimum": 0
+            },
+            "kept_load": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The replacements in which the pieces kept the parent's load (the retained fraction of the settings)."
+            },
+            "kept_load_energy_j": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The energy the pieces kept with the parent's load [J]."
+            },
+            "forced_breaks": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The spheres broken because they reached the failure overlap, whatever their drawn strength."
+            },
+            "forced_fines": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Of the forced breaks, the spheres at the minimum size, which left as fines."
+            },
+            "forced_refused": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The services in which a sphere at the failure overlap could not be replaced."
             }
           },
           "description": "The breakage summary of the final attempt."
@@ -1521,7 +1715,7 @@
           "description": "The particle frames of the final attempt; null when the attempt recorded no frame."
         }
       },
-      "description": "The particle simulation at this operating point: the run of the pinned package, its state and its statistics."
+      "description": "The particle simulation of the product's case at this operating point: the run of the pinned package, its state and its statistics."
     },
     "population_balance": {
       "type": "object",
@@ -1801,6 +1995,7 @@
         "measured",
         "paper_simulation",
         "simulation",
+        "second_case",
         "population_balance",
         "verdicts"
       ],
@@ -1918,7 +2113,11 @@
         },
         "simulation": {
           "$ref": "#/$defs/simulation",
-          "description": "The particle simulation."
+          "description": "The particle simulation of the product's case."
+        },
+        "second_case": {
+          "$ref": "#/$defs/second_case_simulation",
+          "description": "The particle simulation of the second case."
         },
         "population_balance": {
           "$ref": "#/$defs/population_balance",
@@ -1930,7 +2129,8 @@
           "required": [
             "simulation_vs_measured",
             "population_balance_vs_measured",
-            "population_balance_vs_simulation"
+            "population_balance_vs_simulation",
+            "second_case_vs_measured"
           ],
           "properties": {
             "simulation_vs_measured": {
@@ -1944,12 +2144,673 @@
             "population_balance_vs_simulation": {
               "$ref": "#/$defs/verdict_set",
               "description": "The population balance against the particle simulation."
+            },
+            "second_case_vs_measured": {
+              "$ref": "#/$defs/verdict_set",
+              "description": "The second case against the measurement; its reduction ratio is not held out."
             }
           },
-          "description": "The verdicts of the three pairs of sides."
+          "description": "The verdicts of the four pairs of sides."
         }
       },
       "description": "One operating point with its three sides and their verdicts."
+    },
+    "case_model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "package_settings",
+        "role",
+        "contact",
+        "retained_load_fraction",
+        "retained_load_source",
+        "failure_overlap",
+        "throw_mm",
+        "open_side_mm",
+        "nip_angle_deg",
+        "time_step_s",
+        "service_interval_s"
+      ],
+      "properties": {
+        "package_settings": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the package's settings the case ran (a key of the package's SETTINGS)."
+        },
+        "role": {
+          "type": "string",
+          "minLength": 1,
+          "description": "What the package says the settings are for."
+        },
+        "contact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "e_star_ore_steel_pa",
+            "e_star_ore_ore_pa",
+            "source"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The package's contact of the settings."
+            },
+            "e_star_ore_steel_pa": {
+              "type": "number",
+              "description": "The effective modulus of the contact of the ore with the plate steel [Pa].",
+              "exclusiveMinimum": 0
+            },
+            "e_star_ore_ore_pa": {
+              "type": "number",
+              "description": "The effective modulus of the contact of two ore spheres [Pa].",
+              "exclusiveMinimum": 0
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Where the contact is read from: the figure and page of the paper."
+            }
+          },
+          "description": "The contact of the case."
+        },
+        "retained_load_fraction": {
+          "type": "number",
+          "description": "The fraction of the parent's load the pieces of a broken sphere may keep [dimensionless].",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "retained_load_source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The source of the retained fraction."
+        },
+        "failure_overlap": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "n_tests",
+            "per_class",
+            "source",
+            "assumption"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The overlap at which a sphere breaks whatever its drawn strength, the largest the paper's single-particle tests survived, as a fraction of the radius [dimensionless].",
+              "exclusiveMinimum": 0,
+              "exclusiveMaximum": 1
+            },
+            "n_tests": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The number of single-particle tests the value is the largest of."
+            },
+            "per_class": {
+              "type": "array",
+              "minItems": 1,
+              "description": "The same overlap per size class of the tests.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "size_class",
+                  "diameter_mm",
+                  "largest",
+                  "median"
+                ],
+                "properties": {
+                  "size_class": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The size class of the tests, upper over lower sieve [mm]."
+                  },
+                  "diameter_mm": {
+                    "type": "number",
+                    "description": "The mean size of the class [mm].",
+                    "exclusiveMinimum": 0
+                  },
+                  "largest": {
+                    "type": "number",
+                    "description": "The largest overlap of the class [fraction of the radius, dimensionless].",
+                    "exclusiveMinimum": 0
+                  },
+                  "median": {
+                    "type": "number",
+                    "description": "The median overlap of the class [fraction of the radius, dimensionless].",
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "description": "The failure overlap of one size class."
+              }
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Where the tests are read from: the figure and page of the paper."
+            },
+            "assumption": {
+              "type": "string",
+              "minLength": 1,
+              "description": "What the package assumes in using the value for every size."
+            }
+          },
+          "description": "The failure overlap of the case."
+        },
+        "throw_mm": {
+          "type": "number",
+          "description": "The throw of the swing jaw in the case [mm].",
+          "exclusiveMinimum": 0
+        },
+        "open_side_mm": {
+          "type": "number",
+          "description": "The open-side setting of the case, the closed side plus the throw [mm].",
+          "exclusiveMinimum": 0
+        },
+        "nip_angle_deg": {
+          "type": "number",
+          "description": "The nip angle between the plates [degrees].",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 60
+        },
+        "time_step_s": {
+          "type": "number",
+          "description": "The time step of the runs of the case [s].",
+          "exclusiveMinimum": 0
+        },
+        "service_interval_s": {
+          "type": "number",
+          "description": "The interval of time between two services of the replacement, the feed and the discharge [s].",
+          "exclusiveMinimum": 0
+        }
+      },
+      "description": "The model of one case as the package returns it, never retyped in the product."
+    },
+    "limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "source"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "feed_protocol_not_stated",
+            "plates_toothed_modelled_flat",
+            "throw_reference_not_stated",
+            "nip_angle_assumed",
+            "spheres"
+          ],
+          "description": "The coded limit of the comparison."
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The figure, table or page of the paper that shows the limit, or the package's statement of its assumption."
+        }
+      },
+      "description": "One thing the comparison cannot settle."
+    },
+    "second_case_simulation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "error",
+        "attempts",
+        "capacity_slots",
+        "strokes",
+        "steps",
+        "time_step_s",
+        "simulated_s",
+        "mass_fed_kg",
+        "mass_passed_kg",
+        "held_spheres",
+        "hold_up_kg",
+        "pending_kg",
+        "window",
+        "throughput_kg_h",
+        "throughput_se_kg_h",
+        "throughput_whole_run_kg_h",
+        "net_power_kw",
+        "net_power_se_kw",
+        "net_power_whole_run_kw",
+        "power_trend_stationary",
+        "specific_energy_j_kg",
+        "specific_energy_kwh_t",
+        "product",
+        "p80_mm",
+        "p50_mm",
+        "reduction_ratio",
+        "fines_below_minimum_pct",
+        "largest_product_mm",
+        "spheres_above_open_side",
+        "breakage",
+        "mass_balance_residual_kg",
+        "window_strokes_above_overlap_reference",
+        "series"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "complete",
+            "overlap_error",
+            "stalled",
+            "max_strokes",
+            "max_wall_time"
+          ],
+          "description": "How the final attempt ended; only complete runs the whole batch through."
+        },
+        "error": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The package's message when the final attempt stopped with an error; null otherwise."
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/attempt"
+          },
+          "description": "Every attempt of the overlap ladder, in order; the last is the final one.",
+          "minItems": 1
+        },
+        "capacity_slots": {
+          "type": "integer",
+          "description": "The particle slots of the pool at this point.",
+          "minimum": 1
+        },
+        "strokes": {
+          "type": "integer",
+          "description": "The whole strokes of the final attempt.",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "description": "The time steps of the final attempt.",
+          "minimum": 0
+        },
+        "time_step_s": {
+          "type": "number",
+          "description": "The time step [s], a tenth of the Rayleigh step of the smallest sphere.",
+          "exclusiveMinimum": 0
+        },
+        "simulated_s": {
+          "type": "number",
+          "description": "The simulated time of the final attempt [s].",
+          "minimum": 0
+        },
+        "mass_fed_kg": {
+          "type": "number",
+          "description": "The mass fed into the chamber [kg].",
+          "minimum": 0
+        },
+        "mass_passed_kg": {
+          "type": "number",
+          "description": "The mass that left through the discharge, fines included [kg].",
+          "minimum": 0
+        },
+        "held_spheres": {
+          "type": "integer",
+          "description": "The spheres still in the chamber when the attempt ended.",
+          "minimum": 0
+        },
+        "hold_up_kg": {
+          "type": "number",
+          "description": "The mass still in the chamber when the attempt ended [kg].",
+          "minimum": 0
+        },
+        "pending_kg": {
+          "type": "number",
+          "description": "The mass of the batch never fed [kg].",
+          "minimum": 0
+        },
+        "window": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "first_stroke",
+                "last_stroke",
+                "strokes"
+              ],
+              "properties": {
+                "first_stroke": {
+                  "type": "integer",
+                  "description": "The first stroke of the window.",
+                  "minimum": 1
+                },
+                "last_stroke": {
+                  "type": "integer",
+                  "description": "The last stroke of the window.",
+                  "minimum": 1
+                },
+                "strokes": {
+                  "type": "integer",
+                  "description": "The number of strokes in the window.",
+                  "minimum": 1
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The steady window: from the stroke at which 25 percent of the product mass has passed to the stroke at which 75 percent has; null when the run did not complete or gives none."
+        },
+        "throughput_kg_h": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mass passed in the window over its duration [kg/h]; null without a window."
+        },
+        "throughput_se_kg_h": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The standard error of the per-stroke throughput in the window, with the lag-1 autocorrelation of the strokes [kg/h]; null without a window."
+        },
+        "throughput_whole_run_kg_h": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mass passed over the whole run's time [kg/h]; null for a run with no stroke."
+        },
+        "net_power_kw": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mean of the per-stroke plate power in the window [kW]; null without a window."
+        },
+        "net_power_se_kw": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its standard error, with the lag-1 autocorrelation of the strokes [kW]; null without a window."
+        },
+        "net_power_whole_run_kw": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The plate's energy over the whole run's time [kW]; null for a run with no stroke."
+        },
+        "power_trend_stationary": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "True when the linear trend of the per-stroke power over the window is within two standard errors of zero; null without a window."
+        },
+        "specific_energy_j_kg": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The plate's energy in the window over the mass passed in it [J/kg]; null without a window."
+        },
+        "specific_energy_kwh_t": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The same specific energy [kWh/t]; null without a window."
+        },
+        "product": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sieves_mm",
+                "passing_pct"
+              ],
+              "properties": {
+                "sieves_mm": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "description": "The sieve sizes [mm], ascending.",
+                  "minItems": 1
+                },
+                "passing_pct": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "description": "The cumulative mass passing each sieve [%]; null at a sieve at or below the smallest sphere the particle simulation keeps, where it resolves nothing."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The product of the final attempt on the document's sieves; null when nothing passed. For a run that did not complete it is the product of the mass passed before the stop, not of the batch."
+        },
+        "p80_mm": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The product size at 80 percent passing [mm]; null when nothing passed."
+        },
+        "p50_mm": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The product size at 50 percent passing [mm]; null when nothing passed."
+        },
+        "reduction_ratio": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The feed class's F80 over the simulated P80 [dimensionless]; null when nothing passed."
+        },
+        "fines_below_minimum_pct": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The product mass pooled below the smallest sphere kept [%]; null when nothing passed."
+        },
+        "largest_product_mm": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The largest sphere that passed the discharge [mm]; null when nothing passed."
+        },
+        "spheres_above_open_side": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The product spheres larger than the open side of the case's own settings, which leave only by overlapping a plate; null when nothing passed."
+        },
+        "breakage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "events",
+            "progeny",
+            "peak_particles",
+            "deferred_placements",
+            "injected_energy_j",
+            "absorbed_energy_j",
+            "kept_load",
+            "kept_load_energy_j",
+            "forced_breaks",
+            "forced_fines",
+            "forced_refused"
+          ],
+          "properties": {
+            "events": {
+              "type": "integer",
+              "description": "Breakage events.",
+              "minimum": 0
+            },
+            "progeny": {
+              "type": "integer",
+              "description": "Progeny spheres created.",
+              "minimum": 0
+            },
+            "peak_particles": {
+              "type": "integer",
+              "description": "The largest number of spheres alive at once.",
+              "minimum": 0
+            },
+            "deferred_placements": {
+              "type": "integer",
+              "description": "Progeny placements deferred for want of room in the bed (they wait, none is dropped).",
+              "minimum": 0
+            },
+            "injected_energy_j": {
+              "type": "number",
+              "description": "The elastic energy the replacements injected [J].",
+              "minimum": 0
+            },
+            "absorbed_energy_j": {
+              "type": "number",
+              "description": "The energy the breakage events absorbed [J].",
+              "minimum": 0
+            },
+            "kept_load": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The replacements in which the pieces kept the parent's load (the retained fraction of the settings)."
+            },
+            "kept_load_energy_j": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The energy the pieces kept with the parent's load [J]."
+            },
+            "forced_breaks": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The spheres broken because they reached the failure overlap, whatever their drawn strength."
+            },
+            "forced_fines": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Of the forced breaks, the spheres at the minimum size, which left as fines."
+            },
+            "forced_refused": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The services in which a sphere at the failure overlap could not be replaced."
+            }
+          },
+          "description": "The breakage summary of the final attempt."
+        },
+        "mass_balance_residual_kg": {
+          "type": "number",
+          "description": "Fed minus passed, held and pending [kg]; zero to rounding."
+        },
+        "window_strokes_above_overlap_reference": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The strokes of the window whose largest overlap exceeded the reference overlap of the settings, the limit of the Hertz contact; null without a window."
+        },
+        "series": {
+          "$ref": "#/$defs/series",
+          "description": "The per-stroke series of the final attempt."
+        }
+      },
+      "description": "The particle simulation of the second case at this operating point: the same block as the product's case, with no replay file."
     }
   }
 }

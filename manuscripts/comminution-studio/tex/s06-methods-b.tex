@@ -112,7 +112,7 @@ $140{,}000~\mu$m and $x_2$ from $21{,}230$ to $36{,}600~\mu$m, the backbone's $P
 is used: no tumbling-mill terms, no open-circuit $K_{\mathrm c}$ in the fit (it would be absorbed by $M_{ic}$), and no size-distribution correction.
 The method is not part of the live engine and is not shown as a predictor in the App.
 
-\emph{Implementation and tests.} \texttt{model/\allowbreak{}crusher/\allowbreak{}morrell.py} (\texttt{f\_exponent}, \texttt{size\_term}, \texttt{hardness\_parameter},
+\emph{Implementation and tests.} \texttt{model/\allowbreak{}crusher/\allowbreak{}morrell.py} (\texttt{f\_exponent}, \texttt{hardness\_parameter}, \texttt{size\_term},
 \texttt{crusher\_specific\_energy\_kwh\_t}, \texttt{crusher\_power\_kw}) and \texttt{hp500/\allowbreak{}morrell\_fit.py} (\texttt{design\_column},
 \texttt{fit\_through\_origin}, \texttt{fit\_with\_no\_load}). The tests check equation B4 against a hand computation, the unit of the result
 (linear in $M_{ic}$, kWh/t, times t/h gives kW), the rule on $S_c$, the refusal of non-positive sizes, the recovery of a planted $M_{ic}$ and
@@ -190,8 +190,8 @@ Neither measured target depends on $K_1$, $K_2$ or $t_{10}$ except through the B
 product size the engine reports at a survey and leaves its throughput unchanged.
 
 \emph{Implementation and tests.} \texttt{model/\allowbreak{}crusher/\allowbreak{}hp500.py} (\texttt{HP500\_NOMINAL}, \texttt{Hp500Scalars}, \texttt{operating\_from\_survey}),
-\texttt{classification.py} (\texttt{hp500\_params}), \texttt{breakage.py} (\texttt{t10\_calibrated}), \texttt{capacity.py}
-(\texttt{HP500\_QREF}) and \texttt{hp500/\allowbreak{}backbone.py}, which writes the backbone document. The acceptance criteria are that the calibrated engine
+\texttt{classification.\allowbreak{}py} (\texttt{hp500\_params}), \texttt{capacity.\allowbreak{}py} (\texttt{HP500\_QREF}),
+\texttt{breakage.\allowbreak{}py} (\texttt{t10\_calibrated}) and \texttt{hp500/\allowbreak{}backbone.py}, which writes the backbone document. The acceptance criteria are that the calibrated engine
 at each survey equals the backbone document and that the ten surveys are physically plausible to the envelope check
 (\texttt{test\_backbone\_is\_the\_engine}, \texttt{test\_envelope\_gate\_the\_ten\_real\_hp500\_surveys\_are\_physically\_plausible}, which
 uses a proxy feed and therefore does not see the grid effect of survey 3).

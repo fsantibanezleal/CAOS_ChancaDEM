@@ -36,11 +36,25 @@ figure needs a curve no artifact stores, from the product's own engine code (nam
                        (b) the classification curve of the first estimate at the closed side of 7.5 mm and the spread of the
                        curve over the eight corners of the published ranges. Calls pipeline.model.crusher.labjaw.
   fig-dem-points.pdf   the three operating points of the laboratory jaw on shared axes: throughput, net power and P80 of the measurement
-                       (with its band), the particle simulation (with its standard error) and the population balance (with its spread).
-  fig-dem-products.pdf the product size distribution of the three sides at each operating point.
-  fig-dem-series.pdf   the per-stroke swing-plate power and cumulative mass passed of the three runs, with the steady window.
+                       (with its band), the particle simulation of the product's case and of the second case, a calibration of the
+                       open side (each with its standard error; hollow for a run that did not complete) and the population balance
+                       (with its spread).
+  fig-dem-products.pdf the product size distribution of the measurement, the two cases and the population balance at each point.
+  fig-dem-series.pdf   the per-stroke swing-plate power and cumulative mass passed of the six runs (two cases, three feeds), with
+                       the steady window.
   fig-dem-frame.pdf    one frame of a replay, decoded from the frames file with the document's encoding, in the jaw's section.
                        These four read data/derived/dem/jaw-lab.json and its frames files.
+  fig-dem-overlap.pdf  how far a sphere must be pressed to break, with each contact: the overlap at which the median sphere of a size
+                       holds its fracture energy between two plates and between two equal spheres, and the overlaps the paper's
+                       single-particle tests reached at their breakage force. Computed with the installed package crushdem (its case
+                       module and digitised data); skipped when the package is not importable.
+  fig-dem-confined.pdf a piece larger than the gap between two closing plates placed in two ways, with the Hertz energy each leaves
+                       (a drawing with the numbers of its own geometry, not a run).
+  fig-dem-study.pdf    the study of the package by feed class: mass passed per stroke up to the last discharge, net power and energy
+                       per kilogram of every run against the measurement. Reads data/crushdem-jaw-study.json (a copy of the
+                       package's record).
+  fig-dem-held.pdf     where the last spheres of the runs that stalled stand: the section of the jaw and the plan of its hopper for
+                       each measured run. Reads the held entries of data/crushdem-jaw-study.json.
 
 Run:  python manuscripts/comminution-studio/figures/make_figs.py     (any working directory)
 Deps: matplotlib, numpy (the notebook environment of the product carries both).
@@ -634,63 +648,74 @@ def _dem() -> dict:
     return d
 
 
+CAL_LABEL = "second case (calibration of the open side)"
+
+
 def fig_dem_points() -> None:
     d = _dem()
     pts = d["points"]
     x = np.arange(len(pts))
     labels = [p["id"].replace("-", "/") for p in pts]
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.9))
-    specs = (("throughput_kg_h", "throughput (kg/h)", "throughput_relative", None), ("net_power_kw", "net power (kW)", "net_power_relative", None),
-             ("p80_mm", "product $P_{80}$ (mm)", None, "p80_mm"))
-    for ax, (key, ylab, bkey, pbk) in zip(axes, specs):
+    specs = (("throughput_kg_h", "throughput (kg/h)", "throughput_relative"), ("net_power_kw", "net power (kW)", "net_power_relative"),
+             ("p80_mm", "product $P_{80}$ (mm)", "reduction_ratio_relative"))
+    se_key = {"throughput_kg_h": "throughput_se_kg_h", "net_power_kw": "net_power_se_kw"}
+    handles: dict[str, object] = {}
+
+    def keep(label: str, artist) -> None:
+        handles.setdefault(label, artist)
+
+    for ax, (key, ylab, bkey) in zip(axes, specs):
         for i, p in enumerate(pts):
             m = p["measured"][key]
-            if bkey:
-                b = d["bands"][bkey]
-                ax.add_patch(plt.Rectangle((i - 0.32, m * (1 - b)), 0.64, 2 * m * b, color=GREY, alpha=0.25, lw=0, label="band around the measurement" if i == 0 else None))
-            ax.plot([i - 0.32, i + 0.32], [m, m], color=INK, lw=1.6, label="measured" if i == 0 else None)
-            s = p["simulation"]
-            sv = s.get(key)
-            if sv is not None:
-                se = s.get({"throughput_kg_h": "throughput_se_kg_h", "net_power_kw": "net_power_se_kw"}.get(key, ""), 0.0) or 0.0
-                stopped = s["status"] != "complete"
-                ax.errorbar(i - 0.12, sv, yerr=se, fmt="o", color=ORANGE, mfc="white" if stopped else ORANGE, ms=4.5, capsize=2.5,
-                            label=("particle simulation, stopped run (hollow)" if stopped else "particle simulation") if (i == 0 or stopped) and key == "p80_mm" or (i == 0 and key != "p80_mm") else None)
-            if pbk or key == "throughput_kg_h":
-                pb = p["population_balance"]
+            b = d["bands"][bkey]
+            # the band of the reduction ratio F80/P80, written on P80: P80 in [P80_m / (1 + b), P80_m / (1 - b)]
+            lo, hi = (m / (1 + b), m / (1 - b)) if key == "p80_mm" else (m * (1 - b), m * (1 + b))
+            keep("band around the measurement", ax.add_patch(plt.Rectangle((i - 0.36, lo), 0.72, hi - lo, color=GREY, alpha=0.25, lw=0)))
+            keep("measured", ax.plot([i - 0.36, i + 0.36], [m, m], color=INK, lw=1.6)[0])
+            for block, dx, col, mk, name in ((p["simulation"], -0.2, ORANGE, "o", "particle simulation"), (p["second_case"], 0.0, GREEN, "D", CAL_LABEL)):
+                v = block.get(key)
+                if v is None:
+                    continue
+                se = block.get(se_key.get(key, ""), 0.0) or 0.0
+                stopped = block["status"] != "complete"
+                art = ax.errorbar(i + dx, v, yerr=se, fmt=mk, color=col, mfc="white" if stopped else col, ms=4.2, capsize=2.5)
+                keep(name + (", stopped run (hollow)" if stopped else ""), art)
+            pb = p["population_balance"]
+            if key != "net_power_kw":
                 pv = pb["throughput_kg_h"] if key == "throughput_kg_h" else pb["p80_mm"]
-                if pbk:
-                    lo, hi = pb["band"]["p80_mm"]
-                    ax.vlines(i + 0.12, lo, hi, color=BLUE, lw=1.2)
-                ax.plot([i + 0.12], [pv], "s", color=BLUE, ms=4.2, label="population balance" if i == 0 else None)
+                if key == "p80_mm":
+                    ax.vlines(i + 0.2, *pb["band"]["p80_mm"], color=BLUE, lw=1.2)
+                keep("population balance", ax.plot([i + 0.2], [pv], "s", color=BLUE, ms=4.2)[0])
         ax.set_xticks(x)
         ax.set_xticklabels(labels, fontsize=7)
         ax.set_xlabel("feed class (mm)", fontsize=7.5)
         ax.set_ylabel(ylab, fontsize=7.5)
         ax.set_xlim(-0.6, len(pts) - 0.4)
+        ax.set_ylim(bottom=0.0)
         _clean(ax)
-    h, lab = axes[0].get_legend_handles_labels()
-    h2, lab2 = axes[2].get_legend_handles_labels()
-    seen = dict(zip(lab, h))
-    seen.update(dict(zip(lab2, h2)))
-    fig.legend(list(seen.values()), list(seen.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=4)
+    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=3)
     _save(fig, "fig-dem-points.pdf")
 
 
 def fig_dem_products() -> None:
     d = _dem()
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.7), sharey=True)
+    handles: dict[str, object] = {}
     for ax, p in zip(axes, d["points"]):
-        m, s, b = p["measured"]["product"], p["simulation"]["product"], p["population_balance"]
+        m, b = p["measured"]["product"], p["population_balance"]
         pbs = b["product"]
-        ax.fill_between(pbs["sieves_mm"], b["band"]["passing_low_pct"], b["band"]["passing_high_pct"], color=BLUE, alpha=0.18, lw=0,
-                        label="population balance, spread")
-        ax.plot(pbs["sieves_mm"], pbs["passing_pct"], color=BLUE, lw=1.2, label="population balance")
-        ax.plot(m["sieves_mm"], m["passing_pct"], "o-", color=INK, ms=3, lw=1.2, label="measured")
-        if s:
-            sv = [(a, c) for a, c in zip(s["sieves_mm"], s["passing_pct"]) if c is not None]
-            ax.plot([a for a, _ in sv], [c for _, c in sv], "^-", color=ORANGE, ms=3.2, lw=1.2,
-                    label="particle simulation" + (" (stopped run)" if p["simulation"]["status"] != "complete" else ""))
+        handles.setdefault("population balance, spread", ax.fill_between(pbs["sieves_mm"], b["band"]["passing_low_pct"], b["band"]["passing_high_pct"],
+                                                                         color=BLUE, alpha=0.18, lw=0))
+        handles.setdefault("population balance", ax.plot(pbs["sieves_mm"], pbs["passing_pct"], color=BLUE, lw=1.2)[0])
+        handles.setdefault("measured", ax.plot(m["sieves_mm"], m["passing_pct"], "o-", color=INK, ms=3, lw=1.2)[0])
+        for block, col, mk, ls, name in ((p["simulation"], ORANGE, "^", "-", "particle simulation"), (p["second_case"], GREEN, "D", "--", CAL_LABEL)):
+            prod = block["product"]
+            if not prod:
+                continue
+            sv = [(u, c) for u, c in zip(prod["sieves_mm"], prod["passing_pct"]) if c is not None]
+            art = ax.plot([u for u, _ in sv], [c for _, c in sv], mk + ls, color=col, ms=3.0, lw=1.2)[0]
+            handles.setdefault(name + (" (stopped run)" if block["status"] != "complete" else ""), art)
         ax.set_xscale("log")
         ax.set_xlim(1, 70)
         ax.set_ylim(0, 102)
@@ -698,60 +723,65 @@ def fig_dem_products() -> None:
         ax.set_title(f"({'abc'[d['points'].index(p)]}) feed {p['id'].replace('-', '/')} mm", fontsize=8)
         _clean(ax)
     axes[0].set_ylabel("cumulative passing (%)", fontsize=7.5)
-    h, lab = axes[0].get_legend_handles_labels()
-    h2, lab2 = axes[1].get_legend_handles_labels()
-    seen = dict(zip(lab + lab2, h + h2))
-    fig.legend(list(seen.values()), list(seen.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=4)
+    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=3)
     _save(fig, "fig-dem-products.pdf")
 
 
 def fig_dem_series() -> None:
     d = _dem()
-    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.8))
-    for ax, p in zip(axes, d["points"]):
-        s = p["simulation"]
-        ser = s["series"]
-        k = np.array(ser["stroke"])
-        ax.plot(k, np.array(ser["plate_power_w"]), color=ORANGE, lw=1.1)
-        if s["window"]:
-            ax.axvspan(s["window"]["first_stroke"], s["window"]["last_stroke"], color=GREY, alpha=0.22, lw=0)
+    pts = d["points"]
+    fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.9))
+    batch = d["settings"]["batch_kg"]
+    for row, (key, name) in enumerate((("simulation", "the product's case"), ("second_case", "the second case"))):
+        for col, p in enumerate(pts):
+            ax, s = axes[row][col], p[key]
+            ser = s["series"]
+            k = np.array(ser["stroke"])
+            ax.plot(k, np.array(ser["plate_power_w"]), color=ORANGE, lw=1.0)
+            if s["window"]:
+                ax.axvspan(s["window"]["first_stroke"], s["window"]["last_stroke"], color=GREY, alpha=0.22, lw=0)
             ax.axhline(1e3 * p["measured"]["net_power_kw"], color=INK, lw=0.9, ls=":")
-        ax.set_xlabel("stroke", fontsize=7.5)
-        ax.set_ylabel("swing-plate power (W)", fontsize=7.5, color=ORANGE)
-        ax.set_title(f"({'abc'[d['points'].index(p)]}) feed {p['id'].replace('-', '/')} mm: {s['status'].replace('_', ' ')}", fontsize=7.6)
-        _clean(ax)
-        a2 = ax.twinx()
-        a2.plot(k, np.array(ser["passed_kg"]), color=BLUE, lw=1.1)
-        a2.set_ylabel("mass passed (kg)", fontsize=7.5, color=BLUE)
-        a2.set_ylim(0, 6.5)
-        for sp in ("top",):
-            a2.spines[sp].set_visible(False)
+            if row == 1:
+                ax.set_xlabel("stroke", fontsize=7.5)
+            if col == 0:
+                ax.set_ylabel(f"{name}\nswing-plate power (W)", fontsize=7.5, color=ORANGE)
+            ax.set_title(f"({'abcdef'[3 * row + col]}) {p['id'].replace('-', '/')} mm: {s['status'].replace('_', ' ')}", fontsize=7.4)
+            ax.set_ylim(bottom=0.0)
+            _clean(ax)
+            a2 = ax.twinx()
+            a2.plot(k, np.array(ser["passed_kg"]), color=BLUE, lw=1.0)
+            if col == len(pts) - 1:
+                a2.set_ylabel("mass passed (kg)", fontsize=7.5, color=BLUE)
+            a2.set_ylim(0, 1.08 * batch)
+            a2.spines["top"].set_visible(False)
+    fig.tight_layout()
     _save(fig, "fig-dem-series.pdf")
 
 
 def fig_dem_frame() -> None:
-    import numpy as _np
     sys.path.insert(0, str(ROOT / "data-pipeline"))
     from pipeline.dem.replay import decode
 
     d = _dem()
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.6))
-    for ax, pid in zip(axes, ("63-52", "16-13.2")):
-        p = next(q for q in d["points"] if q["id"] == pid)
+    shown = [p for p in d["points"] if p["simulation"].get("replay") and p["simulation"]["window"]]
+    if not shown:
+        print("fig-dem-frame: no run of the product's case has a replay and a steady window; the figure is not written")
+        return
+    fig, axes = plt.subplots(1, len(shown), figsize=(2.5 * len(shown) + 0.6, 3.7), squeeze=False)
+    for n, (ax, p) in enumerate(zip(axes[0], shown)):
         rp = p["simulation"]["replay"]
         data = decode((DER / rp["file"]).read_bytes(), rp)
         w = p["simulation"]["window"]
         mid = (w["first_stroke"] + w["last_stroke"]) // 2
-        stroke = _np.array(rp["stroke"])
-        idx = [i for i in range(len(stroke)) if stroke[i] == mid]
-        # the frame of that stroke at which the swing plate is most open
-        i = max(idx, key=lambda j: rp["plate_bottom_x_mm"][j])
-        off = _np.concatenate([[0], _np.cumsum(rp["count"])])
-        a, b = off[i], off[i + 1]
-        x, z, r = data["x"][a:b], data["z"][a:b], data["radius"][a:b]
+        stroke = np.array(rp["stroke"])
+        idx = [i for i in range(len(stroke)) if stroke[i] == mid] or [int(np.argmin(np.abs(stroke - mid)))]
+        i = max(idx, key=lambda j: rp["plate_bottom_x_mm"][j])              # the frame of that stroke at which the swing plate is most open
+        off = np.concatenate([[0], np.cumsum(rp["count"])])
+        lo, hi = off[i], off[i + 1]
+        x, z, r = data["x"][lo:hi], data["z"][lo:hi], data["radius"][lo:hi]
         g = rp["geometry"]
-        for xs, zs in zip(x, zip(z, r)):
-            ax.add_patch(plt.Circle((xs, zs[0]), zs[1], fc="#d9c7a8", ec="#7a6a50", lw=0.3))
+        for xs, zs, rs in zip(x, z, r):
+            ax.add_patch(plt.Circle((xs, zs), rs, fc="#d9c7a8", ec="#7a6a50", lw=0.3))
         ax.plot([g["fixed_plate_x_mm"]] * 2, g["fixed_plate_z_mm"], color=INK, lw=2.0)
         ax.plot([g["swing_pivot_mm"][0], rp["plate_bottom_x_mm"][i]], [g["swing_pivot_mm"][1], rp["plate_bottom_z_mm"][i]], color=RED, lw=2.0)
         ax.axhline(g["discharge_z_mm"], color=GREY, lw=0.8, ls=":")
@@ -759,10 +789,253 @@ def fig_dem_frame() -> None:
         ax.set_ylim(-60, 340)
         ax.set_aspect("equal")
         ax.set_xlabel("x across the chamber (mm)", fontsize=7.5)
-        ax.set_ylabel("z up (mm)", fontsize=7.5)
-        ax.set_title(f"({'ab'[('63-52', '16-13.2').index(pid)]}) feed {pid.replace('-', '/')} mm, stroke {mid}, {len(x)} spheres", fontsize=7.8)
+        if n == 0:
+            ax.set_ylabel("z up (mm)", fontsize=7.5)
+        ax.set_title(f"({'abc'[n]}) {p['id'].replace('-', '/')} mm, stroke {int(stroke[i])}, {len(x)} spheres", fontsize=7.4)
         _clean(ax)
     _save(fig, "fig-dem-frame.pdf")
+
+
+def fig_dem_overlap() -> None:
+    """How far a sphere must be pressed to break, with each contact: (a) the overlap over the radius at which the median sphere of a
+    size holds its fracture energy between two plates and between two equal spheres; (b) the overlaps the paper's single-particle
+    tests reached at their breakage force, per size class. From the installed package; skipped when it is not importable."""
+    try:
+        from crushdem.breakage import median_fracture_energy
+        from crushdem.cases import barrios2020 as case
+        from crushdem.core.materials import effective_modulus
+    except ImportError as exc:
+        print(f"crushdem is not importable ({exc}): fig-dem-overlap is not regenerated")
+        return
+    dig = case.load_digitised()
+    first = case.SETTINGS["single_particle"]
+    limit = first.overlap_ladder[0]
+    sizes = np.geomspace(4.0, 63.0, 80)
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 3.0))
+    fail = {}
+    for route, col, name in (("table3", GREY, "tabulated moduli (Table 3)"), ("fig6a", ORANGE, "single-particle curve (Fig. 6a)")):
+        tab = case.contact_table(route, dig)
+        ore_m, steel_m = tab.materials
+        ore, _ = case.paper_ore("A", seed=1, route=route)
+        rho = ore_m.density
+        e50 = np.array([float(median_fracture_energy(dm / 1000.0, ore)) for dm in sizes])
+        wall = (e50 * 5.0 * np.pi * rho / (4.0 * float(tab.energy_share[0][1]) * effective_modulus(ore_m, steel_m))) ** 0.4
+        pair = (e50 * 5.0 * np.pi * rho * np.sqrt(2.0) / (4.0 * float(tab.energy_share[0][0]) * effective_modulus(ore_m, ore_m))) ** 0.4
+        a1.plot(sizes, wall, color=col, lw=1.5, label=f"{name}, between two plates")
+        a1.plot(sizes, pair, color=col, lw=1.2, ls="--", label=f"{name}, between two spheres")
+        fo = case.tests_failure_overlap(route, dig)
+        fail[route] = fo["value"]
+        e_star = fo["e_star_pa"]
+        for j, cls in enumerate(case.SIZE_CLASS_MEAN_M):
+            r = 0.5 * case.SIZE_CLASS_MEAN_M[cls]
+            f = np.sort(np.asarray(dig["_classes"]["A"][cls]["force_n"], dtype=float))
+            ov = (3.0 * f / (4.0 * e_star * np.sqrt(r))) ** (2.0 / 3.0) / r
+            a2.plot(ov, (np.arange(len(ov)) + 0.5) / len(ov), color=col, lw=1.2, ls=("-", "--", ":")[j],
+                    label=f"{name.split(' (')[0]}: {cls} mm")
+    from matplotlib.ticker import NullFormatter
+
+    def plain_log(axis, ticks) -> None:
+        """A logarithmic axis with a few ticks written as plain numbers (no powers of ten, no minor labels to collide)."""
+        axis.set_ticks(ticks)
+        axis.set_ticklabels([f"{t:g}" for t in ticks])
+        axis.set_minor_formatter(NullFormatter())
+
+    for ax in (a1, a2):
+        _clean(ax)
+    a1.axhline(limit, color=INK, lw=0.9, ls="-.")
+    a1.annotate(f"overlap limit of a run, {limit:g}", (63.0, limit), xytext=(0, 3), textcoords="offset points", fontsize=6.6, ha="right")
+    a1.axhline(fail["fig6a"], color=ORANGE, lw=0.8, ls=":")
+    a1.annotate(f"failure overlap, {fail['fig6a']:.3f}", (63.0, fail["fig6a"]), xytext=(0, -9), textcoords="offset points", fontsize=6.6, ha="right", color=ORANGE)
+    a1.set_xscale("log")
+    a1.set_yscale("log")
+    plain_log(a1.xaxis, [4, 6, 10, 20, 30, 60])
+    plain_log(a1.yaxis, [0.02, 0.05, 0.1, 0.2, 0.3, 0.5])
+    a1.set_xlabel("sphere diameter (mm)", fontsize=7.5)
+    a1.set_ylabel("overlap over the radius\nat the median fracture energy", fontsize=7.2)
+    a1.set_title("(a) overlap at which the median sphere breaks", fontsize=8.0)
+    a1.legend(fontsize=6.0, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=1)
+    a2.axvline(limit, color=INK, lw=0.9, ls="-.")
+    a2.axvline(fail["fig6a"], color=ORANGE, lw=0.8, ls=":")
+    a2.axvline(fail["table3"], color=GREY, lw=0.8, ls=":")
+    a2.annotate(f"{fail['fig6a']:.3f}", (fail["fig6a"], 0.02), xytext=(-2, 0), textcoords="offset points", fontsize=6.4, ha="right", color=ORANGE)
+    a2.annotate(f"limit {limit:g}", (limit, 0.10), xytext=(2, 0), textcoords="offset points", fontsize=6.4, ha="left")
+    a2.annotate(f"{fail['table3']:.2f}", (fail["table3"], 0.02), xytext=(-2, 0), textcoords="offset points", fontsize=6.4, ha="right", color=GREY)
+    a2.set_xscale("log")
+    plain_log(a2.xaxis, [0.002, 0.01, 0.05, 0.2, 1])
+    a2.set_xlabel("overlap over the radius at the measured breakage force", fontsize=7.2)
+    a2.set_ylabel("fraction of the 30 tests of a class", fontsize=7.2)
+    a2.set_title("(b) the 90 single-particle tests, with each contact", fontsize=8.0)
+    a2.legend(fontsize=6.0, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.24), ncol=2)
+    _save(fig, "fig-dem-overlap.pdf")
+    print(f"dem overlap: failure overlap {fail['fig6a']:.4f} (Fig. 6a contact), {fail['table3']:.4f} (Table 3 contact)")
+
+
+def fig_dem_confined() -> None:
+    """A piece larger than the gap between two closing plates, placed in two ways (a drawing with the numbers of its own geometry,
+    not a run): a sequential relaxation leaves it clear of one plate and overlapping the other by the whole excess; the balanced
+    relaxation leaves half the excess on each plate, 2^(3/2) times less Hertz energy."""
+    r_piece, gap = 9.0, 15.0                                               # mm: a piece of 18 mm in a gap of 15 mm
+    excess = 2.0 * r_piece - gap
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.6), gridspec_kw={"width_ratios": [1.0, 1.0, 1.15]})
+    for ax, (title, centre) in zip(axes[:2], (("(a) pushes applied one after another", r_piece), ("(b) pushes summed, half applied", 0.5 * gap))):
+        ax.add_patch(plt.Rectangle((-3.0, -14.0), 3.0, 28.0, color=INK))
+        ax.add_patch(plt.Rectangle((gap, -14.0), 3.0, 28.0, color=RED))
+        ax.add_patch(plt.Circle((centre, 0.0), r_piece, fc="#d9c7a8", ec="#7a6a50", lw=0.8, alpha=0.9))
+        left, right = max(0.0, r_piece - centre), max(0.0, centre + r_piece - gap)
+        ax.annotate(f"overlap {left:.1f} mm", (0.0, -11.5), xytext=(0.6, -12.6), fontsize=6.4, ha="left")
+        ax.annotate(f"overlap {right:.1f} mm", (gap, 11.5), xytext=(gap - 0.6, 11.6), fontsize=6.4, ha="right")
+        ax.set_xlim(-4.0, gap + 4.0)
+        ax.set_ylim(-14.5, 14.5)
+        ax.set_aspect("equal")
+        ax.set_xticks([0.0, gap])
+        ax.set_xticklabels(["fixed plate", "swing plate"], fontsize=6.6)
+        ax.set_yticks([])
+        ax.set_title(title, fontsize=7.6)
+        for sp in ("top", "right", "left"):
+            ax.spines[sp].set_visible(False)
+    energy = lambda deltas: sum(dl ** 2.5 for dl in deltas)                # noqa: E731  Hertz: proportional to overlap^(5/2) per contact
+    seq, bal = energy([excess]), energy([0.5 * excess, 0.5 * excess])
+    ax = axes[2]
+    ax.bar([0, 1], [seq / bal, 1.0], color=[GREY, ORANGE], width=0.55)
+    ax.set_xticks([0, 1])
+    ax.set_xticklabels(["one after\nanother", "summed,\nhalf applied"], fontsize=6.8)
+    ax.set_ylabel("elastic energy held (balanced = 1)", fontsize=7.0)
+    ax.annotate(f"$2^{{3/2}}$ = {seq / bal:.2f}", (0, seq / bal), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=7.0)
+    ax.set_ylim(0.0, 1.18 * seq / bal)
+    ax.set_title("(c) energy of the two placements", fontsize=7.6)
+    _clean(ax)
+    _save(fig, "fig-dem-confined.pdf")
+
+
+STUDY_RECORD = HERE.parent / "data" / "crushdem-jaw-study.json"
+STUDY_CASES = (("contact", "the contact alone", GREY, "v"), ("single_particle", "the product's case", ORANGE, "o"),
+               ("open_side_from_product", "second case (calibration of the open side)", GREEN, "D"),
+               ("nip_15", "nip angle 15 degrees", PURPLE, "<"), ("nip_25", "nip angle 25 degrees", PURPLE, ">"))
+
+
+def fig_dem_study() -> None:
+    """The study of the package, one factor at a time: (a) the mass discharged per stroke, (b) the net power and (c) the energy per
+    kilogram of every run of the record, by feed class, against the measurement with its band. A run without a steady window has
+    no mark in (b) and (c); the mass per stroke is the mass passed at the run's last discharge over the strokes up to it. Skipped
+    when the copy of the record is absent."""
+    if not STUDY_RECORD.is_file():
+        print(f"{STUDY_RECORD.name} is not beside the report: fig-dem-study is not regenerated")
+        return
+    rec = _json(STUDY_RECORD)
+    feeds = [f for f in ("63/52", "31.5/26.5", "16/13.2") if f in rec["measured"]]
+    freq = 6.0
+    bands = rec["bands"]
+    fig, axes = plt.subplots(1, 3, figsize=(7.2, 3.0))
+    handles: dict[str, object] = {}
+    offsets = {c: (i - 2) * 0.15 for i, (c, *_rest) in enumerate(STUDY_CASES)}
+    for i, f in enumerate(feeds):
+        m = rec["measured"][f]
+        q_m, p_m = m["throughput_kg_h"], 1e3 * m["net_power_kw"]
+        for ax, val, band in ((axes[0], q_m / (3600.0 * freq), bands["throughput_relative"]), (axes[1], p_m, bands["net_power_relative"]),
+                              (axes[2], 3600.0 * p_m / q_m, None)):
+            if band is not None:
+                handles.setdefault("band around the measurement", ax.add_patch(plt.Rectangle((i - 0.42, val * (1 - band)), 0.84, 2 * val * band, color=GREY, alpha=0.25, lw=0)))
+            handles.setdefault("measured", ax.plot([i - 0.42, i + 0.42], [val, val], color=INK, lw=1.6)[0])
+    for r in rec["runs"]:
+        spec = next((c for c in STUDY_CASES if c[0] == r["case"]), None)
+        if spec is None or r["feed_class"] not in feeds:
+            continue
+        _, name, col, mk = spec
+        x = feeds.index(r["feed_class"]) + offsets[r["case"]] + 0.05 * (r["seed"] - 1)
+        a = r["analysis"] or {}
+        done = r["status"] == "complete"
+        style = dict(color=col, mfc=col if done else "white", ms=4.2, ls="none")
+        label = name + ("" if done else ", run that did not complete (hollow)")
+        last = r["last_discharge_stroke"]  # a run that stalls strokes on with nothing passing: those strokes are not counted
+        if last:
+            handles.setdefault(label, axes[0].plot([x], [r["series"][last - 1]["passed_kg"] / last], mk, **style)[0])
+        if a.get("mean_swing_plate_power_w") is not None:
+            se = a.get("swing_plate_power_standard_error_w") or 0.0
+            axes[1].errorbar([x], [a["mean_swing_plate_power_w"]], yerr=[se], fmt=mk, capsize=2.0, **style)
+        if a.get("specific_energy_window_j_kg") is not None:
+            axes[2].plot([x], [a["specific_energy_window_j_kg"]], mk, **style)
+    for ax, ylab, title in ((axes[0], "mass discharged per stroke (kg)", "(a) discharge per stroke, to the last discharge"),
+                            (axes[1], "net power in the window (W)", "(b) net power"), (axes[2], "energy per kilogram (J/kg)", "(c) specific energy")):
+        ax.set_xticks(range(len(feeds)))
+        ax.set_xticklabels(feeds, fontsize=7)
+        ax.set_xlabel("feed class (mm)", fontsize=7.5)
+        ax.set_ylabel(ylab, fontsize=7.3)
+        ax.set_title(title, fontsize=7.8)
+        ax.set_xlim(-0.6, len(feeds) - 0.4)
+        ax.set_ylim(bottom=0.0)
+        _clean(ax)
+    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.3, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.03), ncol=3)
+    fig.tight_layout()
+    _save(fig, "fig-dem-study.pdf")
+
+
+HELD_FACE = {"hopper": "#d9c7a8", "throat": "#e39a6b", "chamber": "#8fb3d1"}   # where a held sphere stands against the pivot
+HELD_WORD = {"hopper": "wholly above the pivot (hopper)", "throat": "across the pivot's height (throat)", "chamber": "wholly below the pivot (chamber)"}
+
+
+def fig_dem_held() -> None:
+    """Where the spheres of the runs that did not complete are, from the held entries of the study record: for each measured run
+    the section of the jaw (x across the opening, z up) above the plan of its hopper (x across, y along the width), with every
+    sphere held drawn at its diameter. The walls are those of the record: the fixed plate is x = 0 by the record's axes, the
+    hopper's back wall and the cheeks stand where a sphere's position, radius and gap to them put them, the pivot of the swing
+    plate is the entry's, and the closed swing plate runs from the closed side (the open side less the throw of the settings) to
+    the pivot. Skipped when the copy of the record is absent or holds no such entry."""
+    if not STUDY_RECORD.is_file():
+        print(f"{STUDY_RECORD.name} is not beside the report: fig-dem-held is not regenerated")
+        return
+    rec = _json(STUDY_RECORD)
+    held = [h for h in rec.get("held", []) if h["spheres"]][:3]
+    if not held:
+        print("fig-dem-held: the study record holds no measured sphere; the figure is not written")
+        return
+
+    def wall(h: dict, name: str, of) -> float | None:
+        """Where the wall ``name`` stands, from the first sphere in front of it: ``of(sphere, gap)``."""
+        return next((of(s, s["gaps_mm"][name]) for s in h["spheres"] if s["gaps_mm"].get(name) is not None), None)
+
+    fig, axes = plt.subplots(2, len(held), figsize=(2.55 * len(held) + 0.5, 5.6), squeeze=False, gridspec_kw={"height_ratios": [2.4, 1.0]})
+    for n, h in enumerate(held):
+        st = rec["settings"][h["case"]]
+        css = st["open_side_mm"] - 1e3 * st["throw_m"]
+        pivot_z = h["pivot_z_mm"]
+        pivot_x = css + pivot_z * float(np.tan(np.radians(st["nip_angle_deg"])))
+        back = wall(h, "hopper_back", lambda s, g: s["x_mm"] + 0.5 * s["diameter_mm"] + g)
+        left = wall(h, "cheek_left", lambda s, g: s["y_mm"] - 0.5 * s["diameter_mm"] - g)
+        right = wall(h, "cheek_right", lambda s, g: s["y_mm"] + 0.5 * s["diameter_mm"] + g)
+        top = max(s["z_mm"] + 0.5 * s["diameter_mm"] for e in held for s in e["spheres"]) + 40.0   # one height scale for every run
+        sec, plan = axes[0][n], axes[1][n]
+        sec.plot([0, 0], [0, top], color=INK, lw=2.0)
+        sec.plot([css, pivot_x], [0, pivot_z], color=RED, lw=2.0)
+        if back is not None:
+            sec.plot([back, back], [pivot_z, top], color=INK, lw=2.0)
+        sec.axhline(pivot_z, color=GREY, lw=0.8, ls=":")
+        sec.text(pivot_x + 6, pivot_z - 14, "pivot", fontsize=6.3, color=GREY)
+        for s in h["spheres"]:
+            face = HELD_FACE[s["region"]]
+            sec.add_patch(plt.Circle((s["x_mm"], s["z_mm"]), 0.5 * s["diameter_mm"], fc=face, ec="#7a6a50", lw=0.5, alpha=0.9))
+            plan.add_patch(plt.Circle((s["x_mm"], s["y_mm"]), 0.5 * s["diameter_mm"], fc=face, ec="#7a6a50", lw=0.5, alpha=0.9))
+            if len(h["spheres"]) <= 5:                                   # a plan of many spheres one over another carries no labels
+                plan.text(s["x_mm"], s["y_mm"], f"{s['diameter_mm']:.0f}", fontsize=5.8, ha="center", va="center", color=INK)
+        sec.set_xlim(-25, 150)
+        sec.set_ylim(-20, top + 10)
+        sec.set_aspect("equal")
+        sec.set_xlabel("x across the opening (mm)", fontsize=7.2)
+        sec.set_title(f"({'abc'[n]}) {h['case'].replace('_', ' ')}, {h['feed_class']} mm, seed {h['seed']}:\n{h['n_held']} spheres at stroke {h['stroke']}", fontsize=6.9)
+        if back is not None and left is not None and right is not None:
+            plan.add_patch(plt.Rectangle((0, left), back, right - left, fill=False, ec=INK, lw=1.6))
+            plan.set_ylim(left - 12, right + 12)
+        plan.set_xlim(-25, 150)
+        plan.set_aspect("equal")
+        plan.set_xlabel("x across the opening (mm)", fontsize=7.2)
+        if n == 0:
+            sec.set_ylabel("z up (mm)", fontsize=7.2)
+            plan.set_ylabel("y along the width (mm)", fontsize=7.2)
+        _clean(sec)
+        _clean(plan)
+    present = [k for k in HELD_FACE if any(s["region"] == k for h in held for s in h["spheres"])]
+    fig.legend([plt.Circle((0, 0), 1, fc=HELD_FACE[k], ec="#7a6a50", lw=0.5) for k in present], [HELD_WORD[k] for k in present],
+               fontsize=6.5, frameon=False, loc="upper center", ncol=len(present), bbox_to_anchor=(0.5, 0.0))   # under the panels
+    _save(fig, "fig-dem-held.pdf")
 
 
 if __name__ == "__main__":
@@ -785,4 +1058,8 @@ if __name__ == "__main__":
     fig_dem_products()
     fig_dem_series()
     fig_dem_frame()
+    fig_dem_overlap()
+    fig_dem_confined()
+    fig_dem_study()
+    fig_dem_held()
     print("figures written to", HERE)

@@ -283,8 +283,8 @@ functions, the solve, the readouts, the capacity, the power and the checks, take
 balance is the fast approximation of what a discrete-element simulation resolves particle by particle, and it inherits none of that
 method's mechanism: its classification and breakage functions are inputs, not results.
 
-\emph{Implementation and tests.} \texttt{model/\allowbreak{}crusher/\allowbreak{}whiten.py} (\texttt{whiten\_solve}, \texttt{assemble\_chamber},
-\texttt{replacement\_walk}), \texttt{model/\allowbreak{}crusher/\allowbreak{}linalg.py} (\texttt{solve\_lu}, \texttt{cond\_proxy}) and
+\emph{Implementation and tests.} \texttt{model/\allowbreak{}crusher/\allowbreak{}whiten.py} (\texttt{assemble\_chamber}, \texttt{replacement\_walk} and
+\texttt{whiten\_solve}), \texttt{model/\allowbreak{}crusher/\allowbreak{}linalg.py} (\texttt{solve\_lu}, \texttt{cond\_proxy}) and
 \texttt{model/\allowbreak{}crusher/\allowbreak{}engine.py} (\texttt{evaluate}), which runs the steps in order: the feed and its $F_{80}$; $K_1$, $K_2$, $K_3$ and
 $\mathbf c$; the energy, $t_{10}$, $\varphi$ and $\mathrm B$; the solve; $P_{80}$, $P_{50}$, $P_{20}$ and the readouts; the throughput
 and the power; the nip angle, the regime, the validity flags and the envelope codes. The acceptance criteria are mass closure with a

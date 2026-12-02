@@ -12,10 +12,10 @@ anomaly model slot (the catalog row `anomaly-model`).
 | Code | Fires when | Effect |
 |---|---|---|
 | `css_nonpositive` | CSS is not above 0 | implausible, invalid |
-| `feed_nonpositive` | $x_{63}$ is not above 0 | implausible, invalid |
-| `f80_lt_css` | $F_{80} > 0$ and CSS is at or above $F_{80}$ | implausible, invalid |
+| `feed_nonpositive` | $`x_{63}`$ is not above 0 | implausible, invalid |
+| `f80_lt_css` | $`F_{80} \gt 0`$ and CSS is at or above $`F_{80}`$ | implausible, invalid |
 | `css_outside_calibrated` | calibrated cone-sec lane and CSS outside 38 to 55 mm | extrapolating |
-| `f80_outside_calibrated` | calibrated cone-sec lane and the declared feed $F_{80}$ (the untruncated Rosin-Rammler value, not the grid-truncated one) outside 47 to 140 mm | extrapolating |
+| `f80_outside_calibrated` | calibrated cone-sec lane and the declared feed $`F_{80}`$ (the untruncated Rosin-Rammler value, not the grid-truncated one) outside 47 to 140 mm | extrapolating |
 
 The calibrated support is the range of the ten surveys of Rocha et al. 2024 on itabirite iron ore
 (`HP500_ENVELOPE_CSS_MM`, `HP500_ENVELOPE_F80_MM`). An implausible code makes the result invalid; an extrapolation code
@@ -25,7 +25,7 @@ sets `out_of_envelope` and nothing else. The bilingual text of the codes is pres
 ## Sourced warnings, as `bounds.py` applies them
 
 Two further stable codes sit beside the gate. They run after it, in both engines, on the operating point and the computed
-reduction ratio $F_{80}/P_{80}$. A breach is a warning: it is written into the result flags and the manifest flag codes,
+reduction ratio $`F_{80}/P_{80}`$. A breach is a warning: it is written into the result flags and the manifest flag codes,
 it does not set `out_of_envelope`, and it never changes `valid`, because the vendors call the minimum setting soft and the
 ratios are typical ranges, not hard maxima. Both bounds are strict: a setting exactly at the minimum, or a ratio exactly at
 the ceiling, does not warn.
@@ -42,7 +42,7 @@ Sources: Metso, *Nordberg HP Series cone crushers, Wear parts application guide*
 specifications p. 11; Metso, *Basics in Minerals Processing* (8th ed., 2011), reduction ratios p. 3:2. The HP guide states
 that the minimum setting is the one at which the crusher operates without ring bounce and that it can change with the rock.
 The constants live in `data-pipeline/pipeline/model/crusher/bounds.py` and `frontend/src/engine/bounds.ts`, each with its
-source in a comment. The 1 mm secondary cone with an $F_{80}$ of 126 mm, reported valid and unflagged before this card, now
+source in a comment. The 1 mm secondary cone with an $`F_{80}`$ of 126 mm, reported valid and unflagged before this card, now
 carries both codes and stays valid. Of the 17 synthetic cases, CK1, S05, S06, T01, T02, H01 and H02 carry
 `reduction_ratio_above_typical` (S06, at a setting of 12 mm, also `css_below_vendor_minimum`); the ten HP500 surveys carry
 neither. The bilingual text is in `frontend/src/engine/flags.ts`.
@@ -50,7 +50,7 @@ neither. The bilingual text is in `frontend/src/engine/flags.ts`.
 ## Committed behaviour
 
 - The controls CI1 and CP1 and the cases G02 and HP500-03 carry `f80_lt_css` in their manifests. HP500-03 is a survey
-  whose measured $f_{80}$ is 47 mm against a setting of 48 mm; the engine's feed on the grid gives $F_{80} = 47.1$ mm, so
+  whose measured $`f_{80}`$ is 47 mm against a setting of 48 mm; the engine's feed on the grid gives $`F_{80} = 47.1`$ mm, so
   the point is flagged and invalid (`data/derived/manifests/HP500-03.json`). It is read as a limit of the calibrated
   lane; see [cases](../../cases/README.md).
 - Against the autoencoder on planted off-manifold points, the gate detects 13.9 percent and the autoencoder 28.0
@@ -70,7 +70,7 @@ Both lanes: `envelope.py` offline, `frontend/src/engine/envelope.ts` live.
 - `tests/test_crusher_engine.py::test_i1_*` and `tests/contracts/test_flag_codes.py` (the sourced warnings, strict bounds,
   the gyratory skip, `valid` unchanged), and `physics.test.ts` "setting bounds" on the TypeScript side
 - `tests/test_crusher_engine.py::test_envelope_gate_the_ten_real_hp500_surveys_are_physically_plausible` (it runs the
-  surveys with $x_{63} = 1.4 f_{80}$ as a proxy; the baked HP500-03 shows the engine's own $F_{80}$ can differ)
+  surveys with $`x_{63} = 1.4 f_{80}`$ as a proxy; the baked HP500-03 shows the engine's own $`F_{80}`$ can differ)
 
 ## What it is not
 
