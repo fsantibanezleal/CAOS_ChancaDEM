@@ -439,6 +439,28 @@ def test_the_ranges_come_from_the_geometry_and_the_feed_class_not_from_the_data(
     assert g["discharge_z_mm"] == -50.0 and g["hopper_height_mm"] == 300.0 and g["width_mm"] == 140.0
 
 
+def test_a_fragment_thrown_below_the_plates_is_inside_the_range_up_to_two_gapes_from_the_opening():
+    # below the bottom edge of the plates nothing bounds x until the discharge level: a fragment that leaves the nip at about one
+    # metre per second crosses more than one gape before it reaches that level (the coarse run of 0.16.000 holds one at -107.4 mm,
+    # 17 mm beyond a range of one gape, which stopped the stage). The range is two gapes on each side of the opening, still fixed
+    # from the geometry; beyond it a sphere is an error as before
+    frames = _synthetic_frames(strokes=1, per_stroke=12)
+    a = frames["arrays"]
+    a["x_m"][3], a["z_m"][3] = -0.107424, -0.030
+    a["x_m"][4], a["z_m"][4] = 0.262, -0.045
+    data, block = replay.encode(frames, points.POINTS[0], 10**7)
+    gape = 1000.0 * CHAMBER["top_gap_m"]
+    assert block["encoding"]["x_range_mm"] == [-2.0 * gape, 3.0 * gape]
+    dec = replay.decode(data, block)
+    step = 5.0 * gape / 65535.0
+    assert dec["x"][3] == pytest.approx(-107.424, abs=step / 2 + 1e-4) and dec["x"][4] == pytest.approx(262.0, abs=step / 2 + 1e-4)
+    for x_out in (-0.181, 0.271):
+        frames = _synthetic_frames(strokes=1, per_stroke=12)
+        frames["arrays"]["x_m"][3], frames["arrays"]["z_m"][3] = x_out, -0.030
+        with pytest.raises(replay.RangeError, match="not clipped"):
+            replay.encode(frames, points.POINTS[0], 10**7)
+
+
 def test_a_sphere_outside_its_range_is_an_error_never_clipped():
     frames = _synthetic_frames(strokes=1, per_stroke=12)
     frames["arrays"]["x_m"][3] = 1.0                      # one metre: far outside the chamber
