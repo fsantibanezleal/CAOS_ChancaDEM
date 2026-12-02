@@ -982,9 +982,16 @@ export function ModelCard({ run, point }: { run: DemRun; point: DemPoint }) {
               ))}
               <tr data-observation-row="" data-observation-sieve={run.second_case.observation.sieve_mm} data-observation-source={run.second_case.observation.source}>
                 <th scope="row" className="cdem-model-name">{t('What the calibration read from the measured product', 'Lo que leyó la calibración del producto medido')}</th>
-                <td data-label={head[1]}>{t('nothing: the product’s case reads no observation', 'nada: el caso del producto no lee ninguna observación')}</td>
+                <td data-label={head[1]}>
+                  {t('nothing', 'nada')}
+                  <div className="cdem-basis">{t('the product’s case reads no observation of the jaw', 'el caso del producto no lee ninguna observación de la mandíbula')}</div>
+                </td>
                 <td data-label={head[2]} data-second-case={short}>
-                  {pick(calibrationObservation(run, num).text, lang)} (<Q>{run.second_case.observation.source}</Q>)
+                  {pick(calibrationObservation(run, num).text, lang)}
+                  {/* the source wraps under the value, like the sources of the other rows: a long source on one line widened the card */}
+                  <div className="cdem-basis">
+                    <Q>{run.second_case.observation.source}</Q>
+                  </div>
                 </td>
               </tr>
             </tbody>
