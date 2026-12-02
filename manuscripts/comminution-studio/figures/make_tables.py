@@ -67,10 +67,8 @@ from pipeline.model.crusher.machines import REF_THROW_MM  # noqa: E402
 from pipeline.model.sweep import RANGES  # noqa: E402
 
 DASH = "--"
-from pipeline.model.crusher.breakage import t10_of as _t10_of  # noqa: E402,F401
-import inspect  # noqa: E402
-
 from pipeline.model.crusher.breakage import t10_of as _t10_of  # noqa: E402
+import inspect  # noqa: E402
 
 ENGINE_A = float(inspect.signature(_t10_of).parameters["a"].default)  # the A of the engine's t10_of, read from its code [percent]
 MACHINE_NAME = {"cone-sec": "secondary cone", "cone-tert": "tertiary cone", "cone-short-head": "short-head cone",
@@ -1356,7 +1354,22 @@ def tab_dem_parameters() -> None:
 
     coarse_mm = 1e3 * case.SIZE_CLASS_MEAN_M["63/53"]
     per = fo["per_class"]
+    # the largest piece of a sphere broken at its median fracture energy, as the package draws the progeny (2000 parents of the
+    # coarsest class, a fixed seed): its diameter over the parent's, and the t10 of that event
+    import numpy as np
+    from crushdem.breakage.progeny import draw_progeny
+    from crushdem.breakage.tavares import t10_of_energy
+    d_par = case.SIZE_CLASS_MEAN_M["63/53"]
+    t10_frac = float(t10_of_energy(float(median_fracture_energy(d_par, ore)), d_par, ore))
+    rng = np.random.default_rng(1)
+    mass_par = rho * math.pi / 6.0 * d_par**3
+    piece = np.quantile([draw_progeny(mass_par, d_par, rho, t10_frac, ore.min_diameter, rng).diameters[0] / d_par for _ in range(2000)],
+                        [0.05, 0.5, 0.95])
     mac = [
+        f"\\newcommand{{\\demLargestPieceLo}}{{{piece[0]:.2f}}}",
+        f"\\newcommand{{\\demLargestPieceMedian}}{{{piece[1]:.2f}}}",
+        f"\\newcommand{{\\demLargestPieceHi}}{{{piece[2]:.2f}}}",
+        f"\\newcommand{{\\demTtenAtFracture}}{{{t10_frac:.1f}}}",
         f"\\newcommand{{\\demPackageVersion}}{{{'.'.join(str(int(x)) for x in crushdem.__version__.split('.'))}}}",
         f"\\newcommand{{\\demStiffRatio}}{{{chk['stiffness_ratio']:.1f}}}",
         f"\\newcommand{{\\demSigmaData}}{{{der['variance_from_data']:.2f}}}",
@@ -1753,6 +1766,15 @@ def tab_dem_results() -> None:
         for k, (val, nd) in pairs.items():
             if val is not None:
                 mac.append(f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}")
+        # how much of the distance between the product's case and the measurement the second case covers [percent]
+        c2 = p["second_case"]
+        for k, a, b, meas in (("GapQPct", s["throughput_kg_h"], c2["throughput_kg_h"], m["throughput_kg_h"]),
+                              ("GapEPct", s["specific_energy_j_kg"], c2["specific_energy_j_kg"], m["specific_energy_j_kg"])):
+            if a is not None and b is not None and a != meas:
+                mac.append(f"\\newcommand{{\\demSec{w}{k}}}{{{100 * (a - b) / (a - meas):.0f}}}")
+    # the largest overlap of the product's case over the failure overlap of its model (a sphere passes it until the next service)
+    over = max(p["simulation"]["attempts"][-1]["max_overlap_reached"] for p in pts) - m1["failure_overlap"]["value"]
+    mac.append(f"\\newcommand{{\\demMaxOverlapExcess}}{{{math.ceil(1e3 * max(over, 0.0)) / 1e3:.3f}}}")   # rounded up: the text says "within"
     write("numbers-dem-results", "\n".join(mac))
 
 
@@ -1932,6 +1954,19 @@ def tab_dem_study() -> None:
             *([f"\\newcommand{{\\demHeldMovedMax}}{{{max(h['moved_mm'] for h in rec['held'] if h['moved_mm'] is not None):.2f}}}"]
               if any(h["moved_mm"] is not None for h in rec.get("held", [])) else []),
             f"\\newcommand{{\\demStudyStalled}}{{{stalled}}}", f"\\newcommand{{\\demStudyComplete}}{{{sum(r['status'] == 'complete' for r in runs)}}}"]
+
+    # --- the runs of the coarsest feed with and without the two rules of the replacement, and the power after a stall ------
+    coarse = [r for r in runs if STUDY_FEED_WORD.get(r["feed_class"]) == "Coarse"]
+    ruled = [r for r in coarse if settings[r["case"]]["retained_load_fraction"] > 0]
+    plain = [r for r in coarse if settings[r["case"]]["retained_load_fraction"] == 0]
+    if any(r["status"] == "stalled" for r in runs if r not in ruled):
+        raise SystemExit("the study record holds a stalled run outside the coarse runs with the two rules: the text says where the stalls are")
+    after = [abs(x["swing_plate_w"]) for r in runs if r["status"] == "stalled" for x in r["series"] if x["stroke"] > r["last_discharge_stroke"]]
+    mac += [f"\\newcommand{{\\demStudyCoarseRulesRuns}}{{{len(ruled)}}}",
+            f"\\newcommand{{\\demStudyCoarseRulesStalled}}{{{sum(r['status'] == 'stalled' for r in ruled)}}}",
+            f"\\newcommand{{\\demStudyCoarsePlainRuns}}{{{len(plain)}}}",
+            f"\\newcommand{{\\demStudyCoarsePlainComplete}}{{{sum(r['status'] == 'complete' for r in plain)}}}",
+            *([f"\\newcommand{{\\demHeldPowerMaxW}}{{{math.ceil(1e3 * max(after)) / 1e3:.3f}}}"] if after else [])]
 
     # --- the spread over seeds, where the design has more than one seed of a case and a feed ------------------------------
     groups: dict[tuple, list] = {}

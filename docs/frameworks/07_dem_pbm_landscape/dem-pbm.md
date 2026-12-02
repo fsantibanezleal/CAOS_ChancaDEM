@@ -109,8 +109,9 @@ fine feed), 3 not met (the throughput at the middle feed, the reduction ratio at
   (the package's study).
 - The comparison with the measurement did not improve against 0.15.000. The throughput is higher at the two feeds that had a
   result (2167 and 2464 kg/h before) and the net power left its band at both (0.301 and 0.111 kW before, both met). What changed
-  for the better is that every run of the product's case completes at the one limit with every window stroke inside the contact
-  law, and that the middle feed has a result.
+  for the better is that the three runs of the product's document complete at the one limit with every window stroke inside the
+  contact law, and that the middle feed has a result (in the package's study the coarse run of the same case stalls with its
+  second seed, for the bridged feed described below).
 - The throughput of the product's case hardly depends on the feed (2620, 2523 and 2828 kg/h, where the measured one rises from
   799 to 1220 kg/h): it is 3.28, 2.69 and 2.32 times the measured one, a chamber that is choked whatever the feed, so the
   discharge per stroke is set by the open side. The one met net power, at the middle feed, is a compensation: the mass rate is
