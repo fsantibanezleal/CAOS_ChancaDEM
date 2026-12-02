@@ -53,8 +53,8 @@ key matches: the digest of the point, the settings, the package version and the 
 a different build never matches, and a record that fails to load is run again and replaced. With neither the option nor the
 variable no record is kept and every point is simulated again. A run that does not complete (the package's overlap error after
 its ladder, a stall, the stroke limit) is recorded as it stopped, not repaired, and the document's state is `partial`. The bake
-of 0.16.000 has one such run: the second case's 63/52 mm run stalls after 114 strokes with three spheres held in the feed
-hopper of the model, and has no decision. The
+of 0.16.000 has one such run: the second case's 63/52 mm run stalls after 114 strokes with three feed-size spheres bridged at
+the throat of the chamber, level with the pivot of the swing plate (measured by the package's study), and has no decision. The
 release bake through `scripts/precompute.sh` has the stage `dem` after `all`.
 
 `scripts/precompute.ps1` is the same on Windows. Both call `data-pipeline/run.py` in `.venv-pipeline`. A bake without

@@ -42,9 +42,11 @@ not improve.
   top size of the measured product (13.2 mm, a throw of 5.7 mm), nothing else changed. At the 16/13.2 mm feed its throughput and
   its net power are within their bands (1144 kg/h, -6 percent; 0.104 kW, -23 percent); at the 31.5/26.5 mm feed the throughput is
   65 percent above the measurement and the net power within its band, not resolved; its reduction ratio reads the observation it
-  was calibrated on and is not held out. Its 63/52 mm run does not complete: it stalls with three feed-size spheres bridged in
-  the feed hopper of the model, above the crushing chamber (measured by the package's study; a defect of the package's feed
-  model, backlog BL-041), so the document's state is `partial` and that run has no decision.
+  was calibrated on and is not held out. Its 63/52 mm run does not complete: it stalls with three feed-size spheres bridged at
+  the throat of the chamber, level with the pivot of the swing plate, where the plate hardly moves, and none inside the
+  crushing chamber (measured by the package's study, which finds the same in its other two stalled runs, their spheres in
+  the feed hopper and at the throat; a defect of the package's feed model, backlog BL-041), so the document's state is
+  `partial` and that run has no decision.
 - The Particles view draws the second case beside the product's case in the three comparison charts, the size distribution and
   the per-stroke series, with a card of the model of each case, the calibration's decisions in a table of their own and the list
   of what the comparison cannot settle with its sources.

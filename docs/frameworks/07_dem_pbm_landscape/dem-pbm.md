@@ -154,8 +154,11 @@ product's case at the three feeds and 6754, 4329 and 14424 s for the second case
 - The Tavares model was proposed for impact loading; in a confined bed the event energy is the compressive work of the
   contacts, a first-order rule that overstates the energy by about 5 percent at the default time step.
 - A run can still end stalled: the model's feed hopper is an assumption of the package (the paper gives the feed opening of 140 by
-  90 mm and no hopper), a channel of the feed opening's section in which the last feed-size spheres can form an arch, and no
-  operator clears it. The second case's 63/52 mm run ends so and has no decision; nothing was tuned to avoid it.
+  90 mm and no hopper), a channel of the feed opening's section, and the swing plate turns about a pivot at the top of the
+  chamber, where it hardly moves; the last feed-size spheres can bridge in the hopper and at that throat, and no operator
+  clears them. The package's study measured it in its three stalled runs (18 spheres: 14 in the hopper, 4 at the throat, none
+  inside the crushing chamber). The second case's 63/52 mm run ends so, its three spheres level with the pivot, and has no
+  decision; nothing was tuned to avoid it.
 - Two readings of the paper are ours: the throw is the horizontal opening of the swing plate's bottom edge (open side 17.5 mm),
   and the net power is the motor power less the no-load power; the DEM power is the work the swing plate delivers to the bed. The
   second case reads the open side from the measured product, a third reading, named as a calibration.
