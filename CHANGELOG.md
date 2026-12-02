@@ -12,8 +12,9 @@ not improve.
 
 ### Changed
 
-- The particle simulation runs on `crushdem` 0.7.0 with three changes of its model, each taken from the paper's single-particle
-  data and none selected by its effect on the jaw (the package's study, `docs/STUDY.md` of `crushdem`): the contact of the
+- The particle simulation runs on `crushdem` 0.7.0 with three changes of its model, made after the results of 0.15.000 were
+  known and none selected by its effect on the jaw (the stiffness and the failure overlap from the paper's single-particle
+  data, the rule for pieces under load from an energy balance; the package's study, `docs/STUDY.md` of `crushdem`): the contact of the
   paper's single-particle curve (Fig. 6a, about six times stiffer than the tabulated moduli of 0.15.000, with the ore mapped by
   the same contact); the pieces of a sphere broken while it is held may keep the load the parent held, never more; a sphere
   pressed to the largest overlap the paper's 90 single-particle tests survived (0.238 of its radius) breaks whatever its drawn
@@ -50,12 +51,31 @@ not improve.
 - The Particles view draws the second case beside the product's case in the three comparison charts, the size distribution and
   the per-stroke series, with a card of the model of each case, the calibration's decisions in a table of their own and the list
   of what the comparison cannot settle with its sources.
+- Particles view, every side by its shape: in the three comparison charts the measurement is a square, the particle simulation
+  a disc, the population balance a triangle, the calibration a ring and the paper's own simulation a diamond (a run that
+  stopped carries a bar or a cross), and in the size distribution every curve has its own line pattern, in the plot and in the
+  key, so nothing is told apart by colour alone. The shell's chart is handed the measurement alone and the view draws the
+  rest, because the shell's chart leaves a series with its own positions out of its summary and cannot omit its key or give
+  a series a glyph (known shell defect 74, CAOS_APP_SHELL#244; backlog BL-042).
+- Particles view, for a keyboard and a screen reader: every chart is reachable, the readout of the crosshair names every
+  side at the feed class or the sieve under it, each chart has a table with a row per feed class or sieve and a column per
+  side, with the reason where a side states no value, and what the shell says of its one series is true of it.
+- Particles view: the model card says what the calibration read from the jaw and where (the document's own source), a
+  document baked by another version than the build is said to be stale, and a decision that is not met and not resolved
+  says so wherever it is read.
+- The technical report covers the release: the laboratory-jaw sections rewritten for the two cases, the study of the
+  package (thirteen runs, one change at a time) and the spheres the three stalled runs still held, with every number of
+  the comparison generated from the document, the study record and the archived document of the runs of 0.15.000; it was
+  read three times by a reader other than its writer before its Zenodo version.
 
 ### Fixed
 
 - Particles view, the three comparison charts stand on one zero line: the note of a chart without a value has its own slot of
   equal height under the three (BL-036).
 - Particles view, the leader of the P80 callout ends on the drawn product of the frame when the frame holds one (BL-037).
+- Particles view, the labels of the closed and the open side in the size distribution stand where they cover no curve and no
+  measured sieve; on a phone the model card no longer scrolls sideways and the distribution's key stands under its chart.
+- The sentence the document carries about its bands names no requirement id.
 
 ## [0.15.000] · 2026-11-24
 
