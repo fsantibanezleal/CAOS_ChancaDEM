@@ -120,7 +120,8 @@ readiness is current, `scripts/check_readiness.py`); any other absent file stops
 
 - `docs/contracts/fixtures/data/derived/`: a provider tree in the layout of `data/derived/`: two cases, `FX01` (a synthetic
   secondary cone at the operating point of case S01) and `FX02` (a real case at HP500 survey 1), their manifests and traces,
-  the index, the two HP500 documents, the model contracts with their graphs, the model metrics and a readiness document that
+  the index, the four HP500 documents, the particle document with its three replay files, the model contracts with their graphs, the model
+  metrics and a readiness document that
   says `provider` for every row but `api`, which is dormant and so `missing`. The frontend builds on it with
   `CAOS_DATA_ROOT=docs/contracts/fixtures/data/derived` (a walking skeleton before any bake), the API serves it with
   `DATA_DIR=docs/contracts/fixtures/data/derived`, and the contract tests run against it and against `data/derived/` with the

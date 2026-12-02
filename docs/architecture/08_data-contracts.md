@@ -72,8 +72,8 @@ The readiness document carries the product version and the catalog's SHA-256 ins
 ## The walking skeleton
 
 `docs/contracts/fixtures/data/derived/` is a provider tree in the layout of `data/derived/`: two cases (FX01, at the
-operating point of S01, and FX02, at HP500 survey 1), their manifests and traces, the index, the HP500 documents, the model
-contracts with their graphs, the metrics and a readiness document that says `provider` for every row but the dormant API.
+operating point of S01, and FX02, at HP500 survey 1), their manifests and traces, the index, the HP500 documents, the particle
+document with its replay files, the model contracts with their graphs, the metrics and a readiness document that says `provider` for every row but the dormant API.
 `python data-pipeline/run.py fixtures` regenerates it from the code. The site builds on it
 (`CAOS_DATA_ROOT=docs/contracts/fixtures/data/derived npm run build`) and the API serves it
 (`DATA_DIR=docs/contracts/fixtures/data/derived`), so the frontend and the API are checked before a first real bake, and

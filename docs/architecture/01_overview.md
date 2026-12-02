@@ -28,7 +28,8 @@ raw tables (data/examples/*.csv)
   canonical engine, per case                          data-pipeline/pipeline/model/crusher/
   expected ranges and the units gate                  core/expect.py, core/unit_gate.py
   contract 2 (index, manifests, traces)               core/manifest.py, core/trace.py
-  HP500 documents (backbone, CrusherCal)              hp500/backbone.py, hp500/loo.py
+  HP500 documents (backbone, CrusherCal,              hp500/backbone.py, hp500/loo.py,
+    CrusherBayes, the paired comparison)              hp500/crusherbayes.py, hp500/comparison.py
   models (train, evaluate)                            stages/train.py, stages/evaluate.py   [run.py models]
   particle simulation, laboratory jaw (dem-run)       stages/dem.py, dem/, crushdem 0.7.0   [run.py dem]
   readiness                                           core/readiness.py

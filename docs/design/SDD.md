@@ -178,20 +178,20 @@ versions were read at the package registries on 2026-10-26 (the sizing record li
 
 ## Resources
 
-What each stage needs on the development workstation (Windows 11, Python 3.12.15, Node 24.14.1; measured on 2026-11-23 and 2026-11-24 with `tools/audit/measure_stages.py` of CAOS_MANAGE on `git archive` copies of the release bake commit `07520a2` and of `3f1b182`, which differs from it only in re-executed notebook outputs and one README paragraph (two runs, each on a fresh copy; during the first the workstation also ran the release's own test suite and notebook execution, which lengthens the times: the release bake itself, run alone, took 52.2 min for the bake stage), each committed as one snapshot so the tests that read the repository through git run: the wall time, the peak memory of the whole process tree polled every 20 ms, and the bytes left). The commands and the raw output are in [`measured-resources.md`](measured-resources.md). No stage needs a GPU or a network after the install.
+What each stage needs on the development workstation (Windows 11, Python 3.12.15, Node 24.14.1; measured on 2026-12-02 with `tools/audit/measure_stages.py` of CAOS_MANAGE on `git archive` copies of `6ae3771` (the training, the bake, the HP500 step alone and the particle document, with nothing else heavy on the workstation) and of `6ae3771` (the install, the build, the web unit tests and the Python suite, while the release's measured gate walked the built site in one browser), each committed as one snapshot so the tests that read the repository through git run: the wall time, the peak memory of the whole process tree polled every 20 ms, and the bytes left; the particle runs were measured the same way from no stored run, in the working tree, under the other work of that afternoon). The commands and the raw output are in [`measured-resources.md`](measured-resources.md). No stage needs a GPU or a network after the install.
 
 | stage | memory | disk | time | where it runs |
 |---|---|---|---|---|
-| bake (`data-pipeline/run.py all`: 27 cases, the four HP500 documents, the index, readiness) | 1426 MB peak | 309 KB written in `data/derived/` (the folder holds 2,473,699 bytes in 70 files with the trained models and the committed particle document, which the bake does not write) | 72.5 min under load, 52.2 min run alone | workstation, never CI |
-| HP500 step alone (`data-pipeline/run.py hp500`: the backbone, CrusherCal, the CrusherBayes sampler, the paired comparison) | 1535 MB peak | 31 KB in `data/derived/hp500/` (30,568 bytes, 4 files) | 63.2 min under load | workstation, never CI |
-| particle document (`data-pipeline/run.py dem` with the stored runs of the data root, as a release bake runs it) | 93 MB peak | 2.2 MB in `data/derived/dem/` (2,164,725 bytes, 4 files) | 1.7 s | workstation, never CI |
-| particle runs (`data-pipeline/run.py dem` from no stored run: the three simulations of `crushdem` in three processes) | 474 MB peak over the three processes | the same 2.2 MB, and the raw records in the data root | 67.7 min (the first bake, on a loaded workstation, 70.2 min) | workstation, never CI and never in a release bake when the records exist |
-| training (`data-pipeline/run.py models`: the LHS sweeps of the engine, the surrogate and the autoencoder, ONNX export, held-out evaluation) | 462 MB peak | 60 KB in `data/derived/models/` (59,745 bytes, 5 files) | 92.3 s on the CPU | workstation, never CI |
-| tests (pytest, the whole suite: 1835 passed, 27 skipped) | 536 MB peak (the process tree, notebook kernels and the short particle runs of the stage tests included) | temporary trees under the temp root (`--basetemp`), removed after | 37.0 min | workstation; the planted-defect suite `tests/adversarial` also runs in CI |
-| install (`npm ci`) | 600 MB peak | 342.8 MB in `node_modules` (342,780,475 bytes, 11560 files) | 93.5 s | workstation and CI web job |
-| build (`npm run build`) | 692 MB peak | 20.9 MB in `frontend/dist` (20,905,234 bytes, 178 files), of which 14.8 MB is the ONNX Runtime WASM | 30.6 s | workstation and CI web job |
-| web unit tests (`npm test`, 769 tests) | 3465 MB peak (vitest's worker pool) | none | 15.5 s | workstation and CI web job |
-| deploy payload (GitHub Pages) | none | 20.9 MB uploaded | one Pages deploy | CI after main |
+| bake (`data-pipeline/run.py all`: 27 cases, the four HP500 documents, the index, readiness) | 1487 MB peak | 246 KB written in `data/derived/` (the folder holds 3,763,725 bytes in 71 files with the trained models and the committed particle document, which the bake does not write) | 22.8 min | workstation, never CI |
+| HP500 step alone (`data-pipeline/run.py hp500`: the backbone, CrusherCal, the CrusherBayes sampler, the paired comparison) | 1522 MB peak | 31 KB in `data/derived/hp500/` (30,568 bytes, 4 files) | 22.5 min | workstation, never CI |
+| particle document (`data-pipeline/run.py dem` with the stored runs of the data root, as a release bake runs it) | 101 MB peak | 3.5 MB in `data/derived/dem/` (3,454,677 bytes, 4 files) | 1.6 s | workstation, never CI |
+| particle runs (`data-pipeline/run.py dem` from no stored run: the six simulations of `crushdem`, three at a time, one thread each) | 600 MB peak over the processes together | the same 3.5 MB, and 9.7 MB of raw records (15 files) in the data root | 174.4 min on a loaded workstation (the longest run alone 121.7 min) | workstation, never CI and never in a release bake when the records exist |
+| training (`data-pipeline/run.py models`: the LHS sweeps of the engine, the surrogate and the autoencoder, ONNX export, held-out evaluation) | 464 MB peak | 60 KB in `data/derived/models/` (59,745 bytes, 5 files) | 37.6 s on the CPU | workstation, never CI |
+| tests (pytest, the whole suite: 1976 passed, 27 skipped) | 470 MB peak (the process tree, notebook kernels and the short particle runs of the stage tests included) | temporary trees under the temp root (`--basetemp`), removed after | 16.8 min | workstation; the planted-defect suite `tests/adversarial` also runs in CI |
+| install (`npm ci`) | 744 MB peak | 342.8 MB in `node_modules` (342,780,475 bytes, 11560 files) | 21.0 s with a warm package cache | workstation and CI web job |
+| build (`npm run build`) | 706 MB peak | 22.2 MB in `frontend/dist` (22,248,960 bytes, 178 files), of which 14.8 MB is the ONNX Runtime WASM | 8.2 s | workstation and CI web job |
+| web unit tests (`npm test`, 960 tests) | 3644 MB peak (vitest's worker pool) | none | 7.0 s | workstation and CI web job |
+| deploy payload (GitHub Pages) | none | 22.2 MB uploaded | one Pages deploy | CI after main |
 
 ## Lanes
 
@@ -206,7 +206,7 @@ What each stage needs on the development workstation (Windows 11, Python 3.12.15
   2.3e-12) and to the baked traces by `frontend/src/engine/crusher.parity.test.ts`; the two ONNX models run in the
   browser through onnxruntime-web 1.31.1 with its WASM served by the site. The basis for the live lane is measured: the
   lane gate (`data-pipeline/pipeline/core/gate.py`) judges each case's engine time against 1500 ms and its trace against
-  256 KiB, and every case is live-eligible (the canonical engine evaluates a case in 1.40 ms, the median over the 27 cases of the median of seven warmed runs, at most 1.45 ms; the largest trace is 4,127 bytes; [`measured-resources.md`](measured-resources.md)).
+  256 KiB, and every case is live-eligible (the canonical engine evaluates a case in 1.19 ms, the median over the 27 cases of the median of seven warmed runs, at most 1.39 ms; the largest trace is 4,127 bytes; [`measured-resources.md`](measured-resources.md)).
 
 ## Method ladder
 
@@ -345,7 +345,7 @@ CrusherCal (M10) is the evaluation protocol every method above is held to, not a
 ## Deploy driver
 
 GitHub Pages at chancadem.fasl-work.com: a static site with every artifact committed, no secret and no server, for a public
-repository. The measurement behind it is the lane gate (every case is live-eligible) and the site size (20.9 MB of site files, 14.8 MB of it the self-hosted ONNX Runtime WASM, and 2.5 MB of artifacts, 2.2 MB of them the particle document with its replay files, [`measured-resources.md`](measured-resources.md)).
+repository. The measurement behind it is the lane gate (every case is live-eligible) and the site size (22.2 MB of site files, 14.8 MB of it the self-hosted ONNX Runtime WASM, and 3.8 MB of artifacts, 3.5 MB of them the particle document with its replay files, [`measured-resources.md`](measured-resources.md)).
 The target is written in `deploy/TARGET` and checked by `scripts/check_deploy_place.py`.
 
 ## Risks and kill criteria
