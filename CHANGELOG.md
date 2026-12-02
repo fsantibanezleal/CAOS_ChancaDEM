@@ -13,7 +13,7 @@ not improve.
 ### Changed
 
 - The particle simulation runs on `crushdem` 0.7.0 with three changes of its model, made after the results of 0.15.000 were
-  known and none selected by its effect on the jaw (the stiffness and the failure overlap from the paper's single-particle
+  known and none selected by its effect on a throughput, a power or a product of the jaw (the stiffness and the failure overlap from the paper's single-particle
   data, the rule for pieces under load from an energy balance; the package's study, `docs/STUDY.md` of `crushdem`): the contact of the
   paper's single-particle curve (Fig. 6a, about six times stiffer than the tabulated moduli of 0.15.000, with the ore mapped by
   the same contact); the pieces of a sphere broken while it is held may keep the load the parent held, never more; a sphere
