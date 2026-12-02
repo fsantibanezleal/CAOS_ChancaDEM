@@ -34,6 +34,19 @@ not improve.
   throw, open side, nip angle, time step), a second case with its own runs and its own group of decisions, the limits of the
   comparison as five codes each with its place in the paper, whether each decision is held out of the inputs of its case, and
   what the two rules did in each run (replacements that kept load and the energy kept, spheres broken at the failure overlap).
+- The Methodology topic on the particle simulation, the framework card of the discrete element method, the architecture
+  overview and the precompute guide state the model, the two cases and the result of this release.
+- The mathematics of the 24 documentation pages that hold it is written in the two forms GitHub's Markdown leaves intact,
+  a fenced `math` block and the dollar-backtick span: 374 formulas, their tokens unchanged. Read through GitHub's Markdown
+  API, 15 of the pages had formulas that reached the renderer changed or were not taken as mathematics (a thin space
+  arriving as a comma, a row break as one backslash); none has now.
+- Twelve other notebooks are re-executed on the bake of this release (the release label they print and the readiness line
+  of the particle document, which counts six runs), and the committed outputs of the 52 notebooks equal a fresh run.
+- Template 0.15.016 adopted (from 0.15.015): its content guard refuses a control character in tracked text. It found four
+  here: two backspaces in a test of the Particles view, where the word boundaries of a pattern had been written through a
+  shell, so the pattern matched nothing and the test held nothing (it holds its rule now), and two raw bytes in a test of
+  the pipeline. The shell stays at 0.26.3: the template release checks the executive brief against the schema of that
+  shell, and the next shell changes the schema.
 - The replay's x range is two gapes on each side of the opening (one before): a discharged fragment of the 63/52 mm run is
   107 mm beyond the fixed plate below the plates' bottom edge, in free flight to the discharge level. Nothing is clipped.
 
@@ -65,8 +78,18 @@ not improve.
   says so wherever it is read.
 - The technical report covers the release: the laboratory-jaw sections rewritten for the two cases, the study of the
   package (thirteen runs, one change at a time) and the spheres the three stalled runs still held, with every number of
-  the comparison generated from the document, the study record and the archived document of the runs of 0.15.000; it was
-  read three times by a reader other than its writer before its Zenodo version.
+  the comparison generated from the document, the study record and the archived document of the runs of 0.15.000; a
+  reader other than its writer read it again after every round of changes, until that reader accepted it, before its Zenodo
+  version.
+- The notebooks of the particle topic (`09-discrete-element`, three in English and three in Spanish) are rewritten for
+  this release: the first reads the document of the two cases, the second teaches the method as `crushdem` 0.7.0 runs it
+  (the contact of the single-particle curve, the two rules of the replacement, a live sweep of the overlap limit and where
+  the method breaks), the third sets the three answers for one jaw side by side with the calibration apart. Each was read
+  by a reader other than its writer until it passed.
+- A guard of how the pages write mathematics, `scripts/check_docs_math.py`, with a fixer (`--fix`), run by CI, and a test
+  that parses every formula of the pages with KaTeX (`frontend/src/docs-math.test.ts`); requirements RM-001 to RM-015.
+  The guard is the one written for another CAOS product, with this repository's manuscripts as the source of the macros
+  it refuses and every tracked Markdown page outside `notebooks/` as its pages.
 
 ### Fixed
 
