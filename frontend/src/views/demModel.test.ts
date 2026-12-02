@@ -8,6 +8,7 @@ import type { DemRun } from '../lib/contract.types';
 import {
   advance,
   basisText,
+  calibrationObservation,
   classCounts,
   calloutSource,
   calloutState,
@@ -1187,5 +1188,26 @@ describe('B1: what a screen reader gets for the comparison charts and the distri
       expect(r.summary).toContain(r.lowest.side);
       expect(r.rows.every((x) => x.length === r.head.length)).toBe(true);
     }
+  });
+});
+
+describe('M3: what the calibration read from the measured product', () => {
+  it('the observation is the document’s: the quantity in words, the sieve and the source as written, in both languages', () => {
+    const o = calibrationObservation(run, plain);
+    expect(o.sieve).toBe(plain(run.second_case.observation.sieve_mm, { digits: 3 }));
+    expect(o.source).toBe(run.second_case.observation.source);
+    for (const lang of ['en', 'es'] as const) {
+      expect(o.quantity[lang].length).toBeGreaterThan(10);
+      expect(o.text[lang]).toContain(`${o.sieve} mm`);
+    }
+    expect(o.quantity.es).not.toBe(o.quantity.en);
+  });
+  it('adversarial: another observation in a copy moves the sieve and the source, nothing is typed in the model', () => {
+    const d = copy();
+    d.second_case.observation.sieve_mm = 9.5;
+    d.second_case.observation.source = 'planted: another paper, Fig. 1';
+    const o = calibrationObservation(d as DemRun, plain);
+    expect(o.sieve).toBe('9.5');
+    expect(o.source).toBe('planted: another paper, Fig. 1');
   });
 });

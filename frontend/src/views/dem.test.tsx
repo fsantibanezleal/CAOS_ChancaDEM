@@ -13,7 +13,7 @@ import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay,
 import { calloutState, cellOf, comparisonKey, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
-import { axisNoteProblems, chartOverlapProblems, keyGlyphProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, chartOverlapProblems, keyGlyphProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
 import { ValidationGroup } from './validation';
 
@@ -1766,5 +1766,31 @@ describe('B1, M1 and M2 of the review of 2026-12-02: the reader layer, the stopp
     for (const rule of ['readerTableProblems', 'keyGlyphProblems']) expect(b).toContain(rule);
     expect(b).toContain('[data-reader-layer]');
     expect(b).toContain('[data-cdem-key]');
+  });
+});
+
+describe('M3: the model card and the Sources card say what the calibration read, with the document’s source', () => {
+  it('the calibration’s column has a row with the sieve and the source as written, and the Sources card the same source, in both languages', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const num = (v: number, o?: { digits?: number; decimals?: number }) => formatNumber(v, lang, o);
+      const html = render();
+      const row = html.match(/<tr data-observation-row=""[\s\S]*?<\/tr>/)?.[0] ?? null;
+      expect(observationRowProblems({ lang, row: row ? textOf(row) : null, sieve: num(run.second_case.observation.sieve_mm, { digits: 3 }), source: run.second_case.observation.source })).toEqual([]);
+      const sources = html.match(/data-sources=""[\s\S]*?<\/dl>/)![0];
+      expect(textOf(sources)).toContain(run.second_case.observation.source);
+      expect(sources).toContain('data-calibration-observation');
+    }
+  });
+  it('adversarial: the rule reports a missing row, a missing sieve and a source that is not quoted', () => {
+    expect(observationRowProblems({ lang: 'en', row: null, sieve: '13.2', source: 'S' })[0]).toContain('no row');
+    expect(observationRowProblems({ lang: 'en', row: 'read 5 mm: S', sieve: '13.2', source: 'S' }).join(' ')).toContain('sieve 13.2');
+    expect(observationRowProblems({ lang: 'es', row: 'leyó 13,2 mm', sieve: '13,2', source: 'S' }).join(' ')).toContain('source');
+    expect(observationRowProblems({ lang: 'en', row: 'read 13.2 mm: S', sieve: '13.2', source: 'S' })).toEqual([]);
+  });
+  it('the browser script measures the observation row and hands it to its rule', () => {
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    expect(b).toContain('observationRowProblems');
+    expect(b).toContain('[data-observation-row]');
   });
 });

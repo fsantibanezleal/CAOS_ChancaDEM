@@ -1383,3 +1383,11 @@ export interface LimitRow {
 
 /** One row per limit of the document, in its order: the view's sentence of the code and the document's source. */
 export const limitRows = (run: DemRun): LimitRow[] => run.limits.map((l) => ({ code: l.code, sentence: LIMIT_SENTENCE[l.code], source: l.source }));
+
+/** The observation the calibration reads from the measured product (M3 of the review of 2026-12-02): the quantity in the reader's words, the sieve [mm] as the page writes it and the document's source text as written. */
+export function calibrationObservation(run: DemRun, num: Num = plain): { quantity: Text; sieve: string; source: string; text: Text } {
+  const o = run.second_case.observation;
+  const quantity: Text = { en: 'The largest sieve that holds measured product', es: 'El tamiz más grande que retiene producto medido' };
+  const sieve = num(o.sieve_mm, { digits: 3 });
+  return { quantity, sieve, source: o.source, text: { en: `${quantity.en}: ${sieve} mm`, es: `${quantity.es}: ${sieve} mm` } };
+}

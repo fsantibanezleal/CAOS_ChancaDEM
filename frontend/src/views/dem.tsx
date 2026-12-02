@@ -20,6 +20,7 @@ import {
   calloutSource,
   calloutState,
   CHART_QUANTITIES,
+  calibrationObservation,
   comparisonKey,
   comparisonReader,
   comparisonSeries,
@@ -965,6 +966,13 @@ export function ModelCard({ run, point }: { run: DemRun; point: DemPoint }) {
                   </td>
                 </tr>
               ))}
+              <tr data-observation-row="" data-observation-sieve={run.second_case.observation.sieve_mm} data-observation-source={run.second_case.observation.source}>
+                <th scope="row" className="cdem-model-name">{t('What the calibration read from the measured product', 'Lo que leyó la calibración del producto medido')}</th>
+                <td data-label={head[1]}>{t('nothing: the product’s case reads no observation', 'nada: el caso del producto no lee ninguna observación')}</td>
+                <td data-label={head[2]} data-second-case={short}>
+                  {pick(calibrationObservation(run, num).text, lang)} (<Q>{run.second_case.observation.source}</Q>)
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -997,6 +1005,7 @@ export function ModelCard({ run, point }: { run: DemRun; point: DemPoint }) {
 /** The sources of the measured values, the package and its seed, and what the bands are and when they were set; the document's own words are quoted in English, verbatim. */
 export function Sources({ run, point }: { run: DemRun; point: DemPoint }) {
   const t = useT();
+  const lang = useShellLang();
   const num = useNum();
   const stateKey = useWorkbenchState()?.stateKey;
   const m = point.measured;
@@ -1030,6 +1039,12 @@ export function Sources({ run, point }: { run: DemRun; point: DemPoint }) {
           </>,
         )}
         {row(t('Measured product', 'Producto medido'), <Q>{m.product_source}</Q>)}
+        <div className="cdem-source" data-calibration-observation="">
+          <dt>{t('What the calibration read', 'Lo que leyó la calibración')}</dt>
+          <dd>
+            {pick(calibrationObservation(run, num).text, lang)}: <Q>{run.second_case.observation.source}</Q>
+          </dd>
+        </div>
         {row(
           t('Paper', 'Artículo'),
           <>
