@@ -226,6 +226,25 @@ export function measureChart(host: HTMLElement): ChartGeom {
   return { layer, plot, viewX };
 }
 
+/** What an overlay is given: `at` (a data point to the layer's pixels on the scales uPlot rendered, clamped to the plot), `plot` (the plot area in the layer's pixels, so a drawing can be kept inside it) and `view` (the scales rendered, the x range of a zoomed chart included, so a curve can be cut at the edge in the axis's own scale). */
+export interface OverlayContext {
+  at: (p: { x: number; y: number }) => { x: number; y: number };
+  plot: PlotBox;
+  view: ChartFrame;
+}
+
+/** The overlay's context for a measured chart, or null while there is no plot area: the same geometry as the anchors (`layerAnchor`). */
+export function chartOverlayContext(geom: ChartGeom, frame: ChartFrame): OverlayContext | null {
+  const plot = geom.plot;
+  if (!plot) return null;
+  const view: ChartFrame = { ...frame, x: geom.viewX ?? frame.x };
+  const at = (p: { x: number; y: number }) => {
+    const a = layerAnchor({ id: '', ...p }, view, plot, geom.layer);
+    return { x: a.x * geom.layer.width, y: a.y * geom.layer.height };
+  };
+  return { at, plot, view };
+}
+
 /** A shell chart with its callouts: the band at the top, the chart below it, the anchors on the chart as uPlot rendered it. */
 export function ChartCallouts({
   callouts,
@@ -239,7 +258,7 @@ export function ChartCallouts({
   frame: ChartFrame;
   /** A drawing of the product's own over the chart (the comparison's interval bracket, N6), placed by `at`: a data point to the layer's
    * pixels on the scales uPlot rendered, the same geometry as the anchors; drawn once the plot area is measured. */
-  overlay?: (at: (p: { x: number; y: number }) => { x: number; y: number }) => ReactNode;
+  overlay?: (at: OverlayContext['at'], plot: OverlayContext['plot'], view: OverlayContext['view']) => ReactNode;
   children: ReactNode;
 }) {
   const lang = useShellLang();
@@ -301,11 +320,7 @@ export function ChartCallouts({
     // before the chart is drawn there is no plot area to anchor to: the callout waits at the middle of the drawing
     return toCallout(c, p && geom.plot ? layerAnchor(p, scale, geom.plot, geom.layer) : { x: 0.5, y: 0.7 }, lang);
   });
-  const plot = geom.plot;
-  const at = (p: { x: number; y: number }) => {
-    const a = plot ? layerAnchor({ id: '', ...p }, scale, plot, geom.layer) : { x: 0, y: 0 };
-    return { x: a.x * geom.layer.width, y: a.y * geom.layer.height };
-  };
+  const drawing = chartOverlayContext(geom, frame);
   return (
     <div
       ref={host}
@@ -322,9 +337,9 @@ export function ChartCallouts({
       <div className="cdem-callout-drawing" style={{ top: band }}>
         {children}
       </div>
-      {overlay && plot && (
+      {overlay && drawing && (
         <svg className="cdem-callout-overlay" width={geom.layer.width} height={geom.layer.height} aria-hidden="true" data-callout-overlay="">
-          {overlay(at)}
+          {overlay(drawing.at, drawing.plot, drawing.view)}
         </svg>
       )}
       <SceneCallouts items={items} placement="header" onLayout={onLayout} />
