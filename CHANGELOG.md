@@ -4,6 +4,57 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.16.000] · 2026-12-02
+
+A study of what the particle simulation of the laboratory jaw did not reproduce in 0.15.000, the changes of the model it led to,
+and the result with them, stated as it is: the runs now stay inside the contact law and the comparison with the measurement did
+not improve.
+
+### Changed
+
+- The particle simulation runs on `crushdem` 0.7.0 with three changes of its model, each taken from the paper's single-particle
+  data and none selected by its effect on the jaw (the package's study, `docs/STUDY.md` of `crushdem`): the contact of the
+  paper's single-particle curve (Fig. 6a, about six times stiffer than the tabulated moduli of 0.15.000, with the ore mapped by
+  the same contact); the pieces of a sphere broken while it is held may keep the load the parent held, never more; a sphere
+  pressed to the largest overlap the paper's 90 single-particle tests survived (0.238 of its radius) breaks whatever its drawn
+  fracture energy.
+- The three runs of the product's case complete at the one overlap limit of 0.3, in 55, 57 and 49 strokes, and no stroke of a
+  steady window is above the reference overlap. In 0.15.000 the 63/52 and the 16/13.2 mm runs completed only at the relaxed limit
+  of 0.5 with most window strokes above 0.3, and the 31.5/26.5 mm run stopped with the overlap error at both limits.
+- The comparison with the measurement of Barrios et al. 2020 is not better than in 0.15.000. Throughput: 2620, 2523 and 2828 kg/h
+  against 798.7, 937.2 and 1220.4 kg/h measured (+228, +169 and +132 percent; not met at the three feeds). Net power: 0.204, 0.183
+  and 0.0890 kW against 0.340, 0.1656 and 0.1346 kW (-40, +10 and -34 percent; met at the middle feed only; the two net-power
+  decisions that 0.15.000 counted as met are not met). Reduction ratio: 4.61, 2.32 and 1.02 against 8.60, 4.02 and 1.99 (not met).
+  Of the 27 decisions of the product's case and the population balance, 1 is met, 20 are not met and 6 are not compared.
+- The population balance of the laboratory jaw is evaluated on the ore of this version: reduction ratio 10.56, 5.28 and 1.64
+  (none within its band; 10.41, 4.39 and 1.50 before, the middle one within it); its throughput is unchanged (547, 826 and
+  877 kg/h, not met).
+- Contract `dem-run` 2.0.0 (schema `chancadem.dem.run/v2`): the model of each case (contact, the two rules of the replacement,
+  throw, open side, nip angle, time step), a second case with its own runs and its own group of decisions, the limits of the
+  comparison as five codes each with its place in the paper, whether each decision is held out of the inputs of its case, and
+  what the two rules did in each run (replacements that kept load and the energy kept, spheres broken at the failure overlap).
+- The replay's x range is two gapes on each side of the opening (one before): a discharged fragment of the 63/52 mm run is
+  107 mm beyond the fixed plate below the plates' bottom edge, in free flight to the discharge level. Nothing is clipped.
+
+### Added
+
+- A second case of the particle simulation, named a calibration wherever it appears and judged apart: the open side read from the
+  top size of the measured product (13.2 mm, a throw of 5.7 mm), nothing else changed. At the 16/13.2 mm feed its throughput and
+  its net power are within their bands (1144 kg/h, -6 percent; 0.104 kW, -23 percent); at the 31.5/26.5 mm feed the throughput is
+  65 percent above the measurement and the net power within its band, not resolved; its reduction ratio reads the observation it
+  was calibrated on and is not held out. Its 63/52 mm run does not complete: it stalls with three feed-size spheres bridged in
+  the feed hopper of the model, above the crushing chamber (measured by the package's study; a defect of the package's feed
+  model, backlog BL-041), so the document's state is `partial` and that run has no decision.
+- The Particles view draws the second case beside the product's case in the three comparison charts, the size distribution and
+  the per-stroke series, with a card of the model of each case, the calibration's decisions in a table of their own and the list
+  of what the comparison cannot settle with its sources.
+
+### Fixed
+
+- Particles view, the three comparison charts stand on one zero line: the note of a chart without a value has its own slot of
+  equal height under the three (BL-036).
+- Particles view, the leader of the P80 callout ends on the drawn product of the frame when the frame holds one (BL-037).
+
 ## [0.15.000] · 2026-11-24
 
 ### Added
