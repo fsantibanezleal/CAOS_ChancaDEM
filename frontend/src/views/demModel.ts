@@ -919,6 +919,8 @@ const MEASURED_WORD: Text = { en: 'measured', es: 'medido' };
 
 /** The characters of a line of the readout slot, counted at the narrowest card in either language, conservatively (the slot's lines are written for this width). */
 export const SLOT_CHARS_PER_LINE = 40;
+/** The characters a line of the distribution's slot holds at a desktop width, where its card spans the view: 146 measured at a 1024 px viewport (a card of 780 px), counted as 130. */
+export const SLOT_CHARS_PER_LINE_WIDE = 130;
 
 /** What the readout slot of each kind of chart says at rest, before the cursor is on a point. */
 export const SLOT_HINT: { comparison: Text; distribution: Text } = {

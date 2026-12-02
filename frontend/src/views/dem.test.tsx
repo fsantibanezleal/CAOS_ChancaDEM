@@ -2248,7 +2248,7 @@ describe('the entries of a key start with a capital letter, whatever the case of
 // ----------------------------------------------------------------------------------------------------------------------------------
 import { chartOverlayContext, type ChartFrame } from './callouts';
 import { CursorSlot, cursorSlotRead, READ_HINT, ZOOM_OFF_COMPARISON, ZOOM_OFF_DISTRIBUTION } from './dem';
-import { capitalised, comparisonReadout, comparisonSlot, distributionReadout, distributionSlot, SLOT_CHARS_PER_LINE, SLOT_HINT } from './demModel';
+import { capitalised, comparisonReadout, comparisonSlot, distributionReadout, distributionSlot, SLOT_CHARS_PER_LINE, SLOT_CHARS_PER_LINE_WIDE, SLOT_HINT } from './demModel';
 import { markDriftProblems, plotHeightProblems, readoutLineProblems, readoutNamesProblems, segmentHitsBox, slotHoldProblems, stableBoxProblems, viewRangeProblems, zoomOffProblems } from './dem.rules.mjs';
 
 describe('Z1: zoom, pan and the brush are off on the four charts the view draws over, with their reasons in both languages', () => {
@@ -2419,6 +2419,13 @@ describe('R1: the view’s readout slot holds one height whatever it says, and s
   it('adversarial: R1: the longest text of each slot, in either language, a document with every run stopped included, fits the lines of its custom property (counted at the narrowest card, conservatively)', () => {
     const cmpLines = linesOf('.cdem-comparison');
     const distLines = linesOf('.cdem-distribution');
+    // on a phone the distribution's card is as wide as a comparison card and its slot takes the lines of the media rule
+    const rules = [...flat.matchAll(/\.cdem-distribution \{[^}]*--cdem-slot-lines: (\d+)/g)];
+    expect(rules.length).toBe(2);
+    // the second rule stands inside the phone's media block, after the card's own rule
+    expect(flat.lastIndexOf('@media (max-width: 899px)', rules[1].index)).toBeGreaterThan(rules[0].index!);
+    const distLinesPhone = Number(rules[1][1]);
+    expect(distLinesPhone).toBeGreaterThan(distLines);
     let longestCmp = 0;
     let longestDist = 0;
     for (const lang of ['en', 'es'] as const) {
@@ -2431,13 +2438,16 @@ describe('R1: the view’s readout slot holds one height whatever it says, and s
         for (const p of doc.points) distributionChart(doc, p, f).x.forEach((_, i) => (longestDist = Math.max(longestDist, distributionSlot(doc, p, i, f, lang).length)));
       }
       expect(SLOT_HINT.comparison[lang].length).toBeLessThanOrEqual(cmpLines * SLOT_CHARS_PER_LINE);
-      expect(SLOT_HINT.distribution[lang].length).toBeLessThanOrEqual(distLines * SLOT_CHARS_PER_LINE);
+      expect(SLOT_HINT.distribution[lang].length).toBeLessThanOrEqual(distLines * SLOT_CHARS_PER_LINE_WIDE);
+      expect(SLOT_HINT.distribution[lang].length).toBeLessThanOrEqual(distLinesPhone * SLOT_CHARS_PER_LINE);
     }
     expect(Math.ceil(longestCmp / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(cmpLines);
-    expect(Math.ceil(longestDist / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(distLines);
+    expect(Math.ceil(longestDist / SLOT_CHARS_PER_LINE_WIDE)).toBeLessThanOrEqual(distLines);
+    expect(Math.ceil(longestDist / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(distLinesPhone);
     // a slot far taller than its text is a waste of the card: the lines are the text's, within two
     expect(cmpLines - Math.ceil(longestCmp / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(2);
-    expect(distLines - Math.ceil(longestDist / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(2);
+    expect(distLines - Math.ceil(longestDist / SLOT_CHARS_PER_LINE_WIDE)).toBeLessThanOrEqual(2);
+    expect(distLinesPhone - Math.ceil(longestDist / SLOT_CHARS_PER_LINE)).toBeLessThanOrEqual(2);
   });
   it('adversarial: R1: the shell’s line is never longer than the hint it replaces, so it takes no more lines than the hint already does at the card’s width', () => {
     for (const lang of ['en', 'es'] as const) {

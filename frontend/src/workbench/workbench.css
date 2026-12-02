@@ -602,8 +602,9 @@
 }
 
 .cdem-distribution {
-  /* the lines of the distribution's slot: the readings of up to five curves, names of a run that stopped included */
-  --cdem-slot-lines: 8;
+  /* the lines of the distribution's slot at a desktop width, where the card spans the view (146 characters a line at a 1024 px viewport, measured):
+     the readings of up to five curves, names of a run that stopped included. A phone takes more lines for the same text (the media rule below) */
+  --cdem-slot-lines: 3;
   min-width: 0;
   height: calc(340px + var(--cdem-slot-lines) * 1.3 * 0.74rem + 6px);
   display: flex;
@@ -627,6 +628,8 @@
   }
   /* a phone: the key under the distribution takes several lines, so the card takes the height of its chart and its key (a fixed height gave the chart what the key left, and the key stood over the axis title) */
   .cdem-distribution {
+    /* the card is as wide as a comparison card here: the same readings take up to eight lines */
+    --cdem-slot-lines: 8;
     height: auto;
     min-height: 24rem;
   }
