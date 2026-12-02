@@ -13,6 +13,8 @@ import {
   calloutState,
   cellOf,
   comparisonSeries,
+  comparisonReader,
+  distributionReader,
   CHART_QUANTITIES,
   cursorOfFrame,
   cursorOfStrokeIndex,
@@ -1122,5 +1124,68 @@ describe('DM-014: the model of each case, the rules and the limits are the docum
     expect(found(`const f = ${run.model.failure_overlap.value};`)).toHaveLength(1);
     expect(found(`const t = ${run.second_case.model.throw_mm};`)).toHaveLength(1);
     expect(found(`const fine = ${run.model.open_side_mm}; // a comment ${run.model.throw_mm}`)).toHaveLength(1);
+  });
+});
+
+describe('B1: what a screen reader gets for the comparison charts and the distribution', () => {
+  for (const lang of ['en', 'es'] as const) {
+    for (const q of CHART_QUANTITIES) {
+      it(`${q} (${lang}): one row per feed class, a column per side drawn, every cell the value drawn or the reason, extremes over every series`, () => {
+        const s = comparisonSeries(run, q, plain);
+        const r = comparisonReader(s, plain, lang);
+        // rows are the feed classes of the document, never a drawing offset
+        expect(r.rows.map((x) => x[0])).toEqual(run.points.map((p) => `${feedClassText(p.feed_class, plain)} mm`));
+        // a column per side with a value somewhere, in the chart's order
+        const sides = (['measurement', 'simulation', 'population_balance', 'second_case'] as const).filter((side) => s.points.some((p) => p[side].value !== null));
+        const paper = s.points.some((p) => p.paper !== null);
+        expect(r.head.length).toBe(1 + sides.length + (paper ? 1 : 0));
+        expect(r.rows.every((x) => x.length === r.head.length)).toBe(true);
+        // each cell holds the number the chart draws (to three digits) with the unit, or the side's reason in words
+        s.points.forEach((p, i) => {
+          sides.forEach((side, k) => {
+            const cell = r.rows[i][1 + k];
+            const m = p[side];
+            if (m.value !== null) expect(cell).toContain(`${plain(m.value, { digits: 3 })} ${s.unit[lang]}`);
+            else expect(cell).toBe(m.reason ? m.reason[lang] : lang === 'es' ? 'sin valor' : 'no value');
+          });
+        });
+        // the extremes are taken over every value any series draws, with the side and the feed class named
+        const all = s.points.flatMap((p) => [p.measurement.value, p.simulation.value, p.population_balance.value, p.second_case.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
+        expect(r.lowest.value).toBe(Math.min(...all));
+        expect(r.highest.value).toBe(Math.max(...all));
+        expect(r.summary).toContain(plain(Math.max(...all), { digits: 3 }));
+        expect(r.summary).toContain(r.highest.side);
+        expect(r.summary).toContain(r.highest.at);
+        expect(r.summary).toContain(plain(Math.min(...all), { digits: 3 }));
+        expect(r.summary).not.toMatch(/\d\.\d{2}(?! ?(mm|kW|kg))/); // no offset such as 0.83 or 2.34 stands as a row or an x
+      });
+    }
+  }
+  it('adversarial: a stopped calibration keeps its reason in its cell and a side with no value anywhere has no column', () => {
+    const d = copy();
+    plantStop(d, 1, 'second_case');
+    const s = comparisonSeries(d as DemRun, 'throughput', plain);
+    const r = comparisonReader(s, plain, 'en');
+    const col = r.head.findIndex((h) => h.startsWith('Calibration'));
+    expect(r.rows[1][col]).toBe(s.points[1].second_case.reason!.en);
+    for (const p of d.points) {
+      p.second_case.throughput_kg_h = null;
+    }
+    const gone = comparisonReader(comparisonSeries(d as DemRun, 'throughput', plain), plain, 'en');
+    expect(gone.head.some((h) => h.startsWith('Calibration'))).toBe(false);
+  });
+  it('the size distribution: a row per sieve size with a column per curve, extremes over every curve', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const p = run.points[0];
+      const d = distributionOf(run, p);
+      const r = distributionReader(run, p, plain, lang);
+      const sizes = [...new Set([...d.sieves, ...d.measured.sieves])].sort((a, b) => a - b);
+      expect(r.rows.map((x) => x[0])).toEqual(sizes.map((x) => `${plain(x, { digits: 3 })} mm`));
+      const all = [...d.measured.passing, ...d.simulation, ...d.populationBalance, ...d.populationBalanceLow, ...d.populationBalanceHigh, ...d.secondCase].filter((v): v is number => v !== null);
+      expect(r.lowest.value).toBe(Math.min(...all));
+      expect(r.highest.value).toBe(Math.max(...all));
+      expect(r.summary).toContain(r.lowest.side);
+      expect(r.rows.every((x) => x.length === r.head.length)).toBe(true);
+    }
   });
 });

@@ -486,3 +486,108 @@ export function limitLanguageProblems(m) {
   }
   return out;
 }
+
+/**
+ * B1 of the review of 2026-12-02: what a screen reader gets for a chart is one table with a row per feed class (per sieve size) and a column per
+ * side drawn, and a summary whose lowest and highest are taken over every number the table holds. No row is a drawing offset (a bare number such as
+ * 0.83), every row has as many cells as the header, and the summary names the table's own extremes.
+ * @param {{ id: string, lang?: string, expected: string[], head: string[], rows: string[][], summary: string }} m `lang` the page language (default en), `expected` the feed classes (or sizes) the chart draws, in order
+ * @returns {string[]}
+ */
+export function readerTableProblems(m) {
+  const out = [];
+  const first = m.rows.map((r) => r[0]);
+  if (first.length !== m.expected.length || first.some((c, i) => c !== m.expected[i])) out.push(`the screen-reader table of "${m.id}" has the rows [${first.join(' | ')}], the chart draws [${m.expected.join(' | ')}]`);
+  for (const c of first) if (/^\d+\.\d+$/.test(c.trim())) out.push(`the screen-reader table of "${m.id}" has a row "${c}", a drawing offset and not a feed class`);
+  m.rows.forEach((r, i) => {
+    if (r.length !== m.head.length) out.push(`the row ${i + 1} of the screen-reader table of "${m.id}" has ${r.length} cells for ${m.head.length} columns`);
+  });
+  const numbers = m.rows.flatMap((r) => r.slice(1).map((c) => c.match(/^-?\d[\d.,]*/)?.[0]).filter((v) => v !== undefined));
+  // the page's number format: English groups thousands with a comma and has a decimal point, Spanish the other way round
+  const value = (t) => Number(m.lang === 'es' ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''));
+  if (numbers.length === 0) out.push(`the screen-reader table of "${m.id}" holds no value`);
+  else {
+    const hi = numbers.reduce((a, b) => (value(b) > value(a) ? b : a));
+    const lo = numbers.reduce((a, b) => (value(b) < value(a) ? b : a));
+    if (!m.summary.includes(hi)) out.push(`the summary of "${m.id}" does not name the highest value of its table (${hi})`);
+    if (!m.summary.includes(lo)) out.push(`the summary of "${m.id}" does not name the lowest value of its table (${lo})`);
+  }
+  return out;
+}
+
+/**
+ * M1 and M2 of the review of 2026-12-02: the entries of a key. An entry that is not a side's plain mark (`plain`) has a shape that no other entry has,
+ * and is not a plain disc; an entry for a run that stopped (its id ends in `-stopped`) differs in shape from every other entry and in colour token
+ * from every other entry but the complete run of its own side.
+ * @param {{ id: string, shape: string, color: string }[]} entries
+ * @param {string[]} [plain] the ids drawn as plain discs by design (the sides' own marks)
+ * @returns {string[]}
+ */
+export function keyGlyphProblems(entries, plain = ['measurement', 'simulation', 'population-balance', 'paper']) {
+  const out = [];
+  for (const e of entries) if (!plain.includes(e.id) && e.shape === 'disc') out.push(`the key entry "${e.id}" is a plain disc: it differs from the sides' marks by colour alone`);
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const a = entries[i];
+      const b = entries[j];
+      if (a.shape === b.shape && !(plain.includes(a.id) && plain.includes(b.id))) out.push(`the key entries "${a.id}" and "${b.id}" have the same shape (${a.shape})`);
+    }
+  }
+  for (const e of entries.filter((x) => x.id.endsWith('-stopped'))) {
+    const own = e.id.replace(/-stopped$/, '');
+    for (const o of entries) {
+      if (o === e) continue;
+      if (o.color === e.color && o.id !== own) out.push(`the stopped mark "${e.id}" has the colour token ${e.color} of "${o.id}"`);
+    }
+  }
+  return out;
+}
+
+/**
+ * M3 of the review of 2026-12-02: the model card's calibration column says what the calibration read from the jaw, with the observation's sieve and
+ * the document's source text as written, in both languages.
+ * @param {{ lang: string, row: string | null, sieve: string, source: string }} m `row` the text of the row, `sieve` the sieve as the page writes it, `source` the document's source text
+ * @returns {string[]}
+ */
+export function observationRowProblems(m) {
+  const out = [];
+  if (!m.row) return [`the model card has no row for what the calibration read (${m.lang})`];
+  if (!m.row.includes(m.sieve)) out.push(`the observation row does not name the sieve ${m.sieve} mm (${m.lang})`);
+  if (!m.row.includes(m.source)) out.push(`the observation row does not quote the document's source (${m.lang})`);
+  return out;
+}
+
+/**
+ * m5 of the review of 2026-12-02: in a table of numbers, each column's values stand under their own header: the centre of every cell lies within the
+ * header cell's box (a value right-aligned across a wide column stood next to the next column's header).
+ * @param {{ id: string, header: Box, cells: Box[] }[]} columns
+ * @param {number} [slack] the distance a cell's centre may lie outside its header's box [px]
+ * @returns {string[]}
+ */
+export function columnAlignmentProblems(columns, slack = 0) {
+  const out = [];
+  for (const c of columns) {
+    for (const cell of c.cells) {
+      const mid = (cell.left + cell.right) / 2;
+      if (mid < c.header.left - slack - TOL || mid > c.header.right + slack + TOL) out.push(`a value of the column "${c.id}" stands at ${Math.round(mid)} px, outside its header (${Math.round(c.header.left)} to ${Math.round(c.header.right)} px)`);
+    }
+  }
+  return out;
+}
+
+/**
+ * m6 of the review of 2026-12-02: a column whose cells hold a sentence is wide enough: no cell is narrower than `min` px and none wraps to more than
+ * `maxLines` lines.
+ * @param {{ id: string, width: number, lines: number }[]} cells
+ * @param {number} [min]
+ * @param {number} [maxLines]
+ * @returns {string[]}
+ */
+export function columnWidthProblems(cells, min = 120, maxLines = 4) {
+  const out = [];
+  for (const c of cells) {
+    if (c.width + 1e-9 < min) out.push(`the cell "${c.id}" is ${Math.round(c.width)} px wide, at least ${min} px are needed`);
+    if (c.lines > maxLines) out.push(`the cell "${c.id}" wraps to ${c.lines} lines, at most ${maxLines} are allowed`);
+  }
+  return out;
+}

@@ -537,9 +537,39 @@
 
 /* The slot of the note under a chart's axis (BL-036): a box of one height in the three charts, empty or full, so the three plots have one height and their zero lines stand at one y. */
 /* The key under a chart takes as many lines as its entries need, which moved the plot of one chart against the others (BL-036): the three keep one slot of the lines the longest key of the three needs. */
-.cdem-axis-chart .caos-chart-legend {
-  min-height: calc(var(--cdem-key-lines) * 1.35 * 0.74rem + 0.25rem);
+/* The key of these charts is the view's own (a glyph per shape, M2 of the review of 2026-12-02); the shell's key is not shown. */
+.cdem-axis-chart .caos-chart-legend,
+.cdem-distribution .caos-chart-legend {
+  display: none;
+}
+
+.cdem-key {
+  flex: none;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
   align-content: flex-start;
+  gap: 0 var(--space-3);
+  margin: 0;
+  padding: 2px 4px 0;
+  list-style: none;
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--color-fg-muted, var(--color-fg));
+}
+
+.cdem-comparison .cdem-key {
+  min-height: calc(var(--cdem-key-lines) * 1.35 * 0.74rem + 0.25rem);
+}
+
+.cdem-key-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cdem-key-glyph {
+  flex: none;
 }
 
 .cdem-axis-note {
@@ -558,6 +588,15 @@
 .cdem-distribution {
   min-width: 0;
   height: 340px;
+  display: flex;
+  flex-direction: column;
+}
+
+.cdem-distribution-chart {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
 }
 
 @media (max-width: 899px) {

@@ -22,7 +22,7 @@
 //   limits    the limits list and the model card are on the page, inside their cards, and the Spanish page holds no English limit sentence (DM-020);
 //   decimals  on the Spanish page no number is written with a decimal point outside the blocks marked lang="en" (M2).
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, decimalProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, readerTableProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, zeroLineProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -139,9 +139,18 @@ async function measure(page) {
       const noteEl = root.querySelector('[data-axis-note]');
       const note = noteEl ? box(noteEl.getBoundingClientRect()) : null;
       const title = below.find((t) => /^(Feed class|Clase de alimentación)$/.test(t.text)) ?? null;
-      const keyHeight = root.querySelector('.caos-chart-legend')?.getBoundingClientRect().height ?? 0;
+      const keyHeight = root.querySelector('[data-cdem-key]')?.getBoundingClientRect().height ?? 0;
       const slot = noteEl ? { height: noteEl.getBoundingClientRect().height, scrollHeight: noteEl.scrollHeight, clientHeight: noteEl.clientHeight } : null;
-      return { q: root.getAttribute('data-comparison'), keyHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
+      // B1: what a screen reader gets (the view's own table and summary) and M1/M2: the key's entries and the stopped marks
+      const layer = root.querySelector('[data-reader-layer]');
+      const reader = layer
+        ? { head: [...layer.querySelectorAll('thead th')].map((th) => th.textContent ?? ''), rows: [...layer.querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((c) => c.textContent ?? '')), summary: layer.querySelector('[data-reader-summary]')?.textContent ?? '' }
+        : null;
+      const key = [...root.querySelectorAll('[data-cdem-key] [data-key-id]')].map((li) => ({ id: li.getAttribute('data-key-id'), shape: li.getAttribute('data-glyph'), color: li.getAttribute('data-color') }));
+      const stoppedRings = [...root.querySelectorAll('circle[data-calibration-mark][data-stopped]')].map((c) => c.getAttribute('data-calibration-mark'));
+      const crosses = [...root.querySelectorAll('[data-calibration-cross]')].map((c) => c.getAttribute('data-calibration-cross'));
+      const hiddenChart = root.querySelector('[data-shell-chart-hidden]')?.getAttribute('aria-hidden') === 'true';
+      return { q: root.getAttribute('data-comparison'), reader, key, stoppedRings, crosses, hiddenChart, keyHeight, plot: plot ? box(plot.getBoundingClientRect()) : null, nullMarks, rings, zeroY: plot ? plot.getBoundingClientRect().bottom : null, card: cardBox ? { left: cardBox.left, top: cardBox.top } : null, slot, labels, below, note, title };
     });
     // every chart root of the view, each with its plot, tick labels, axis title, key and hint
     const roots = [...document.querySelectorAll('.cdem-dem .uplot')].map((el, i) => ({ id: `${el.closest('[data-stroke-series]') ? 'series' : el.closest('[data-comparison]') ? 'comparison' : el.closest('[data-distribution]') ? 'distribution' : 'chart'}#${i}`, box: box(el.getBoundingClientRect()) }));
@@ -359,6 +368,14 @@ export async function demChecks({ browser, base, ok }) {
             boxes.push({ point, size: `${size.width}x${size.height}`, lang, roots: m.roots.filter((r) => r.id.startsWith('series')).map((r) => [Math.round(r.box.top), Math.round(r.box.bottom)]) });
             for (const c of m.charts) {
               ok(c.plot !== null, `${where}: the ${c.q} chart has its plot`);
+              ok(c.hiddenChart, `${where}, ${c.q}: the shell's chart, whose own summary and table are built from the drawing offsets, is hidden from assistive technology`);
+              ok(c.reader !== null, `${where}, ${c.q}: the view's own screen-reader table is on the page`);
+              if (c.reader) {
+                const expected = c.labels.slice().sort((a, b) => a.left - b.left).map((l) => l.text);
+                for (const p of readerTableProblems({ id: c.q, lang, expected, ...c.reader })) ok(false, `${where}: ${p}`);
+              }
+              for (const p of keyGlyphProblems(c.key)) ok(false, `${where}, ${c.q}: ${p}`);
+              ok(c.stoppedRings.every((id) => c.crosses.includes(id)), `${where}, ${c.q}: a stopped calibration mark (${c.stoppedRings.join(', ')}) is a ring with a cross (crosses at ${c.crosses.join(', ') || 'none'})`);
               ok(c.nullMarks === 0, `${where}, ${c.q}: a side with no value has no mark (${c.nullMarks} found)`);
               if (c.plot) for (const p of calibrationMarkProblems(c.rings, c.plot)) ok(false, `${where}, ${c.q}: ${p}`);
               rings.push({ where, q: c.q, marks: c.rings.length });

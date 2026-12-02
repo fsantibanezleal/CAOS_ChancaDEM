@@ -20,10 +20,13 @@ import {
   calloutSource,
   calloutState,
   CHART_QUANTITIES,
+  comparisonKey,
+  comparisonReader,
   comparisonSeries,
   cursorOfStrokeIndex,
   DEFAULT_SPEED,
   distributionOf,
+  distributionReader,
   feedClassText,
   finalAttempt,
   frameBelow,
@@ -32,6 +35,7 @@ import {
   isComplete,
   labMachine,
   limitRows,
+  MARK_COLORS,
   modelRows,
   nearerSentence,
   noValueNote,
@@ -67,7 +71,9 @@ import {
   type ChartQuantity,
   type DemFrames,
   type DemPoint,
+  type KeyEntry,
   type ModelCell,
+  type ReaderLayer,
   type Num,
   type QuantitySeries,
 } from './demModel';
@@ -425,9 +431,87 @@ function usePanelHeight(): [(el: HTMLDivElement | null) => void] {
   return [ref];
 }
 
-const COLORS = { measurement: '--color-fg', simulation: '--color-accent', population_balance: '--color-accent-2', stopped: '--color-fg-subtle', paper: '--color-magenta', second_case: '--color-step-5' } as const;
+const COLORS = MARK_COLORS;
 
 type At = (p: { x: number; y: number }) => { x: number; y: number };
+
+/** The glyph of a mark, in the key: a plain disc, the calibration's ring, the ring with a cross (the calibration's product before the stop), the disc with a bar cut (the particle simulation's product before the stop) or a line with the curve's dash. Drawn around (0, 0), 14 by 14; the plot draws the same shapes in its overlay. */
+export function MarkGlyph({ entry }: { entry: KeyEntry }) {
+  const c = `var(${entry.color})`;
+  switch (entry.shape) {
+    case 'line':
+      return <line x1={-7} y1={0} x2={7} y2={0} stroke={c} strokeWidth={entry.width ?? 2} strokeDasharray={entry.dash?.join(' ')} />;
+    case 'ring':
+      return (
+        <>
+          <circle r={4.5} fill={c} />
+          <circle r={3} fill="var(--color-surface)" />
+        </>
+      );
+    case 'ring-cross':
+      return (
+        <>
+          <circle r={4.5} fill={c} />
+          <circle r={3} fill="var(--color-surface)" />
+          <path d="M-5.5 -5.5L5.5 5.5M-5.5 5.5L5.5 -5.5" stroke={c} strokeWidth={1.4} fill="none" />
+        </>
+      );
+    case 'disc-bar':
+      return (
+        <>
+          <circle r={4.5} fill={c} />
+          <rect x={-4.5} y={-1} width={9} height={2} fill="var(--color-surface)" />
+        </>
+      );
+    default:
+      return <circle r={4.5} fill={c} />;
+  }
+}
+
+/** The key under a chart: one entry per series with the glyph of its mark (a ring for the calibration, a cross on its stopped product, a bar on the particle simulation's), so no entry differs from another by colour alone. The shell's own key of these charts is hidden by the view's stylesheet. */
+function SeriesKey({ entries }: { entries: KeyEntry[] }) {
+  const lang = useShellLang();
+  return (
+    <ul className="cdem-key" data-cdem-key="" aria-label={lang === 'es' ? 'Series del gráfico' : 'Series of the chart'}>
+      {entries.map((e) => (
+        <li key={e.id} className="cdem-key-item" data-key-id={e.id} data-glyph={e.shape} data-color={e.color} data-dash={e.dash ? e.dash.join(' ') : undefined}>
+          <svg className="cdem-key-glyph" width={14} height={14} viewBox="-7 -7 14 14" aria-hidden="true">
+            <MarkGlyph entry={e} />
+          </svg>
+          {pick(e.label, lang)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What a screen reader gets for a chart: the summary and one table (a row per feed class or size, a column per side drawn). The shell's own summary and table of these charts are built from the drawing offsets (the shell offers no way to give a category to an overlaid series or to switch them off), so the chart is wrapped in an `aria-hidden` box and this layer stands beside it. */
+function ReaderLayerView({ id, layer }: { id: string; layer: ReaderLayer }) {
+  return (
+    <div className="sr-only" data-reader-layer={id}>
+      <p data-reader-summary="">{layer.summary}</p>
+      <table data-reader-table="">
+        <caption>{layer.caption}</caption>
+        <thead>
+          <tr>
+            {layer.head.map((h, i) => (
+              <th key={i} scope="col">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {layer.rows.map((row, r) => (
+            <tr key={r}>
+              {row.map((cell, c) => (c === 0 ? <th key={c} scope="row">{cell}</th> : <td key={c}>{cell}</td>))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 
 function Whisker({ x, lo, hi, color, at }: { x: number; lo: number; hi: number; color: string; at: At }) {
   const a = at({ x, y: lo });
@@ -448,8 +532,18 @@ export const sideOffset = (side: 'measurement' | 'simulation' | 'population_bala
 export const CATEGORY = { dx: 0.17, half: 0.3 } as const;
 
 /** The hole in the calibration's mark: the series marker under it is a disc, with this on it the mark is a ring, so the calibration differs from every other side in fill as well as in colour. */
-function CalibrationRing({ id, at }: { id: string; at: { x: number; y: number } }) {
-  return <circle data-calibration-mark={id} cx={at.x} cy={at.y} r={3} fill="var(--color-surface)" stroke="none" />;
+function CalibrationRing({ id, at, stopped }: { id: string; at: { x: number; y: number }; stopped?: boolean }) {
+  return (
+    <g data-calibration-mark-group={id}>
+      <circle data-calibration-mark={id} data-stopped={stopped ? '' : undefined} cx={at.x} cy={at.y} r={3} fill="var(--color-surface)" stroke="none" />
+      {stopped && <path data-calibration-cross={id} d={`M${at.x - 5.5} ${at.y - 5.5}L${at.x + 5.5} ${at.y + 5.5}M${at.x - 5.5} ${at.y + 5.5}L${at.x + 5.5} ${at.y - 5.5}`} stroke={`var(${COLORS.second_case})`} strokeWidth={1.4} fill="none" />}
+    </g>
+  );
+}
+
+/** The particle simulation's product before the stop: the series' disc with a bar cut across it, a shape no other series has. */
+function StoppedBar({ id, at }: { id: string; at: { x: number; y: number } }) {
+  return <rect data-stopped-bar={id} x={at.x - 4.5} y={at.y - 1} width={9} height={2} fill="var(--color-surface)" stroke="none" />;
 }
 
 /**
@@ -473,7 +567,8 @@ export function ComparisonOverlay({ series, at }: { series: QuantitySeries; at: 
           {p.simulation.lo !== null && p.simulation.hi !== null && <Whisker x={c + sideOffset('simulation', CATEGORY.dx)} lo={p.simulation.lo} hi={p.simulation.hi} color={`var(${COLORS.simulation})`} at={at} />}
           {p.population_balance.lo !== null && p.population_balance.hi !== null && <Whisker x={c + sideOffset('population_balance', CATEGORY.dx)} lo={p.population_balance.lo} hi={p.population_balance.hi} color={`var(${COLORS.population_balance})`} at={at} />}
           {p.second_case.lo !== null && p.second_case.hi !== null && <Whisker x={c + sideOffset('second_case', CATEGORY.dx)} lo={p.second_case.lo} hi={p.second_case.hi} color={`var(${COLORS.second_case})`} at={at} />}
-          {p.second_case.value !== null && !p.second_case.stopped && <CalibrationRing id={p.id} at={at({ x: c + sideOffset('second_case', CATEGORY.dx), y: p.second_case.value })} />}
+          {p.second_case.value !== null && <CalibrationRing id={p.id} stopped={p.second_case.stopped} at={at({ x: c + sideOffset('second_case', CATEGORY.dx), y: p.second_case.value })} />}
+          {p.simulation.value !== null && p.simulation.stopped && <StoppedBar id={p.id} at={at({ x: c + sideOffset('simulation', CATEGORY.dx), y: p.simulation.value })} />}
         </g>
       ))}
     </g>
@@ -503,7 +598,7 @@ function ComparisonChart({ series }: { series: QuantitySeries }) {
   if (pb.values.length) list.push({ id: 'population-balance', label: SIDE_NAME.population_balance, values: pb.values, x: pb.xv, mode: 'points', size: 9, color: COLORS.population_balance });
   // the calibration: its own position (right of the population balance), the shell's step-5 token no other side uses, its short name in the key; a ring on the plot
   if (calib.values.length) list.push({ id: 'second-case', label: series.calibration, values: calib.values, x: calib.xv, mode: 'points', size: 9, color: COLORS.second_case });
-  if (calibStopped.values.length) list.push({ id: 'second-case-stopped', label: { en: `${series.calibration.en}, product before the stop`, es: `${series.calibration.es}, producto antes de la detención` }, values: calibStopped.values, x: calibStopped.xv, mode: 'points', size: 9, color: COLORS.stopped });
+  if (calibStopped.values.length) list.push({ id: 'second-case-stopped', label: { en: `${series.calibration.en}, product before the stop`, es: `${series.calibration.es}, producto antes de la detención` }, values: calibStopped.values, x: calibStopped.xv, mode: 'points', size: 9, color: COLORS.second_case });
   // the paper's own simulation, where the point has it: its own mark and its own legend entry, two steps left of the measurement
   const paperRows = pts.filter((p) => p.paper !== null);
   if (paperRows.length) list.push({ id: 'paper', label: { en: 'The paper’s own simulation', es: 'La simulación propia del artículo' }, values: paperRows.map((p) => p.paper!.value), x: paperRows.map((p) => p.c - 2 * CATEGORY.dx), mode: 'points', size: 9, color: COLORS.paper });
@@ -515,7 +610,7 @@ function ComparisonChart({ series }: { series: QuantitySeries }) {
   const bandPct = num(series.points[0].band * 100, { digits: 2 });
   return (
     <>
-    <div className="cdem-axis-chart">
+    <div className="cdem-axis-chart" aria-hidden="true" data-shell-chart-hidden="">
     <ChartCallouts callouts={[]} points={[]} frame={{ x: xRange, y: [0, yMax] }} overlay={(at) => <ComparisonOverlay series={series} at={at} />}>
       <UPlotChart
         title={{ en: `${series.name.en} by feed class`, es: `${series.name.es} por clase de alimentación` }}
@@ -528,6 +623,8 @@ function ComparisonChart({ series }: { series: QuantitySeries }) {
       />
     </ChartCallouts>
     </div>
+    <ReaderLayerView id={series.quantity} layer={comparisonReader(series, num, lang)} />
+    <SeriesKey entries={comparisonKey(series)} />
     {/* the slot is always there, of one height for the three charts, so the three plots have one height and one zero line whatever the note says */}
     <p className="cdem-axis-note" data-axis-note="" aria-hidden={axisNote ? undefined : 'true'}>
       {axisNote ? pick(axisNote, lang) : ''}
@@ -629,6 +726,7 @@ export function distributionSeries(run: DemRun, point: DemPoint, num: Num): Char
 }
 
 function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
+  const lang = useShellLang();
   const num = useNum();
   const stateKey = useWorkbenchState()?.stateKey;
   const feed = feedClassText(point.feed_class, num);
@@ -647,6 +745,7 @@ function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
   return (
     <PlotCard title={{ en: `Product size distribution, ${feed} mm feed`, es: `Distribución de tamaños del producto, alimentación de ${feed} mm` }} lane="replay" provenance="published" dataKey={stateKey} note={note}>
       <div className="cdem-distribution" data-distribution={point.id}>
+        <div className="cdem-distribution-chart" aria-hidden="true" data-shell-chart-hidden="">
         <UPlotChart
           title={{ en: 'Cumulative passing against size', es: 'Pasante acumulado contra tamaño' }}
           height="fill"
@@ -656,9 +755,20 @@ function DistributionCard({ run, point }: { run: DemRun; point: DemPoint }) {
           marks={marks}
           hint={READ_HINT}
         />
+        </div>
+        <ReaderLayerView id="distribution" layer={distributionReader(run, point, num, lang)} />
+        <SeriesKey entries={distributionKey(list)} />
       </div>
     </PlotCard>
   );
+}
+
+/** The key of the distribution: each curve with the dash it is drawn with (the calibration's is dash-dot), the measured sieves as discs. */
+function distributionKey(list: ChartSeries[]): KeyEntry[] {
+  return list.map((s, i) => {
+    const label: Text = typeof s.label === 'string' ? { en: s.label, es: s.label } : (s.label as Text);
+    return { id: s.id ?? `series-${i}`, label, color: s.color ?? '--color-fg', shape: s.mode === 'points' ? 'disc' : 'line', dash: s.dash, width: s.width };
+  });
 }
 
 /** The verdict table of a point: the summary of the document's counts is a paragraph outside the table, the verdict follows the quantity, the basis is a line under the verdict, and on a phone each quantity is a block. */

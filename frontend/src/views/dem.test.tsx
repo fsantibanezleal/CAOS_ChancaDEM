@@ -10,10 +10,10 @@ import type { Loaded } from '../api/artifacts';
 import type { DemRun, Readiness } from '../lib/contract.types';
 import { toCallout } from './callouts';
 import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay, cursorMark, DemBody, DemUnavailable, DemUnreadable, LabNote, StopMark, pointStages, Q, sideOffset, Sources, VerdictTable } from './dem';
-import { calloutState, cellOf, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
+import { calloutState, cellOf, comparisonKey, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
-import { axisNoteProblems, chartOverlapProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, chartOverlapProblems, keyGlyphProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
 import { ValidationGroup } from './validation';
 
@@ -545,8 +545,8 @@ describe('B2: a side with no value has no mark inside the plotting range', () =>
     for (const q of ['throughput', 'net_power', 'p80'] as const) {
       const svg = overlay(q);
       expect(svg).not.toContain('data-no-value');
-      // the only circles are the rings of the calibration, one for each value it states: none for a side with no value
-      expect((svg.match(/<circle/g) ?? []).length).toBe(comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null && !p.second_case.stopped).length);
+      // the only circles are the rings of the calibration, one for each value it states (a ring with a cross where its run stopped): none for a side with no value
+      expect((svg.match(/<circle/g) ?? []).length).toBe(comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length);
       expect((svg.match(/<circle/g) ?? []).length).toBe((svg.match(/data-calibration-mark=/g) ?? []).length);
       expect(svg).not.toContain('<text');
     }
@@ -1468,7 +1468,7 @@ describe('DM-014: the model of each case, the rules of the chosen point and the 
     expect((distributionSeries(d, d.points[0], plain).find((s) => s.id === 'second-case')!.label as { en: string }).en).toContain('before the stop');
   });
   it('the second case is a series of its own in the three charts: its own position, a token of the shell no other side uses, a ring and not a disc, its standard-error bar', () => {
-    const src = readFileSync(new URL('./dem.tsx', import.meta.url), 'utf8');
+    const src = readFileSync(new URL('./demModel.ts', import.meta.url), 'utf8');
     expect(sideOffset('second_case', CATEGORY.dx)).toBe(2 * CATEGORY.dx);
     const used = [...src.matchAll(/(measurement|simulation|population_balance|stopped|paper|second_case): '(--color-[a-z0-9-]+)'/g)].map((m) => [m[1], m[2]]);
     const sc = used.find((u) => u[0] === 'second_case')![1];
@@ -1477,7 +1477,7 @@ describe('DM-014: the model of each case, the rules of the chosen point and the 
     const overlay = (q: 'throughput' | 'net_power' | 'p80') => renderToStaticMarkup(<svg><ComparisonOverlay series={comparisonSeries(run, q)} at={(p) => ({ x: 60 + p.x * 100, y: 300 - p.y * 0.2 })} /></svg>);
     for (const q of ['throughput', 'net_power', 'p80'] as const) {
       const svg = overlay(q);
-      const withValue = comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null && !p.second_case.stopped).length;
+      const withValue = comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length;
       expect((svg.match(/data-calibration-mark=/g) ?? []).length).toBe(withValue);
       expect(svg).toContain('fill="var(--color-surface)"');
       if (withValue && q !== 'p80') expect(svg).toContain(`stroke="var(${sc})"`);
@@ -1655,5 +1655,116 @@ describe('DM-017: the rules of the new measures decide from measured boxes and s
     expect(shapes.level).toBeCloseTo(tf.px(0, r.geometry.discharge_z_mm).y, 1);
     expect(shapes.area[0]).toBeLessThan(shapes.area[2]);
     expect(shapes.area[1]).toBeLessThan(shapes.area[3]);
+  });
+});
+
+// ----------------------------------------------------------------------------------------------------------------------------------
+// The review of 2026-12-02: B1 (the screen-reader layer), M1 (the stopped marks) and M2 (the key).
+// ----------------------------------------------------------------------------------------------------------------------------------
+const CHART_QUANTITIES_FOR_TEST = ['throughput', 'net_power', 'p80'] as const;
+/** The committed document with every run of both cases complete: a document that holds no stopped mark. */
+function okOnly(): DemRun {
+  const d = copy(run);
+  for (const p of d.points)
+    for (const k of ['simulation', 'second_case'] as const) {
+      const r = p[k] as Mutable<DemPoint['simulation']>;
+      r.status = 'complete';
+    }
+  return d as DemRun;
+}
+describe('B1, M1 and M2 of the review of 2026-12-02: the reader layer, the stopped marks and the key of the comparison charts', () => {
+  const layerOf = (html: string, id: string) => html.match(new RegExp(`<div class="sr-only" data-reader-layer="${id}">([\\s\\S]*?)</table></div>`))![1];
+  const rowsOf = (layer: string) => [...layer.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => [...m[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((c) => textOf(c[1]).trim()));
+  it('each comparison chart and the distribution have a reader table with a row per feed class (per size) and the shell chart is hidden from assistive technology', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render();
+      for (const q of CHART_QUANTITIES_FOR_TEST) {
+        const all = rowsOf(layerOf(html, q));
+        const expected = run.points.map((p) => `${feedClassText(p.feed_class, (v, o) => formatNumber(v, lang, o))} mm`);
+        expect(all.slice(1).map((r) => r[0])).toEqual(expected);
+        const summary = textOf(layerOf(html, q).match(/<p data-reader-summary="">([\s\S]*?)<\/p>/)![1]).trim();
+        expect(readerTableProblems({ id: q, lang, expected, head: all[0], rows: all.slice(1), summary })).toEqual([]);
+      }
+      expect(html).toContain('data-reader-layer="distribution"');
+      expect((html.match(/data-shell-chart-hidden/g) ?? []).length).toBe(4);
+      expect(html).toMatch(/aria-hidden="true" data-shell-chart-hidden/);
+    }
+  });
+  it('the reader table says the model’s caption in the page language', () => {
+    setLang('es');
+    const html = render();
+    const layer = comparisonReader(comparisonSeries(run, 'p80', plain), plain, 'es');
+    expect(textOf(layerOf(html, 'p80'))).toContain(layer.caption);
+  });
+  it('adversarial: the rule reports a row that is a drawing offset and a summary that ignores a drawn series', () => {
+    const ok = { id: 'q', expected: ['63/52 mm', '31.5/26.5 mm'], head: ['Feed class', 'A (kW)', 'B (kW)'], rows: [['63/52 mm', '1.5 kW', '9.1 kW'], ['31.5/26.5 mm', '2.5 kW', '3.5 kW']], summary: 'Lowest 1.5 kW, highest 9.1 kW.' };
+    expect(readerTableProblems(ok)).toEqual([]);
+    expect(readerTableProblems({ ...ok, rows: [['0.83', '1.5 kW', '9.1 kW'], ok.rows[1]] }).join(' ')).toContain('drawing offset');
+    expect(readerTableProblems({ ...ok, summary: 'Lowest 1.5 kW, highest 3.5 kW.' }).join(' ')).toContain('highest value');
+    expect(readerTableProblems({ ...ok, rows: [ok.rows[0], ['31.5/26.5 mm', '2.5 kW']] }).join(' ')).toContain('cells');
+    expect(readerTableProblems({ ...ok, expected: ['63/52 mm'] }).join(' ')).toContain('chart draws');
+  });
+  it('adversarial: M1: where the calibration stopped its mark is its own ring with a cross, and the particle simulation’s stopped product has a bar: planted stops, nothing typed', () => {
+    const d = copy(run);
+    plantStop(d, 0, 'second_case');
+    plantStop(d, 0, 'simulation');
+    const series = comparisonSeries(d as DemRun, 'p80');
+    const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={series} at={(p) => ({ x: 60 + p.x * 100, y: 300 - p.y * 10 })} /></svg>);
+    const stoppedCal = series.points.filter((p) => p.second_case.value !== null && p.second_case.stopped);
+    const stoppedSim = series.points.filter((p) => p.simulation.value !== null && p.simulation.stopped);
+    expect(stoppedCal.length).toBeGreaterThan(0);
+    expect(stoppedSim.length).toBeGreaterThan(0);
+    expect((svg.match(/data-calibration-cross=/g) ?? []).length).toBe(stoppedCal.length);
+    expect((svg.match(/data-calibration-mark="[^"]*" data-stopped=""/g) ?? []).length).toBe(stoppedCal.length);
+    expect((svg.match(/data-stopped-bar=/g) ?? []).length).toBe(stoppedSim.length);
+    const plainSvg = renderToStaticMarkup(<svg><ComparisonOverlay series={comparisonSeries(okOnly(), 'p80')} at={(p) => ({ x: p.x, y: p.y })} /></svg>);
+    expect(plainSvg).not.toContain('data-stopped-bar');
+    expect(plainSvg).not.toContain('data-calibration-cross');
+  });
+  it('M1 and M2: the key says every entry with a glyph of its own shape; the stopped calibration and the stopped simulation differ from every other entry in shape, also where both stopped at one point', () => {
+    const d = copy(run);
+    plantStop(d, 0, 'second_case');
+    plantStop(d, 0, 'simulation');
+    const key = comparisonKey(comparisonSeries(d as DemRun, 'p80', plain));
+    expect(key.map((e) => e.id)).toEqual(expect.arrayContaining(['second-case-stopped', 'simulation-stopped']));
+    expect(keyGlyphProblems(key)).toEqual([]);
+    const shape = (id: string) => key.find((e) => e.id === id)!.shape;
+    expect(shape('second-case')).toBe('ring');
+    expect(shape('second-case-stopped')).not.toBe(shape('second-case'));
+    expect(shape('second-case-stopped')).not.toBe(shape('simulation-stopped'));
+    // the stopped calibration is drawn in the calibration's own token, not in the grey of the stopped simulation
+    expect(key.find((e) => e.id === 'second-case-stopped')!.color).toBe(key.find((e) => e.id === 'second-case')!.color);
+    expect(key.find((e) => e.id === 'second-case-stopped')!.color).not.toBe(key.find((e) => e.id === 'simulation-stopped')!.color);
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render({}, d as DemRun);
+      expect(html).toMatch(/data-key-id="second-case" data-glyph="ring"/);
+      expect(html).toMatch(/data-key-id="second-case-stopped" data-glyph="ring-cross"/);
+      expect(html).toMatch(/data-key-id="simulation-stopped" data-glyph="disc-bar"/);
+    }
+  });
+  it('adversarial: the key rule reports a calibration drawn as a disc, two entries of one shape and a stopped mark in another side’s colour', () => {
+    const base = [
+      { id: 'measurement', shape: 'disc', color: '--a' },
+      { id: 'second-case', shape: 'ring', color: '--c' },
+      { id: 'second-case-stopped', shape: 'ring-cross', color: '--c' },
+    ];
+    expect(keyGlyphProblems(base)).toEqual([]);
+    expect(keyGlyphProblems([base[0], { ...base[1], shape: 'disc' }]).join(' ')).toContain('plain disc');
+    expect(keyGlyphProblems([...base, { id: 'x', shape: 'ring', color: '--z' }]).join(' ')).toContain('same shape');
+    expect(keyGlyphProblems([base[0], base[1], { ...base[2], color: '--a' }]).join(' ')).toContain('colour token');
+  });
+  it('m11: the key of the distribution gives each curve the dash it is drawn with, the calibration’s dash-dot included', () => {
+    const p = run.points[0];
+    const html = render({ initialPoint: p.id });
+    const dash = distributionSeries(run, p, plain).find((s) => s.id === 'second-case')!.dash!.join(' ');
+    expect(html).toContain(`data-key-id="second-case" data-glyph="line" data-color="--color-step-5" data-dash="${dash}"`);
+  });
+  it('the browser script hands the reader table and the key to their rules', () => {
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    for (const rule of ['readerTableProblems', 'keyGlyphProblems']) expect(b).toContain(rule);
+    expect(b).toContain('[data-reader-layer]');
+    expect(b).toContain('[data-cdem-key]');
   });
 });

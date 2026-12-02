@@ -44,3 +44,8 @@ export function calibrationMarkProblems(marks: { id: string; box: Box }[], plot:
 export function leaderProductProblems(m: { end: { x: number; y: number }; circles: number[][]; level: number; area: Box }): string[];
 export function limitsLayoutProblems(m: { limits: { box: Box; card: Box; items: number; scrollWidth: number; clientWidth: number } | null; model: { box: Box; card: Box; scrollWidth: number; clientWidth: number } | null }): string[];
 export function limitLanguageProblems(m: { lang: string; items: { code: string; text: string }[]; english: Record<string, string> | null }): string[];
+export function readerTableProblems(m: { id: string; lang?: string; expected: string[]; head: string[]; rows: string[][]; summary: string }): string[];
+export function keyGlyphProblems(entries: { id: string; shape: string; color: string }[], plain?: string[]): string[];
+export function observationRowProblems(m: { lang: string; row: string | null; sieve: string; source: string }): string[];
+export function columnAlignmentProblems(columns: { id: string; header: Box; cells: Box[] }[], slack?: number): string[];
+export function columnWidthProblems(cells: { id: string; width: number; lines: number }[], min?: number, maxLines?: number): string[];
