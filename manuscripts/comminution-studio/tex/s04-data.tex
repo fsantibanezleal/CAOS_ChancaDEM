@@ -199,8 +199,7 @@ $P_{80}$, throughput and power). The largest trace of the committed build is $4{
 re-runs each case and compares with the trace to the six significant digits it is written with. Missing-data behaviour: an
 artifact a manifest names but that is absent is listed by readiness as \emph{partial}; the replay views of that case say that
 the data are not available, while the live lane still runs from the manifest's parameters, and the interface answers $404$. The
-version moved from $1.0.0$ to its current one as a patch, when the description of \texttt{appearance\_t10} was corrected to state the
-fraction the engine writes; no field, type or bound changed.
+description of \texttt{appearance\_t10} states the fraction the engine writes.
 
 \subsection{hp500-backbone: the calibrated engine at each survey}\label{sec:data-backbone}
 
@@ -229,8 +228,7 @@ coverage, the relative half-width in percent, the nested coverage with the per-s
 covered. The power block adds the per-fold Morrell fits. Two further blocks score predictors that are not refit in the folds:
 the power parity sets four power estimates against the measured powers, and the throughput parity sets against the measured
 feed rates the engine at its shipped constants, whose capacity base of $\qtShip$~t/h comes from a simulation and is fitted to none
-of the surveys; the in-sample figure of the throughput backbone, its capacity base fitted on all ten surveys, is the leaky block. The
-version moved to $1.2.0$ when the setting-only line and the two Morrell variants were added. The producer is
+of the surveys; the in-sample figure of the throughput backbone, its capacity base fitted on all ten surveys, is the leaky block. The producer is
 \texttt{pipeline/\allowbreak{}hp500/\allowbreak{}loo.py}; the consumers are CrusherBayes, the paired comparison of Section~\ref{sec:data-comparison}, the web's Benchmark and Experiments views, the band shown on the
 real-survey gauges and the lower-bound band of the synthetic secondary-cone cases. Missing-data behaviour: readiness says
 \emph{missing}, the gauges show the measured values without a band and say why, and the validation views say that the data are
