@@ -108,6 +108,6 @@ into its own `dist`.
 ## The browser checks
 
 Not stages of the pipeline, and never run in CI; timed on the release build on 2026-12-02 for the record: the story check with
-the particle view's own browser check (`npm run check:story`: 70 checks on the five story steps, 1,511 drawing checks, and
+the particle view's own browser check (`npm run check:story`: 70 checks on the five story steps, 2,599 drawing checks, and
 2,084 checks of the particle view on 24 pages with 672 pointer and keyboard actions) took 17.4 min; the measured shell gate
 (`npm run gate`) took 69.2 min for 2,697 measured states.
