@@ -4,6 +4,25 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.16.001] · 2026-12-02
+
+The base of 2026-12-02: template 0.15.017 and shell 0.26.4. No method, data, result or view of the product changes.
+
+### Changed
+
+- Template 0.15.017 adopted (from 0.15.016), its base files taken verbatim: the notebook guard refuses a control character
+  hidden by a JSON escape in a notebook's source, a level 3 notebook may name established published methods beside the current
+  ones, the design-document guard validates the executive view against the schema of the pinned shell, and a test session is
+  judged on what it changed in the committed artifacts since it started.
+- Shell `@fasl-work/caos-app-shell` 0.26.4, pinned exactly (from 0.26.3): the executive schema 2.1.0, in which a cause may
+  state an unquantified contribution with a note in both languages. The product's executive view states a share for each of
+  its causes and is unchanged.
+- The documents of the bake are stamped with this release (the models, the 27 cases, the four HP500 documents, the particle
+  document rebuilt from the stored runs, the provider tree): a key-by-key comparison with the documents of 0.16.000 finds 53
+  values that differ in 49 documents, every one a release stamp, and no model or replay file changed by a byte. The ten
+  notebooks that print the release label are re-executed (one line each). The technical report stays at 0.16.000 and
+  describes the artifacts of that tag.
+
 ## [0.16.000] · 2026-12-02
 
 A study of what the particle simulation of the laboratory jaw did not reproduce in 0.15.000, the changes of the model it led to,
