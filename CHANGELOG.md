@@ -23,6 +23,11 @@ The base of 2026-12-02: template 0.15.017 and shell 0.26.4. No method, data, res
   notebooks that print the release label are re-executed (one line each). The technical report stays at 0.16.000 and
   describes the artifacts of that tag.
 
+### Fixed
+
+- `docs/design/measured-resources.md` gave the story check 1,511 drawing checks, the count of an earlier run; the run on the
+  release build of 0.16.000 counted 2,599, as does the run on this release.
+
 ## [0.16.000] · 2026-12-02
 
 A study of what the particle simulation of the laboratory jaw did not reproduce in 0.15.000, the changes of the model it led to,
