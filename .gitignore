@@ -64,3 +64,9 @@ data-pipeline/pipeline/sweep/*.jsonl
 # raw offline DEM solver exports: never a web payload
 **/*.vtk
 **/*.vtu
+# local training outputs copied into the frontend (models stay local, see above)
+frontend/public/*.onnx
+frontend/public/ae_scaler.json
+frontend/public/ae_threshold.json
+frontend/public/scaler.json
+frontend/public/surrogate_metrics.json
