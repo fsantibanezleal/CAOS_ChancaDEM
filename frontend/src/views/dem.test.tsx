@@ -2690,7 +2690,7 @@ describe('the rules of the interaction measures decide from measured values (c9)
 import { feedSentence, runsStateText, thirdCaseName, thirdCaseSummary } from './demModel';
 
 describe('D2: the third case and the feed on the page', () => {
-  it('adversarial: D2-2: the feed line under the stage states the level and the waits of the product’s run, or that the batch was offered at once, in both languages', () => {
+  it('adversarial: D2-2: the feed line under the stage card states the level and the waits of the product’s run, or that the batch was offered at once, in both languages', () => {
     for (const lang of ['en', 'es'] as const) {
       setLang(lang);
       const f = (v: number, o?: { digits?: number; decimals?: number }) => formatNumber(v, lang, o);

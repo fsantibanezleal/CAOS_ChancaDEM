@@ -967,6 +967,18 @@
   white-space: normal;
 }
 
+/* Three cases beside the name column (dem-run 3.0.0): each value and its quoted source wrap inside an equal share of the card instead of
+   widening it (the story check measured 1741 px of content in a 1036 px card at 1280 by 800 before this rule). */
+.cdem-model [data-model-table] td {
+  width: calc((100% - 17rem) / 3);
+  max-width: 15rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cdem-model [data-model-table] .cdem-basis {
+  max-width: none;
+}
+
 /* The counters of the rule table stand under their own header (m5 of the review of 2026-12-02): left-aligned, not at the right of a wide column. */
 .cdem-model [data-rules-table] td {
   text-align: left;

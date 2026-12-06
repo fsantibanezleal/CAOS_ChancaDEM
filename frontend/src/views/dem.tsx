@@ -449,9 +449,6 @@ function MainRow({ run, point, frames, speed, onSpeed, reducedMotion, choice, cu
         </div>
       )}
       <StatusLine run={run} point={point} />
-      <p className="cdem-status" data-feed-line="" data-feed-level={point.simulation.feed.level_height_mm ?? undefined} data-level-waits={point.simulation.level_waits ?? undefined}>
-        {pick(feedSentence(point, num), lang)}
-      </p>
     </StageCard>
   );
 }
@@ -464,6 +461,11 @@ function AfterStage({ run, point, readiness, stale }: { run: DemRun; point: DemP
     <div className="cdem-after-stage" data-after-stage="">
       <p className="cdem-takeaway" data-takeaway="">
         {pick(takeaway(point, run.bands, num), lang)}
+      </p>
+      {/* the feed of the product's run stands under the stage card, as the states of the runs do, so the stage keeps its measured
+          height (the magnified zone is held at 380 px at 1280 by 800; inside the card this line took 8 px of it) */}
+      <p className="cdem-status" data-feed-line="" data-feed-level={point.simulation.feed.level_height_mm ?? undefined} data-level-waits={point.simulation.level_waits ?? undefined}>
+        {pick(feedSentence(point, num), lang)}
       </p>
       <RunsState run={run} point={point} />
       <SecondCaseStatus run={run} point={point} />
