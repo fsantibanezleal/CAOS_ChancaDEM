@@ -2679,7 +2679,7 @@ describe('the rules of the interaction measures decide from measured values (c9)
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// D2 of 0.17.000 on the page: the feed line, the third case's block of decisions, the model's third column and the state of the three runs.
+// D2 of #119 on the page: the feed line, the third case's block of decisions, the model's third column and the state of the three runs.
 // ---------------------------------------------------------------------------------------------------------------------------------
 import { feedSentence, runsStateText, thirdCaseName, thirdCaseSummary } from './demModel';
 

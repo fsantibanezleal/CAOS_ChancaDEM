@@ -1784,7 +1784,7 @@ describe('m11: settingLabelPlacement: a setting mark’s label stands where it c
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// D2 of 0.17.000: the third case, a calibration fed at the measured throughput, and the feed of every run (spec-d2-view-third-case.md).
+// D2 of #119: the third case, a calibration fed at the measured throughput, and the feed of every run (spec-d2-view-third-case.md).
 // ---------------------------------------------------------------------------------------------------------------------------------
 import {
   IMPOSED_WORDS,

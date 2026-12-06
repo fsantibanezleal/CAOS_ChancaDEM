@@ -838,7 +838,7 @@ def test_adversarial_the_schema_refuses_a_document_that_lacks_a_block_of_the_new
     refused(lambda d: d["third_case"].update(held_out=["net_power"]), "held_out")
 
 
-# --- the third case at 3.0.0 (D1 of 0.17.000) -----------------------------------------------------------------------------------------
+# --- the third case at 3.0.0 (D1 of #119) -----------------------------------------------------------------------------------------
 
 def third_case_errors(doc: dict) -> list[str]:
     """D1-3, D1-4: each point carries the third case in a block of its own with the product's keys and no replay; the document names the

@@ -1,7 +1,7 @@
 """The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 3.0.0): the measurement, the particle simulation
 of the product's case, of the second case and of the third case, and the population balance at the three operating points, with their
 verdicts, the model of each case as the package returns it (how it feeds included) and what the comparison cannot settle (DM-003 to DM-008,
-DM-019, DM-020; D1 of 0.17.000).
+DM-019, DM-020; D1 of #119).
 
 ``build`` is a pure function of the raw run records (``runs.RawRun``, nine: three cases at three points), the package's ``measured()``, its
 named settings and the laboratory-jaw module of the canonical engine: no clock, no host, no path, no wall time, so two bakes of the same
