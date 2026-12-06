@@ -31,6 +31,11 @@ Sources read (nothing else):
                                                                       tab-dem-study-results, tab-dem-study-mechanics, tab-dem-held,
                                                                       numbers-dem-study, and the cross-check of the product's runs
                                                                       against the study's); skipped when the copy is absent
+  manuscripts/comminution-studio/data/crushdem-jaw-study-feed.json    a copy of the study record of the feed of crushdem 0.8.0
+                                                                      (validation/results/jaw_study.json at that release), with its
+                                                                      digest in data/sha256.txt (tab-dem-feed-study,
+                                                                      numbers-dem-feed-study, and the cross-check of the product's
+                                                                      nine runs against the study's); skipped when the copy is absent
   manuscripts/comminution-studio/data/dem-jaw-lab-tabulated-contact.json  the laboratory-jaw document of the runs with the contact
                                                                       the paper tabulates and the replacement without the two
                                                                       bounds (the package's settings released; the document of
@@ -1109,6 +1114,7 @@ HASHED = ["data/examples/hp500-surveys.csv", "data/examples/params.csv", "data/d
 
 
 STUDY_COPY = "manuscripts/comminution-studio/data/crushdem-jaw-study.json"   # the copy of the package's study record, when it is there
+FEED_STUDY_COPY = "manuscripts/comminution-studio/data/crushdem-jaw-study-feed.json"   # the copy of the study record of the feed (crushdem 0.8.0)
 
 
 TABULATED_COPY = "manuscripts/comminution-studio/data/dem-jaw-lab-tabulated-contact.json"   # the document of the runs with the contact the paper tabulates
@@ -1147,7 +1153,8 @@ def numbers_dem_validation() -> None:
 
 def hashes() -> None:
     rows, lines = [], []
-    for rel in [*HASHED, *([STUDY_COPY] if (ROOT / STUDY_COPY).is_file() else []), TABULATED_COPY, VALIDATION_COPY]:
+    for rel in [*HASHED, *([STUDY_COPY] if (ROOT / STUDY_COPY).is_file() else []), *([FEED_STUDY_COPY] if (ROOT / FEED_STUDY_COPY).is_file() else []),
+                TABULATED_COPY, VALIDATION_COPY]:
         h = hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
         lines.append(f"{h}  {rel}")
         rows.append([r"\texttt{" + tex(rel) + "}", r"\texttt{" + h[:16] + r"\ldots}"])
@@ -2068,7 +2075,8 @@ def tab_dem_study() -> None:
             f"\\newcommand{{\\demStudyCommit}}{{{(rec['commit'] or 'unknown')[:7]}}}",
             f"\\newcommand{{\\demStudyBandQ}}{{{100 * rec['bands']['throughput_relative']:g}}}",
             f"\\newcommand{{\\demStudyBandP}}{{{100 * rec['bands']['net_power_relative']:g}}}"]
-    mac += _dem_against_study(runs)
+    feed_rec = _feed_study()
+    mac += _dem_against_study(feed_rec["runs"] if feed_rec else [])
     write("numbers-dem-study", "\n".join(mac))
 
 
@@ -2121,6 +2129,115 @@ def _rng(v: object, rng: list, nd: int) -> str:
     return f"{num(v, nd)} [{num(rng[0], nd)}, {num(rng[1], nd)}]"
 
 
+FEED_STUDY_RECORD = DATA / "crushdem-jaw-study-feed.json"
+FEED_CASE_WORD = {"fed_at_once": "Once", "single_particle": "Full", "two_thirds_full": "TwoThirds", "contact": "Contact",
+                  "open_side_from_product": "Open", "fed_at_measured_rate": "Rate", "nip_15": "NipLow", "nip_25": "NipHigh"}
+FEED_CASE_ORDER = list(FEED_CASE_WORD)
+FEED_SEED_WORD = {1: "", 2: "SeedTwo", 3: "SeedThree", 4: "SeedFour", 5: "SeedFive"}
+
+
+def _feed_study() -> dict | None:
+    """The copy of the study record of the feed (crushdem 0.8.0), or None when it is not beside the report."""
+    if not FEED_STUDY_RECORD.is_file():
+        print(f"{FEED_STUDY_RECORD.name} is not beside the report: the tables of the study of the feed are not regenerated")
+        return None
+    return _json(FEED_STUDY_RECORD)
+
+
+def _fed_text(st: dict) -> str:
+    """How a case of the study feeds its batch, from its settings in the record."""
+    if st["feed"] != "by_level":
+        return "at once"
+    rate = st.get("feed_rate")
+    return f"level {st['feed_level']:g}" + ("" if rate is None else (", measured rate" if rate == "measured" else f", {rate:g} kg/s"))
+
+
+def tab_dem_feed_study() -> None:
+    """The runs of the study of the feed, run by run (how each was fed, how it ended, the services its level held, the window
+    values with their errors against the measurement, the energy per kilogram and the product), with the macros the text reads:
+    ``\\demFeed<Case><Feed><Seed><Name>``, the rule's count of completed coarse seeds per level, and the quantities of the three
+    predictions written with the rule (no sphere held at or above the pivot when the feed keeps a level; the change of the
+    throughput of the middle and the fine feed between the feed at once and the feed by level against the spread over the coarse
+    seeds; the third case keeping up with its rate and its energy per kilogram against the measured one)."""
+    rec = _feed_study()
+    if rec is None:
+        return
+    settings, runs = rec["settings"], rec["runs"]
+    runs = sorted(runs, key=lambda r: (FEED_CASE_ORDER.index(r["case"]) if r["case"] in FEED_CASE_ORDER else 99,
+                                       list(STUDY_FEED_WORD).index(r["feed_class"]), r["seed"]))
+    rows, mac = [], []
+    for r in runs:
+        a, v, pr = r["analysis"] or {}, r["verdict"], r["product"] or {}
+        q, p_w, se_w, e = a.get("throughput_kg_h"), a.get("mean_swing_plate_power_w"), a.get("swing_plate_power_standard_error_w"), a.get("specific_energy_window_j_kg")
+        waits = r["flow"].get("n_level_waits")
+        dag = "" if r["status"] == "complete" else r"$^{\dagger}$"
+        word = lambda name: STUDY_VERDICT.get(v[name]["verdict"], tex(v[name]["verdict"]))  # noqa: E731
+        rows.append([r"\texttt{" + breakable(tex(r["case"])) + "}", tex(_fed_text(settings[r["case"]])), tex(r["feed_class"]), str(r["seed"]),
+                     tex(STATUS_WORD.get(r["status"], r["status"].replace("_", " "))) + f" ({r['strokes']})" + dag,
+                     DASH if waits is None else str(waits),
+                     _v(q, 0), _pct(v["throughput"].get("relative_error")), word("throughput"),
+                     DASH if p_w is None else (f"{num(p_w / 1e3, 3)}" + ("" if se_w is None else f" $\\pm$ {num(se_w / 1e3, 3)}")),
+                     _pct(v["net_power"].get("relative_error")), word("net_power"), _v(e, 0), _v(pr.get("d80_mm"), 1)])
+        w = "Feed" + FEED_CASE_WORD.get(r["case"], "Other") + STUDY_FEED_WORD[r["feed_class"]] + FEED_SEED_WORD.get(r["seed"], f"Seed{r['seed']}")
+        vals = {"Q": (q, 0), "P": (None if p_w is None else p_w / 1e3, 3), "E": (e, 0), "Dp": (pr.get("d80_mm"), 1),
+                "Qerr": (None if v["throughput"].get("relative_error") is None else 100 * v["throughput"]["relative_error"], 0),
+                "Perr": (None if v["net_power"].get("relative_error") is None else 100 * v["net_power"]["relative_error"], 0),
+                "Eerr": (None if v["specific_energy"].get("relative_error_window") is None else 100 * v["specific_energy"]["relative_error_window"], 0),
+                "Strokes": (r["strokes"], 0), "Waits": (waits, 0), "HoldKg": (r["flow"].get("hold_up_kg"), 2),
+                "PendingKg": (r["flow"].get("pending_kg"), 2)}
+        mac += [f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in vals.items() if val is not None]
+        mac.append(f"\\newcommand{{\\dem{w}Status}}{{{STATUS_WORD.get(r['status'], r['status'].replace('_', ' '))}}}")
+    write("tab-dem-feed-study", tabular("@{}L{0.14\\textwidth} L{0.09\\textwidth} l r l r r r l r r l r r@{}",
+                                        ["Settings", "Fed", "Feed", "Seed", "End (strokes)", "Waits", "$Q$ (kg/h)", "err (\\%)", "", r"$\bar P$ (kW)",
+                                         "err (\\%)", "", "$E$ (J/kg)", "$P_{80}$"], rows))
+
+    def pick(case_name: str, feed: str, seed: int = 1) -> dict | None:
+        return next((r for r in runs if (r["case"], r["feed_class"], r["seed"]) == (case_name, feed, seed)), None)
+
+    def q_of(r: dict | None) -> float | None:
+        return None if r is None else (r["analysis"] or {}).get("throughput_kg_h")
+
+    # the rule: the completed coarse seeds at each level
+    for case_name in ("single_particle", "two_thirds_full", "fed_at_once"):
+        coarse = [r for r in runs if r["case"] == case_name and r["feed_class"] == "63/52"]
+        w = FEED_CASE_WORD[case_name]
+        mac += [f"\\newcommand{{\\demFeed{w}CoarseRuns}}{{{len(coarse)}}}",
+                f"\\newcommand{{\\demFeed{w}CoarseComplete}}{{{sum(r['status'] == 'complete' for r in coarse)}}}"]
+        qs = [q_of(r) for r in coarse if q_of(r) is not None]
+        if len(qs) >= 2:
+            mean = sum(qs) / len(qs)
+            mac += [f"\\newcommand{{\\demFeed{w}CoarseQmin}}{{{min(qs):.0f}}}", f"\\newcommand{{\\demFeed{w}CoarseQmax}}{{{max(qs):.0f}}}",
+                    f"\\newcommand{{\\demFeed{w}CoarseQspreadPct}}{{{100 * (max(qs) - min(qs)) / mean:.1f}}}"]
+    mac.append(f"\\newcommand{{\\demFeedCaseLevel}}{{{settings['single_particle']['feed_level']:g}}}")
+    # prediction (a): no sphere held at or above the pivot when the feed keeps a level
+    by_level = [r for r in runs if settings[r["case"]]["feed"] == "by_level"]
+    held_level = [h for h in rec.get("held", []) if settings[h["case"]]["feed"] == "by_level"]
+    above = sum(s["above_pivot_mm"] >= 0 for h in held_level for s in h["spheres"])
+    mac += [f"\\newcommand{{\\demFeedByLevelRuns}}{{{len(by_level)}}}",
+            f"\\newcommand{{\\demFeedByLevelComplete}}{{{sum(r['status'] == 'complete' for r in by_level)}}}",
+            f"\\newcommand{{\\demFeedByLevelHeldRuns}}{{{len(held_level)}}}", f"\\newcommand{{\\demFeedByLevelHeldAbovePivot}}{{{above}}}",
+            f"\\newcommand{{\\demFeedRuns}}{{{len(runs)}}}", f"\\newcommand{{\\demFeedComplete}}{{{sum(r['status'] == 'complete' for r in runs)}}}"]
+    # prediction (b): the middle and the fine feed, at once against by level, in percent of the feed at once
+    for feed, word in (("31.5/26.5", "Mid"), ("16/13.2", "Fine")):
+        a, b = q_of(pick("fed_at_once", feed)), q_of(pick("single_particle", feed))
+        if a is not None and b is not None:
+            mac.append(f"\\newcommand{{\\demFeedOnceFull{word}QchangePct}}{{{100 * (b - a) / a:+.1f}}}")
+    # prediction (c): the third case against its rate, and its energy per kilogram against the measured one
+    for feed, word in STUDY_FEED_WORD.items():
+        r = pick("fed_at_measured_rate", feed)
+        rate = None if r is None or r["feed"].get("rate_kg_s") is None else 3600.0 * r["feed"]["rate_kg_s"]
+        q = q_of(r)
+        if rate is not None:
+            mac.append(f"\\newcommand{{\\demFeedRate{word}RateKgH}}{{{rate:.0f}}}")
+            if q is not None:
+                mac.append(f"\\newcommand{{\\demFeedRate{word}QoverRate}}{{{q / rate:.3f}}}")
+        e = None if r is None else (r["analysis"] or {}).get("specific_energy_window_j_kg")
+        me = None if r is None else r["verdict"]["specific_energy"].get("measured_j_kg")
+        if e is not None and me:
+            mac.append(f"\\newcommand{{\\demFeedRate{word}EoverMeasured}}{{{e / me:.2f}}}")
+    write("numbers-dem-feed-study", "\n".join(mac))
+
+
 if __name__ == "__main__":
     parity_numbers()
     tab_surveys()
@@ -2152,6 +2269,7 @@ if __name__ == "__main__":
     tab_lab_measured()
     tab_dem_results()
     tab_dem_study()
+    tab_dem_feed_study()
     numbers_dem_tabulated()
     numbers_dem_validation()
     hashes()
