@@ -14,6 +14,11 @@ open industrial data.
   wrong value. Measured by the new browser check `zoom` of `src/views/showcase.browser.mjs`: on 0.16.001 all 42 leaders of the
   seven charts missed their points after a brush zoom, by 6 px to thousands of px; now 169 zoom and anchor checks pass with the
   worst anchor at 1.5 and 1.8 px in two runs. Zoom returns when the shell publishes its y range (#117).
+- The operating knobs of the App's rail re-render only when their own props change: one memoized group with bounds memoized on
+  the case's parameters and one stable setter, where every knob was rebuilt on each loading state of the workbench. Measured on
+  the first knob at 390x844 with a 4x CPU throttle, two loads each: 23 attribute writes in six re-renders on 0.16.001, 8 in two
+  now (the case's bounds arriving, then the knob's own enabling), none after the first 1.8 s; this was the motion the release
+  gate's at-rest check read once on `/app` in the live gate of 0.16.001 (#118).
 
 ## [0.16.001] · 2026-12-02
 
