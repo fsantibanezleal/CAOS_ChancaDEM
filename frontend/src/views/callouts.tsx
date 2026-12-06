@@ -6,15 +6,18 @@
 // - ChartCallouts, over a shell chart: each anchor is the data point on the chart as uPlot rendered it, in the callout layer's own pixels.
 //   The x scale is the one uPlot rendered (the chart publishes it as `data-view-x`), the y scale the chart's fixed `y.range` (every
 //   callout chart passes the frame's y as its range, so uPlot renders exactly it; on a zoom the shell re-ranges y to the visible data and
-//   publishes only x, so a chart whose overlay draws values turns its zoom off: `zoomOff`, and an overlay drops a point that `inView` refuses
-//   instead of clamping it to the edge), and the plot area is uPlot's `.u-over` measured
+//   publishes only x, so every callout chart turns its zoom off: ChartCallouts gives its chart the shell's `zoomOff` with ZOOM_OFF_CALLOUTS
+//   and prints that reason under the plot (BL-047: measured after a brush zoom, every leader of the seven callout charts ended 6 to
+//   thousands of px from its point, src/views/showcase.browser.mjs `zoom`), unless the chart states a reason of its own, which its view
+//   prints; an overlay drops a point that `inView` refuses instead of clamping it to the edge), and the plot area is uPlot's `.u-over` measured
 //   against the callout layer at the same instant, so a transform of the stage (the story's entry) or a band that moves the chart
 //   without resizing it (the band is first sized for the default width, then for the measured one) cannot leave an anchor behind:
 //   the anchors are re-measured after every render, when the host, the layer or the plot resizes, and when uPlot's scale changes
 //   (B3 of the 0.13.000 review, measured in the browser by src/views/showcase.browser.mjs within 4 px).
 // Every value carries its unit and its source; a callout whose value is missing says "not available" with the reason as its source.
 import { SceneCallouts, Stage, useShellLang, type BiText, type CalloutState, type SceneCalloutDef } from '@fasl-work/caos-app-shell';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { UPlotChart } from '@fasl-work/caos-app-shell/chart';
+import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 
 type Both = { en: string; es: string };
 
@@ -32,6 +35,14 @@ export interface CalloutSpec {
 }
 
 const NOT_AVAILABLE = { en: 'not available', es: 'no disponible' };
+
+/** Why zoom, pan and the brush are off on a chart with callouts (BL-047): the shell re-ranges the y axis to the visible data on a zoom
+ * of x and publishes only the x view (CAOS_APP_SHELL#245), while the callouts point at values on the chart's fixed range, so after a
+ * zoom they would point at wrong values. Zoom returns when the shell publishes its y view. */
+export const ZOOM_OFF_CALLOUTS = {
+  en: 'No zoom: the callouts mark values on this fixed range.',
+  es: 'Sin zoom: las anotaciones marcan valores en este rango fijo.',
+} as const;
 
 /** A spec and its anchor (normalised to the host) as the shell's callout definition. */
 export function toCallout(spec: CalloutSpec, anchor: { x: number; y: number }, lang: 'en' | 'es'): SceneCalloutDef {
@@ -272,6 +283,12 @@ export function ChartCallouts({
   children: ReactNode;
 }) {
   const lang = useShellLang();
+  // a shell chart with callouts turns its zoom off with the reason of the callouts, unless it states its own (its view prints that one);
+  // a host without callouts (an overlay only, the particle view's series) is left as its view built it
+  const shellChart = isValidElement(children) && children.type === UPlotChart;
+  const ownReason = shellChart && Boolean((children.props as { zoomOff?: unknown }).zoomOff);
+  const offHere = shellChart && !ownReason && callouts.length > 0;
+  const chart = offHere ? cloneElement(children as ReactElement<{ zoomOff?: BiText }>, { zoomOff: ZOOM_OFF_CALLOUTS }) : children;
   const host = useRef<HTMLDivElement | null>(null);
   const [geom, setGeom] = useState<ChartGeom>({ layer: { width: 0, height: 0 }, plot: null, viewX: null });
   const remeasure = useRef<() => void>(() => undefined);
@@ -345,7 +362,14 @@ export function ChartCallouts({
       data-anchor-points={JSON.stringify(points.map((p) => ({ id: p.id, x: p.x, y: p.y })))}
     >
       <div className="cdem-callout-drawing" style={{ top: band }}>
-        {children}
+        {chart}
+        {offHere && (
+          // the shell keeps the reason of a chart whose zoom is off in an attribute only (known shell defect 75e): it is printed here,
+          // in the product's own class (the shell's plot note is the card's note, which the story's certainty check reads first)
+          <p className="cdem-zoom-note" data-zoom-note="callouts">
+            {ZOOM_OFF_CALLOUTS[lang]}
+          </p>
+        )}
       </div>
       {overlay && drawing && (
         <svg className="cdem-callout-overlay" width={geom.layer.width} height={geom.layer.height} aria-hidden="true" data-callout-overlay="">
