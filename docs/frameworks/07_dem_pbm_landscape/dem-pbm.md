@@ -4,9 +4,11 @@
 
 The discrete element method (DEM) resolves a crusher chamber as flowing, colliding spheres under contact laws. Breakage is by
 particle replacement: a sphere that meets its breakage criterion is removed and replaced by smaller spheres. ChancaDEM runs
-it, offline, through the published package `crushdem` 0.7.0
-([PyPI](https://pypi.org/project/crushdem/0.7.0/), a separate repository; the product declares no package of its own), on one
-laboratory jaw crusher in two cases of its model (the product's case and a second case that is a calibration), and compares it
+it, offline, through the published package `crushdem` 0.8.0
+([PyPI](https://pypi.org/project/crushdem/0.8.0/), a separate repository; the product declares no package of its own), on one
+laboratory jaw crusher in three cases of its model (the product's case, fed by level with the chamber kept full to its feed
+opening; a second case, a calibration of the open side; and a third case, a calibration that releases the batch at the measured
+throughput of its feed class, whose throughput is therefore imposed and not predicted), and compares it
 there with the measurement and with the product's population balance. The result is
 the document `data/derived/dem/jaw-lab.json` (catalog row `dem-run`), shown in the Particle simulation tab of the App's
 Validation group and taught in the Methodology topic of the same name. It is not part of the live lane and it never runs in
@@ -75,6 +77,19 @@ case (`open_side_from_product`) changes the open side alone: it is read from the
 above 13.2 mm, Fig. 7a, p. 7), a throw of 5.7 mm. It reads one observation of the jaw, so it is a calibration, named as one
 wherever it appears: its throughput and net power are held out, its reduction ratio is not, and its decisions are counted apart
 from those of the product's case.
+
+How the batch enters the chamber is part of the case since `crushdem` 0.8.0. The product's case is fed by level: at a service the
+feed admits spheres only while no sphere in use reaches above the top of the plates, and places what it admits in one layer at
+the bottom of the inlet box, so no column of spheres stands over the feed opening. The opening is 90 mm deep, 1.4 to 1.7 coarse
+spheres across, and a standing column of the coarse feed can arch over it (Zuriguel et al. 2005,
+[doi:10.1103/PhysRevE.71.051303](https://doi.org/10.1103/PhysRevE.71.051303), find a finite ratio of outlet to bead above which no
+jam occurs, and cite earlier work that puts it between 5 and 10); the package's study of 0.7.0 found its stalled coarse runs held
+in that column, above the chamber. The level was chosen by a rule the package's study wrote before its runs: the fullest level at
+which every coarse seed completes. All five coarse seeds of that study complete with the chamber full to its opening, so that
+is the level of the case. The third case (`fed_at_measured_rate`) is the product's case with the batch released at the
+measured throughput of its feed class, one sphere entering once half its mass has been credited. It reads the measured
+throughput, so it is a calibration: its throughput is imposed by its feed and carries the decision `imposed`; its net power,
+energy per kilogram and product are compared, and its decisions are counted apart from the other two cases'.
 
 ## The result, read from the document
 
