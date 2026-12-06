@@ -649,6 +649,7 @@ def _dem() -> dict:
 
 
 CAL_LABEL = "second case (calibration of the open side)"
+FED_LABEL = "third case (calibration fed at the measured throughput)"
 
 
 def fig_dem_points() -> None:
@@ -673,20 +674,22 @@ def fig_dem_points() -> None:
             lo, hi = (m / (1 + b), m / (1 - b)) if key == "p80_mm" else (m * (1 - b), m * (1 + b))
             keep("band around the measurement", ax.add_patch(plt.Rectangle((i - 0.36, lo), 0.72, hi - lo, color=GREY, alpha=0.25, lw=0)))
             keep("measured", ax.plot([i - 0.36, i + 0.36], [m, m], color=INK, lw=1.6)[0])
-            for block, dx, col, mk, name in ((p["simulation"], -0.2, ORANGE, "o", "particle simulation"), (p["second_case"], 0.0, GREEN, "D", CAL_LABEL)):
+            for block, dx, col, mk, name in ((p["simulation"], -0.27, ORANGE, "o", "particle simulation"), (p["second_case"], -0.09, GREEN, "D", CAL_LABEL),
+                                             (p["third_case"], 0.09, PURPLE, "s", FED_LABEL)):
                 v = block.get(key)
                 if v is None:
                     continue
                 se = block.get(se_key.get(key, ""), 0.0) or 0.0
                 stopped = block["status"] != "complete"
                 art = ax.errorbar(i + dx, v, yerr=se, fmt=mk, color=col, mfc="white" if stopped else col, ms=4.2, capsize=2.5)
-                keep(name + (", stopped run (hollow)" if stopped else ""), art)
+                keep(name + (", throughput imposed by its feed" if block is p["third_case"] and key == "throughput_kg_h" else "")
+                     + (", stopped run (hollow)" if stopped else ""), art)
             pb = p["population_balance"]
             if key != "net_power_kw":
                 pv = pb["throughput_kg_h"] if key == "throughput_kg_h" else pb["p80_mm"]
                 if key == "p80_mm":
-                    ax.vlines(i + 0.2, *pb["band"]["p80_mm"], color=BLUE, lw=1.2)
-                keep("population balance", ax.plot([i + 0.2], [pv], "s", color=BLUE, ms=4.2)[0])
+                    ax.vlines(i + 0.27, *pb["band"]["p80_mm"], color=BLUE, lw=1.2)
+                keep("population balance", ax.plot([i + 0.27], [pv], "^", color=BLUE, ms=4.2)[0])
         ax.set_xticks(x)
         ax.set_xticklabels(labels, fontsize=7)
         ax.set_xlabel("feed class (mm)", fontsize=7.5)
@@ -694,7 +697,7 @@ def fig_dem_points() -> None:
         ax.set_xlim(-0.6, len(pts) - 0.4)
         ax.set_ylim(bottom=0.0)
         _clean(ax)
-    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=3)
+    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=2)
     _save(fig, "fig-dem-points.pdf")
 
 
@@ -709,7 +712,8 @@ def fig_dem_products() -> None:
                                                                          color=BLUE, alpha=0.18, lw=0))
         handles.setdefault("population balance", ax.plot(pbs["sieves_mm"], pbs["passing_pct"], color=BLUE, lw=1.2)[0])
         handles.setdefault("measured", ax.plot(m["sieves_mm"], m["passing_pct"], "o-", color=INK, ms=3, lw=1.2)[0])
-        for block, col, mk, ls, name in ((p["simulation"], ORANGE, "^", "-", "particle simulation"), (p["second_case"], GREEN, "D", "--", CAL_LABEL)):
+        for block, col, mk, ls, name in ((p["simulation"], ORANGE, "^", "-", "particle simulation"), (p["second_case"], GREEN, "D", "--", CAL_LABEL),
+                                         (p["third_case"], PURPLE, "s", "-.", FED_LABEL)):
             prod = block["product"]
             if not prod:
                 continue
@@ -730,9 +734,9 @@ def fig_dem_products() -> None:
 def fig_dem_series() -> None:
     d = _dem()
     pts = d["points"]
-    fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.9))
+    fig, axes = plt.subplots(3, 3, figsize=(7.2, 7.0))
     batch = d["settings"]["batch_kg"]
-    for row, (key, name) in enumerate((("simulation", "the product's case"), ("second_case", "the second case"))):
+    for row, (key, name) in enumerate((("simulation", "the product's case"), ("second_case", "the second case"), ("third_case", "the third case"))):
         for col, p in enumerate(pts):
             ax, s = axes[row][col], p[key]
             ser = s["series"]
@@ -741,11 +745,11 @@ def fig_dem_series() -> None:
             if s["window"]:
                 ax.axvspan(s["window"]["first_stroke"], s["window"]["last_stroke"], color=GREY, alpha=0.22, lw=0)
             ax.axhline(1e3 * p["measured"]["net_power_kw"], color=INK, lw=0.9, ls=":")
-            if row == 1:
+            if row == 2:
                 ax.set_xlabel("stroke", fontsize=7.5)
             if col == 0:
                 ax.set_ylabel(f"{name}\nswing-plate power (W)", fontsize=7.5, color=ORANGE)
-            ax.set_title(f"({'abcdef'[3 * row + col]}) {p['id'].replace('-', '/')} mm: {s['status'].replace('_', ' ')}", fontsize=7.4)
+            ax.set_title(f"({'abcdefghi'[3 * row + col]}) {p['id'].replace('-', '/')} mm: {s['status'].replace('_', ' ')}", fontsize=7.4)
             ax.set_ylim(bottom=0.0)
             _clean(ax)
             a2 = ax.twinx()

@@ -23,7 +23,7 @@ Sources read (nothing else):
                                                                       Sastri 1994 as the test holds it (tab-sastri-table2,
                                                                       numbers-labjaw)
   data/derived/dem/jaw-lab.json                                       the laboratory-jaw document (tab-dem-runs, tab-dem-runs-second,
-                                                                      tab-dem-sides, tab-dem-pb, tab-dem-decisions, tab-dem-model,
+                                                                      tab-dem-runs-third, tab-dem-sides, tab-dem-pb, tab-dem-decisions, tab-dem-model,
                                                                       tab-dem-limits, numbers-dem-results)
   manuscripts/comminution-studio/data/crushdem-jaw-study.json         a copy of the study record of the package crushdem
                                                                       (validation/results/jaw_study.json at its release), with its
@@ -1502,13 +1502,15 @@ POINT_WORD = {"63-52": "Coarse", "31.5-26.5": "Mid", "16-13.2": "Fine"}
 PAIR_NAME = {"simulation_vs_measured": "particle simulation against measurement",
              "population_balance_vs_measured": "population balance against measurement",
              "population_balance_vs_simulation": "population balance against particle simulation",
-             "second_case_vs_measured": "second case against measurement"}
+             "second_case_vs_measured": "second case against measurement", "third_case_vs_measured": "third case against measurement"}
 SIDE_SHORT = {"simulation_vs_measured": "sim/meas", "population_balance_vs_measured": "pb/meas", "population_balance_vs_simulation": "pb/sim",
-              "second_case_vs_measured": "cal/meas"}
+              "second_case_vs_measured": "cal/meas", "third_case_vs_measured": "fed/meas"}
 PAIR_WORD = {"simulation_vs_measured": "SimMeas", "population_balance_vs_measured": "PbMeas", "population_balance_vs_simulation": "PbSim",
-             "second_case_vs_measured": "CalMeas"}
+             "second_case_vs_measured": "CalMeas", "third_case_vs_measured": "FedMeas"}
 FIRST_PAIRS = ("simulation_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation")   # the product's case
 SECOND_PAIR = "second_case_vs_measured"                                                                           # the calibration
+THIRD_PAIR = "third_case_vs_measured"              # the calibration fed at the measured throughput (its throughput is imposed)
+CASE_BLOCKS = ("simulation", "second_case", "third_case")                                                        # the three runs of a point
 QUANTITY_NAME = {"throughput": ("throughput", "kg/h", 1), "net_power": ("net power", "kW", 3), "reduction_ratio": ("reduction ratio", "--", 2)}
 STATUS_WORD = {"complete": "complete", "overlap_error": "overlap error", "stalled": "stalled", "max_strokes": "stroke limit", "max_wall": "wall-time limit"}
 
@@ -1552,6 +1554,12 @@ def _kg_per_stroke(s: dict, batch_kg: float) -> float | None:
     return s["series"]["passed_kg"][list(s["series"]["stroke"]).index(last)] / last if last else None
 
 
+def _feed_text(s: dict) -> str:
+    """How a run was fed, from its block: the level's height and the services that waited for it, or that the batch was offered at once."""
+    h = s["feed"]["level_height_mm"]
+    return "offered at once" if h is None else f"{num(h, 1)}; {s['level_waits']}"
+
+
 def _runs_rows(pts: list[dict], key: str, batch_kg: float) -> list[list[str]]:
     """The rows of the table of the three runs of one case (``key`` is the point's block: simulation or second_case)."""
     rows = []
@@ -1560,6 +1568,8 @@ def _runs_rows(pts: list[dict], key: str, batch_kg: float) -> list[list[str]]:
         rows.append([label] + [fn(p[key]) for p in pts])
 
     row("State of the run", lambda s: tex(STATUS_WORD.get(s["status"], s["status"].replace("_", " "))))
+    row("Feed: level kept (mm) and services that waited for it", lambda s: _feed_text(s))
+    row("Rate the batch was released at (kg/h)", lambda s: _v(s["feed"]["rate_kg_h"], 0) if s["feed"]["rate_kg_h"] is not None else "the whole batch")
     row("Attempts (overlap limit: end, strokes)", lambda s: tex("; ".join(_limit_text(a) for a in s["attempts"])))
     row("Largest overlap reached (of the smaller radius)", lambda s: _v(s["attempts"][-1]["max_overlap_reached"], 3))
     row("Strokes, steps ($10^6$)", lambda s: f"{s['strokes']}, {num(s['steps'] / 1e6, 2)}")
@@ -1618,6 +1628,8 @@ def _case_macros(prefix: str, w: str, p: dict, s: dict, vs: dict, run: dict) -> 
         "ErrRRsim": (None if vs["reduction_ratio"]["relative_error"] is None else 100 * vs["reduction_ratio"]["relative_error"], 1),
         "ErrRRsimAbs": (None if vs["reduction_ratio"]["relative_error"] is None else abs(100 * vs["reduction_ratio"]["relative_error"]), 1),
         "EdgeQ": (vs["throughput"]["edge_distance_se"], 1), "EdgeP": (vs["net_power"]["edge_distance_se"], 1),
+        "LevelMm": (s["feed"]["level_height_mm"], 1), "Waits": (s["level_waits"], 0), "RateKgH": (s["feed"]["rate_kg_h"], 0),
+        "Pending": (s["pending_kg"], 3),
     }
     out = [f"\\newcommand{{\\dem{prefix}{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in pairs.items() if val is not None]
     out.append(f"\\newcommand{{\\dem{prefix}{w}Status}}{{{STATUS_WORD.get(s['status'], s['status'].replace('_', ' '))}}}")
@@ -1632,7 +1644,7 @@ def _case_macros(prefix: str, w: str, p: dict, s: dict, vs: dict, run: dict) -> 
 
 def tab_dem_results() -> None:
     """The result tables and macros of the laboratory jaw, read from the committed document of the contract dem-run: the runs of
-    the two cases, the sides, the population balance, the decisions of the four pairs, the model of each case and the limits."""
+    the three cases, the sides, the population balance, the decisions of the five pairs, the model of each case and the limits."""
     d = _dem()
     pts = d["points"]
     names = {p["id"]: p["id"].replace("-", "/") for p in pts}
@@ -1641,28 +1653,29 @@ def tab_dem_results() -> None:
     # --- the runs of each case ------------------------------------------------------------------------------------------
     write("tab-dem-runs", tabular(spec3, head, _runs_rows(pts, "simulation", d["settings"]["batch_kg"])))
     write("tab-dem-runs-second", tabular(spec3, head, _runs_rows(pts, "second_case", d["settings"]["batch_kg"])))
+    write("tab-dem-runs-third", tabular(spec3, head, _runs_rows(pts, "third_case", d["settings"]["batch_kg"])))
 
     # --- the sides ------------------------------------------------------------------------------------------------------
     srows = []
     for p in pts:
-        m, s, c, b = p["measured"], p["simulation"], p["second_case"], p["population_balance"]
+        m, b = p["measured"], p["population_balance"]
+        runs = [p[k] for k in CASE_BLOCKS]
         band = b["band"]
         nm = r"$" + names[p["id"]] + r"$"
-        dag = "" if s["status"] == "complete" else r"$^{\dagger}$"
-        dag2 = "" if c["status"] == "complete" else r"$^{\dagger}$"
-        srows.append([nm, "throughput (kg/h)", _v(m["throughput_kg_h"], 1), _pm(s["throughput_kg_h"], s["throughput_se_kg_h"], 0),
-                      _pm(c["throughput_kg_h"], c["throughput_se_kg_h"], 0), _v(b["throughput_kg_h"], 0)])
-        srows.append(["", "net power (kW)", _v(m["net_power_kw"], 3), _pm(s["net_power_kw"], s["net_power_se_kw"], 3),
-                      _pm(c["net_power_kw"], c["net_power_se_kw"], 3), DASH])
-        srows.append(["", "specific energy (J/kg)", _v(m["specific_energy_j_kg"], 0), _v(s["specific_energy_j_kg"], 0), _v(c["specific_energy_j_kg"], 0), DASH])
-        srows.append(["", "$P_{80}$ (mm)", _v(m["p80_mm"], 2), _v(s["p80_mm"], 2) + (dag if s["p80_mm"] is not None else ""),
-                      _v(c["p80_mm"], 2) + (dag2 if c["p80_mm"] is not None else ""), _rng(b["p80_mm"], band["p80_mm"], 2)])
-        srows.append(["", "$P_{50}$ (mm)", _v(m["p50_mm"], 2), _v(s["p50_mm"], 2) + (dag if s["p50_mm"] is not None else ""),
-                      _v(c["p50_mm"], 2) + (dag2 if c["p50_mm"] is not None else ""), _rng(b["p50_mm"], band["p50_mm"], 2)])
-        srows.append(["", "reduction ratio", _v(m["reduction_ratio"], 2), _v(s["reduction_ratio"], 2) + (dag if s["reduction_ratio"] is not None else ""),
-                      _v(c["reduction_ratio"], 2) + (dag2 if c["reduction_ratio"] is not None else ""), _rng(b["reduction_ratio"], band["reduction_ratio"], 2)])
-    write("tab-dem-sides", tabular("@{}l l r r r r@{}", ["Point (mm)", "Quantity", "Measured", "Particle simulation", "Second case (calibration)",
-                                                          "Population balance [spread]"], srows))
+
+        def dag(s: dict, key: str) -> str:        # a value of a run that did not complete carries a dagger
+            return "" if s[key] is None or s["status"] == "complete" else r"$^{\dagger}$"
+
+        imp = r"$^{\ddagger}$"                     # the third case's throughput is imposed by its feed
+        srows.append([nm, "throughput (kg/h)", _v(m["throughput_kg_h"], 1)]
+                     + [_pm(s["throughput_kg_h"], s["throughput_se_kg_h"], 0) + (imp if i == 2 and s["throughput_kg_h"] is not None else "") for i, s in enumerate(runs)]
+                     + [_v(b["throughput_kg_h"], 0)])
+        srows.append(["", "net power (kW)", _v(m["net_power_kw"], 3)] + [_pm(s["net_power_kw"], s["net_power_se_kw"], 3) for s in runs] + [DASH])
+        srows.append(["", "specific energy (J/kg)", _v(m["specific_energy_j_kg"], 0)] + [_v(s["specific_energy_j_kg"], 0) for s in runs] + [DASH])
+        for key, label, nd in (("p80_mm", "$P_{80}$ (mm)", 2), ("p50_mm", "$P_{50}$ (mm)", 2), ("reduction_ratio", "reduction ratio", 2)):
+            srows.append(["", label, _v(m[key], nd)] + [_v(s[key], nd) + dag(s, key) for s in runs] + [_rng(b[key], band[key], nd)])
+    write("tab-dem-sides", tabular("@{}l l r r r r r@{}", ["Point (mm)", "Quantity", "Measured", "Particle simulation", "Second case",
+                                                            "Third case", "Population balance [spread]"], srows))
 
     # --- the population balance -----------------------------------------------------------------------------------------
     prow = []
@@ -1684,7 +1697,7 @@ def tab_dem_results() -> None:
     write("tab-dem-pb", tabular(spec3, head, prow))
 
     # --- the decisions --------------------------------------------------------------------------------------------------
-    pairs_in_order = list(FIRST_PAIRS) + [SECOND_PAIR]
+    pairs_in_order = list(FIRST_PAIRS) + [SECOND_PAIR, THIRD_PAIR]
     n_all = len(pts) * len(pairs_in_order) * len(QUANTITY_NAME)
     bands = d["bands"]
     dec_head = r"Point & Sides & Quantity & First & Second & Error (\%) & Decision & Basis & Resolved & Held out \\"
@@ -1694,14 +1707,16 @@ def tab_dem_results() -> None:
              r"\caption{The $" + str(n_all) + r"$ decisions of the laboratory jaw, read from the committed document: for each operating point, each pair of sides "
              r"and each quantity (the bands are $" + f"{100 * bands['throughput_relative']:g}" + r"$ percent for the throughput, $" + f"{100 * bands['net_power_relative']:g}"
              + r"$ for the net power and $" + f"{100 * bands['reduction_ratio_relative']:g}" + r"$ for the reduction ratio RR; sides: sim is the particle simulation of the "
-             r"product's case, cal the second case, a calibration of the open side, meas the measurement, pb the population balance), the two values (the first side "
-             r"against the second), the relative error of Equation~\eqref{eq:proto-band}, the decision, the basis of a decision that is not compared, for a decision that "
+             r"product's case, cal the second case, a calibration of the open side, fed the third case, a calibration that releases the batch at the measured throughput, "
+             r"meas the measurement, pb the population balance), the two values (the first side "
+             r"against the second), the relative error of Equation~\eqref{eq:proto-band}, the decision (the third case's throughput is imposed by its feed and no band "
+             r"decides it; its relative error is stated for the reader), the basis of a decision that is not compared or imposed, for a decision that "
              r"rests on a steady window whether it is resolved (the nearer band edge more than two standard errors from the window mean) with that distance in standard "
              r"errors, and whether the quantity is held out of every input of its case. Generated from \texttt{jaw-lab.json}.}\label{tab:dem-decisions}\\",
              r"\toprule", dec_head, r"\midrule", r"\endfirsthead",
              r"\multicolumn{10}{@{}l}{\footnotesize Table~\thetable{} (continued)}\\", r"\toprule", dec_head, r"\midrule", r"\endhead",
              r"\bottomrule", r"\endfoot"]
-    counts = {pair: {"met": 0, "not met": 0, "not compared": 0, "unresolved": 0, "held_out": 0} for pair in pairs_in_order}
+    counts = {pair: {"met": 0, "not met": 0, "not compared": 0, "imposed": 0, "unresolved": 0, "held_out": 0} for pair in pairs_in_order}
     for p in pts:
         for pair in pairs_in_order:
             for q, (qn, unit, nd) in QUANTITY_NAME.items():
@@ -1718,10 +1733,14 @@ def tab_dem_results() -> None:
     write("tab-dem-decisions", "\n".join(lines))
 
     # --- the model of each case -----------------------------------------------------------------------------------------
-    m1, m2 = d["model"], d["second_case"]["model"]
+    m1, m2, m3 = d["model"], d["second_case"]["model"], d["third_case"]["model"]
 
     def mrow(label, fn):
-        return [label, fn(m1), fn(m2)]
+        return [label, fn(m1), fn(m2), fn(m3)]
+
+    def feed_rate(m: dict) -> str:
+        r = m["feed_rate"]
+        return "the whole batch" if r is None else ("the measured throughput of the feed class" if r == "measured" else f"{3600 * r:g} kg/h")
 
     fo_classes = lambda m: "; ".join(f"{tex(c['size_class'])}: {c['largest']:.3f}" for c in m["failure_overlap"]["per_class"])  # noqa: E731
     mrows = [
@@ -1732,16 +1751,21 @@ def tab_dem_results() -> None:
         mrow(r"Fraction of the parent's load the pieces may keep, $r_{\mathrm{ld}}$", lambda m: f"{m['retained_load_fraction']:g}"),
         mrow(r"Failure overlap $\varepsilon_{\mathrm{fail}}$ (of the radius); tests", lambda m: f"{m['failure_overlap']['value']:.3f}; {m['failure_overlap']['n_tests']}"),
         mrow("Largest test overlap per size class (of the radius)", fo_classes),
+        mrow("How the batch is fed", lambda m: "by level, one layer at a time" if m["feed"] == "by_level" else "at once"),
+        mrow("Level kept (fraction of the height of the plates)", lambda m: DASH if m["feed_level"] is None else f"{m['feed_level']:g}"),
+        mrow("Rate the batch is released at", feed_rate),
         mrow("Throw at the bottom edge (mm)", lambda m: f"{m['throw_mm']:g}"),
         mrow("Open side (mm)", lambda m: f"{m['open_side_mm']:g}"),
         mrow("Nip angle (degrees)", lambda m: f"{m['nip_angle_deg']:g}"),
         mrow("Time step (s)", lambda m: "$" + _sci_math(m["time_step_s"]) + "$"),
         mrow("Interval between services (s)", lambda m: "$" + _sci_math(m["service_interval_s"]) + "$"),
     ]
-    for r in mrows:                                                      # the rows in which the two cases differ carry a mark
-        if r[1] != r[2]:
-            r[0] += r"$^{\ast}$"
-    write("tab-dem-model", tabular("@{}L{0.40\\textwidth} L{0.27\\textwidth} L{0.27\\textwidth}@{}", ["Quantity", "The product's case", "The second case (calibration)"], mrows))
+    for r in mrows:                                     # a calibration's value that differs from the product's case carries a mark
+        for j in (2, 3):
+            if r[j] != r[1]:
+                r[j] += r"$^{\ast}$"
+    write("tab-dem-model", tabular("@{}L{0.31\\textwidth} L{0.21\\textwidth} L{0.21\\textwidth} L{0.21\\textwidth}@{}",
+                                   ["Quantity", "The product's case", "The second case", "The third case"], mrows))
 
     # --- the limits -----------------------------------------------------------------------------------------------------
     limit_name = {"feed_protocol_not_stated": "How the batch was fed is not stated", "plates_toothed_modelled_flat": "The plates are toothed and are modelled flat",
@@ -1754,6 +1778,7 @@ def tab_dem_results() -> None:
     geo = next((p["simulation"]["replay"]["geometry"] for p in pts if p["simulation"].get("replay")), None)
     first_counts = {k: sum(counts[pair][k] for pair in FIRST_PAIRS) for k in ("met", "not met", "not compared", "unresolved")}
     sec = counts[SECOND_PAIR]
+    thi = counts[THIRD_PAIR]
     freq = d["settings"]["frequency_hz"]
     mac = [f"\\newcommand{{\\demPbDepthMm}}{{{1e3 * pts[0]['population_balance']['capacity']['depth_m']:.1f}}}",
            f"\\newcommand{{\\demEngineA}}{{{ENGINE_A:g}}}",
@@ -1767,9 +1792,15 @@ def tab_dem_results() -> None:
            f"\\newcommand{{\\demDecSecMet}}{{{sec['met']}}}", f"\\newcommand{{\\demDecSecNotMet}}{{{sec['not met']}}}",
            f"\\newcommand{{\\demDecSecNotComp}}{{{sec['not compared']}}}", f"\\newcommand{{\\demDecSecHeldOut}}{{{sec['held_out']}}}",
            f"\\newcommand{{\\demDocVersion}}{{{d['engine_version']}}}", f"\\newcommand{{\\demSeed}}{{{d['seed']}}}",
-           f"\\newcommand{{\\demDocState}}{{{d['state']}}}", f"\\newcommand{{\\demRunsAll}}{{{2 * len(pts)}}}",
+           f"\\newcommand{{\\demDocState}}{{{d['state']}}}", f"\\newcommand{{\\demRunsAll}}{{{len(CASE_BLOCKS) * len(pts)}}}",
            f"\\newcommand{{\\demRunsIncomplete}}{{{len(d['incomplete'])}}}",
-           f"\\newcommand{{\\demRunsComplete}}{{{2 * len(pts) - len(d['incomplete'])}}}",
+           f"\\newcommand{{\\demRunsComplete}}{{{len(CASE_BLOCKS) * len(pts) - len(d['incomplete'])}}}",
+           f"\\newcommand{{\\demDecThirdAll}}{{{thi['met'] + thi['not met'] + thi['not compared'] + thi['imposed']}}}",
+           f"\\newcommand{{\\demDecThirdImposed}}{{{thi['imposed']}}}", f"\\newcommand{{\\demDecThirdMet}}{{{thi['met']}}}",
+           f"\\newcommand{{\\demDecThirdNotMet}}{{{thi['not met']}}}", f"\\newcommand{{\\demDecThirdNotComp}}{{{thi['not compared']}}}",
+           f"\\newcommand{{\\demDecThirdHeldOut}}{{{thi['held_out']}}}",
+           f"\\newcommand{{\\demFeedLevel}}{{{m1['feed_level']:g}}}",
+           f"\\newcommand{{\\demWaitsAll}}{{{sum(p[k]['level_waits'] or 0 for p in pts for k in CASE_BLOCKS)}}}",
            f"\\newcommand{{\\demDt}}{{{_sci_math(m1['time_step_s'])}}}",
            f"\\newcommand{{\\demStepsStroke}}{{{_sci_math(1.0 / (freq * m1['time_step_s']), 2)}}}",
            f"\\newcommand{{\\demServiceSteps}}{{{round(m1['service_interval_s'] / m1['time_step_s'])}}}",
@@ -1787,6 +1818,7 @@ def tab_dem_results() -> None:
         vp = p["verdicts"]["population_balance_vs_measured"]
         mac += _case_macros("", w, p, s, p["verdicts"]["simulation_vs_measured"], d["settings"])
         mac += _case_macros("Sec", w, p, p["second_case"], p["verdicts"][SECOND_PAIR], d["settings"])
+        mac += _case_macros("Third", w, p, p["third_case"], p["verdicts"][THIRD_PAIR], d["settings"])
         pairs = {
             "Qmeas": (m["throughput_kg_h"], 0), "Qpb": (b["throughput_kg_h"], 0), "Pmeas": (m["net_power_kw"], 3),
             "RRmeas": (m["reduction_ratio"], 2), "RRpb": (b["reduction_ratio"], 2),
@@ -2041,7 +2073,7 @@ def tab_dem_study() -> None:
 
 
 def _dem_against_study(runs: list[dict]) -> list[str]:
-    """The product's six runs set against the runs of the package's study with the same settings, feed class and seed: two
+    """The product's nine runs set against the runs of the package's study with the same settings, feed class and seed: two
     executions of one deterministic model through two commands (the product's stage, with the frames recorder on for its own
     case, and the package's study command). How many pairs there are, in how many the state, the strokes and the last discharge
     (the document's series read with the package's stall rule against the record's own number) are the same, and
@@ -2050,7 +2082,7 @@ def _dem_against_study(runs: list[dict]) -> list[str]:
     if not DEM_DOC.is_file():
         return []
     d = _dem()
-    blocks = {"single_particle": "simulation", "open_side_from_product": "second_case"}
+    blocks = {"single_particle": "simulation", "open_side_from_product": "second_case", "fed_at_measured_rate": "third_case"}
     compared, same, worst = 0, 0, 0.0
     for p in d["points"]:
         for case_name, block in blocks.items():

@@ -106,7 +106,7 @@ energy of an event by about $5$ percent, which moves a breakage probability by l
 simulation keeps the largest overlap of every sphere, as a fraction of the smaller radius of the pair, between its checks (every $100$ steps) and raises an overlap error
 when it passes the limit, so an exploded run is never silent. The package's default limit is $0.3$, an engineering choice without a source. With the contact stiffness the paper tabulates and the replacement without the two bounds introduced below (the package's settings \texttt{released}; \emph{the tabulated contact} in what follows), the laboratory-jaw case was run with a ladder of limits ($\demTabulatedLimit$ and, only after an attempt ended with the overlap error, the run repeated from the start at $\demTabulatedLimitRelaxed$): two of its three runs completed only at the relaxed limit and one ended with the overlap error at both. The document of those runs is kept with the data of this work (\texttt{dem-jaw-lab-tabulated-contact.json}, Table~\ref{tab:hashes}). The paragraphs on what a crusher asks of a replacement model, below, show that
 those overlaps were not a numerical event: they follow from the contact stiffness and from how the replacement treated a sphere that is still held. With the three
-changes described there, the two cases of this report run at the limit of $0.3$ alone (Algorithm~\ref{alg:dem-run}); an overlap error ends a run and is reported as
+changes described there, the three cases of this report run at the limit of $0.3$ alone (Algorithm~\ref{alg:dem-run}); an overlap error ends a run and is reported as
 that, and the largest overlap each run reached is recorded.
 
 \emph{Neighbour search.} Spheres in contact have centres closer than $R_i+R_j\le2R_{\max}$. A uniform hash grid with a cell edge of $2R_{\max}$ therefore puts every partner of a sphere
@@ -300,18 +300,54 @@ with $R$ half the mean size of the class; the largest values per class are $\dem
 \end{algorithm}
 
 \emph{The batch run, completion and stall rules.} A run is a machine, a feed, an ore and a stroke loop. The feed is a batch: spheres are drawn from the size classes (a class with probability proportional to its mass fraction over its mean sphere mass, diameters uniform inside a class) and placed
-at random in the inlet box with a gap of at least $0.1$ percent of the radius to every sphere and wall ($200$ tries); when the box is full or no slot is free the rest waits and is counted, and never overlaps. A batch is complete to within half a sphere. A sphere whose centre crosses the discharge plane (below the discharge opening) leaves exactly once and is logged with its size
+at random in the inlet box with a gap of at least $0.1$ percent of the radius to every sphere and wall ($200$ tries); when the box is full or no slot is free the rest waits and is counted, and never overlaps. A batch is complete to within half a sphere.
+
+\emph{The feed keeps a level.} A feed that fills its inlet box whenever it has credit builds a column of spheres over the machine, and over an opening a few sphere sizes wide such a column can arch: Zuriguel et al.~\cite{zuriguel2005} find that spheres jam an outlet not much larger than the beads by forming an arch, that beyond a finite ratio of the outlet to the bead no jam occurs, and that the material of the beads does not change it, and they cite earlier work that puts that ratio between $5$ and $10$. The feed opening of the laboratory jaw is $90$~mm deep and the coarse feed is $52$ to $63$~mm across, a ratio under two, and an arch over the opening is held by the fixed walls of the inlet, where no stroke loads it, so a run can stop with part of the batch above the chamber. From version 0.08.000 the package's feed keeps a level and admits nothing while the charge reaches above it~\cite{crushdem2026}. At a service, the feed first tests every sphere $i$ in use:
+\begin{equation}
+\max_i\,\bigl(z_i+R_i\bigr)\le h_{\mathrm{lev}}=f_{\mathrm{lev}}\,z_{\mathrm{top}},
+\label{eq:dem-level}
+\end{equation}
+with $z_i$ the height of the centre of sphere $i$ above the discharge opening, $R_i$ its radius, $z_{\mathrm{top}}$ the top of the chamber the machine states (for the jaw, the top of its plates, at the height of the swing plate's pivot) and $f_{\mathrm{lev}}\in(0,1]$ the level as a fraction of it. Only when the test holds does the feed place spheres, and only in the slab of the inlet box that starts at its low face and is as thick as the largest sphere of the feed:
+\begin{equation}
+z_{\mathrm{in,lo}}\le z_j-R_j\quad\text{and}\quad z_j+R_j\le z_{\mathrm{in,lo}}+2R_{\max}^{\mathrm{feed}},
+\label{eq:dem-slab}
+\end{equation}
+for every sphere $j$ placed, so one layer enters per admission. A layer placed at an inlet above the level is itself above it, so the next layer waits until it has fallen below; a charge that stands up to the level holds the feed until it sinks. No column ever stands over the inlet. A service at which a sphere was ready to enter and the level held it back is counted, $n_{\mathrm{wait}}$, and a level that stays exceeded shows as a feed that waits, with the pending mass unchanged and the mass balance closed, never as a silent stop. The three cases of this report feed by level with $f_{\mathrm{lev}}=\demFeedLevel$, the chamber kept full to its feed opening; the level was chosen by the package's study of the feed by the completion of its runs (Section~\ref{sec:protocol-dem}), never by a measured throughput, power or product.
+
+\emph{A batch released at a rate.} The feed can also release its batch at a rate $\dot m$. Its credit grows with time until the whole batch has been credited,
+\begin{equation}
+C(t)=\min\bigl(\dot m\,t,\;M_{\mathrm b}\bigr),
+\label{eq:dem-credit}
+\end{equation}
+with $M_{\mathrm b}$ the batch mass, and a sphere of mass $m_j$ enters at a service once the credit not yet used covers half of it,
+\begin{equation}
+C(t)-M_{\mathrm{in}}(t)\ge\tfrac12\,m_j,
+\label{eq:dem-credit-enter}
+\end{equation}
+with $M_{\mathrm{in}}(t)$ the mass fed so far, so the mass fed never runs ahead of the rate by more than half a sphere, $\lvert M_{\mathrm{in}}(t)-C(t)\rvert\le\tfrac12 m_{\max}$. With a level as well, a sphere enters only when both Equations~\eqref{eq:dem-level} and~\eqref{eq:dem-credit-enter} hold. The mass balance of the chamber over a window of strokes from $t_a$ to $t_b$ is
+\begin{equation}
+M_{\mathrm{out}}(t_b)-M_{\mathrm{out}}(t_a)=\bigl[M_{\mathrm{in}}(t_b)-M_{\mathrm{in}}(t_a)\bigr]-\bigl[M_{\mathrm{hold}}(t_b)-M_{\mathrm{hold}}(t_a)\bigr],
+\label{eq:dem-window-balance}
+\end{equation}
+with $M_{\mathrm{out}}$ the mass passed and $M_{\mathrm{hold}}$ the mass held. While the credit still grows and the level does not hold the feed back, the mass fed over the window is $\dot m\,(t_b-t_a)$ to within one sphere, and the window throughput of Equation~\eqref{eq:dem-stats} is
+\begin{equation}
+\bar Q=\dot m-\frac{\Delta M_{\mathrm{hold}}}{t_b-t_a}\pm\frac{m_{\max}}{t_b-t_a}:
+\label{eq:dem-imposed}
+\end{equation}
+the rate, less the growth of what the chamber holds. A run fed at a rate therefore does not predict its throughput: it is set by the feed, and what the run adds is whether the chamber keeps up (a hold-up that grows over the window gives $\bar Q<\dot m$). The third case of this report releases each batch at the measured throughput of its feed class (Section~\ref{sec:protocol-dem}); its throughput is reported as imposed and is never judged against a band, while its net power and its product, which no input of the case reads, are. A sphere whose centre crosses the discharge plane (below the discharge opening) leaves exactly once and is logged with its size
 and the time of the service that found it. The loop advances one stroke at a time, records the per-stroke series (the mean power of the swing plate, the cumulative mass passed, the spheres held and the largest overlap) and applies three rules (Algorithm~\ref{alg:dem-run}): the run is \emph{complete} when no sphere is held and the pending feed is at most half a sphere of the smallest feed diameter; it is \emph{stalled} when
 spheres are held and the cumulative mass passed has not grown by $0.1$ percent of the batch in the last $40$ strokes; and it stops at a limit on the number of strokes ($400$) or on its wall time. The overlap error, raised when the largest overlap passes the limit, is the fifth way a run ends (complete, stalled, stroke limit, wall-time limit, overlap error). The mass passed is the mass through the discharge plane plus the fines.
 
 \begin{algorithm}[!t]
-\caption{One batch run of the laboratory jaw under named settings (\texttt{crushdem.cases.barrios2020}, \texttt{run\_case} and \texttt{run\_attempt}). The settings give the contact, the two bounds, the throw, the nip angle and the overlap limits; the two cases of this report have one limit, $0.3$.}
+\caption{One batch run of the laboratory jaw under named settings (\texttt{crushdem.cases.barrios2020}, \texttt{run\_case} and \texttt{run\_attempt}). The settings give the contact, the two bounds, the throw, the nip angle, how the batch is fed (by level, with the level as a fraction of the chamber's top, and at a rate or not) and the overlap limits; the three cases of this report have one limit, $0.3$, and feed by level.}
 \label{alg:dem-run}
 \begin{algorithmic}[1]
 \Require the settings; feed class, batch mass, frequency $f$, closed-side setting, seed, pool size; stall rule ($40$ strokes); limits on strokes and wall time
 \State the contact table and the ore mapped with it; $\varepsilon_{\mathrm{fail}}\gets$ Equation~\eqref{eq:dem-failure} on the $90$ tests with that contact, when the settings ask for it
 \For{each overlap limit $o_{\max}$ of the settings}
   \State build the machine with the settings' throw and nip angle, the feed and the simulation with $\Delta t=0.1\,\Delta t_{\mathrm{Ray}}(R_{\min})$ (Equation~\eqref{eq:dem-rayleigh}); the service interval in steps is that of the tabulated contact scaled by the ratio of the time steps, so the service keeps its interval in time
+  \State the feed: the level $h_{\mathrm{lev}}=f_{\mathrm{lev}}z_{\mathrm{top}}$ when the settings feed by level; the rate $\dot m$ (the measured throughput of the feed class when the settings name it) when they release the batch at a rate
+  \State at each service: admit spheres only if Equation~\eqref{eq:dem-level} holds and, with a rate, Equation~\eqref{eq:dem-credit-enter}; place them in the slab of Equation~\eqref{eq:dem-slab}; count a service that waited for the level in $n_{\mathrm{wait}}$
   \Repeat
     \State advance one stroke ($1/(f\Delta t)$ steps, with the service of Algorithm~\ref{alg:dem-break}); read the flow and the power of the swing plate; reset the wall accounting
     \State append (stroke, $t$, $\bar P_w$, cumulative mass passed, spheres held, pending feed, largest overlap) to the series
