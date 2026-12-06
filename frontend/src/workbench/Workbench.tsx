@@ -60,7 +60,7 @@ function LiveValues({ sel }: { sel: Selection | null }) {
 /** The rail's knobs (BL-049): a memoized group whose props change only with the rail's values, the case's bounds and its lock. The
  * workbench re-renders on every loading state of the page (the index, the case, the readiness document, the held-out set, the model
  * sessions); each re-render handed every knob a new element and a new `onChange`, and React rewrites a controlled input's `name` and
- * `type` attributes on each commit, so the first knob of /app took six re-renders and 18 attribute writes in its first seconds under
+ * `type` attributes on each commit, so the first knob of /app took six re-renders and 23 attribute writes in its first seconds under
  * a 4x CPU throttle, one of them its own (enabled with its value). A gate that waits for the page to be at rest read those writes as
  * motion. Measured by a probe that records the knob's attribute mutations (CHANGELOG 0.17.000). */
 type KnobBounds = ReturnType<typeof knobBounds> | null;
