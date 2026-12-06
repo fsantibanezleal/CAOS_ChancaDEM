@@ -442,24 +442,27 @@ def test_the_ranges_come_from_the_geometry_and_the_feed_class_not_from_the_data(
     assert g["discharge_z_mm"] == -50.0 and g["hopper_height_mm"] == 300.0 and g["width_mm"] == 140.0
 
 
-def test_a_fragment_thrown_below_the_plates_is_inside_the_range_up_to_two_gapes_from_the_opening():
-    # below the bottom edge of the plates nothing bounds x until the discharge level: a fragment that leaves the nip at about one
-    # metre per second crosses more than one gape before it reaches that level (the coarse run of 0.16.000 holds one at -107.4 mm,
-    # 17 mm beyond a range of one gape, which stopped the stage). The range is two gapes on each side of the opening, still fixed
-    # from the geometry; beyond it a sphere is an error as before
+def test_a_fragment_thrown_below_the_plates_is_inside_the_range_up_to_three_gapes_from_the_opening_and_the_cheeks():
+    # below the bottom edge of the plates nothing bounds x or y until the discharge level: a fragment that leaves the nip at a few
+    # metres per second crosses more than a gape before it reaches that level (the coarse run of 0.16.000 held one at x -107.4 mm,
+    # 17 mm beyond a range of one gape; the coarse run of 0.17.000, fed by level, holds one at x -172.4 and y -175.1 mm, 35 mm
+    # beyond the y range of the cheeks' width, which stopped the stage). The ranges are three gapes beyond the opening in x and
+    # beyond the cheeks in y, still fixed from the geometry; beyond them a sphere is an error as before
     frames = _synthetic_frames(strokes=1, per_stroke=12)
     a = frames["arrays"]
-    a["x_m"][3], a["z_m"][3] = -0.107424, -0.030
-    a["x_m"][4], a["z_m"][4] = 0.262, -0.045
+    a["x_m"][3], a["y_m"][3], a["z_m"][3] = -0.172424, -0.175146, -0.008
+    a["x_m"][4], a["y_m"][4], a["z_m"][4] = 0.352, 0.330, -0.045
     data, block = replay.encode(frames, points.POINTS[0], 10**7)
-    gape = 1000.0 * CHAMBER["top_gap_m"]
-    assert block["encoding"]["x_range_mm"] == [-2.0 * gape, 3.0 * gape]
+    gape, half = 1000.0 * CHAMBER["top_gap_m"], 500.0 * CHAMBER["width_m"]
+    assert block["encoding"]["x_range_mm"] == [-3.0 * gape, 4.0 * gape]
+    assert block["encoding"]["y_range_mm"] == [-(half + 3.0 * gape), half + 3.0 * gape]
     dec = replay.decode(data, block)
-    step = 5.0 * gape / 65535.0
-    assert dec["x"][3] == pytest.approx(-107.424, abs=step / 2 + 1e-4) and dec["x"][4] == pytest.approx(262.0, abs=step / 2 + 1e-4)
-    for x_out in (-0.181, 0.271):
+    sx, sy = 7.0 * gape / 65535.0, 2.0 * (half + 3.0 * gape) / 65535.0
+    assert dec["x"][3] == pytest.approx(-172.424, abs=sx / 2 + 1e-4) and dec["x"][4] == pytest.approx(352.0, abs=sx / 2 + 1e-4)
+    assert dec["y"][3] == pytest.approx(-175.146, abs=sy / 2 + 1e-4) and dec["y"][4] == pytest.approx(330.0, abs=sy / 2 + 1e-4)
+    for key, out in (("x_m", -0.271), ("x_m", 0.361), ("y_m", -0.341), ("y_m", 0.341)):
         frames = _synthetic_frames(strokes=1, per_stroke=12)
-        frames["arrays"]["x_m"][3], frames["arrays"]["z_m"][3] = x_out, -0.030
+        frames["arrays"][key][3], frames["arrays"]["z_m"][3] = out, -0.030
         with pytest.raises(replay.RangeError, match="not clipped"):
             replay.encode(frames, points.POINTS[0], 10**7)
 
