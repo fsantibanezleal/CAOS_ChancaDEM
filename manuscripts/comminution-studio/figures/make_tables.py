@@ -1751,7 +1751,7 @@ def tab_dem_results() -> None:
 
     fo_classes = lambda m: "; ".join(f"{tex(c['size_class'])}: {c['largest']:.3f}" for c in m["failure_overlap"]["per_class"])  # noqa: E731
     mrows = [
-        mrow("Settings of the package", lambda m: r"\texttt{" + tex(m["package_settings"]) + "}"),
+        mrow("Settings of the package", lambda m: r"\texttt{" + tex(m["package_settings"]).replace(r"\_", r"\_\allowbreak{}") + "}"),
         mrow("Contact", lambda m: "the single-particle curve (Fig.~6a)" if m["contact"]["name"] == "fig6a" else "the tabulated moduli (Table 3)"),
         mrow(r"Effective modulus $Y^{\ast}$, ore on steel (Pa)", lambda m: "$" + _sci_math(m["contact"]["e_star_ore_steel_pa"]) + "$"),
         mrow(r"Effective modulus $Y^{\ast}$, ore on ore (Pa)", lambda m: "$" + _sci_math(m["contact"]["e_star_ore_ore_pa"]) + "$"),
@@ -1771,7 +1771,7 @@ def tab_dem_results() -> None:
         for j in (2, 3):
             if r[j] != r[1]:
                 r[j] += r"$^{\ast}$"
-    write("tab-dem-model", tabular("@{}L{0.31\\textwidth} L{0.21\\textwidth} L{0.21\\textwidth} L{0.21\\textwidth}@{}",
+    write("tab-dem-model", tabular("@{}L{0.28\\textwidth}L{0.21\\textwidth} L{0.21\\textwidth} L{0.21\\textwidth}@{}",
                                    ["Quantity", "The product's case", "The second case", "The third case"], mrows))
 
     # --- the limits -----------------------------------------------------------------------------------------------------
