@@ -364,8 +364,9 @@ export function ChartCallouts({
       <div className="cdem-callout-drawing" style={{ top: band }}>
         {chart}
         {offHere && (
-          // the shell keeps the reason of a chart whose zoom is off in an attribute only (known shell defect 75e): it is printed here
-          <p className="caos-plot-note cdem-zoom-note" data-zoom-note="callouts">
+          // the shell keeps the reason of a chart whose zoom is off in an attribute only (known shell defect 75e): it is printed here,
+          // in the product's own class (the shell's plot note is the card's note, which the story's certainty check reads first)
+          <p className="cdem-zoom-note" data-zoom-note="callouts">
             {ZOOM_OFF_CALLOUTS[lang]}
           </p>
         )}
