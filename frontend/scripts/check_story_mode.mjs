@@ -47,7 +47,10 @@ try {
   const errors = [];
   // the check talks only to a loopback server: no proxy resolution, which on a machine that auto-detects its proxy stalls the first
   // request of every new browser context about 21 s (CAOS_ChancaDEM 0.13.000, CAOS_MANAGE shell known defect 69)
-  browser = await chromium.launch({ headless: true, args: ['--no-proxy-server'] });
+  // the full Chromium build in its new headless mode, not the headless shell: on the default device on 2026-12-06 the headless shell
+  // stopped sending the first request of a new browser context after its third to fifth context (a 30 s navigation timeout on a
+  // loopback server that answered curl), while the full build loaded 20 of 20 contexts
+  browser = await chromium.launch({ headless: true, channel: 'chromium', args: ['--no-proxy-server'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on('pageerror', (error) => errors.push(error.message));
   for (const route of declared) {

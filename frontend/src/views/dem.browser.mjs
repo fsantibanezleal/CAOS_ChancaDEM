@@ -878,7 +878,10 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const base = (process.argv[2] ?? '').replace(/\/+$/, '');
   if (!base) throw new Error('usage: node src/views/dem.browser.mjs <origin>');
   const { chromium } = await import('playwright');
-  const browser = await chromium.launch({ headless: true, args: ['--no-proxy-server'] });
+  // the full Chromium build in its new headless mode, not the headless shell: on the default device on 2026-12-06 the headless shell
+  // stopped sending the first request of a new browser context after its third to fifth context (a 30 s navigation timeout on a
+  // loopback server that answered curl), while the full build loaded 20 of 20 contexts
+  const browser = await chromium.launch({ headless: true, channel: 'chromium', args: ['--no-proxy-server'] });
   let checks = 0;
   const failures = [];
   const ok = (cond, msg) => {
