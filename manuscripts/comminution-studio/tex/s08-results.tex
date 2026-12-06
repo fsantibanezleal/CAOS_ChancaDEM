@@ -470,7 +470,7 @@ $30\%$ above the current $P_{80}$ from the shared reference table, with the $45$
 \label{fig:drift}
 \end{figure}
 
-\subsection{The laboratory jaw: the two cases of the particle simulation, the population balance and the measurement}\label{sec:results-dem}
+\subsection{The laboratory jaw: the three cases of the particle simulation, the population balance and the measurement}\label{sec:results-dem}
 
 The three operating points of Section~\ref{sec:protocol-dem} were run with the particle simulation of Section~\ref{sec:m-dem} in its two cases (package version \demPackageVersion, seed \demSeed, batches of $6$~kg) and evaluated with the laboratory-jaw module of Section~\ref{sec:m-labjaw}, and all are set against the measurements of Section~\ref{sec:data-lab}. The document of the contract \texttt{dem-run} has the state \emph{\demDocState}: $\demRunsComplete$ of the $\demRunsAll$ runs complete. Of the $\demDecFirstAll$ decisions of the product's case and its population balance (three pairs of sides, three quantities, three points), $\demDecMet$ are met, $\demDecNotMet$ are not met and $\demDecNotComp$ are not compared; of the $\demDecSecAll$ decisions of the second case, counted apart, $\demDecSecMet$ are met, $\demDecSecNotMet$ are not met and $\demDecSecNotComp$ are not compared (Table~\ref{tab:dem-decisions}).
 
@@ -494,13 +494,21 @@ The three operating points of Section~\ref{sec:protocol-dem} were run with the p
 \input{tables/tab-dem-runs-second}
 \end{table}
 
+\begin{table}[!t]
+\centering
+\caption{The three runs of the third case (the batch released at the measured throughput of its feed class, a calibration) as the committed document records them, with the rows of Table~\ref{tab:dem-runs}; the rate row gives the throughput the feed was set to release. A run that did not complete states what it had passed and held when it stopped and has no decision. Generated from \texttt{jaw-lab.json}.}
+\label{tab:dem-runs-third}
+\scriptsize
+\input{tables/tab-dem-runs-third}
+\end{table}
+
 \emph{The product's case against the measurement.} Table~\ref{tab:dem-sides} sets the measurement, the two cases and the population balance side by side, and Figure~\ref{fig:dem-points} draws the throughput, the net power and $P_{80}$ of the three points on shared axes. At the $63/52$~mm point the simulated throughput is $\demCoarseQsim\pm\demCoarseQsimSe$~kg/h (window mean and standard error) against the measured $\demCoarseQmeas$~kg/h, a relative error of $+\demCoarseErrQsim$ percent against a band of $10$: \demCoarseDecQ, and \demCoarseResQ. The net power is $\demCoarsePsim\pm\demCoarsePsimSe$~kW against $\demCoarsePmeas$~kW, an error of $\demCoarseErrPsim$ percent against a band of $30$: \demCoarseDecP{} (\demCoarseResP). At the $31.5/26.5$~mm point the throughput is $\demMidQsim\pm\demMidQsimSe$~kg/h against $\demMidQmeas$~kg/h ($+\demMidErrQsim$ percent, \demMidDecQ) and the net power $\demMidPsim\pm\demMidPsimSe$~kW against $\demMidPmeas$~kW ($\demMidErrPsim$ percent, \demMidDecP, \demMidResP). At the $16/13.2$~mm point the throughput is $\demFineQsim\pm\demFineQsimSe$~kg/h against $\demFineQmeas$~kg/h ($+\demFineErrQsim$ percent, \demFineDecQ) and the net power $\demFinePsim\pm\demFinePsimSe$~kW against $\demFinePmeas$~kW ($\demFineErrPsim$ percent, \demFineDecP, \demFineResP). The throughput is therefore not reproduced at any point, by factors of $\demCoarseQratio$, $\demMidQratio$ and $\demFineQratio$, and the net power is within its band at the middle feed only: it is below the band at the other two.
 
 \emph{Against the tabulated contact.} The three changes were made after the results with the tabulated contact were known, each from the paper's single-particle data or from a statement of the model (Section~\ref{sec:protocol-dem}), so what follows sets two configurations side by side and is not a test of the second by a result it had not seen. The same two quantities with the tabulated contact and the released replacement were $\demTabulatedCoarseQ$~kg/h and $\demTabulatedCoarseP$~kW at the $63/52$~mm point and $\demTabulatedFineQ$~kg/h and $\demTabulatedFineP$~kW at the $16/13.2$~mm point (the net power within its band at both, $\demTabulatedCoarseErrP$ and $\demTabulatedFineErrP$ percent, the second not resolved), with no result at $31.5/26.5$~mm. The three changes did not bring the throughput closer to the measurement: it is higher with them at both feeds ($\demCoarseQsim$ against $\demTabulatedCoarseQ$ and $\demFineQsim$ against $\demTabulatedFineQ$~kg/h). They lowered the net power at both out of its band ($\demCoarsePsim$ against $\demTabulatedCoarseP$ and $\demFinePsim$ against $\demTabulatedFineP$~kW), and with it the energy per kilogram, from $\demTabulatedCoarseE$ to $\demCoarseEsim$~J/kg and from $\demTabulatedFineE$ to $\demFineEsim$~J/kg. That is the direction the first change predicts and it is not an improvement of the comparison: an ore mapped with the stiffer contact breaks at $\demOreRatio$ of the energy the tabulated contact gave it (Section~\ref{sec:m-dem}), so the same batch is broken with less work and leaves sooner. What the changes did remove is the failure of the runs: every stroke of every window is inside the range of the contact law, the middle feed has a result, and the comparison is a comparison of the model with the machine and not of runs that left their own bounds. The two decisions on the net power that were met with the tabulated contact are not met with the changes: they were met by runs most of whose window strokes lay outside the contact law.
 
 \begin{table}[!t]
 \centering
-\caption{The measurement, the particle simulation of the product's case and of the second case (window mean $\pm$ standard error of the strokes, with their autocorrelation) and the population balance (with the spread over the eight corners of the published ranges in brackets) at the three operating points. The population balance states no net power and no specific energy; a run without a window has no statistic, and a value marked $^{\dagger}$ is the product of the mass passed before a run stopped and is not compared. The reduction ratio uses the analytic $F_{80}$ of the feed class on every side. Generated from \texttt{jaw-lab.json}.}
+\caption{The measurement, the particle simulation of the product's case, of the second case and of the third case (window mean $\pm$ standard error of the strokes, with their autocorrelation) and the population balance (with the spread over the eight corners of the published ranges in brackets) at the three operating points. The population balance states no net power and no specific energy; a run without a window has no statistic, a value marked $^{\dagger}$ is the product of the mass passed before a run stopped and is not compared, and the throughput of the third case, marked $^{\ddagger}$, is imposed by its feed and is not a prediction. The reduction ratio uses the analytic $F_{80}$ of the feed class on every side. Generated from \texttt{jaw-lab.json}.}
 \label{tab:dem-sides}
 \scriptsize
 \input{tables/tab-dem-sides}
@@ -509,7 +517,7 @@ The three operating points of Section~\ref{sec:protocol-dem} were run with the p
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\textwidth]{fig-dem-points.pdf}
-\caption{Throughput, net power and product $P_{80}$ at the three operating points of the laboratory jaw: the measurement (horizontal line) with its band shaded ($10$ and $30$ percent for the first two; for $P_{80}$ the band of $15$ percent of the reduction ratio written on $P_{80}$), the particle simulation of the product's case (circle) and of the second case, a calibration of the open side (diamond), each with $\pm$ one standard error and hollow for a run that did not complete, and the population balance (square; its $P_{80}$ with the spread over the eight corners of the published ranges as a vertical line; it states no net power). Generated from \texttt{jaw-lab.json}.}
+\caption{Throughput, net power and product $P_{80}$ at the three operating points of the laboratory jaw: the measurement (horizontal line) with its band shaded ($10$ and $30$ percent for the first two; for $P_{80}$ the band of $15$ percent of the reduction ratio written on $P_{80}$), the particle simulation of the product's case (circle), of the second case, a calibration of the open side (diamond), and of the third case, a calibration fed at the measured throughput (square; its throughput imposed by its feed), each with $\pm$ one standard error and hollow for a run that did not complete, and the population balance (triangle; its $P_{80}$ with the spread over the eight corners of the published ranges as a vertical line; it states no net power). Generated from \texttt{jaw-lab.json}.}
 \label{fig:dem-points}
 \end{figure}
 
@@ -522,7 +530,7 @@ The three operating points of Section~\ref{sec:protocol-dem} were run with the p
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\textwidth]{fig-dem-products.pdf}
-\caption{Cumulative product size distribution at the three operating points: the measurement (digitised from the paper, nine sieves), the particle simulation of the product's case and of the second case (of the mass passed, for a run that did not complete up to its stop; sizes at or below the smallest sphere of $4$~mm are not resolved and are not drawn) and the population balance with the spread over the eight corners of the published ranges (shaded). Generated from \texttt{jaw-lab.json}.}
+\caption{Cumulative product size distribution at the three operating points: the measurement (digitised from the paper, nine sieves), the particle simulation of the product's case, of the second case and of the third case (of the mass passed, for a run that did not complete up to its stop; sizes at or below the smallest sphere of $4$~mm are not resolved and are not drawn) and the population balance with the spread over the eight corners of the published ranges (shaded). Generated from \texttt{jaw-lab.json}.}
 \label{fig:dem-products}
 \end{figure}
 
@@ -531,7 +539,7 @@ The three operating points of Section~\ref{sec:protocol-dem} were run with the p
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\textwidth]{fig-dem-series.pdf}
-\caption{Swing-plate power per stroke (left axis) and cumulative mass passed (right axis) of the six runs: the product's case in the upper row and the second case in the lower row, one column per feed class; the steady window (from $25$ to $75$ percent of the mass passed) is shaded and the dotted line is the measured net power. A run that did not complete is named in its panel's title with its state. Generated from \texttt{jaw-lab.json}.}
+\caption{Swing-plate power per stroke (left axis) and cumulative mass passed (right axis) of the nine runs: the product's case in the upper row, the second case in the middle row and the third case in the lower row, one column per feed class; the steady window (from $25$ to $75$ percent of the mass passed) is shaded and the dotted line is the measured net power. A run that did not complete is named in its panel's title with its state. Generated from \texttt{jaw-lab.json}.}
 \label{fig:dem-series}
 \end{figure}
 
