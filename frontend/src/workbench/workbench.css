@@ -515,7 +515,7 @@
   --cdem-note-lines: 6;
   --cdem-key-lines: 6;
   /* the lines the readout slot under a chart holds (R1 of the third reading): the longest reading of the three charts in either language, at the narrowest card, fits */
-  --cdem-slot-lines: 6;
+  --cdem-slot-lines: 7;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -636,9 +636,9 @@
   }
   /* a phone: the key under the distribution takes several lines, so the card takes the height of its chart and its key (a fixed height gave the chart what the key left, and the key stood over the axis title) */
   .cdem-distribution {
-    /* the card is as wide as a comparison card here: the same readings take up to eight lines; the card takes the height of its parts, so the key
+    /* the card is as wide as a comparison card here: the same readings take up to nine lines (the third case added one); the card takes the height of its parts, so the key
        keeps no slot (its lines are its text's and the plot does not depend on them) */
-    --cdem-slot-lines: 8;
+    --cdem-slot-lines: 9;
     --cdem-distribution-key-lines: 0;
     height: auto;
     min-height: 24rem;

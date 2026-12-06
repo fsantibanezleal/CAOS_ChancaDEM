@@ -264,7 +264,7 @@ describe('DM-014: the comparison, the distribution, the verdicts and the sources
     for (const p of bad.points) for (const pair of ['simulation_vs_measured', 'population_balance_vs_measured'] as const) for (const q of ['throughput', 'net_power', 'reduction_ratio'] as const) p.verdicts[pair][q].verdict = 'not met';
     const page = render({}, bad as DemRun);
     // the lists of the product's case: the calibration's lists (data-calibration-sentences) are judged apart, below
-    const sentences = [...page.matchAll(/<ul class="cdem-sentences"(?! data-calibration-sentences)[^>]*>(.*?)<\/ul>/gs)].map((m) => textOf(m[1])).join(' ');
+    const sentences = [...page.matchAll(/<ul class="cdem-sentences"(?! data-calibration-sentences| data-third-case-sentences)[^>]*>(.*?)<\/ul>/gs)].map((m) => textOf(m[1])).join(' ');
     expect(sentences.length).toBeGreaterThan(500);
     expect(sentences).not.toMatch(/(?<!not )within the band/);
     expect(sentences).not.toMatch(/agree|agreement/i);
@@ -560,10 +560,10 @@ describe('B2: a side with no value has no mark inside the plotting range', () =>
       const svg = overlay(q);
       expect(svg).not.toContain('data-no-value');
       // the marks are the view's own: one for each value a side states, none for a side with no value (the sides' marks are counted against the table's cells in c8)
-      for (const side of ['simulation', 'population_balance', 'second_case'] as const) {
+      for (const side of ['simulation', 'population_balance', 'second_case', 'third_case'] as const) {
         expect((svg.match(new RegExp(`data-side="${side}"`, 'g')) ?? []).length, `${q} ${side}`).toBe(comparisonSeries(run, q).points.filter((p) => p[side].value !== null).length);
       }
-      expect((svg.match(/data-calibration-mark=/g) ?? []).length).toBe(comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length);
+      expect((svg.match(/data-calibration-mark=/g) ?? []).length).toBe(comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length + comparisonSeries(run, q).points.filter((p) => p.third_case.value !== null).length);
       expect(svg).not.toContain('<text');
     }
     // the bands and bars of the sides that do state a value are still drawn
@@ -594,7 +594,11 @@ describe('B3: the three feed classes are equally spaced categories labelled with
     expect(src).toContain('ticks = pts.map((p) => ({ value: p.c, label:');
     expect(src).toMatch(/xRange: \[number, number\] = \[0\.45, 3\.55\]/);
     expect(CATEGORY.dx * 2).toBeLessThan(CATEGORY.half * 2);
-    expect(sideOffset('simulation', CATEGORY.dx)).toBeCloseTo(-0.17, 9);
+    expect(sideOffset('simulation', CATEGORY.dx)).toBeCloseTo(-0.14, 9);
+    // the third case stands three steps right of the measurement, inside the class's half of the spacing and inside the x range at the last class
+    expect(sideOffset('third_case', CATEGORY.dx)).toBeCloseTo(0.42, 9);
+    expect(sideOffset('third_case', CATEGORY.dx)).toBeLessThan(0.5);
+    expect(3 + sideOffset('third_case', CATEGORY.dx)).toBeLessThan(3.55);
   });
 });
 
@@ -1495,7 +1499,7 @@ describe('DM-014: the model of each case, the rules of the chosen point and the 
     for (const q of ['throughput', 'net_power', 'p80'] as const) {
       const svg = overlay(q);
       const withValue = comparisonSeries(run, q).points.filter((p) => p.second_case.value !== null).length;
-      expect((svg.match(/data-calibration-mark=/g) ?? []).length).toBe(withValue);
+      expect((svg.match(/data-side="second_case"[^>]*data-calibration-mark=/g) ?? []).length).toBe(withValue);
       expect(svg).toContain('fill="var(--color-surface)"');
       expect((svg.match(/data-side="second_case" data-shape="ring(?:-cross)?"/g) ?? []).length).toBe(withValue);
       if (withValue && q !== 'p80') expect(svg).toContain(`stroke="var(${sc})"`);
@@ -1813,7 +1817,8 @@ describe('M3: the model card and the Sources card say what the calibration read,
 describe('the minor findings of the review of 2026-12-02, on the page', () => {
   it('m3: the P80 card’s calibration note does not claim bars, the other two do', () => {
     const html = render();
-    expect((html.match(/Its bars are one standard error over its steady window/g) ?? []).length).toBe(2);
+    expect((html.match(/data-calibration-note=""[^>]*>[^<]*Its bars are one standard error over its steady window/g) ?? []).length).toBe(2);
+    expect((html.match(/data-third-case-note=""[^>]*>[^<]*Its bars are one standard error over its steady window/g) ?? []).length).toBe(2);
   });
   it('m5: the counters of a stopped calibration run say up to its stop, in the rule table header; the complete one does not', () => {
     const d = copy(run);
@@ -2330,7 +2335,7 @@ describe('Z1: the overlay drops a mark outside the rendered view and does not cl
       const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={series} at={c.at} inView={c.inView} /></svg>);
       const drawn = [...svg.matchAll(/<g data-mark="([^"]*)" data-side="([^"]*)"[^>]*transform="translate\(([-\d.e]+) ([-\d.e]+)\)"/g)].map((m) => ({ id: m[1], side: m[2], x: Number(m[3]) }));
       const expected = series.points.flatMap((p, i) =>
-        (['measurement', 'simulation', 'population_balance', 'second_case'] as const).flatMap((side) => (p[side].value !== null && i + 1 + sideOffset(side, CATEGORY.dx) >= view[0] && i + 1 + sideOffset(side, CATEGORY.dx) <= view[1] ? [`${p.id}|${side}`] : [])).concat(p.paper !== null && i + 1 + sideOffset('paper', CATEGORY.dx) >= view[0] && i + 1 + sideOffset('paper', CATEGORY.dx) <= view[1] ? [`${p.id}|paper`] : []),
+        (['measurement', 'simulation', 'population_balance', 'second_case', 'third_case'] as const).flatMap((side) => (p[side].value !== null && i + 1 + sideOffset(side, CATEGORY.dx) >= view[0] && i + 1 + sideOffset(side, CATEGORY.dx) <= view[1] ? [`${p.id}|${side}`] : [])).concat(p.paper !== null && i + 1 + sideOffset('paper', CATEGORY.dx) >= view[0] && i + 1 + sideOffset('paper', CATEGORY.dx) <= view[1] ? [`${p.id}|paper`] : []),
       );
       expect(drawn.map((m) => `${m.id}|${m.side}`).sort()).toEqual(expected.sort());
       for (const m of drawn) {
@@ -2358,7 +2363,7 @@ describe('Z1: the overlay drops a mark outside the rendered view and does not cl
       const series = comparisonSeries(run, q, plain);
       const c = ctxOn(null);
       const svg = renderToStaticMarkup(<svg><ComparisonOverlay series={series} at={c.at} inView={c.inView} /></svg>);
-      const withValue = series.points.reduce((n, p) => n + (['measurement', 'simulation', 'population_balance', 'second_case'] as const).filter((s) => p[s].value !== null).length + (p.paper ? 1 : 0), 0);
+      const withValue = series.points.reduce((n, p) => n + (['measurement', 'simulation', 'population_balance', 'second_case', 'third_case'] as const).filter((s) => p[s].value !== null).length + (p.paper ? 1 : 0), 0);
       expect((svg.match(/<g data-mark=/g) ?? []).length).toBe(withValue);
     }
   });
@@ -2670,5 +2675,78 @@ describe('the rules of the interaction measures decide from measured values (c9)
     for (const action of ['.hover(', 'keyboard.press', 'Home', 'ArrowRight', 'Tab', 'mouse.down', 'mouse.up', 'dblclick', 'mouse.wheel', 'button[data-point=']) expect(b).toContain(action);
     for (const sel of ['data-cursor-slot', 'data-zoom-off', 'data-zoomable', 'data-view-x', 'caos-chart-readout', '[data-callout-overlay]']) expect(b).toContain(sel);
     expect(b).toContain('interactionChecks');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// D2 of 0.17.000 on the page: the feed line, the third case's block of decisions, the model's third column and the state of the three runs.
+// ---------------------------------------------------------------------------------------------------------------------------------
+import { feedSentence, runsStateText, thirdCaseName, thirdCaseSummary } from './demModel';
+
+describe('D2: the third case and the feed on the page', () => {
+  it('adversarial: D2-2: the feed line under the stage states the level and the waits of the product’s run, or that the batch was offered at once, in both languages', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const f = (v: number, o?: { digits?: number; decimals?: number }) => formatNumber(v, lang, o);
+      const html = render();
+      expect(html).toContain('data-feed-line=""');
+      expect(textOf(html)).toContain(feedSentence(run.points[0], f)[lang]);
+      const d = copy(run);
+      d.points[0].simulation.feed.level_height_mm = null;
+      d.points[0].simulation.level_waits = null;
+      expect(textOf(render({}, d as DemRun))).toContain(lang === 'es' ? 'El caso del producto ofreció su lote de una vez.' : 'The product’s case offered its batch at once.');
+    }
+  });
+  it('adversarial: D2-5: the card of the decisions holds the third case’s block under its own heading with its own counts and a held-out word on every row; the product’s counts do not move', () => {
+    const html = render();
+    const block = html.match(/<div data-third-case-table="[^"]+"[^>]*>(.*?)<\/table>/s)![1];
+    expect(textOf(block)).toContain(thirdCaseName(false).en);
+    expect(textOf(block)).toContain(thirdCaseSummary(run).en);
+    expect((block.match(/<tr[^>]*data-pair="third_case_vs_measured"/g) ?? []).length).toBe(3);
+    expect((block.match(/class="cdem-held-out"/g) ?? []).length).toBe(3);
+    const imposed = block.match(/<tr[^>]*data-quantity="throughput"[^>]*data-verdict="imposed"[^>]*>(.*?)<\/tr>/s);
+    if (imposed) {
+      expect(textOf(imposed[1])).toContain('Imposed');
+      expect(textOf(imposed[1])).toContain('not held out: the feed sets it');
+      expect(textOf(imposed[1])).toContain('none: imposed');
+    }
+    const d = copy(run);
+    for (const p of d.points) for (const q of ['net_power', 'reduction_ratio'] as const) p.verdicts.third_case_vs_measured[q].verdict = 'met';
+    expect(productCounts(d as DemRun)).toEqual(productCounts(run));
+  });
+  it('adversarial: D2-6: the model card has a column for each of the three cases, the feed’s rows, and the rules’ third column; a planted difference is marked in the third column', () => {
+    const html = render();
+    const model = html.match(/<table[^>]*data-model-table=""[^>]*>(.*?)<\/table>/s)![1];
+    expect((model.match(/<thead>.*?<\/thead>/s)![0].match(/<th[ >]/g) ?? []).length).toBe(4);
+    for (const id of ['feed', 'feed_level', 'feed_rate']) expect(model).toContain(`data-model-row="${id}"`);
+    expect(model).toContain(`data-third-case="${thirdCaseName(true).en}"`);
+    const rules = html.match(/<table[^>]*data-rules-table="[^"]+"[^>]*>(.*?)<\/table>/s)![1];
+    expect((rules.match(/<thead>.*?<\/thead>/s)![0].match(/<th[ >]/g) ?? []).length).toBe(4);
+    const d = copy(run);
+    d.third_case.model.nip_angle_deg = d.model.nip_angle_deg + 2;
+    expect(render({}, d as DemRun)).toMatch(/data-model-row="nip_angle_deg" data-differs="[a-z]+" data-third-differs="true"/);
+  });
+  it('adversarial: D2-8: a stopped run of any case puts the state of all three under the stage; three complete runs put none', () => {
+    const d = copy(run);
+    for (const b of ['simulation', 'second_case', 'third_case'] as const) {
+      d.points[0][b].status = 'complete';
+      d.points[0][b].attempts[d.points[0][b].attempts.length - 1].status = 'complete';
+    }
+    expect(render({}, d as DemRun)).not.toContain('data-runs-state=""');
+    d.points[0].third_case.status = 'stalled';
+    d.points[0].third_case.attempts[d.points[0].third_case.attempts.length - 1].status = 'stalled';
+    const html = render({}, d as DemRun);
+    expect(html).toContain('data-runs-state=""');
+    expect(textOf(html)).toContain(runsStateText(d as DemRun, d.points[0] as DemPoint, plain)!.en.slice(0, 40));
+    expect(html).toContain('data-third-case-status=""');
+  });
+  it('D2-3, D2-4: every comparison card carries the third case’s sentences and its note, and the throughput key names it imposed', () => {
+    const html = render();
+    for (const q of ['throughput', 'net_power', 'p80'] as const) {
+      expect(html).toContain(`data-third-case-sentences="${q}"`);
+    }
+    expect((html.match(/data-third-case-note=""/g) ?? []).length).toBe(3);
+    expect(textOf(html)).toContain('Hollow square: Calibration: fed at the measured throughput.');
+    if (comparisonSeries(run, 'throughput').points.some((p) => p.third_case.value !== null)) expect(textOf(html)).toContain('Calibration (fed at the measured throughput), throughput imposed by its feed');
   });
 });

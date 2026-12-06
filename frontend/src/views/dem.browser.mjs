@@ -119,6 +119,20 @@ async function measure(page) {
           stacked,
         }
       : null;
+    // the third case's group of the verdict card (D2-5): the same measures as the product's table
+    const thr = document.querySelector('[data-third-case-table]');
+    const thrWrapper = thr?.querySelector('.cdem-tablewrap');
+    const thrSummary = thr?.querySelector('[data-third-case-summary]');
+    const thrCells = stacked ? [...(thr?.querySelectorAll('tbody td') ?? [])] : [...(thr?.querySelectorAll('thead th') ?? [])];
+    const third = thr && card && thrWrapper && thrSummary
+      ? {
+          card: box(card.getBoundingClientRect()),
+          columns: thrCells.map((c, i) => ({ name: (stacked ? c.getAttribute('data-label') : c.textContent) ?? String(i), left: c.getBoundingClientRect().left, right: c.getBoundingClientRect().right })),
+          wrapper: { scrollWidth: thrWrapper.scrollWidth, clientWidth: thrWrapper.clientWidth },
+          summary: { ...box(thrSummary.getBoundingClientRect()), scrollWidth: thrSummary.scrollWidth, clientWidth: thrSummary.clientWidth, text: thrSummary.textContent ?? '' },
+          stacked,
+        }
+      : null;
     // the calibration's group of the verdict card: the same measures as the product's table
     const sec = document.querySelector('[data-second-case-table]');
     const secWrapper = sec?.querySelector('.cdem-tablewrap');
@@ -209,7 +223,7 @@ async function measure(page) {
         : null;
       const key = keyOf(root);
       const stoppedRings = [...root.querySelectorAll('[data-calibration-mark][data-stopped]')].map((c) => c.getAttribute('data-calibration-mark'));
-      const crosses = [...root.querySelectorAll('[data-shape="ring-cross"]')].map((c) => c.getAttribute('data-mark'));
+      const crosses = [...root.querySelectorAll('[data-shape="ring-cross"], [data-shape="box-cross"]')].map((c) => c.getAttribute('data-mark'));
       const shell = shellOf(root);
       const measurementReader = readerOf(root, 'measurement');
       const marks = marksOf(root);
@@ -349,6 +363,7 @@ async function measure(page) {
     return {
       verdict,
       second,
+      third,
       limits,
       model,
       distribution,
@@ -751,6 +766,8 @@ export async function demChecks({ browser, base, ok }) {
             if (m.verdict) for (const p of verdictLayoutProblems(m.verdict)) ok(false, `${where}: ${p}`);
             ok(m.second !== null, `${where}: the calibration's group of the verdict table is on the page`);
             if (m.second) for (const p of verdictLayoutProblems(m.second)) ok(false, `${where}, calibration: ${p}`);
+            ok(m.third !== null, `${where}: the third case's group of the verdict table is on the page`);
+            if (m.third) for (const p of verdictLayoutProblems(m.third)) ok(false, `${where}, calibration fed at the measured throughput: ${p}`);
             for (const p of limitsLayoutProblems({ limits: m.limits, model: m.model })) ok(false, `${where}: ${p}`);
             if (lang === 'en') english = Object.fromEntries(m.limitItems.map((i) => [i.code, i.text]));
             for (const p of limitLanguageProblems({ lang, items: m.limitItems, english })) ok(false, `${where}: ${p}`);
