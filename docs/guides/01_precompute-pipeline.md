@@ -34,9 +34,11 @@ python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: 
 python data-pipeline/run.py dem --runs <folder> --output <sandbox>   # the same into a sandbox
 ```
 
-`run.py dem` runs the laboratory-jaw case of the package `crushdem` in its two named settings, `single_particle` (the product's
-case) and `open_side_from_product` (the second case, a calibration of the open side), each at the three feed classes (63/52,
-31.5/26.5 and 16/13.2 mm) with the fixed seed 1: six runs, one process per run. `--jobs` (default 3) is the number of runs that go
+`run.py dem` runs the laboratory-jaw case of the package `crushdem` in three named settings, `single_particle` (the product's
+case: the chamber kept full to its feed opening, one layer of spheres admitted at a time), `open_side_from_product` (the second
+case, a calibration of the open side) and `fed_at_measured_rate` (the third case, a calibration: the batch released at the
+measured throughput of its feed class, so its throughput is imposed), each at the three feed classes (63/52, 31.5/26.5 and
+16/13.2 mm) with the fixed seed 1: nine runs, one process per run. `--jobs` (default 3) is the number of runs that go
 in parallel and `--threads` (default 1) the threads each run may use (only the 16/13.2 mm runs reach the package's threaded
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
