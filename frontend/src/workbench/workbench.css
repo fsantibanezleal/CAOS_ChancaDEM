@@ -78,6 +78,15 @@
   min-height: 0;
 }
 
+/* the reason a callout chart does not zoom (BL-047): one line under the plot, never the plot's room */
+.cdem-callout-drawing > .cdem-zoom-note {
+  flex: none;
+  margin: 4px 0 0;
+  /* the type of the shell's plot note (styles.css .caos-plot-note), without its class */
+  font-size: 0.78rem;
+  color: var(--color-fg-faint);
+}
+
 /* A row of view controls above a drawing: a scrubber, a play button, a toggle. */
 .cdem-controls {
   display: flex;

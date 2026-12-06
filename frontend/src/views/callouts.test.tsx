@@ -63,3 +63,49 @@ describe('chartOverlayContext', () => {
     expect(big.at({ x: 0.8, y: 105 })).toEqual({ x: 60, y: 40 });
   });
 });
+
+// BL-047: a zoom of x re-ranges y in the shell's chart (known shell defect 75a), and the callouts point at values on the fixed range, so
+// every shell chart that carries callouts turns its zoom off with ZOOM_OFF_CALLOUTS and prints it under the plot (75e); measured in the
+// browser by the `zoom` group of src/views/showcase.browser.mjs.
+import { useLangStore } from '@fasl-work/caos-app-shell';
+import { UPlotChart } from '@fasl-work/caos-app-shell/chart';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ChartCallouts, ZOOM_OFF_CALLOUTS, type CalloutSpec } from './callouts';
+
+describe('ChartCallouts and zoom (BL-047)', () => {
+  // the shell's hook reads the store's initial state on a server render (as dem.test.tsx sets it)
+  const setLang = (lang: 'en' | 'es') => {
+    Object.assign(useLangStore.getInitialState(), { lang });
+    useLangStore.setState({ lang });
+  };
+  const spec: CalloutSpec = { id: 'p80', eyebrow: { en: 'P80', es: 'P80' }, value: '12.5', unit: { en: 'mm', es: 'mm' }, state: 'normal', source: { en: 'model', es: 'modelo' } };
+  const chart = (zoomOff?: { en: string; es: string }) => (
+    <UPlotChart x={{ values: [1, 2, 3], label: { en: 'x', es: 'x' } }} y={{ label: { en: 'y', es: 'y' }, range: [0, 1] }} series={[{ id: 's', label: { en: 's', es: 's' }, values: [0.1, 0.5, 0.9] }]} zoomOff={zoomOff} />
+  );
+  const host = (callouts: CalloutSpec[], child = chart()) =>
+    renderToStaticMarkup(
+      <ChartCallouts callouts={callouts} points={callouts.map((c) => ({ id: c.id, x: 2, y: 0.5 }))} frame={{ x: [1, 3], y: [0, 1] }}>
+        {child}
+      </ChartCallouts>,
+    );
+  it('a shell chart with callouts is given the reason and the host prints it under the plot, in the page language', () => {
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = host([spec]);
+      expect(html).toContain('data-zoom-note="callouts"');
+      expect(html).toContain(ZOOM_OFF_CALLOUTS[lang]);
+    }
+    setLang('en');
+  });
+  it('a host with no callouts (an overlay only) and a chart that states its own reason are left as their views built them', () => {
+    expect(host([])).not.toContain('data-zoom-note');
+    const own = host([spec], chart({ en: 'Zoom is off for a reason of its own.', es: 'Sin zoom por una razón propia.' }));
+    expect(own).not.toContain('data-zoom-note');
+  });
+  it('the reason is one short sentence in both languages, at least the 12 characters the shell gate requires', () => {
+    for (const t of Object.values(ZOOM_OFF_CALLOUTS)) {
+      expect(t.length).toBeGreaterThanOrEqual(12);
+      expect(t.length).toBeLessThanOrEqual(64);
+    }
+  });
+});
