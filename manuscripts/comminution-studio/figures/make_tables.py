@@ -1637,6 +1637,7 @@ def _case_macros(prefix: str, w: str, p: dict, s: dict, vs: dict, run: dict) -> 
         "EdgeQ": (vs["throughput"]["edge_distance_se"], 1), "EdgeP": (vs["net_power"]["edge_distance_se"], 1),
         "LevelMm": (s["feed"]["level_height_mm"], 1), "Waits": (s["level_waits"], 0), "RateKgH": (s["feed"]["rate_kg_h"], 0),
         "Pending": (s["pending_kg"], 3),
+        "HoldMaxKg": (max(s["series"]["hold_up_kg"]) if s.get("series") and s["series"].get("hold_up_kg") else None, 2),
     }
     out = [f"\\newcommand{{\\dem{prefix}{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in pairs.items() if val is not None]
     out.append(f"\\newcommand{{\\dem{prefix}{w}Status}}{{{STATUS_WORD.get(s['status'], s['status'].replace('_', ' '))}}}")
@@ -2281,6 +2282,48 @@ def tab_dem_feed_study() -> None:
         shared = [(before[(r["feed_class"], r["seed"])], r) for r in runs if r["case"] == "fed_at_once" and (r["feed_class"], r["seed"]) in before]
         same = sum(o["status"] == n["status"] and o["strokes"] == n["strokes"] and q_of(o) == q_of(n) for o, n in shared)
         mac += [f"\\newcommand{{\\demFeedOnceSharedRuns}}{{{len(shared)}}}", f"\\newcommand{{\\demFeedOnceSharedSame}}{{{same}}}"]
+        # what the feed by level changes besides the stall: every settings, feed class and seed that both records ran and completed,
+        # fed at once in 0.7.0 and by level in 0.8.0; the largest change of the window power and energy, the verdicts that change
+        pairs = []
+        for o in old_rec["runs"]:
+            n = pick(o["case"], o["feed_class"], o.get("seed", 1))
+            if n is not None and settings.get(n["case"], {}).get("feed") == "by_level" and o["status"] == n["status"] == "complete":
+                pairs.append((o, n))
+        rel = lambda o, n, k: 100 * (n["analysis"][k] / o["analysis"][k] - 1)  # noqa: E731
+        moves = [abs(rel(o, n, k)) for o, n in pairs for k in ("mean_swing_plate_power_w", "specific_energy_window_j_kg")]
+        flips = [(o, n, k) for o, n in pairs for k in n["verdict"] if k in o["verdict"] and o["verdict"][k]["verdict"] != n["verdict"][k]["verdict"]]
+        mac += [f"\\newcommand{{\\demFeedChangeRuns}}{{{len(pairs)}}}", f"\\newcommand{{\\demFeedChangeMaxPct}}{{{max(moves):.0f}}}",
+                f"\\newcommand{{\\demFeedChangeFlips}}{{{len(flips)}}}"]
+        if len(flips) == 1:   # the one verdict that changes, named in the prose of the results; a second one fails the build here
+            o, n, k = flips[0]
+            assert (o["case"], o["feed_class"], k) == ("open_side_from_product", "16/13.2", "net_power"), flips[0][:1]
+            mac += [f"\\newcommand{{\\demFeedFlipFrom}}{{{o['verdict'][k]['verdict']}}}", f"\\newcommand{{\\demFeedFlipTo}}{{{n['verdict'][k]['verdict']}}}"]
+        else:
+            assert not flips, [(o["case"], o["feed_class"], k) for o, n, k in flips]
+        mid = next(((o, n) for o, n in pairs if (o["case"], o["feed_class"]) == ("single_particle", "31.5/26.5")), None)
+        if mid is not None:
+            o, n = mid
+            mac += [f"\\newcommand{{\\demFeedMidPonceW}}{{{o['analysis']['mean_swing_plate_power_w']:.0f}}}",
+                    f"\\newcommand{{\\demFeedMidPlevelW}}{{{n['analysis']['mean_swing_plate_power_w']:.0f}}}",
+                    f"\\newcommand{{\\demFeedMidEonceJkg}}{{{o['analysis']['specific_energy_window_j_kg']:.0f}}}",
+                    f"\\newcommand{{\\demFeedMidElevelJkg}}{{{n['analysis']['specific_energy_window_j_kg']:.0f}}}"]
+    # the spread of the window power and energy over the coarse seeds of the case fed by level (the scale of the changes above)
+    full = [r for r in runs if r["case"] == "single_particle" and r["feed_class"] == "63/52" and r["status"] == "complete"]
+    ps = [r["analysis"]["mean_swing_plate_power_w"] for r in full]
+    es = [r["analysis"]["specific_energy_window_j_kg"] for r in full]
+    if len(full) >= 2:
+        mac += [f"\\newcommand{{\\demFeedFullCoarsePspreadW}}{{{max(ps) - min(ps):.0f}}}", f"\\newcommand{{\\demFeedFullCoarseEspreadJkg}}{{{max(es) - min(es):.0f}}}"]
+    # prediction (b), the reading of its spread: over the coarse seeds fed at once that complete (named in the text as the other reading)
+    once_done = [q_of(r) for r in runs if r["case"] == "fed_at_once" and r["feed_class"] == "63/52" and r["status"] == "complete"]
+    if len(once_done) >= 2:
+        mac.append(f"\\newcommand{{\\demFeedOnceCoarseDoneQspreadKgH}}{{{max(once_done) - min(once_done):.1f}}}")
+    # prediction (c), keeping up as the hold-up that stays bounded: the largest hold-up of the third case and of the case fed by level
+    # at each feed (the services at which the level held the feed back are the Waits macros of the runs above)
+    for feed, word in STUDY_FEED_WORD.items():
+        for case_name, w in (("fed_at_measured_rate", "Rate"), ("single_particle", "Full")):
+            r = pick(case_name, feed)
+            if r is not None and r.get("series"):
+                mac.append(f"\\newcommand{{\\demFeed{w}{word}HoldMaxKg}}{{{max(s['hold_up_kg'] for s in r['series']):.2f}}}")
     write("numbers-dem-feed-study", "\n".join(mac))
 
 
