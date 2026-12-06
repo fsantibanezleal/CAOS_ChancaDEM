@@ -8,7 +8,7 @@
 // (views/linked.tsx). Focus mode (ADR-0070) is on for every case: the Focus button opens the open group in the full viewport with the
 // case, the group and the sub-view kept, and the rail as the parameter column.
 import { CaseWorkbench, Knob, Readout, useShellLang, useWorkbenchState, type CaseDef, type RailSection } from '@fasl-work/caos-app-shell';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadCase, loadHp500Loo, loadIndex, useArtifact, type CaseData } from '../api/artifacts';
 import type { CaseIndex, Hp500Loo, Text } from '../lib/contract.types';
 import { caseAbsent } from '../readiness/readiness';
@@ -56,6 +56,35 @@ function LiveValues({ sel }: { sel: Selection | null }) {
     />
   );
 }
+
+/** The rail's knobs (BL-049): a memoized group whose props change only with the rail's values, the case's bounds and its lock. The
+ * workbench re-renders on every loading state of the page (the index, the case, the readiness document, the held-out set, the model
+ * sessions); each re-render handed every knob a new element and a new `onChange`, and React rewrites a controlled input's `name` and
+ * `type` attributes on each commit, so the first knob of /app took six re-renders and 18 attribute writes in its first seconds under
+ * a 4x CPU throttle, one of them its own (enabled with its value). A gate that waits for the page to be at rest read those writes as
+ * motion. Measured by a probe that records the knob's attribute mutations (CHANGELOG 0.17.000). */
+type KnobBounds = ReturnType<typeof knobBounds> | null;
+export const OperatingKnobs = memo(function OperatingKnobs({ vals, bounds, locked, onSet }: { vals: RailValues | null; bounds: KnobBounds; locked: boolean; onSet: (key: keyof RailValues, v: number) => void }) {
+  return (
+    <>
+      {KNOBS.map((k) => (
+        <Knob
+          key={k.id}
+          id={k.id}
+          label={k.label}
+          hint={k.hint}
+          value={vals ? vals[k.key] : bounds ? bounds[k.key].min : k.min}
+          min={bounds ? bounds[k.key].min : k.min}
+          max={bounds ? bounds[k.key].max : k.max}
+          step={k.step}
+          unit={k.unit}
+          disabled={!vals || locked}
+          onChange={(v) => onSet(k.key, v)}
+        />
+      ))}
+    </>
+  );
+});
 
 /** What the survey measured: a real case's own values, beside the note that its inputs are not the rail's to change. */
 function MeasuredValues({ sel, lang }: { sel: Selection | null; lang: 'en' | 'es' }) {
@@ -150,29 +179,16 @@ export function Workbench() {
     },
   };
 
-  const bounds = data ? knobBounds(data.manifest.params) : null;
+  const params = data?.manifest.params;
+  const bounds = useMemo(() => (params ? knobBounds(params) : null), [params]);
+  // stable across re-renders, so the memoized knobs re-render only when their values, bounds or lock change
+  const setKnob = useCallback((key: keyof RailValues, v: number) => setRail((r) => (r ? { caseId: r.caseId, vals: { ...r.vals, [key]: v } } : r)), []);
   const operating = unavailable ? (
     <p className="caos-pending" data-state="unavailable">
       {lang === 'es' ? 'Los parámetros de este caso aún no están disponibles.' : "This case's parameters are not available yet."}
     </p>
   ) : (
-    <>
-      {KNOBS.map((k) => (
-        <Knob
-          key={k.id}
-          id={k.id}
-          label={k.label}
-          hint={k.hint}
-          value={vals ? vals[k.key] : (bounds ? bounds[k.key].min : k.min)}
-          min={bounds ? bounds[k.key].min : k.min}
-          max={bounds ? bounds[k.key].max : k.max}
-          step={k.step}
-          unit={k.unit}
-          disabled={!vals || locked}
-          onChange={(v) => rail && setRail({ caseId: rail.caseId, vals: { ...rail.vals, [k.key]: v } })}
-        />
-      ))}
-    </>
+    <OperatingKnobs vals={vals} bounds={bounds} locked={locked} onSet={setKnob} />
   );
   const sections: RailSection[] = [
     { id: 'operating', label: { en: 'Inputs', es: 'Entradas' }, content: operating },
