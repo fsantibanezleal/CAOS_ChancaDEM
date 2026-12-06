@@ -268,6 +268,85 @@ async function anchorChecks(browser, base, ok) {
   return worst;
 }
 
+/**
+ * BL-047: the anchors of every callout chart after a brush zoom of x. The shell re-ranges a chart's y to the visible data on a zoom of
+ * x, its fixed range included, and publishes only the x view (known shell defect 75, CAOS_APP_SHELL#245), while a chart's callouts are
+ * anchored on its fixed y range; so a callout chart either keeps its zoom off (the shell's `zoomOff`, with its reason printed in its
+ * card) or keeps every leader within MAX_ANCHOR_PX of its point after a zoom. The brush is dragged over the middle half of the plot
+ * area, as a reader does, and the leaders are measured on the scales uPlot rendered after it (pointDistance), at 1280 and 390.
+ */
+async function zoomChecks(browser, base, ok) {
+  const charts = [
+    ['V3', APP.V3],
+    ['V5', APP.V5],
+    ['V4', APP.V4],
+    ['V6', APP.V6],
+    ['solve', STORY('solve')],
+    ['compare', STORY('compare')],
+    ['operate', STORY('operate')],
+  ];
+  const pick = (process.env.SHOWCASE_TARGETS ?? '').split(',').filter(Boolean);
+  const out = [];
+  for (const size of SIZES) {
+    const ctx = await context(browser, { size, reduced: true });
+    const page = await ctx.newPage();
+    for (const [name, url] of charts.filter(([n]) => !pick.length || pick.includes(n))) {
+      await openTarget(page, base, url);
+      const hosts = await page.evaluate(() =>
+        [...document.querySelectorAll('[data-anchor-points]')].map((h, i) => {
+          const chart = h.querySelector('.uplot');
+          const off = h.querySelector('[data-zoom-off]')?.getAttribute('data-zoom-off') ?? null;
+          return { i, chart: Boolean(chart), off, visible: h.getBoundingClientRect().width > 0 };
+        }),
+      );
+      for (const h of hosts.filter((q) => q.chart && q.visible)) {
+        if (h.off !== null) {
+          // zoom off: the reason is the shell's attribute, and the card prints it (the particle view's rule, Z2 of its fourth reading)
+          const printed = await page.evaluate(([i, off]) => {
+            const host = document.querySelectorAll('[data-anchor-points]')[i];
+            const card = host.closest('.caos-plot-card, [data-plot-card], section, article') ?? host.parentElement;
+            return Boolean(card && off && card.textContent.includes(off.slice(0, 40)));
+          }, [h.i, h.off]);
+          ok(printed, `zoom ${name}#${h.i} at ${size.width}: zoom is off and its card prints the reason ("${(h.off ?? '').slice(0, 60)}")`);
+          out.push({ name, host: h.i, width: size.width, zoom: 'off' });
+          continue;
+        }
+        const over = await page.evaluate((i) => {
+          const o = document.querySelectorAll('[data-anchor-points]')[i].querySelector('.u-over');
+          o.scrollIntoView({ block: 'center' });
+          const r = o.getBoundingClientRect();
+          return { x: r.left, y: r.top, w: r.width, h: r.height };
+        }, h.i);
+        await page.waitForTimeout(200);
+        const box = await page.evaluate((i) => {
+          const r = document.querySelectorAll('[data-anchor-points]')[i].querySelector('.u-over').getBoundingClientRect();
+          return { x: r.left, y: r.top, w: r.width, h: r.height };
+        }, h.i);
+        const yMid = box.y + box.h / 2;
+        await page.mouse.move(box.x + box.w * 0.25, yMid);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.w * 0.5, yMid, { steps: 6 });
+        await page.mouse.move(box.x + box.w * 0.75, yMid, { steps: 6 });
+        await page.mouse.up();
+        await page.waitForTimeout(900);
+        const ends = (await leaderEnds(page)).filter((e) => e.chart && e.host === h.i);
+        let worst = 0;
+        for (const e of ends) {
+          const d = await pointDistance(page, e);
+          worst = Math.max(worst, d ?? Infinity);
+          ok(d !== null && d <= MAX_ANCHOR_PX, `zoom ${name}#${h.i}:${e.id} at ${size.width}: after a brush zoom the leader ends ${d === null ? 'where no rendered scale places its point' : `${d.toFixed(1)} px`} from the point it names (at most ${MAX_ANCHOR_PX})`);
+        }
+        out.push({ name, host: h.i, width: size.width, zoom: 'on', leaders: ends.length, worstPx: Number.isFinite(worst) ? Number(worst.toFixed(1)) : null, box: over.w > 0 });
+        // back to the whole range for the next chart of the page
+        await page.mouse.dblclick(box.x + box.w / 2, yMid);
+        await page.waitForTimeout(400);
+      }
+    }
+    await ctx.close();
+  }
+  return out;
+}
+
 /** N5: the callout charts at 390 px over fresh loads, each followed by a full-page capture (the viewport resized to the document's
  * height and back): every load keeps its chart's canvas, drawn, under a band that leaves it room. */
 export const BLANK_LOADS = 20;
@@ -582,6 +661,7 @@ export async function showcaseChecks({ browser, base, ok, only = null }) {
     }
   };
   if (run('anchors')) out.worstAnchorPx = await guard('anchors', () => anchorChecks(browser, base, ok));
+  if (run('zoom')) out.zoom = await guard('zoom', () => zoomChecks(browser, base, ok));
   if (run('frames')) out.frames = await guard('frames', () => frameChecks(browser, base, ok));
   if (run('layout')) await guard('layout', () => layoutChecks(browser, base, ok));
   if (run('parts')) await guard('parts', () => partChecks(browser, base, ok));
