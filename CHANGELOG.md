@@ -29,7 +29,7 @@ complete (#119).
 
 - `crushdem` 0.8.0, pinned exactly with its `jit` extra for the pipeline and the notebooks (from 0.7.0): every case feeds by
   level to the top of the plates, the level chosen by the package's study of the feed by a rule written before its runs. The
-  nine runs complete and the document is `available`, where on 0.7.0 the second case's coarse run stalled with three spheres
+  nine runs complete and the document is `available` (the local workflow declares `api` its only readiness exception), where on 0.7.0 the second case's coarse run stalled with three spheres
   arched at the throat. The product's case passes 2649, 2482 and 2739 kg/h (2620, 2523 and 2828 fed at once): it moves by
   less than the spread of the coarse seeds and its one met verdict, the net power at the middle feed, stays met.
 - The replay encoding reaches three gapes beyond the opening and the cheeks below the plates: the first bake of the nine runs
