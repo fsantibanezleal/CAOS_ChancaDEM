@@ -32,7 +32,7 @@ vi.mock('@fasl-work/caos-app-shell/chart', async (original) => {
 
 const provider = new URL('../../../docs/contracts/fixtures/data/derived/', import.meta.url);
 const run = JSON.parse(readFileSync(new URL('dem/jaw-lab.json', provider), 'utf8')) as DemRun;
-// the committed bake's readiness (the particle runs of one point did not complete); the provider tree's own says the row is served by a fixture
+// the committed bake's readiness (every particle run complete, the document available); the provider tree's own says the row is served by a fixture
 const readiness = JSON.parse(readFileSync(new URL('../../../data/derived/readiness.json', import.meta.url), 'utf8')) as Readiness;
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
 const copy = <T,>(v: T): Mutable<T> => JSON.parse(JSON.stringify(v)) as Mutable<T>;
@@ -233,7 +233,8 @@ describe('DM-012: a point whose run did not complete', () => {
     expect(text).toContain('Not compared');
     expect(text).toContain('the particle run did not complete (it stopped during stroke 7), so it has no steady window');
     expect(text).toContain('no value');
-    expect(text).not.toMatch(/agree|agreement/i);
+    // the one use of the word is the document's own source of the model (the paper's curve and its table disagree), not a verdict
+    expect(text.replace(/does not agree with the stiffness of its Table 3/g, '')).not.toMatch(/agree|agreement/i);
   });
   it('its product distribution is named as the product of the mass passed before the stop', () => {
     expect(text).toContain('The particle run did not complete: its curve is the product of the mass passed before the stop.');
@@ -670,7 +671,9 @@ describe('M1: the stage', () => {
     const f = (framesOf(p) as { data: DemFrames }).data;
     const top = sphereTop(f);
     expect(top).toBeGreaterThan(300);
-    expect(top).toBeLessThan(p.simulation.replay!.geometry.fixed_plate_z_mm[1]);
+    // the crop reaches the highest sphere even when a fragment is thrown above the hopper's walls (the coarse run fed by level
+    // throws one of 5 mm to 639 mm in strokes 11 to 13, CAOS_CrushDEM#22), and stays inside the range the encoding fixes
+    expect(top).toBeLessThanOrEqual(p.simulation.replay!.encoding.z_range_mm[1]);
     const wide = stageColumns(1000, 380);
     expect(wide.wide).toBe(true);
     expect(wide.main + wide.inset + wide.panel + 12).toBe(1000);
@@ -907,7 +910,10 @@ describe('F3: the quantity cell is left aligned in every row', () => {
 
 describe('F4: the stage is composed so the drawing is what the first screen shows', () => {
   it('the point choice and the controls share a row, the reduced-motion note and the stored rate are one line, the takeaway and the readiness follow the card', () => {
-    const html = render({ reducedMotion: true });
+    // a partial build, so the readiness line is drawn (an available document draws none)
+    const partial = copy(readiness);
+    partial.contracts.find((c) => c.id === 'dem-run')!.state = 'partial';
+    const html = render({ reducedMotion: true, readiness: partial as Readiness });
     const bar = html.slice(html.indexOf('class="cdem-stage-bar"'));
     expect(bar.slice(0, bar.indexOf('data-stored-rate')).includes('data-point-choice')).toBe(true);
     expect(bar.slice(0, bar.indexOf('data-stored-rate')).includes('data-linked-cursor')).toBe(true);
