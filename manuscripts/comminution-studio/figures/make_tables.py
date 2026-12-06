@@ -1285,6 +1285,20 @@ def _sci_math(x: float, digits: int = 3) -> str:
     return f"{float(mant):g}\\times10^{{{int(exp)}}}"
 
 
+def _replay_range_macros(pts: list[dict]) -> list[str]:
+    """The quantisation ranges of the replay files (the same for every point, from the chamber's geometry): x, y and z in mm."""
+    encs = [p["simulation"]["replay"]["encoding"] for p in pts if p["simulation"].get("replay")]
+    if not encs:
+        return []
+    keys = ("x_range_mm", "y_range_mm", "z_range_mm")
+    assert all(e[k] == encs[0][k] for e in encs for k in keys), "the replay ranges differ between points"
+    out = []
+    for k, w in zip(keys, ("X", "Y", "Z")):
+        lo, hi = encs[0][k]
+        out += [f"\\newcommand{{\\demReplay{w}Lo}}{{{lo:g}}}", f"\\newcommand{{\\demReplay{w}Hi}}{{{hi:g}}}"]
+    return out
+
+
 def _median_overlap(e50: float, rho: float, e_star: float, share: float, pair: bool = False) -> float:
     """The overlap over the radius at which a sphere held by two contacts holds, as its share of their Hertz energy, the
     specific energy e50 [J/kg]: between two plates (R* = R) or between two equal spheres (R* = R / 2)."""
@@ -1808,6 +1822,7 @@ def tab_dem_results() -> None:
            f"\\newcommand{{\\demDecThirdNotMet}}{{{thi['not met']}}}", f"\\newcommand{{\\demDecThirdNotComp}}{{{thi['not compared']}}}",
            f"\\newcommand{{\\demDecThirdHeldOut}}{{{thi['held_out']}}}",
            f"\\newcommand{{\\demFeedLevel}}{{{m1['feed_level']:g}}}",
+           *_replay_range_macros(pts),
            f"\\newcommand{{\\demWaitsAll}}{{{sum(p[k]['level_waits'] or 0 for p in pts for k in CASE_BLOCKS)}}}",
            f"\\newcommand{{\\demDt}}{{{_sci_math(m1['time_step_s'])}}}",
            f"\\newcommand{{\\demStepsStroke}}{{{_sci_math(1.0 / (freq * m1['time_step_s']), 2)}}}",
@@ -2192,7 +2207,8 @@ def tab_dem_feed_study() -> None:
                 "Eerr": (None if v["specific_energy"].get("relative_error_window") is None else 100 * v["specific_energy"]["relative_error_window"], 0),
                 "Strokes": (r["strokes"], 0), "Waits": (waits, 0), "HoldKg": (r["flow"].get("hold_up_kg"), 2),
                 "PendingKg": (r["flow"].get("pending_kg"), 2)}
-        mac += [f"\\newcommand{{\\dem{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in vals.items() if val is not None]
+        # the net power's error carries its sign (the prose lists it for three feeds with no typed sign; the other errors take one)
+        mac += [f"\\newcommand{{\\dem{w}{k}}}{{{val:{'+' if k == 'Perr' else ''}.{nd}f}}}" for k, (val, nd) in vals.items() if val is not None]
         mac.append(f"\\newcommand{{\\dem{w}Status}}{{{STATUS_WORD.get(r['status'], r['status'].replace('_', ' '))}}}")
     write("tab-dem-feed-study", tabular("@{}L{0.14\\textwidth} L{0.09\\textwidth} l r l r r r l r r l r r@{}",
                                         ["Settings", "Fed", "Feed", "Seed", "End (strokes)", "Waits", "$Q$ (kg/h)", "err (\\%)", "", r"$\bar P$ (kW)",
@@ -2224,6 +2240,7 @@ def tab_dem_feed_study() -> None:
                     f"\\newcommand{{\\demFeed{w}CoarseStrokesMax}}{{{max(r['strokes'] for r in done)}}}"]
         mac.append(f"\\newcommand{{\\demFeed{w}CoarseStalled}}{{{sum(r['status'] == 'stalled' for r in coarse)}}}")
     mac.append(f"\\newcommand{{\\demFeedCaseLevel}}{{{settings['single_particle']['feed_level']:g}}}")
+    mac.append(f"\\newcommand{{\\demFeedTwoThirdsLevel}}{{{settings['two_thirds_full']['feed_level']:g}}}")
     # prediction (a): no sphere held at or above the pivot when the feed keeps a level
     by_level = [r for r in runs if settings[r["case"]]["feed"] == "by_level"]
     held_level = [h for h in rec.get("held", []) if settings[h["case"]]["feed"] == "by_level"]
@@ -2307,6 +2324,18 @@ def tab_dem_feed_study() -> None:
                     f"\\newcommand{{\\demFeedMidPlevelW}}{{{n['analysis']['mean_swing_plate_power_w']:.0f}}}",
                     f"\\newcommand{{\\demFeedMidEonceJkg}}{{{o['analysis']['specific_energy_window_j_kg']:.0f}}}",
                     f"\\newcommand{{\\demFeedMidElevelJkg}}{{{n['analysis']['specific_energy_window_j_kg']:.0f}}}"]
+    # the share of the fall of power and energy from the runs with the tabulated contact (fed at once) to the product's case (fed by
+    # level) that the change of feed alone accounts for, at the two feeds both have: (fed at once - by level) / (tabulated - by level)
+    tab = _json(ROOT / TABULATED_COPY) if (ROOT / TABULATED_COPY).is_file() else None
+    for feed, word in (("63/52", "Coarse"), ("16/13.2", "Fine")):
+        tp = None if tab is None else next((p["simulation"] for p in tab["points"] if p["feed_class"] == feed), None)
+        o, n = pick("fed_at_once", feed), pick("single_particle", feed)
+        if tp is None or o is None or n is None or tp.get("net_power_kw") is None:
+            continue
+        p_once, p_level = o["analysis"]["mean_swing_plate_power_w"] / 1000.0, n["analysis"]["mean_swing_plate_power_w"] / 1000.0
+        e_once, e_level = o["analysis"]["specific_energy_window_j_kg"], n["analysis"]["specific_energy_window_j_kg"]
+        mac += [f"\\newcommand{{\\demFeedShare{word}PPct}}{{{100 * (p_once - p_level) / (tp['net_power_kw'] - p_level):.0f}}}",
+                f"\\newcommand{{\\demFeedShare{word}EPct}}{{{100 * (e_once - e_level) / (tp['specific_energy_j_kg'] - e_level):.0f}}}"]
     # the spread of the window power and energy over the coarse seeds of the case fed by level (the scale of the changes above)
     full = [r for r in runs if r["case"] == "single_particle" and r["feed_class"] == "63/52" and r["status"] == "complete"]
     ps = [r["analysis"]["mean_swing_plate_power_w"] for r in full]
