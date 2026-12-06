@@ -6,7 +6,38 @@ open industrial data.
 
 ## [0.17.000] · unreleased
 
+The particle simulation on `crushdem` 0.8.0: every batch fed by level, a third case fed at the measured rate, and every run
+complete (#119).
+
+### Added
+
+- A third case of the particle simulation, `fed_at_measured_rate`: the product's case with its batch released at the measured
+  throughput of each feed class, a second calibration named as one. Its throughput is set by its feed and carries the verdict
+  `imposed`, never a prediction; its net power and product are compared and held out, and its decisions are counted apart.
+  It keeps up with its rate at the coarse and the fine feed (820.0 kg/h against 798.7 set, 1221.4 against 1220.4) and falls
+  5.3 percent behind at the middle feed, and its energy per kilogram is 192, 200 and 55 J/kg against 1533, 636 and 397 J/kg
+  measured: fed as slowly as the paper's machine, the model's jaw does a small part of the measured work.
+- Contract `dem-run` 3.0.0: the third case, the feed of every run (level, rate, the services the level held back), the model's
+  sources as reader texts without code names; readiness counts nine runs and names any incomplete one by case and point.
+- The view of the particle simulation draws the third case (a hollow square, its imposed verdict with its own word and mark,
+  its block of decisions, the model's third column, the feed line and the state of the three runs), both languages.
+- Notebooks of the particle topic: notebook 02 teaches how the batch enters the chamber (the level, the slab, the outlet-to-bead
+  ratio after Zuriguel et al. 2005, the rate's credit and its half-sphere bound) with live cells, and notebook 03 reads the
+  third case; every number a reading quotes is printed by a cell above it.
+
 ### Changed
+
+- `crushdem` 0.8.0, pinned exactly with its `jit` extra for the pipeline and the notebooks (from 0.7.0): every case feeds by
+  level to the top of the plates, the level chosen by the package's study of the feed by a rule written before its runs. The
+  nine runs complete and the document is `available`, where on 0.7.0 the second case's coarse run stalled with three spheres
+  arched at the throat. The product's case passes 2649, 2482 and 2739 kg/h (2620, 2523 and 2828 fed at once): it moves by
+  less than the spread of the coarse seeds and its one met verdict, the net power at the middle feed, stays met.
+- The replay encoding reaches three gapes beyond the opening and the cheeks below the plates: the first bake of the nine runs
+  stopped on a fragment thrown to y -175.1 mm; the ranges stay fixed from the geometry and nothing is clipped. A fragment of the
+  coarse run is thrown above the hopper's walls and lands behind the fixed plate, where the package counts it as product
+  (CAOS_CrushDEM#22, about 0.18 g of the batch); the view crops the section to the highest sphere, so it is drawn.
+- The Methodology, the particle framework card, the validation page of the feature, the overview and the precompute guide read
+  the nine runs, the third case and the study of the feed; the run times of the nine runs are those of the release bake.
 
 - Zoom is off on every chart that carries callouts (the product view's gradation and passes, the campaign, the comparison of
   methods, and the story's solve, compare and operate steps), with the reason printed under the plot: the shell re-ranges a
