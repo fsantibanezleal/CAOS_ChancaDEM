@@ -141,13 +141,15 @@ its feed and carry the decision `imposed`, not judged; its three net powers and 
   energy per kilogram is 0.72 of the measured one (285 against 397 J/kg). At the middle feed the throughput is still 64 percent
   above the measurement. Its product is finer than the product's case and coarser than the measured one (P80 10.4 to 10.9 mm
   against 7.1 to 7.8 mm).
-- The third case, a calibration of the feed: released at the measured throughput, the chamber keeps up at the coarse and the
-  fine feed (820.0 kg/h against 798.7 set, 1221.4 against 1220.4) and falls 5.3 percent behind at the middle feed (887.2 against
-  937.2 kg/h), where the level held the feed back at 17067 services. At the measured throughput the model's jaw does a small part
+- The third case, a calibration of the feed: released at the measured throughput, the chamber keeps up at the three feeds: the
+  hold-up stays bounded (at most 0.49, 0.28 and 0.51 kg against 2.34, 2.18 and 2.21 kg in the product's case) and every run ends
+  with nothing pending. The window throughput is 820.0 kg/h against 798.7 set at the coarse feed, 1221.4 against 1220.4 at the
+  fine one and 5.3 percent below its rate at the middle feed (887.2 against 937.2 kg/h), inside one standard error of the window
+  mean, in the run with the smallest hold-up; the level held the feed back at 11878, 17067 and 92961 services. At the measured throughput the model's jaw does a small part
   of the measured work: 0.0438, 0.0494 and 0.0188 kW against 0.340, 0.166 and 0.135 kW, an energy per kilogram of 192, 200 and 55
-  J/kg against 1533, 636 and 397 J/kg, lower than the product's case at every feed. The excess of throughput and the shortfall
-  of energy per kilogram are therefore not one error that a slower feed corrects: fed at the measured rate, the energy per
-  kilogram falls further.
+  J/kg against 1533, 636 and 397 J/kg, lower than the product's case at every feed. The shortfall of energy per kilogram is
+  therefore not something a slower feed corrects: fed at the measured rate, the energy per kilogram falls further. Runs fed at a
+  rate set their own throughput, so they cannot say what sets the excess of throughput.
 - The population balance is below the measured throughput at the three points, because the capacity model does not read the
   ore; its reduction ratio is outside the band at the three points. It states no power because no work index, A, b or fracture
   energy of the ore is published. Its energy per breakage event is the engine's own rule, 0.033 times the throw (mm) times the

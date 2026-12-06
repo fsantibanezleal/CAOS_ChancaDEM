@@ -14,8 +14,9 @@ complete (#119).
 - A third case of the particle simulation, `fed_at_measured_rate`: the product's case with its batch released at the measured
   throughput of each feed class, a second calibration named as one. Its throughput is set by its feed and carries the verdict
   `imposed`, never a prediction; its net power and product are compared and held out, and its decisions are counted apart.
-  It keeps up with its rate at the coarse and the fine feed (820.0 kg/h against 798.7 set, 1221.4 against 1220.4) and falls
-  5.3 percent behind at the middle feed, and its energy per kilogram is 192, 200 and 55 J/kg against 1533, 636 and 397 J/kg
+  It keeps up with its rate at the three feeds, its hold-up bounded (at most 0.49, 0.28 and 0.51 kg against 2.34, 2.18 and
+  2.21 kg in the product's case); its window throughput is 820.0 kg/h against 798.7 set, 887.2 against 937.2 (5.3 percent
+  below, inside one standard error) and 1221.4 against 1220.4, and its energy per kilogram is 192, 200 and 55 J/kg against 1533, 636 and 397 J/kg
   measured: fed as slowly as the paper's machine, the model's jaw does a small part of the measured work.
 - Contract `dem-run` 3.0.0: the third case, the feed of every run (level, rate, the services the level held back), the model's
   sources as reader texts without code names; readiness counts nine runs and names any incomplete one by case and point.
