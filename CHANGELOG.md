@@ -4,6 +4,17 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.17.000] · unreleased
+
+### Changed
+
+- Zoom is off on every chart that carries callouts (the product view's gradation and passes, the campaign, the comparison of
+  methods, and the story's solve, compare and operate steps), with the reason printed under the plot: the shell re-ranges a
+  chart's y axis on a zoom of x and publishes only its x range (CAOS_APP_SHELL#245), so after a zoom every callout pointed at a
+  wrong value. Measured by the new browser check `zoom` of `src/views/showcase.browser.mjs`: on 0.16.001 all 42 leaders of the
+  seven charts missed their points after a brush zoom, by 6 px to thousands of px; now 169 zoom and anchor checks pass with the
+  worst anchor at 1.5 px. Zoom returns when the shell publishes its y range (#117).
+
 ## [0.16.001] · 2026-12-02
 
 The base of 2026-12-02: template 0.15.017 and shell 0.26.4. No method, data, result or view of the product changes.
