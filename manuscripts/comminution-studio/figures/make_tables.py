@@ -2092,6 +2092,7 @@ def _dem_against_study(runs: list[dict]) -> list[str]:
     d = _dem()
     blocks = {"single_particle": "simulation", "open_side_from_product": "second_case", "fed_at_measured_rate": "third_case"}
     compared, same, worst = 0, 0, 0.0
+    exact: list[str] = []
     for p in d["points"]:
         for case_name, block in blocks.items():
             r = next((x for x in runs if x["case"] == case_name and x["feed_class"] == p["feed_class"] and x["seed"] == d["seed"]), None)
@@ -2106,8 +2107,13 @@ def _dem_against_study(runs: list[dict]) -> list[str]:
             for mine, theirs in pairs:
                 if mine is not None and theirs:
                     worst = max(worst, abs(mine / theirs - 1.0))
+            if case_name == "single_particle" and p["feed_class"] == "63/52" and a.get("throughput_kg_h") and a.get("mean_swing_plate_power_w"):
+                # the coarse run of the product's case at full precision from both commands: the document keeps six significant digits
+                exact += [f"\\newcommand{{\\demCrossCoarseQdoc}}{{{s['throughput_kg_h']:.6g}}}", f"\\newcommand{{\\demCrossCoarseQrec}}{{{a['throughput_kg_h']:.10g}}}",
+                          f"\\newcommand{{\\demCrossCoarsePdoc}}{{{1e3 * s['net_power_kw']:.6g}}}",
+                          f"\\newcommand{{\\demCrossCoarsePrec}}{{{a['mean_swing_plate_power_w']:.10g}}}"]
     return [f"\\newcommand{{\\demCrossRuns}}{{{compared}}}", f"\\newcommand{{\\demCrossSame}}{{{same}}}",
-            f"\\newcommand{{\\demCrossWorst}}{{{_sci_math(worst, 1) if worst > 0 else '0'}}}"]
+            f"\\newcommand{{\\demCrossWorst}}{{{_sci_math(worst, 1) if worst > 0 else '0'}}}", *exact]
 
 
 def _paper(p: dict, key: str) -> float | None:
@@ -2207,7 +2213,15 @@ def tab_dem_feed_study() -> None:
         if len(qs) >= 2:
             mean = sum(qs) / len(qs)
             mac += [f"\\newcommand{{\\demFeed{w}CoarseQmin}}{{{min(qs):.0f}}}", f"\\newcommand{{\\demFeed{w}CoarseQmax}}{{{max(qs):.0f}}}",
-                    f"\\newcommand{{\\demFeed{w}CoarseQspreadPct}}{{{100 * (max(qs) - min(qs)) / mean:.1f}}}"]
+                    f"\\newcommand{{\\demFeed{w}CoarseQspreadPct}}{{{100 * (max(qs) - min(qs)) / mean:.1f}}}",
+                    f"\\newcommand{{\\demFeed{w}CoarseQspreadKgH}}{{{max(qs) - min(qs):.0f}}}"]
+        done = [r for r in coarse if r["status"] == "complete"]
+        qd = [q_of(r) for r in done if q_of(r) is not None]
+        if qd:   # the coarse seeds that completed (the runs fed at once that stall carry a window of the strokes before their stop)
+            mac += [f"\\newcommand{{\\demFeed{w}CoarseDoneQmin}}{{{min(qd):.0f}}}", f"\\newcommand{{\\demFeed{w}CoarseDoneQmax}}{{{max(qd):.0f}}}",
+                    f"\\newcommand{{\\demFeed{w}CoarseStrokesMin}}{{{min(r['strokes'] for r in done)}}}",
+                    f"\\newcommand{{\\demFeed{w}CoarseStrokesMax}}{{{max(r['strokes'] for r in done)}}}"]
+        mac.append(f"\\newcommand{{\\demFeed{w}CoarseStalled}}{{{sum(r['status'] == 'stalled' for r in coarse)}}}")
     mac.append(f"\\newcommand{{\\demFeedCaseLevel}}{{{settings['single_particle']['feed_level']:g}}}")
     # prediction (a): no sphere held at or above the pivot when the feed keeps a level
     by_level = [r for r in runs if settings[r["case"]]["feed"] == "by_level"]
@@ -2216,12 +2230,35 @@ def tab_dem_feed_study() -> None:
     mac += [f"\\newcommand{{\\demFeedByLevelRuns}}{{{len(by_level)}}}",
             f"\\newcommand{{\\demFeedByLevelComplete}}{{{sum(r['status'] == 'complete' for r in by_level)}}}",
             f"\\newcommand{{\\demFeedByLevelHeldRuns}}{{{len(held_level)}}}", f"\\newcommand{{\\demFeedByLevelHeldAbovePivot}}{{{above}}}",
-            f"\\newcommand{{\\demFeedRuns}}{{{len(runs)}}}", f"\\newcommand{{\\demFeedComplete}}{{{sum(r['status'] == 'complete' for r in runs)}}}"]
-    # prediction (b): the middle and the fine feed, at once against by level, in percent of the feed at once
+            f"\\newcommand{{\\demFeedRuns}}{{{len(runs)}}}", f"\\newcommand{{\\demFeedComplete}}{{{sum(r['status'] == 'complete' for r in runs)}}}",
+            f"\\newcommand{{\\demFeedStalled}}{{{sum(r['status'] == 'stalled' for r in runs)}}}"]
+    # the run fed by level that does not complete: the sphere it still holds, measured as the study of crushdem 0.7.0 measured its held spheres
+    for h in held_level:
+        w = "Feed" + FEED_CASE_WORD[h["case"]] + STUDY_FEED_WORD[h["feed_class"]] + FEED_SEED_WORD.get(h["seed"], f"Seed{h['seed']}")
+        run = next(r for r in runs if (r["case"], r["feed_class"], r["seed"]) == (h["case"], h["feed_class"], h["seed"]))
+        big = max(h["spheres"], key=lambda s: s["diameter_mm"])
+        mac += [f"\\newcommand{{\\dem{w}HeldN}}{{{h['n_held']}}}",
+                f"\\newcommand{{\\dem{w}HeldDiameter}}{{{big['diameter_mm']:.1f}}}",
+                f"\\newcommand{{\\dem{w}HeldBelowPivotMm}}{{{-big['above_pivot_mm']:.0f}}}",
+                f"\\newcommand{{\\dem{w}HeldMovedMm}}{{{h['moved_mm']:.2f}}}",
+                f"\\newcommand{{\\dem{w}HeldRecordedStrokes}}{{{h['stroke'] - h['first_stroke']}}}",
+                f"\\newcommand{{\\dem{w}HeldTouches}}{{{sum(len(s['touches']) for s in h['spheres'])}}}",
+                f"\\newcommand{{\\dem{w}HeldInChamber}}{{{sum(s['region'] == 'chamber' for s in h['spheres'])}}}",
+                f"\\newcommand{{\\dem{w}HeldLastDischarge}}{{{h['last_discharge_stroke']}}}",
+                f"\\newcommand{{\\dem{w}HeldPassedKg}}{{{h['passed_kg']:.3f}}}",
+                f"\\newcommand{{\\dem{w}HeldPendingKg}}{{{h['pending_kg']:.3f}}}",
+                f"\\newcommand{{\\dem{w}HeldBatchInKg}}{{{run['flow']['mass_in_kg']:.3f}}}"]
+    # the runs fed at once that stall: the spheres they hold, by where they stand against the pivot
+    for h in (x for x in rec.get("held", []) if settings[x["case"]]["feed"] != "by_level"):
+        w = "Feed" + FEED_CASE_WORD[h["case"]] + STUDY_FEED_WORD[h["feed_class"]] + FEED_SEED_WORD.get(h["seed"], f"Seed{h['seed']}")
+        mac += [f"\\newcommand{{\\dem{w}HeldN}}{{{h['n_held']}}}",
+                f"\\newcommand{{\\dem{w}HeldInChamber}}{{{sum(s['region'] == 'chamber' for s in h['spheres'])}}}"]
+    # prediction (b): the middle and the fine feed, at once against by level, in percent of the feed at once and in kg/h
     for feed, word in (("31.5/26.5", "Mid"), ("16/13.2", "Fine")):
         a, b = q_of(pick("fed_at_once", feed)), q_of(pick("single_particle", feed))
         if a is not None and b is not None:
-            mac.append(f"\\newcommand{{\\demFeedOnceFull{word}QchangePct}}{{{100 * (b - a) / a:+.1f}}}")
+            mac += [f"\\newcommand{{\\demFeedOnceFull{word}QchangePct}}{{{100 * (b - a) / a:+.1f}}}",
+                    f"\\newcommand{{\\demFeedOnceFull{word}QchangeKgH}}{{{abs(b - a):.0f}}}"]
     # prediction (c): the third case against its rate, and its energy per kilogram against the measured one
     for feed, word in STUDY_FEED_WORD.items():
         r = pick("fed_at_measured_rate", feed)
@@ -2231,10 +2268,19 @@ def tab_dem_feed_study() -> None:
             mac.append(f"\\newcommand{{\\demFeedRate{word}RateKgH}}{{{rate:.0f}}}")
             if q is not None:
                 mac.append(f"\\newcommand{{\\demFeedRate{word}QoverRate}}{{{q / rate:.3f}}}")
+                mac.append(f"\\newcommand{{\\demFeedRate{word}BehindPct}}{{{100 * (1 - q / rate):.1f}}}")
         e = None if r is None else (r["analysis"] or {}).get("specific_energy_window_j_kg")
         me = None if r is None else r["verdict"]["specific_energy"].get("measured_j_kg")
         if e is not None and me:
             mac.append(f"\\newcommand{{\\demFeedRate{word}EoverMeasured}}{{{e / me:.2f}}}")
+    # the runs fed at once that the study of crushdem 0.7.0 also ran (the same feed class and seed, the case of that release under
+    # the name fed_at_once): how many there are and in how many the state, the strokes and the window throughput are the same
+    old_rec = _study()
+    if old_rec is not None:
+        before = {(r["feed_class"], r["seed"]): r for r in old_rec["runs"] if r["case"] == "single_particle"}
+        shared = [(before[(r["feed_class"], r["seed"])], r) for r in runs if r["case"] == "fed_at_once" and (r["feed_class"], r["seed"]) in before]
+        same = sum(o["status"] == n["status"] and o["strokes"] == n["strokes"] and q_of(o) == q_of(n) for o, n in shared)
+        mac += [f"\\newcommand{{\\demFeedOnceSharedRuns}}{{{len(shared)}}}", f"\\newcommand{{\\demFeedOnceSharedSame}}{{{same}}}"]
     write("numbers-dem-feed-study", "\n".join(mac))
 
 

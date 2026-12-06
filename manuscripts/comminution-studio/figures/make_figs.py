@@ -53,6 +53,9 @@ figure needs a curve no artifact stores, from the product's own engine code (nam
   fig-dem-study.pdf    the study of the package by feed class: mass passed per stroke up to the last discharge, net power and energy
                        per kilogram of every run against the measurement. Reads data/crushdem-jaw-study.json (a copy of the
                        package's record).
+  fig-dem-feed-study.pdf  the study of the feed of crushdem 0.8.0, every run of its record by feed class: the throughput against the
+                       measurement with its band and the energy per kilogram against the measured one; a run that did not complete
+                       is hollow. Reads data/crushdem-jaw-study-feed.json (a copy of the package's record).
   fig-dem-held.pdf     where the last spheres of the runs that stalled stand: the section of the jaw and the plan of its hopper for
                        each measured run. Reads the held entries of data/crushdem-jaw-study.json.
 
@@ -973,6 +976,65 @@ def fig_dem_study() -> None:
     _save(fig, "fig-dem-study.pdf")
 
 
+FEED_RECORD = HERE.parent / "data" / "crushdem-jaw-study-feed.json"
+FEED_CASES = (("fed_at_once", "fed at once", RED, "s"), ("single_particle", "by level, top of the plates (the product's case)", ORANGE, "o"),
+              ("two_thirds_full", "by level, two thirds of the height", BLUE, "^"), ("contact", "the contact alone", GREY, "v"),
+              ("open_side_from_product", "second case (open side)", GREEN, "D"),
+              ("fed_at_measured_rate", "third case (released at the measured throughput)", PURPLE, "P"),
+              ("nip_15", "nip angle 15 degrees", "#8c564b", ">"), ("nip_25", "nip angle 25 degrees", "#2a9db0", "<"))
+
+
+def fig_dem_feed_study() -> None:
+    """The study of the feed (crushdem 0.8.0), every run of its record by feed class: (a) the window throughput with the measured
+    throughput and its band, (b) the energy per kilogram of the window with the measured one (the net power over the throughput
+    of the measurement). A run that did not complete is hollow; the seeds of one case at one feed stand side by side. Skipped when
+    the copy of the record is absent."""
+    if not FEED_RECORD.is_file():
+        print(f"{FEED_RECORD.name} is not beside the report: fig-dem-feed-study is not regenerated")
+        return
+    rec = _json(FEED_RECORD)
+    feeds = [f for f in ("63/52", "31.5/26.5", "16/13.2") if f in rec["measured"]]
+    band = rec["bands"]["throughput_relative"]
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.4))
+    handles: dict[str, object] = {}
+    for i, f in enumerate(feeds):
+        m = rec["measured"][f]
+        q_m = m["throughput_kg_h"]
+        e_m = 3600.0 * 1e3 * m["net_power_kw"] / q_m
+        handles.setdefault("band of the throughput around the measurement", axes[0].add_patch(
+            plt.Rectangle((i - 0.42, q_m * (1 - band)), 0.84, 2 * q_m * band, color=GREY, alpha=0.25, lw=0)))
+        handles.setdefault("measured", axes[0].plot([i - 0.42, i + 0.42], [q_m, q_m], color=INK, lw=1.6)[0])
+        axes[1].plot([i - 0.42, i + 0.42], [e_m, e_m], color=INK, lw=1.6)
+    width = 0.84 / len(FEED_CASES)
+    for r in rec["runs"]:
+        spec = next((c for c in FEED_CASES if c[0] == r["case"]), None)
+        if spec is None or r["feed_class"] not in feeds:
+            continue
+        k = [c[0] for c in FEED_CASES].index(r["case"])
+        _, name, col, mk = spec
+        x = feeds.index(r["feed_class"]) - 0.42 + width * (k + 0.5) + 0.012 * (r["seed"] - 3)
+        a = r["analysis"] or {}
+        done = r["status"] == "complete"
+        style = dict(color=col, mfc=col if done else "white", ms=5.2, mew=1.1, ls="none")
+        if a.get("throughput_kg_h") is not None:
+            handles.setdefault(name, axes[0].plot([x], [a["throughput_kg_h"]], mk, **style)[0])
+        if a.get("specific_energy_window_j_kg") is not None:
+            axes[1].plot([x], [a["specific_energy_window_j_kg"]], mk, **style)
+    handles["a run that did not complete (hollow)"] = plt.Line2D([], [], marker="o", color=INK, mfc="white", mew=1.1, ls="none", ms=5.2)
+    for ax, ylab, title in ((axes[0], "throughput of the window (kg/h)", "(a) throughput"), (axes[1], "energy per kilogram of the window (J/kg)", "(b) energy per kilogram")):
+        ax.set_xticks(range(len(feeds)))
+        ax.set_xticklabels(feeds, fontsize=7)
+        ax.set_xlabel("feed class (mm)", fontsize=7.5)
+        ax.set_ylabel(ylab, fontsize=7.5)
+        ax.set_title(title, fontsize=8.0)
+        ax.set_xlim(-0.6, len(feeds) - 0.4)
+        ax.set_ylim(bottom=0.0)
+        _clean(ax)
+    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.3, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.03), ncol=3)
+    fig.tight_layout()
+    _save(fig, "fig-dem-feed-study.pdf")
+
+
 HELD_FACE = {"hopper": "#d9c7a8", "throat": "#e39a6b", "chamber": "#8fb3d1"}   # where a held sphere stands against the pivot
 HELD_WORD = {"hopper": "wholly above the pivot (hopper)", "throat": "across the pivot's height (throat)", "chamber": "wholly below the pivot (chamber)"}
 
@@ -1065,5 +1127,6 @@ if __name__ == "__main__":
     fig_dem_overlap()
     fig_dem_confined()
     fig_dem_study()
+    fig_dem_feed_study()
     fig_dem_held()
     print("figures written to", HERE)
