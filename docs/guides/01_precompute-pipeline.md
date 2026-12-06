@@ -43,9 +43,10 @@ in parallel and `--threads` (default 1) the threads each run may use (only the 1
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
 product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
-the command left it. The six runs of the 0.16.000 bake took, single-threaded each, on the bake's machine, 4095, 2507 and 6217 s
-of wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, and 6754, 4329 and 14424 s for
-`open_side_from_product` (read from the `.wall.json` files beside the raw records; 38326 s, about 10.6 hours, for the six);
+the command left it. The nine runs of the 0.17.000 bake took, single-threaded each and four at a time on the bake's machine while
+other jobs ran on it, 4283, 2536 and 3890 s of wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 6587,
+4118 and 10064 s for `open_side_from_product` and 4006, 2817 and 2700 s for `fed_at_measured_rate` (read from the
+`.wall.json` files beside the raw records; 41001 s, about 11.4 hours, for the nine);
 measured again from no stored run with `--jobs 3`, the whole stage took 2.9 hours with a peak of 600 MB
 (`docs/design/measured-resources.md`);
 the document holds no wall time or date, so a second bake of the same inputs writes the same bytes.
