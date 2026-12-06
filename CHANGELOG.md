@@ -51,6 +51,12 @@ complete (#119).
   the first knob at 390x844 with a 4x CPU throttle, two loads each: 23 attribute writes in six re-renders on 0.16.001, 8 in two
   now (the case's bounds arriving, then the knob's own enabling), none after the first 1.8 s; this was the motion the release
   gate's at-rest check read once on `/app` in the live gate of 0.16.001 (#118).
+- The product's browser checks (`check:story`, the particle view's, the showcase's and the story-mode check) launch the full
+  Chromium build in its headless mode instead of the headless shell: on the default device the headless shell stopped sending
+  the first request of a new browser context after three to five contexts, where the full build loaded 20 of 20.
+- `scripts/run_notebooks.py --cell-timeout S` sets the seconds one cell may take (600 by default). On a loaded machine the
+  live particle cells of topic 09 run on one thread (`NUMBA_NUM_THREADS=1`): with four, the package's OpenMP pool waited at its
+  barrier for threads the machine did not schedule, and one live 0.2 kg run passed 2400 s, where on one thread it took 605 s.
 
 ## [0.16.001] · 2026-12-02
 
