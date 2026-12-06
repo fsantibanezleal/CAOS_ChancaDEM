@@ -13,7 +13,7 @@ open industrial data.
   chart's y axis on a zoom of x and publishes only its x range (CAOS_APP_SHELL#245), so after a zoom every callout pointed at a
   wrong value. Measured by the new browser check `zoom` of `src/views/showcase.browser.mjs`: on 0.16.001 all 42 leaders of the
   seven charts missed their points after a brush zoom, by 6 px to thousands of px; now 169 zoom and anchor checks pass with the
-  worst anchor at 1.5 px. Zoom returns when the shell publishes its y range (#117).
+  worst anchor at 1.5 and 1.8 px in two runs. Zoom returns when the shell publishes its y range (#117).
 
 ## [0.16.001] · 2026-12-02
 
