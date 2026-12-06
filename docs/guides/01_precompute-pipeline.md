@@ -30,7 +30,7 @@ environments are directory junctions into the venvs root; the scripts do not car
 ### The particle simulation (hours)
 
 ```bash
-python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: the laboratory jaw, two cases at three points, then the document
+python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: the laboratory jaw, three cases at three points, then the document
 python data-pipeline/run.py dem --runs <folder> --output <sandbox>   # the same into a sandbox
 ```
 

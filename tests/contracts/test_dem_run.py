@@ -1,12 +1,13 @@
-"""Catalog row dem-run 2.0.0 (producer side and swap): the document of the discrete element runs of the laboratory jaw crusher,
+"""Catalog row dem-run 3.0.0 (producer side and swap): the document of the discrete element runs of the laboratory jaw crusher,
 ``data/derived/dem/jaw-lab.json``, and the replay file of each point. The same assertions run on the provider tree
 (``docs/contracts/fixtures/data/derived/dem/``, the released document copied), on the committed bake when present, and on a document
-built here from records in the package's own shape (``built sample``: the builder of the stage on six records made without a
+built here from records in the package's own shape (``built sample``: the builder of the stage on nine records made without a
 simulation, so the rules are tested on the new shape before the real bake exists). The simulation is never run here (DM-018): these
 tests read documents; the stage's own tests are ``tests/test_dem_stage.py``.
 
-The rules a schema cannot state: every verdict follows its band; a verdict is ``not compared`` exactly when its basis says so; each
-verdict says whether its quantity is held out; the population-balance block is the laboratory-jaw module at the point's operating
+The rules a schema cannot state: every verdict follows its band; a verdict is ``not compared`` exactly when its basis says so; the third
+case's throughput is ``imposed`` whenever its run gives a value, and nothing else is; each verdict says whether its quantity is held out;
+every simulation block states the feed its run used; the population-balance block is the laboratory-jaw module at the point's operating
 values; the model of each case is what the installed package returns for its settings; the limits are the five coded items, each with
 its source; the replay file is the file the document names, by its byte count and sha256 digest.
 """
@@ -28,9 +29,12 @@ DOC_REL = "dem/jaw-lab.json"
 BUILT = "built sample"
 ROOTS = {"committed bake": cs.DERIVED_ROOTS["bake"], "provider tree": cs.DERIVED_ROOTS["fixture"], BUILT: Path("/no-such-root-the-sample-is-built-in-memory")}
 POINT_IDS = ["63-52", "31.5-26.5", "16-13.2"]
-PRODUCT, SECOND = "single_particle", "open_side_from_product"
-PAIRS = ("simulation_vs_measured", "second_case_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation")
-SIM_PAIRS = {"simulation_vs_measured": "simulation", "second_case_vs_measured": "second_case"}      # the pairs that rest on a particle run, and its block
+PRODUCT, SECOND, THIRD = "single_particle", "open_side_from_product", "fed_at_measured_rate"
+PAIRS = ("simulation_vs_measured", "second_case_vs_measured", "third_case_vs_measured", "population_balance_vs_measured",
+         "population_balance_vs_simulation")
+SIM_PAIRS = {"simulation_vs_measured": "simulation", "second_case_vs_measured": "second_case",
+             "third_case_vs_measured": "third_case"}      # the pairs that rest on a particle run, and its block
+CASE_BLOCKS = ((PRODUCT, "simulation"), (SECOND, "second_case"), (THIRD, "third_case"))
 QUANTITIES = ("throughput", "net_power", "reduction_ratio")
 LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
 # the laboratory-jaw module's values at the three points, recomputed for 2.0.0 with the ore of the product's case (the contact of the paper's
@@ -41,7 +45,7 @@ ROUNDING = 2e-5   # six significant digits: the relative error a rounded documen
 
 
 def built_sample() -> dict:
-    """The builder of the stage on six records made without a simulation (``tests/test_dem_stage.py``)."""
+    """The builder of the stage on nine records made without a simulation (``tests/test_dem_stage.py``)."""
     if importlib.util.find_spec("crushdem") is None:
         pytest.skip("crushdem is not installed: the sample is built through the package's own settings")
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -78,8 +82,9 @@ def verdict_errors(doc: dict) -> list[str]:
     bands = {"throughput": doc["bands"]["throughput_relative"], "net_power": doc["bands"]["net_power_relative"],
              "reduction_ratio": doc["bands"]["reduction_ratio_relative"]}
     informed = doc["second_case"]["informed"]
+    imposed = doc["third_case"]["imposed"]
     for p in doc["points"]:
-        s, s2, pb, m = p["simulation"], p["second_case"], p["population_balance"], p["measured"]
+        s, s2, s3, pb, m = p["simulation"], p["second_case"], p["third_case"], p["population_balance"], p["measured"]
         values = {
             "simulation_vs_measured": {"throughput": (s["throughput_kg_h"], m["throughput_kg_h"]["value"]),
                                        "net_power": (s["net_power_kw"], m["net_power_kw"]["value"]),
@@ -87,6 +92,9 @@ def verdict_errors(doc: dict) -> list[str]:
             "second_case_vs_measured": {"throughput": (s2["throughput_kg_h"], m["throughput_kg_h"]["value"]),
                                         "net_power": (s2["net_power_kw"], m["net_power_kw"]["value"]),
                                         "reduction_ratio": (s2["reduction_ratio"], m["reduction_ratio"])},
+            "third_case_vs_measured": {"throughput": (s3["throughput_kg_h"], m["throughput_kg_h"]["value"]),
+                                       "net_power": (s3["net_power_kw"], m["net_power_kw"]["value"]),
+                                       "reduction_ratio": (s3["reduction_ratio"], m["reduction_ratio"])},
             "population_balance_vs_measured": {"throughput": (pb["throughput_kg_h"], m["throughput_kg_h"]["value"]),
                                                "net_power": (None, m["net_power_kw"]["value"]),
                                                "reduction_ratio": (pb["reduction_ratio"], m["reduction_ratio"])},
@@ -101,8 +109,22 @@ def verdict_errors(doc: dict) -> list[str]:
                 first, second = values[pair][q]
                 if v["band"] != bands[q]:
                     out.append(f"{where}: band {v['band']} is not the document's {bands[q]}")
-                if v["held_out"] is not (not (pair == "second_case_vs_measured" and q in informed)):
-                    out.append(f"{where}: held_out {v['held_out']!r} does not follow what the second case says it is informed by")
+                if v["held_out"] is not (not ((pair == "second_case_vs_measured" and q in informed) or (pair == "third_case_vs_measured" and q in imposed))):
+                    out.append(f"{where}: held_out {v['held_out']!r} does not follow what the second case is informed by and the third case's feed sets")
+                is_imposed = pair == "third_case_vs_measured" and q in imposed
+                if v["verdict"] == "imposed" or v["basis"] == "feed_rate_imposed":
+                    if not is_imposed:
+                        out.append(f"{where}: imposed outside the third case's throughput")
+                        continue
+                    if (v["verdict"], v["basis"], v["resolved"], v["edge_distance_se"]) != ("imposed", "feed_rate_imposed", None, None):
+                        out.append(f"{where}: an imposed verdict with {v['verdict']}, {v['basis']}, {v['resolved']}, {v['edge_distance_se']}")
+                    if (v["first"], v["second"]) != (first, second) or v["first"] is None or v["second"] is None:
+                        out.append(f"{where}: first and second are not the values of the blocks ({first}, {second})")
+                    elif abs((v["first"] - v["second"]) / v["second"] - v["relative_error"]) > 1e-4:
+                        out.append(f"{where}: relative_error {v['relative_error']} is not that of its values")
+                    continue
+                if is_imposed and v["verdict"] != "not compared":
+                    out.append(f"{where}: the third case's throughput is set by its feed and must be imposed, not {v['verdict']}")
                 if v["basis"] is not None:
                     if v["verdict"] != "not compared" or v["relative_error"] is not None or v["resolved"] is not None or v["edge_distance_se"] is not None:
                         out.append(f"{where}: basis {v['basis']} but the verdict is {v['verdict']} with a number")
@@ -136,13 +158,12 @@ def verdict_errors(doc: dict) -> list[str]:
 
 
 def runs_that_stopped(doc: dict) -> list[str]:
-    """The runs of either case whose final attempt did not complete, named <package settings>/<point id>, sorted."""
-    return sorted(f"{name}/{p['id']}" for p in doc["points"] for name, block in ((PRODUCT, "simulation"), (SECOND, "second_case"))
-                  if p[block]["status"] != "complete")
+    """The runs of any case whose final attempt did not complete, named <package settings>/<point id>, sorted."""
+    return sorted(f"{name}/{p['id']}" for p in doc["points"] for name, block in CASE_BLOCKS if p[block]["status"] != "complete")
 
 
 def incomplete_errors(doc: dict) -> list[str]:
-    """DM-003: a run of either case that did not complete states no window statistic, and the document names it by case and point and
+    """DM-003: a run of any case that did not complete states no window statistic, and the document names it by case and point and
     says ``partial``."""
     out: list[str] = []
     stopped = runs_that_stopped(doc)
@@ -151,11 +172,11 @@ def incomplete_errors(doc: dict) -> list[str]:
     if doc["state"] != ("partial" if stopped else "available"):
         out.append(f"state {doc['state']} with {len(stopped)} runs that did not complete")
     for p in doc["points"]:
-        for block in ("simulation", "second_case"):
+        for _, block in CASE_BLOCKS:
             s = p[block]
             if s["status"] == "complete":
                 continue
-            prefix = p["id"] if block == "simulation" else f"{p['id']} second_case"
+            prefix = p["id"] if block == "simulation" else f"{p['id']} {block}"
             for key in ("window", "throughput_kg_h", "throughput_se_kg_h", "net_power_kw", "net_power_se_kw", "specific_energy_j_kg",
                         "specific_energy_kwh_t"):
                 if s[key] is not None:
@@ -196,7 +217,7 @@ def replay_errors(root: Path, doc: dict, index_files: list[str] | None = None) -
 def test_dem_run_validates(doc_root):
     root, doc = doc_root
     assert cs.errors("dem-run", doc) == []
-    assert doc["schema"] == "chancadem.dem.run/v2" and [p["id"] for p in doc["points"]] == POINT_IDS
+    assert doc["schema"] == "chancadem.dem.run/v3" and [p["id"] for p in doc["points"]] == POINT_IDS
     assert doc["state"] == ("partial" if doc["incomplete"] else "available")
     assert doc["incomplete"] == runs_that_stopped(doc)
     assert doc["package"]["name"] == "crushdem" and doc["seed"] == 1 and doc["settings"]["speed_rpm"] == 60.0 * doc["settings"]["frequency_hz"]
@@ -225,8 +246,13 @@ def assert_three_sides(doc: dict) -> None:
         assert m["specific_energy_j_kg"] == pytest.approx(m["net_power_kw"]["value"] * 1e3 * 3600 / m["throughput_kg_h"]["value"], rel=ROUNDING * 3)
         assert m["implied_work_index_kwh_t"] == pytest.approx(m["specific_energy_kwh_t"] / m["bond_kwh_t_per_wi"], rel=ROUNDING * 3)
         assert m["reduction_ratio"] == pytest.approx(p["feed_f80_mm"] / m["p80_mm"], rel=ROUNDING * 3)
-        for block in ("simulation", "second_case"):                              # the same quantities for each case, each in its own block
+        for name, block in CASE_BLOCKS:                                        # the same quantities for each case, each in its own block
             s = p[block]
+            assert s["feed"]["level_height_mm"] is not None and (s["level_waits"] is None) == (s["feed"]["level_height_mm"] is None), (p["id"], block)
+            if name == THIRD:                                                     # released at the measured throughput of the feed class
+                assert s["feed"]["rate_kg_h"] == pytest.approx(m["throughput_kg_h"]["value"], rel=ROUNDING * 3), p["id"]
+            else:
+                assert s["feed"]["rate_kg_h"] is None, (p["id"], block)
             series = s["series"]
             assert {len(v) for v in series.values()} == {s["strokes"]}, (p["id"], block)
             assert s["product"] is None or (s["product"]["sieves_mm"] == sieves and len(s["product"]["passing_pct"]) == len(sieves))
@@ -251,7 +277,7 @@ def assert_three_sides(doc: dict) -> None:
             assert ps["net_power_kw"]["value"] not in used and ps["throughput_kg_h"]["value"] not in used
         assert pb["mass_closure"] == pytest.approx(1.0, abs=1e-5) and pb["f80_mm"] == p["feed_f80_mm"]
         assert set(p["verdicts"]) == set(PAIRS) and all(set(p["verdicts"][pair]) == set(QUANTITIES) for pair in PAIRS)
-        assert "replay" in p["simulation"] and "replay" not in p["second_case"]
+        assert "replay" in p["simulation"] and "replay" not in p["second_case"] and "replay" not in p["third_case"]
 
 
 def test_every_verdict_follows_its_band(doc_root):
@@ -546,7 +572,8 @@ def test_adversarial_a_verdict_of_the_second_case_says_what_is_held_out(doc_root
     for p in doc["points"]:
         for pair in PAIRS:
             for q, v in p["verdicts"][pair].items():
-                assert v["held_out"] is not (pair == "second_case_vs_measured" and q == "reduction_ratio"), (p["id"], pair, q)
+                assert v["held_out"] is not ((pair == "second_case_vs_measured" and q == "reduction_ratio")
+                                             or (pair == "third_case_vs_measured" and q == "throughput")), (p["id"], pair, q)
     for pid in range(3):
         for pair, q in (("second_case_vs_measured", "reduction_ratio"), ("second_case_vs_measured", "throughput"), ("simulation_vs_measured", "net_power"),
                         ("population_balance_vs_measured", "throughput")):
@@ -574,13 +601,16 @@ def model_errors(doc: dict) -> list[str]:
         return a == b if not isinstance(a, float) or not isinstance(b, float) else math.isclose(a, b, rel_tol=ROUNDING * 3)
 
     out: list[str] = []
-    for where, block, runs_of in (("model", doc["model"], "simulation"), ("second_case.model", doc["second_case"]["model"], "second_case")):
+    for where, block, runs_of in (("model", doc["model"], "simulation"), ("second_case.model", doc["second_case"]["model"], "second_case"),
+                                  ("third_case.model", doc["third_case"]["model"], "third_case")):
         s = case.SETTINGS[block["package_settings"]]
         d, fo = s.describe(), case.tests_failure_overlap(s.contact)
         ore = case.contact_table(s.contact).materials[0]
         sources = dict(s.sources)
         want = {"role": d["role"], "retained_load_fraction": d["retained_load_fraction"], "retained_load_source": sources["retained_load_fraction"],
-                "throw_mm": d["throw_m"] * 1e3, "open_side_mm": d["open_side_mm"], "nip_angle_deg": d["nip_angle_deg"]}
+                "throw_mm": d["throw_m"] * 1e3, "open_side_mm": d["open_side_mm"], "nip_angle_deg": d["nip_angle_deg"],
+                "feed": d["feed"], "feed_level": d["feed_level"], "feed_rate": d["feed_rate"], "feed_source": sources.get("feed"),
+                "feed_level_source": sources.get("feed_level"), "feed_rate_source": sources.get("feed_rate")}
         for k, v in want.items():
             if not close(block[k], v):
                 out.append(f"{where}.{k}: {block[k]!r} is not the package's {v!r}")
@@ -638,13 +668,16 @@ def test_adversarial_the_model_of_each_case_is_the_packages_settings(doc_root, n
         "the time step": lambda d: d["model"].update(time_step_s=d["model"]["time_step_s"] * 2),
         "the service interval": lambda d: d["second_case"]["model"].update(service_interval_s=d["second_case"]["model"]["time_step_s"] * 1.5),
         "the settings' open side": lambda d: d["settings"].update(oss_mm=18.0),
+        "the level": lambda d: d["model"].update(feed_level=0.65),
+        "the third case's rate source": lambda d: d["third_case"]["model"].update(feed_rate_source="a made-up source"),
+        "the feed": lambda d: d["second_case"]["model"].update(feed="at_once"),
     }
     for what, change in changes.items():
         bad = copy.deepcopy(doc)
         change(bad)
         assert model_errors(bad), what
     for p in doc["points"]:
-        for block in ("simulation", "second_case"):
+        for _, block in CASE_BLOCKS:
             assert all(isinstance(p[block]["breakage"][k], (int, float)) for k in ("kept_load", "kept_load_energy_j", "forced_breaks", "forced_fines", "forced_refused"))
 
 
@@ -680,15 +713,16 @@ def test_adversarial_every_limit_of_the_comparison_has_its_code_and_its_source(d
             assert cs.errors("dem-run", bad), what                                                  # the schema refuses these on its own
 
 
-# --- the schema at 2.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------
+# --- the schema at 3.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------
 
-SETTINGS_NAMES = ("single_particle", "open_side_from_product")
+SETTINGS_NAMES = ("single_particle", "open_side_from_product", "fed_at_measured_rate")
 LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
 
 
-def written_model(name: str, open_side_mm: float, throw_mm: float) -> dict:
+def written_model(name: str, open_side_mm: float, throw_mm: float, rate: str | None = None) -> dict:
     """A model block as the schema states it, written by hand for the schema tests (the producer test compares the real block with the package)."""
-    return {"package_settings": name, "role": "the role of the settings", "contact": {"name": "fig6a", "e_star_ore_steel_pa": 3.0e8,
+    return {"feed": "by_level", "feed_level": 1.0, "feed_rate": rate, "feed_source": "the feed keeps a level", "feed_level_source": "full to the opening",
+            "feed_rate_source": None if rate is None else "Fig. 14a, p. 12","package_settings": name, "role": "the role of the settings", "contact": {"name": "fig6a", "e_star_ore_steel_pa": 3.0e8,
             "e_star_ore_ore_pa": 2.0e8, "source": "Fig. 6a, p. 7"}, "retained_load_fraction": 1.0, "retained_load_source": "the package's requirement",
             "failure_overlap": {"value": 0.1, "n_tests": 90, "per_class": [{"size_class": "63/53", "diameter_mm": 57.5, "largest": 0.1, "median": 0.05}],
                                 "source": "Fig. 6b, p. 7", "assumption": "taken for every size"},
@@ -700,11 +734,13 @@ def written_limits() -> list[dict]:
 
 
 def upgraded(doc: dict) -> dict:
-    """A document of the shape of 2.0.0 written by hand from a document of 1.1.1 (or a copy of one already at 2.0.0): the new keys with
-    plausible values, for the tests of the schema alone."""
+    """A document of the shape of 3.0.0 written by hand from a document of 1.1.1 or 2.0.0 (or a copy of one already at 3.0.0): the new keys
+    with plausible values, for the tests of the schema alone."""
     d = copy.deepcopy(doc)
-    if d["schema"].endswith("/v2"):
+    if d["schema"].endswith("/v3"):
         return d
+    if d["schema"].endswith("/v2"):
+        return to_v3(d)
     d["schema"] = "chancadem.dem.run/v2"
     d["model"] = written_model("single_particle", 17.5, 10.0)
     d["second_case"] = {"model": written_model("open_side_from_product", 13.2, 5.7),
@@ -721,21 +757,46 @@ def upgraded(doc: dict) -> dict:
         for pair, group in p["verdicts"].items():
             for q, v in group.items():
                 v["held_out"] = not (pair == "second_case_vs_measured" and q == "reduction_ratio")
+    return to_v3(d)
+
+
+def to_v3(d: dict) -> dict:
+    """The keys of 3.0.0 added by hand to a document of 2.0.0: how each case feeds, the feed of each run, the third case and its verdicts."""
+    d["schema"] = "chancadem.dem.run/v3"
+    for model in (d["model"], d["second_case"]["model"]):
+        model.update({k: v for k, v in written_model(model["package_settings"], model["open_side_mm"], model["throw_mm"]).items() if k.startswith("feed")})
+    d["third_case"] = {"model": written_model("fed_at_measured_rate", d["model"]["open_side_mm"], d["model"]["throw_mm"], rate="measured"),
+                       "rate_source": "Fig. 14a, p. 12", "imposed": ["throughput"], "held_out": ["net_power", "reduction_ratio"]}
+    for p in d["points"]:
+        for block in ("simulation", "second_case"):
+            p[block].update(feed={"level_height_mm": 226.7, "rate_kg_h": None}, level_waits=4)
+        third = copy.deepcopy(p["second_case"])
+        third["feed"] = {"level_height_mm": 226.7, "rate_kg_h": p["measured"]["throughput_kg_h"]["value"]}
+        p["third_case"] = third
+        group = copy.deepcopy(p["verdicts"]["simulation_vs_measured"])
+        for q, v in group.items():
+            v["held_out"] = q != "throughput"
+        t = group["throughput"]
+        if t["verdict"] != "not compared":
+            t.update(verdict="imposed", basis="feed_rate_imposed", resolved=None, edge_distance_se=None)
+        elif t["basis"] not in ("run_incomplete", "no_window"):
+            t.update(basis="run_incomplete")
+        p["verdicts"]["third_case_vs_measured"] = group
     return d
 
 
 def new_shape_sample() -> dict:
-    """The shape of 2.0.0 on the provider tree's document (the released 1.1.1 one until the main session bakes the real one)."""
+    """The shape of 3.0.0 on the provider tree's document (the released 2.0.0 one until the main session bakes the real one)."""
     path = cs.DERIVED_ROOTS["fixture"] / DOC_REL
     if not path.is_file():
         pytest.fail(f"missing {path}: the provider tree copies the released document (run.py fixtures)")
     return upgraded(cs.load_json(path))
 
 
-def test_the_schema_at_2_0_0_accepts_the_new_shape_and_states_its_version():
+def test_the_schema_at_3_0_0_accepts_the_new_shape_and_states_its_version():
     schema = cs.load_json(cs.SCHEMAS / "dem-run.schema.json")
-    assert "dem-run 2.0.0" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v2"
-    assert {"model", "second_case", "limits"} <= set(schema["required"])
+    assert "dem-run 3.0.0" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v3"
+    assert {"model", "second_case", "third_case", "limits"} <= set(schema["required"])
     assert cs.errors("dem-run", new_shape_sample()) == []
 
 
@@ -769,3 +830,90 @@ def test_adversarial_the_schema_refuses_a_document_that_lacks_a_block_of_the_new
     refused(lambda d: d["points"][0]["second_case"]["breakage"].pop("kept_load"), "kept_load")
     refused(lambda d: d.update(incomplete=["63-52"]), "incomplete")                                  # the runs are named by case and point
     refused(lambda d: d["model"].update(package_settings="open_side_from_product"), "package_settings")
+    refused(lambda d: d["third_case"]["model"].update(package_settings="single_particle"), "package_settings")
+    refused(lambda d: d["points"][1]["verdicts"].pop("third_case_vs_measured"), "third_case_vs_measured")
+    refused(lambda d: d["points"][2]["simulation"].pop("level_waits"), "level_waits")
+    refused(lambda d: d["points"][1]["third_case"].pop("feed"), "feed")
+    refused(lambda d: d["points"][0]["second_case"]["feed"].pop("rate_kg_h"), "rate_kg_h")
+    refused(lambda d: d["third_case"].update(held_out=["net_power"]), "held_out")
+
+
+# --- the third case at 3.0.0 (D1 of 0.17.000) -----------------------------------------------------------------------------------------
+
+def third_case_errors(doc: dict) -> list[str]:
+    """D1-3, D1-4: each point carries the third case in a block of its own with the product's keys and no replay; the document names the
+    package's settings, the source of the rate, the imposed quantity and the held-out ones; the third case's model is the product's but
+    for the rate."""
+    out: list[str] = []
+    tc = doc["third_case"]
+    if tc["model"]["package_settings"] != THIRD or tc["model"]["feed_rate"] != "measured":
+        out.append("the third model is not the package's settings fed at the measured rate")
+    if not tc["rate_source"] or tc["rate_source"] != tc["model"]["feed_rate_source"]:
+        out.append("the third case's rate has no source, or not its model's")
+    if (tc["imposed"], tc["held_out"]) != (["throughput"], ["net_power", "reduction_ratio"]):
+        out.append(f"the third case imposes {tc['imposed']} and holds out {tc['held_out']}")
+    same = ("contact", "retained_load_fraction", "failure_overlap", "throw_mm", "open_side_mm", "nip_angle_deg", "feed", "feed_level")
+    for k in same:
+        if tc["model"][k] != doc["model"][k]:
+            out.append(f"the third case's model differs from the product's in {k}")
+    for p in doc["points"]:
+        a, c = p["simulation"], p["third_case"]
+        if c is a or c == a:
+            out.append(f"{p['id']}: the third case is the product's block")
+        if "replay" in c:
+            out.append(f"{p['id']}: the third case has a replay (no replay file is written for it)")
+        if set(a) - {"replay"} != set(c):
+            out.append(f"{p['id']}: the third case's block does not hold the product's keys")
+    return out
+
+
+def test_adversarial_every_point_carries_the_third_case_and_its_throughput_is_imposed(doc_root):
+    """D1-3, D1-4, D1-5: the third case in a block of its own; its throughput verdict imposed (never met or not met), nothing else imposed;
+    each planted violation is found by the rules, and the schema refuses an imposed verdict outside the third case's throughput."""
+    _, doc = doc_root
+    assert third_case_errors(doc) == [] and verdict_errors(doc) == []
+    for change, part in ((lambda d: d["points"][1].update(third_case=copy.deepcopy(d["points"][1]["simulation"])), "third case"),
+                         (lambda d: d["points"][0]["third_case"].update(replay=None), "replay"),
+                         (lambda d: d["third_case"].update(rate_source=""), "rate"),
+                         (lambda d: d["third_case"]["model"].update(throw_mm=d["model"]["throw_mm"] + 1.0), "throw_mm"),
+                         (lambda d: d["third_case"].update(imposed=["net_power"]), "imposes")):
+        bad = copy.deepcopy(doc)
+        change(bad)
+        found = third_case_errors(bad)
+        assert found and any(part in e for e in found), (part, found)
+    done = [i for i, p in enumerate(doc["points"]) if p["verdicts"]["third_case_vs_measured"]["throughput"]["verdict"] == "imposed"]
+    assert done, "no point of the sample has an imposed throughput"
+    i = done[0]
+
+    def found_by_rules(change) -> list[str]:
+        bad = copy.deepcopy(doc)
+        change(bad)
+        return verdict_errors(bad)
+
+    def as_band(v):                                                                        # the imposed verdict rewritten as a band decision
+        v.update(verdict="met" if abs(v["relative_error"]) <= v["band"] else "not met", basis=None, resolved=True, edge_distance_se=1.0)
+
+    assert any("must be imposed" in e for e in found_by_rules(lambda d: as_band(d["points"][i]["verdicts"]["third_case_vs_measured"]["throughput"])))
+    assert any("imposed outside" in e for e in found_by_rules(
+        lambda d: d["points"][i]["verdicts"]["simulation_vs_measured"]["throughput"].update(verdict="imposed", basis="feed_rate_imposed")))
+    assert any("relative_error" in e for e in found_by_rules(
+        lambda d: d["points"][i]["verdicts"]["third_case_vs_measured"]["throughput"].update(relative_error=0.0)))
+    assert any("held_out" in e for e in found_by_rules(
+        lambda d: d["points"][i]["verdicts"]["third_case_vs_measured"]["net_power"].update(held_out=False)))
+
+    def refused(change, part: str):
+        bad = copy.deepcopy(doc)
+        change(bad)
+        problems = cs.errors("dem-run", bad)
+        assert problems and any(part in e for e in problems), (part, problems[:3])
+
+    refused(lambda d: d["points"][i]["verdicts"]["simulation_vs_measured"]["throughput"].update(verdict="imposed"), "imposed")
+    refused(lambda d: d["points"][i]["verdicts"]["third_case_vs_measured"]["net_power"].update(verdict="imposed"), "imposed")
+    refused(lambda d: d["points"][i]["verdicts"]["third_case_vs_measured"]["throughput"].update(verdict="met", basis=None), "met")
+    refused(lambda d: d["points"][i]["verdicts"]["third_case_vs_measured"]["throughput"].update(held_out=True), "held_out")
+    refused(lambda d: d["points"][0].pop("third_case"), "third_case")
+    refused(lambda d: d.pop("third_case"), "third_case")
+    refused(lambda d: d["third_case"]["model"].update(feed_rate=None), "measured")
+    refused(lambda d: d["points"][0]["third_case"].pop("feed"), "feed")
+    refused(lambda d: d["model"].update(feed="by_level", feed_level=None), "feed_level")
+    refused(lambda d: d["model"].update(feed_rate_source="a source of a rate it does not have"), "feed_rate_source")

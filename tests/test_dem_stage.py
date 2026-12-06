@@ -1,11 +1,11 @@
-"""The bake stage of the discrete element runs (requirements DM-001 to DM-011, DM-018, DM-019): the points, the two named settings of the
+"""The bake stage of the discrete element runs (requirements DM-001 to DM-011, DM-018, DM-019): the points, the three named settings of the
 package, the runs with their raw records, the replay encoding, the document builder, the units gate of the laboratory machine and the
 command ``dem``.
 
 The simulation is the published package ``crushdem`` (requirements-precompute.txt); the tests that need it skip with that reason, the
 others (the replay encoding, the units gate, the sources, the web bundle) run without it. Every test that runs the simulation keeps
-it short: a 1 kg batch, one stroke, one overlap limit (a stroke is about half a minute of a loaded workstation). Six such runs
-(two cases at three points) are the fixture ``short``; the environment variable ``CAOS_DEM_TEST_RAW``, read only by this module, names
+it short: a 1 kg batch, one stroke, one overlap limit (a stroke is about half a minute of a loaded workstation). Nine such runs
+(three cases at three points) are the fixture ``short``; the environment variable ``CAOS_DEM_TEST_RAW``, read only by this module, names
 a folder that keeps their raw records between sessions, so a session on a slow machine fills it a few runs at a time
 (``run.py dem --only``) and the tests then load them (the key of a record covers the settings, so a stale record is never read).
 """
@@ -40,8 +40,8 @@ HAS_PACKAGE = importlib.util.find_spec("crushdem") is not None
 needs_package = pytest.mark.skipif(not HAS_PACKAGE, reason="crushdem is not installed: install requirements-precompute.txt")
 SHORT = points.RunSettings(mass_kg=1.0, max_strokes=1, overlaps=(0.3,))   # a 1 kg batch, one stroke, one overlap limit
 RAW_FOLDER = os.environ.get("CAOS_DEM_TEST_RAW", "").strip()               # a folder that keeps the short raw records between sessions (this module only)
-PRODUCT, SECOND = points.CASES
-SIX = [points.run_id(c, p) for c in points.CASES for p in points.POINTS]   # the runs, in the order the stage lists them
+PRODUCT, SECOND, THIRD = points.CASES
+RUNS = [points.run_id(c, p) for c in points.CASES for p in points.POINTS]   # the nine runs, in the order the stage lists them
 PIPELINE = ROOT / "data-pipeline" / "pipeline"
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
@@ -214,8 +214,8 @@ def test_the_points_and_settings_are_the_definitions_and_read_no_measurement():
     """DM-007: nothing in the points, the settings or the preset texts reads a measured throughput, power or product."""
     assert [(p.id, p.feed_class, p.capacity) for p in points.POINTS] == [("63-52", "63/52", 2000), ("31.5-26.5", "31.5/26.5", 2000),
                                                                            ("16-13.2", "16/13.2", 4000)]
-    assert points.CASES == ("single_particle", "open_side_from_product") and len(points.RUN_IDS) == 6
-    assert points.RUN_IDS[0] == "single_particle/63-52" and points.RUN_IDS[-1] == "open_side_from_product/16-13.2"
+    assert points.CASES == ("single_particle", "open_side_from_product", "fed_at_measured_rate") and len(points.RUN_IDS) == 9
+    assert points.RUN_IDS[0] == "single_particle/63-52" and points.RUN_IDS[-1] == "fed_at_measured_rate/16-13.2"
     s = points.DEFAULT_SETTINGS
     assert (s.seed, s.ore, s.backend, s.mass_kg, s.frequency_hz, s.closed_side_setting_m) == (1, "paper", "numba", 6.0, 6.0, 0.0075)
     assert (s.overlaps, s.stall_strokes, s.max_strokes, s.frames) == (None, 40, 400, (1, 400, 12))   # no ladder of its own: the package's, per case
@@ -256,7 +256,7 @@ def test_the_points_are_the_packages_feed_classes():
         assert (round(c.d_min * 1000, 6), round(c.d_max * 1000, 6)) == (p.lower_mm, p.upper_mm)
     assert case.OVERLAP_REFERENCE == points.OVERLAP_REFERENCE
     assert case.BANDS["throughput_relative"] == points.BANDS["throughput"] and case.BANDS["net_power_relative"] == points.BANDS["net_power"]
-    assert set(points.CASES) <= set(case.SETTINGS)                  # the two cases are named settings of the package
+    assert set(points.CASES) <= set(case.SETTINGS)                  # the three cases are named settings of the package
     assert case.SETTINGS[PRODUCT].describe()["open_side_mm"] == case.OPEN_SIDE_MM
 
 
@@ -336,7 +336,8 @@ def _mini_doc() -> dict:
            "specific_energy_kwh_t": 0.5, "p80_mm": 6.0, "p50_mm": 3.0, "largest_product_mm": 20.0, "reduction_ratio": 10.0}
     pb = {"throughput_kg_h": 547.0, "p80_mm": 5.9, "p50_mm": 3.0, "f80_mm": 60.0, "reduction_ratio": 10.4, "specific_energy_kwh_t": 1.0,
           "band": {"p80_mm": [3.3, 8.9], "p50_mm": [1.0, 5.0], "reduction_ratio": [6.0, 18.0]}}
-    return {"points": [{"id": "63-52", "simulation": sim, "second_case": copy.deepcopy(sim), "population_balance": pb}]}
+    third = dict(copy.deepcopy(sim), feed={"level_height_mm": 226.7, "rate_kg_h": 798.0})
+    return {"points": [{"id": "63-52", "simulation": sim, "second_case": copy.deepcopy(sim), "third_case": third, "population_balance": pb}]}
 
 
 def test_the_units_gate_refuses_a_value_outside_the_laboratory_domain():
@@ -345,6 +346,8 @@ def test_the_units_gate_refuses_a_value_outside_the_laboratory_domain():
     for path, value, observable in ((("simulation", "net_power_kw"), 300.0, "net_power_kw"),             # watts written as kilowatts
                                     (("second_case", "net_power_kw"), 300.0, "second_case.net_power_kw"),    # the second case is held to the same domain
                                     (("second_case", "p80_mm"), 6000.0, "second_case.p80_mm"),
+                                    (("third_case", "net_power_kw"), 300.0, "third_case.net_power_kw"),      # and the third case
+                                    (("third_case", "feed"), {"level_height_mm": 226.7, "rate_kg_h": 798000.0}, "third_case.feed.rate_kg_h"),   # its rate in g/h
                                     (("simulation", "throughput_kg_h"), 0.6, None),                         # inside the domain: tonnes per hour is not caught here
                                     (("simulation", "throughput_kg_h"), 600000.0, "throughput_kg_h"),     # grams per hour
                                     (("simulation", "p80_mm"), 6000.0, "p80_mm"),                          # micrometres
@@ -515,12 +518,12 @@ def short(tmp_path_factory):
     first = runs.run_points(points.POINTS, SHORT, folder, jobs=1, log=lambda s: None)
     again = runs.run_points([points.POINTS[0]], SHORT, None, jobs=1, log=lambda s: None, cases=(PRODUCT,))
     bare = runs.run_points([points.POINTS[0]], dataclasses.replace(SHORT, frames=None), None, jobs=1, log=lambda s: None, cases=(PRODUCT,))
-    return {"folder": folder, "first": first, "again": again.runs[SIX[0]], "bare": bare.runs[SIX[0]], "base": base}
+    return {"folder": folder, "first": first, "again": again.runs[RUNS[0]], "bare": bare.runs[RUNS[0]], "base": base}
 
 
 @needs_package
 def test_a_short_run_is_reproduced_bit_for_bit(short):
-    a, b = short["first"].runs[SIX[0]], short["again"]
+    a, b = short["first"].runs[RUNS[0]], short["again"]
     assert a.record == b.record
     assert a.frames["chamber"] == b.frames["chamber"] and a.frames["reason"] == b.frames["reason"]
     for name, arr in a.frames["arrays"].items():
@@ -533,7 +536,7 @@ def test_adversarial_another_seed_gives_another_record_under_another_key(short):
     """DM-008: the equality of the two processes is not vacuous: the same point with another seed gives another record, another
     per-stroke series and other frames, under another key (so the raw records of one seed are never read for another). The
     document's side of the requirement (no wall time, no date) is planted in ``tests/contracts/test_dem_run.py``."""
-    other = runs.run_points([points.POINTS[0]], dataclasses.replace(SHORT, seed=2), None, jobs=1, log=lambda s: None, cases=(PRODUCT,)).runs[SIX[0]]
+    other = runs.run_points([points.POINTS[0]], dataclasses.replace(SHORT, seed=2), None, jobs=1, log=lambda s: None, cases=(PRODUCT,)).runs[RUNS[0]]
     same = short["again"]
     assert other.record != same.record and other.key != same.key
     assert other.record["attempts"][-1]["series"] != same.record["attempts"][-1]["series"]
@@ -566,7 +569,7 @@ def test_the_runs_record_the_settings_they_ran_and_only_the_product_case_records
 def test_raw_records_are_reused_and_a_changed_setting_or_package_build_misses(short, monkeypatch):
     folder = short["folder"]
     second = runs.run_points(points.POINTS, SHORT, folder, jobs=1, log=lambda s: None)
-    assert second.ran == [] and second.loaded == SIX
+    assert second.ran == [] and second.loaded == RUNS
     for rid, raw in second.runs.items():
         assert raw.record == short["first"].runs[rid].record
         if raw.frames is not None:
@@ -599,7 +602,7 @@ def test_a_record_that_fails_to_load_is_run_again_and_replaced(tmp_path):
 
 @needs_package
 def test_the_replay_of_a_real_run_decodes_to_the_recorded_positions_and_clips_nothing(short):
-    raw = short["first"].runs[SIX[0]]
+    raw = short["first"].runs[RUNS[0]]
     data, block = replay.encode(raw.frames, raw.point, points.REPLAY_BUDGET_BYTES)
     a = raw.frames["arrays"]
     assert block["spheres"] == len(a["x_m"]) and block["frames_per_stroke"] == 12 and block["last_stroke"] == 1
@@ -619,6 +622,7 @@ def test_the_replay_of_a_real_run_decodes_to_the_recorded_positions_and_clips_no
 # --- the document builder: DM-003, DM-005, DM-007, DM-019, DM-020 ----------------------------------------------------------------
 
 _ORE: dict[str, dict] = {}
+FAKE_CHAMBER_TOP_M = 0.2267        # a chamber height for the fake records' level [m]; the document reads the height from the record
 
 
 def _fake_result(point: points.Point, case_name: str, status: str, strokes: int = 24, with_window: bool = True, base_w: float = 300.0) -> dict:
@@ -638,18 +642,23 @@ def _fake_result(point: points.Point, case_name: str, status: str, strokes: int 
     prod_total = rows[-1]["passed_kg"]
     cum = [(i + 1) / len(sizes) for i in range(len(sizes))]
     describe = runs._jsonable(named.describe())
+    rate = case.feed_rate_kg_s(named, point.feed_class)
+    feed = {"batch_mass_kg": 6.0, "rate_kg_s": rate}
+    if named.feed == "by_level":
+        feed["level"] = {"height_m": named.feed_level * FAKE_CHAMBER_TOP_M, "axis": 2}
     att = {"status": status, "error": "the run is unstable or the time step too large" if status == "overlap_error" else None,
            "max_overlap_fraction": 0.3, "max_overlap_reached": 0.25, "stopped_during_stroke": strokes + 1 if status == "overlap_error" else None,
            "backend": "numba", "strokes": strokes, "steps": 1000 * strokes, "dt_s": 1e-6, "sim_time_s": strokes / 6.0, "capacity": point.capacity,
            "series": rows, "flow": {"mass_in_kg": 6.0, "mass_out_kg": prod_total * 0.9, "fines_kg": prod_total * 0.1, "hold_up_kg": 6.0 - prod_total,
-                                    "balance_residual_kg": 0.0, "n_in": 100, "n_out": 80, "n_hold": 100, "pending_kg": 0.0},
+                                    "balance_residual_kg": 0.0, "n_in": 100, "n_out": 80, "n_hold": 100, "pending_kg": 0.0,
+                                    **({"n_level_waits": 11} if named.feed == "by_level" else {})},
            "product": {"total_kg": prod_total, "fines_kg": prod_total * 0.1, "sizes_m": sizes if prod_total else [],
                        "cum_mass_passing": cum if prod_total else []},
            "breakage": {"n_events": 50, "n_progeny": 400, "mass_broken_kg": 5.0, "fines_kg": 0.1, "n_deferred_cap": 0, "n_deferred_placement": 3,
                         "peak_particles": 300, "injected_energy_j": 1.0, "absorbed_energy_j": 40.0, "n_retained_load": 7, "retained_energy_j": 2.5,
                         "n_failure_breaks": 4, "n_failure_fines": 1, "n_failure_refused": 0, "mean_t10_percent": 20.0},
            "mass_balance_residual_kg": 0.0, "settings": describe, "bounds": {"retained_load_fraction": named.retained_load_fraction},
-           "feed_every": 50, "frames": None}
+           "feed_every": 50, "feed": feed, "frames": None}
     return {"name": f"{case_name}/{point.id}", "role": points.ROLE, "ore": _ORE[named.contact], "mass_requested_kg": 6.0, "frequency_hz": 6.0, "seed": 1,
             "attempts": [att], "final_attempt": 0, "settings": describe}
 
@@ -662,10 +671,13 @@ def _fake_record(point: points.Point, status: str, strokes: int = 24, with_windo
     return runs.RawRun(point=point, case=case_name, record=record, frames=None, key="k" * 64)
 
 
-def _fake_runs(statuses=("complete", "complete", "complete"), second=("complete", "complete", "complete"), second_w: float = 150.0) -> dict:
-    """The six raw runs by run id: the product's case with ``statuses`` and the second case with ``second`` (a lower power by default)."""
+def _fake_runs(statuses=("complete", "complete", "complete"), second=("complete", "complete", "complete"), second_w: float = 150.0,
+               third=("complete", "complete", "complete"), third_w: float = 220.0) -> dict:
+    """The nine raw runs by run id: the product's case with ``statuses``, the second case with ``second`` (a lower power by default) and
+    the third case with ``third``."""
     out = {points.run_id(PRODUCT, p): _fake_record(p, s) for p, s in zip(points.POINTS, statuses)}
     out.update({points.run_id(SECOND, p): _fake_record(p, s, case_name=SECOND, base_w=second_w) for p, s in zip(points.POINTS, second)})
+    out.update({points.run_id(THIRD, p): _fake_record(p, s, case_name=THIRD, base_w=third_w) for p, s in zip(points.POINTS, third)})
     return out
 
 
@@ -714,12 +726,12 @@ def test_a_run_that_does_not_complete_is_recorded_as_such():
 @needs_package
 def test_a_complete_run_without_a_window_and_a_run_that_passed_nothing():
     rec = _fake_record(points.POINTS[0], "complete", strokes=4)               # fewer strokes than a window needs
-    doc = document.build({**_fake_runs(), SIX[0]: rec}, VERSION)
+    doc = document.build({**_fake_runs(), RUNS[0]: rec}, VERSION)
     v = doc["points"][0]["verdicts"]["simulation_vs_measured"]
     assert (v["throughput"]["basis"], v["net_power"]["basis"]) == ("no_window", "no_window")
     assert doc["points"][0]["simulation"]["window"] is None and doc["state"] == "available"
     nothing = _fake_record(points.POINTS[2], "stalled", strokes=45, with_window=False)
-    doc = document.build({**_fake_runs(), SIX[2]: nothing}, VERSION)
+    doc = document.build({**_fake_runs(), RUNS[2]: nothing}, VERSION)
     s = doc["points"][2]["simulation"]
     assert s["product"] is None and s["p80_mm"] is None and s["reduction_ratio"] is None and s["largest_product_mm"] is None
     assert doc["points"][2]["verdicts"]["simulation_vs_measured"]["reduction_ratio"]["basis"] == "run_incomplete"
@@ -762,16 +774,18 @@ def test_no_input_reads_the_measured_outcome(monkeypatch):
     moved = document.build(raws, VERSION)
     assert moved["points"][0]["measured"] != base["points"][0]["measured"] and moved["points"][0]["verdicts"] != base["points"][0]["verdicts"]
     assert moved["points"][0]["verdicts"]["second_case_vs_measured"] != base["points"][0]["verdicts"]["second_case_vs_measured"]
-    for name in ("machine", "source", "package", "seed", "bands", "settings", "ore", "preset", "model", "second_case", "limits", "state", "incomplete"):
+    assert moved["points"][0]["verdicts"]["third_case_vs_measured"] != base["points"][0]["verdicts"]["third_case_vs_measured"]
+    for name in ("machine", "source", "package", "seed", "bands", "settings", "ore", "preset", "model", "second_case", "third_case", "limits",
+                 "state", "incomplete"):
         assert moved[name] == base[name], name
     for a, b in zip(base["points"], moved["points"]):
-        assert a["simulation"] == b["simulation"] and a["second_case"] == b["second_case"]
+        assert a["simulation"] == b["simulation"] and a["second_case"] == b["second_case"] and a["third_case"] == b["third_case"]
         pa, pb = dict(a["population_balance"]), dict(b["population_balance"])
         # the work index the measured energy implies is a reading of the measurement (the schema says so): it moves with it
         assert pa.pop("implied_work_index_kwh_t") != pb.pop("implied_work_index_kwh_t")
         assert pa == pb
-        assert {k: v for k, v in a.items() if k not in ("measured", "verdicts", "simulation", "second_case", "population_balance")} == \
-               {k: v for k, v in b.items() if k not in ("measured", "verdicts", "simulation", "second_case", "population_balance")}
+        own = ("measured", "verdicts", "simulation", "second_case", "third_case", "population_balance")
+        assert {k: v for k, v in a.items() if k not in own} == {k: v for k, v in b.items() if k not in own}
 
 
 @needs_package
@@ -791,14 +805,15 @@ def test_adversarial_the_second_case_reads_one_observation_and_touches_nothing_o
     assert (sc["held_out"], sc["informed"]) == (["throughput", "net_power"], ["reduction_ratio"])
     replaced = document.build(_fake_runs(second=("overlap_error", "stalled", "complete"), second_w=90.0), VERSION)
     assert replaced["state"] == "partial" and replaced["second_case"] == base["second_case"]          # the second case's runs moved ...
+    assert replaced["third_case"] == base["third_case"]
     assert [p["second_case"] for p in replaced["points"]] != [p["second_case"] for p in base["points"]]
     dump = lambda x: json.dumps(x, sort_keys=True)                                            # noqa: E731
     for name in ("machine", "source", "package", "seed", "bands", "settings", "ore", "preset", "model", "limits"):
         assert dump(replaced[name]) == dump(base[name]), name
     for x, y in zip(base["points"], replaced["points"]):
-        for key in ("measured", "paper_simulation", "simulation", "population_balance", "id", "feed_mm", "feed_f80_mm"):
-            assert dump(x[key]) == dump(y[key]), (x["id"], key)                                    # ... and none of the product's blocks did
-        for group in ("simulation_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation"):
+        for key in ("measured", "paper_simulation", "simulation", "third_case", "population_balance", "id", "feed_mm", "feed_f80_mm"):
+            assert dump(x[key]) == dump(y[key]), (x["id"], key)                                    # ... and none of the other blocks did
+        for group in ("simulation_vs_measured", "third_case_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation"):
             assert dump(x["verdicts"][group]) == dump(y["verdicts"][group]), (x["id"], group)
         assert dump(x["verdicts"]["second_case_vs_measured"]) != dump(y["verdicts"]["second_case_vs_measured"])
 
@@ -812,7 +827,8 @@ def test_the_window_and_the_resolved_rule_are_the_packages_on_the_recorded_serie
     doc = document.build(raws, VERSION)
     for p in doc["points"]:
         m = case.measured(p["feed_class"])
-        for block, group, name in (("simulation", "simulation_vs_measured", PRODUCT), ("second_case", "second_case_vs_measured", SECOND)):
+        for block, group, name in (("simulation", "simulation_vs_measured", PRODUCT), ("second_case", "second_case_vs_measured", SECOND),
+                                   ("third_case", "third_case_vs_measured", THIRD)):
             series = raws[f"{name}/{p['id']}"].record["attempts"][0]["series"]
             ref = comparison.compare_with_measurement(series, 1.0 / 6.0, {"power": m.net_power_kw * 1e3, "throughput": m.throughput_kg_h},
                                                       {"power": points.BANDS["net_power"], "throughput": points.BANDS["throughput"]})
@@ -824,6 +840,10 @@ def test_the_window_and_the_resolved_rule_are_the_packages_on_the_recorded_serie
             assert s["net_power_kw"] == pytest.approx(ref["power"]["simulated"] / 1e3, rel=2e-5)
             assert s["net_power_se_kw"] == pytest.approx(ref["power"]["se"] / 1e3, rel=2e-5)
             for q, key in (("throughput", "throughput"), ("net_power", "power")):
+                if block == "third_case" and q == "throughput":
+                    assert (v[q]["verdict"], v[q]["resolved"], v[q]["edge_distance_se"], v[q]["basis"]) == ("imposed", None, None, "feed_rate_imposed")
+                    assert v[q]["relative_error"] == pytest.approx(ref[key]["relative_error"], rel=2e-5)
+                    continue
                 assert v[q]["resolved"] is ref[key]["resolved"] and v[q]["verdict"] == ref[key]["verdict"]
                 assert v[q]["edge_distance_se"] == pytest.approx(ref[key]["z_edge"], rel=2e-5)
                 assert v[q]["relative_error"] == pytest.approx(ref[key]["relative_error"], rel=2e-5)
@@ -837,7 +857,7 @@ def test_the_breakage_counters_and_the_open_side_are_those_of_each_runs_own_sett
 
     doc = document.build(_fake_runs(), VERSION)
     for p in doc["points"]:
-        for block in ("simulation", "second_case"):
+        for block in ("simulation", "second_case", "third_case"):
             b = p[block]["breakage"]
             assert (b["kept_load"], b["kept_load_energy_j"], b["forced_breaks"], b["forced_fines"], b["forced_refused"]) == (7, 2.5, 4, 1, 0)
     assert doc["model"]["open_side_mm"] == pytest.approx(case.SETTINGS[PRODUCT].describe()["open_side_mm"])
@@ -890,14 +910,14 @@ def spy(monkeypatch):
 
 
 @needs_package
-def test_adversarial_the_stage_runs_the_two_named_settings_of_the_package(spy, tmp_path):
-    """DM-001, DM-002: the stage runs the product's case and the second case at the three points through the package's ``run_case`` with the
+def test_adversarial_the_stage_runs_the_three_named_settings_of_the_package(spy, tmp_path):
+    """DM-001, DM-002: the stage runs the product's case, the second case and the third case at the three points through the package's ``run_case`` with the
     package's own settings objects, each with its own ladder, slots and the frames of the product's case only, and writes the document."""
     from crushdem.cases import barrios2020 as case
 
     paths = pipeline.PipelinePaths.from_output(tmp_path / "out")
     doc = stage.run(paths, seed=points.SEED, runs_dir=tmp_path / "raw", jobs=1, log=lambda s: None)
-    assert [(c["settings"].name, c["point"]) for c in spy] == [(r.split("/")[0], r.split("/")[1]) for r in SIX]
+    assert [(c["settings"].name, c["point"]) for c in spy] == [(r.split("/")[0], r.split("/")[1]) for r in RUNS]
     for c in spy:
         name = c["settings"].name
         assert c["settings"] is case.SETTINGS[name]                                           # the package's object, not a copy built here
@@ -905,16 +925,17 @@ def test_adversarial_the_stage_runs_the_two_named_settings_of_the_package(spy, t
         assert c["capacity"] == next(p.capacity for p in points.POINTS if p.id == c["point"])
         assert (c["frames"] is not None) == (name == PRODUCT)                                   # frames for the product's case only
         assert c["name"] == f"{name}/{c['point']}" and c["spec"]["ore"] == "paper"
-    assert (doc["model"]["package_settings"], doc["second_case"]["model"]["package_settings"]) == (PRODUCT, SECOND)
+    assert (doc["model"]["package_settings"], doc["second_case"]["model"]["package_settings"],
+            doc["third_case"]["model"]["package_settings"]) == (PRODUCT, SECOND, THIRD)
     assert errors("dem-run", doc) == [] and doc["state"] == "available" and doc["incomplete"] == []
     assert json.loads((paths.root / "dem" / "jaw-lab.json").read_text(encoding="utf-8")) == doc
-    assert all("replay" not in p["second_case"] for p in doc["points"])
+    assert all("replay" not in p["second_case"] and "replay" not in p["third_case"] for p in doc["points"])
 
 
 @needs_package
 def test_only_runs_and_stores_the_named_runs_and_writes_no_document(spy, tmp_path, monkeypatch):
     """The command option ``--only <package settings>/<point id>`` (repeatable) runs and stores those records and writes no document; a name
-    outside the six is refused, naming them; the next full command loads what was stored and runs the rest."""
+    outside the nine is refused, naming them; the next full command loads what was stored and runs the rest."""
     names = [f"{SECOND}/16-13.2", f"{PRODUCT}/31.5-26.5"]
     raw, out = tmp_path / "raw", tmp_path / "out"
     monkeypatch.setattr(sys, "argv", ["run.py", "dem", "--output", str(out), "--runs", str(raw), "--jobs", "1", "--only", names[0], "--only", names[1]])
@@ -925,13 +946,13 @@ def test_only_runs_and_stores_the_named_runs_and_writes_no_document(spy, tmp_pat
     paths = pipeline.PipelinePaths.from_output(out)
     log: list[str] = []
     stage.run(paths, seed=points.SEED, runs_dir=raw, jobs=1, log=log.append)
-    assert sorted(f"{c['settings'].name}/{c['point']}" for c in spy) == sorted(set(SIX) - set(names))
+    assert sorted(f"{c['settings'].name}/{c['point']}" for c in spy) == sorted(set(RUNS) - set(names))
     assert any("loaded from the raw records" in line and all(n in line for n in names) for line in log)
     assert (out / "dem" / "jaw-lab.json").is_file()
     monkeypatch.setattr(sys, "argv", ["run.py", "dem", "--output", str(tmp_path / "o2"), "--runs", str(raw), "--only", "single_particle/99-1"])
     with pytest.raises(SystemExit) as refused:
         pipeline.main()
-    assert "unknown run" in str(refused.value) and all(r in str(refused.value) for r in SIX)
+    assert "unknown run" in str(refused.value) and all(r in str(refused.value) for r in RUNS)
 
 
 @pytest.fixture(scope="module")
@@ -947,13 +968,13 @@ def test_the_stage_writes_the_document_and_one_replay_file_per_point(baked):
     root, doc = baked["root"], baked["doc"]
     written = json.loads((root / "dem" / "jaw-lab.json").read_text(encoding="utf-8"))
     assert written == doc and errors("dem-run", written) == []
-    assert written["state"] == "partial" and written["incomplete"] == sorted(SIX)    # one stroke is not a batch
+    assert written["state"] == "partial" and written["incomplete"] == sorted(RUNS)    # one stroke is not a batch
     for p in written["points"]:
         r = p["simulation"]["replay"]
         data = (root / r["file"]).read_bytes()
         assert r["file"] == f"dem/jaw-lab-{p['id']}.frames.bin" and len(data) == r["bytes"] == 8 * r["spheres"]
         assert hashlib.sha256(data).hexdigest() == r["sha256"]
-        assert "replay" not in p["second_case"]                                           # no replay file is written for the second case
+        assert "replay" not in p["second_case"] and "replay" not in p["third_case"]       # no replay file for the second or the third case
     assert sorted(f.name for f in (root / "dem").iterdir()) == ["jaw-lab-16-13.2.frames.bin", "jaw-lab-31.5-26.5.frames.bin",
                                                                "jaw-lab-63-52.frames.bin", "jaw-lab.json"]
 
@@ -997,13 +1018,13 @@ def test_the_command_refreshes_the_index_and_the_readiness(short, tmp_path):
     p = subprocess.run([sys.executable, "-c", code, str(out), str(short["folder"])], capture_output=True, text=True, cwd=ROOT,
                        env={**__import__("os").environ, "PYTHONPATH": str(ROOT / "data-pipeline")})
     assert p.returncode == 0, p.stdout + p.stderr
-    assert f"loaded from the raw records {', '.join(SIX)}" in p.stdout
+    assert f"loaded from the raw records {', '.join(RUNS)}" in p.stdout
     index = json.loads((out / "manifests" / "index.json").read_text(encoding="utf-8"))
     assert "dem/jaw-lab.json" in index["files"]
     ready = json.loads((out / "readiness.json").read_text(encoding="utf-8"))
     entry = next(e for e in ready["contracts"] if e["id"] == "dem-run")
-    assert entry["state"] == "partial" and entry["missing"] == sorted(SIX)
-    assert entry["reason"]["en"].startswith("6 of 6 particle runs")                     # over the six runs of the two cases
+    assert entry["state"] == "partial" and entry["missing"] == sorted(RUNS)
+    assert entry["reason"]["en"].startswith("9 of 9 particle runs")                     # over the nine runs of the three cases
 
 
 def test_the_index_lists_a_replay_file_only_when_the_document_names_it_and_it_exists(tmp_path):
@@ -1025,3 +1046,142 @@ def test_the_case_index_pattern_admits_bin_and_still_refuses_the_rest(path, ok):
     idx = json.loads((ROOT / "docs" / "contracts" / "fixtures" / "data" / "derived" / "manifests" / "index.json").read_text(encoding="utf-8"))
     idx["files"] = [path]
     assert (errors("case-index", idx) == []) is ok, (path, errors("case-index", idx))
+
+
+# --- the third case: the batch released at the measured throughput (D1, ChancaDEM #119) -------------------------------------------
+
+@needs_package
+def test_adversarial_the_third_case_is_the_product_case_fed_at_the_measured_rate_and_its_throughput_is_imposed():
+    """D1-3, D1-3b, D1-4: the third case differs from the product's in its rate alone; the rate each run used is read from its record and
+    is the package's measured throughput of the feed class; its throughput verdict is imposed whatever the band says, its net power and
+    reduction ratio follow the band rule and are held out."""
+    from crushdem.cases import barrios2020 as case
+
+    a, c = case.SETTINGS[PRODUCT], case.SETTINGS[THIRD]
+    changed = {f.name for f in dataclasses.fields(a) if getattr(a, f.name) != getattr(c, f.name)}
+    assert changed == {"name", "role", "sources", "feed_rate"} and c.feed_rate == "measured"
+    doc = document.build(_fake_runs(), VERSION)
+    assert errors("dem-run", doc) == []
+    tc = doc["third_case"]
+    assert tc["model"]["package_settings"] == THIRD and tc["rate_source"] == dict(c.sources)["feed_rate"]
+    assert (tc["imposed"], tc["held_out"]) == (["throughput"], ["net_power", "reduction_ratio"])
+    for p in doc["points"]:
+        rate = case.feed_rate_kg_s(c, p["feed_class"]) * 3600.0
+        assert p["third_case"]["feed"]["rate_kg_h"] == pytest.approx(rate, rel=2e-5)
+        assert p["third_case"]["feed"]["rate_kg_h"] == pytest.approx(p["measured"]["throughput_kg_h"]["value"], rel=2e-5)
+        assert p["simulation"]["feed"]["rate_kg_h"] is None and p["second_case"]["feed"]["rate_kg_h"] is None
+        v = p["verdicts"]["third_case_vs_measured"]
+        assert (v["throughput"]["verdict"], v["throughput"]["basis"], v["throughput"]["held_out"]) == ("imposed", "feed_rate_imposed", False)
+        assert v["throughput"]["band"] == points.BANDS["throughput"] and v["throughput"]["relative_error"] is not None
+        for q in ("net_power", "reduction_ratio"):
+            assert v[q]["verdict"] in ("met", "not met") and v[q]["held_out"] is True, q
+    # the throughput is imposed whether the run lands inside or far outside the band
+    far = document.build(_fake_runs(third_w=40.0), VERSION)
+    assert {p["verdicts"]["third_case_vs_measured"]["throughput"]["verdict"] for p in far["points"]} == {"imposed"}
+
+
+@needs_package
+def test_adversarial_every_case_states_the_feed_its_runs_used():
+    """D1-2, D1-3b: the model block of each case restates the package's feed settings with their sources, and each simulation block the
+    level its run kept and the services that waited for it, read from the run's record."""
+    from crushdem.cases import barrios2020 as case
+
+    doc = document.build(_fake_runs(), VERSION)
+    for model, name in ((doc["model"], PRODUCT), (doc["second_case"]["model"], SECOND), (doc["third_case"]["model"], THIRD)):
+        s = case.SETTINGS[name]
+        sources = dict(s.sources)
+        assert (model["feed"], model["feed_level"], model["feed_rate"]) == (s.feed, s.feed_level, s.feed_rate), name
+        assert model["feed_source"] == sources.get("feed") and model["feed_level_source"] == sources.get("feed_level"), name
+        assert model["feed_rate_source"] == sources.get("feed_rate"), name
+        assert model["feed"] == "by_level" and model["feed_source"], name               # the three cases are fed by level, each with its source
+    for p in doc["points"]:
+        for block, name in (("simulation", PRODUCT), ("second_case", SECOND), ("third_case", THIRD)):
+            f = p[block]["feed"]
+            assert f["level_height_mm"] == pytest.approx(case.SETTINGS[name].feed_level * FAKE_CHAMBER_TOP_M * 1e3, rel=2e-5), (p["id"], block)
+            assert p[block]["level_waits"] == 11, (p["id"], block)
+    planted = _fake_runs()                                                            # a record made before the feed was recorded
+    for att in planted[points.run_id(THIRD, points.POINTS[1])].record["attempts"]:
+        att.pop("feed")
+    with pytest.raises(ValueError, match="states no feed"):
+        document.build(planted, VERSION)
+
+
+@needs_package
+def test_adversarial_a_third_case_run_that_does_not_complete_compares_nothing():
+    """D1-4: a run of the third case that stalls gives not compared with run_incomplete on its three verdicts, imposed included, and the
+    document is partial naming it."""
+    doc = document.build(_fake_runs(third=("complete", "stalled", "complete")), VERSION)
+    assert errors("dem-run", doc) == []
+    assert doc["state"] == "partial" and doc["incomplete"] == [f"{THIRD}/31.5-26.5"]
+    v = doc["points"][1]["verdicts"]["third_case_vs_measured"]
+    for q in ("throughput", "net_power", "reduction_ratio"):
+        assert (v[q]["verdict"], v[q]["basis"], v[q]["relative_error"]) == ("not compared", "run_incomplete", None), q
+    assert doc["points"][1]["third_case"]["feed"]["rate_kg_h"] is not None                    # the rate it was given is still stated
+
+
+@needs_package
+def test_adversarial_replacing_the_third_case_runs_touches_nothing_of_the_other_cases():
+    base = document.build(_fake_runs(), VERSION)
+    replaced = document.build(_fake_runs(third=("overlap_error", "complete", "stalled"), third_w=500.0), VERSION)
+    dump = lambda x: json.dumps(x, sort_keys=True)                                            # noqa: E731
+    for name in ("machine", "source", "package", "seed", "bands", "settings", "ore", "preset", "model", "second_case", "third_case", "limits"):
+        assert dump(replaced[name]) == dump(base[name]), name
+    for x, y in zip(base["points"], replaced["points"]):
+        for key in ("measured", "simulation", "second_case", "population_balance"):
+            assert dump(x[key]) == dump(y[key]), (x["id"], key)
+        for group in ("simulation_vs_measured", "second_case_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation"):
+            assert dump(x["verdicts"][group]) == dump(y["verdicts"][group]), (x["id"], group)
+    assert [p["third_case"] for p in replaced["points"]] != [p["third_case"] for p in base["points"]]
+
+
+@needs_package
+def test_adversarial_the_feed_limit_says_what_the_package_does_and_names_no_code():
+    """D1-7: the limit of the feed says the package keeps the chamber full to its opening one layer at a time and the third case releases
+    the batch at the measured throughput; no code identifier is quoted."""
+    doc = document.build(_fake_runs(), VERSION)
+    limit = next(x["source"] for x in doc["limits"] if x["code"] == "feed_protocol_not_stated")
+    assert "offers the whole batch at the inlet" not in limit
+    assert "one layer" in limit and "measured throughput" in limit
+    assert not re.search(r"\b[a-z]+_[a-z0-9_]+\b|\(\)|\.py\b", limit), limit
+
+
+def _package_code_names() -> set[str]:
+    """Every name with an underscore that a module of the package defines, and its module paths: what a reader cannot look up."""
+    import importlib
+    import pkgutil
+
+    import crushdem
+
+    names: set[str] = set()
+    for m in pkgutil.walk_packages(crushdem.__path__, "crushdem."):
+        names.add(m.name)
+        try:
+            mod = importlib.import_module(m.name)
+        except ImportError:                       # an optional extra (the GPU backend) that is not installed here
+            continue
+        names |= {n for n in vars(mod) if "_" in n.strip("_") and not n.startswith("__") and len(n) > 4}
+    return names
+
+
+def code_names_in(text: str, names: set[str]) -> list[str]:
+    words = sorted({w for w in re.findall(r"[A-Za-z_][A-Za-z0-9_.]*[A-Za-z0-9_]", text) if w in names})
+    return words + re.findall(r"\.py\b|\bCD-\d{3}\b", text)
+
+
+@needs_package
+def test_adversarial_no_text_the_document_writes_for_a_reader_names_code():
+    """BL-043: the limits, the ore's derivation, the roles and the sources of the three cases' models name no function, constant, module or
+    file of the package and no requirement code (the view quotes them); a planted one is found, and an ore quantity without a reader's
+    name is refused."""
+    doc = document.build(_fake_runs(), VERSION)
+    names = _package_code_names()
+    texts = [(x["code"], x["source"]) for x in doc["limits"]] + [("ore.derivation", doc["ore"]["derivation"])]
+    for where, model in (("model", doc["model"]), ("second_case.model", doc["second_case"]["model"]), ("third_case.model", doc["third_case"]["model"])):
+        texts += [(f"{where}.{k}", v) for k, v in model.items() if isinstance(v, str) and (k.endswith("source") or k == "role")]
+        texts += [(f"{where}.contact.source", model["contact"]["source"]), (f"{where}.failure_overlap.source", model["failure_overlap"]["source"]),
+                  (f"{where}.failure_overlap.assumption", model["failure_overlap"]["assumption"])]
+    assert [(w, code_names_in(t, names)) for w, t in texts if code_names_in(t, names)] == []
+    assert code_names_in("the package models both plates as flat planes (crushdem.machines.jaw)", names) == ["crushdem.machines.jaw"]
+    assert code_names_in("e_inf_j_kg: a fit", names) == [] or "e_inf_j_kg" in names
+    with pytest.raises(ValueError, match="no reader's name"):
+        document._derivation([{"name": "a_new_quantity", "source": "a source"}])

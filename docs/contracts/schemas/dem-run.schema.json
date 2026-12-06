@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-run.schema.json",
   "title": "DemRun",
-  "description": "Catalog row dem-run 2.0.0: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with two named settings of the package (the product's case and a second case, a calibration named as one), beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
+  "description": "Catalog row dem-run 3.0.0: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,6 +18,7 @@
     "preset",
     "model",
     "second_case",
+    "third_case",
     "limits",
     "state",
     "incomplete",
@@ -25,7 +26,7 @@
   ],
   "properties": {
     "schema": {
-      "const": "chancadem.dem.run/v2",
+      "const": "chancadem.dem.run/v3",
       "description": "The document schema identifier, chancadem.dem.run/v2."
     },
     "engine_version": {
@@ -418,13 +419,16 @@
         "available",
         "partial"
       ],
-      "description": "available when the six runs (two cases at three points) completed; partial when at least one did not."
+      "description": "available when the nine runs (three cases at three points) completed; partial when at least one did not."
     },
     "incomplete": {
       "type": "array",
       "uniqueItems": true,
       "items": {
         "enum": [
+          "fed_at_measured_rate/16-13.2",
+          "fed_at_measured_rate/31.5-26.5",
+          "fed_at_measured_rate/63-52",
           "open_side_from_product/16-13.2",
           "open_side_from_product/31.5-26.5",
           "open_side_from_product/63-52",
@@ -595,6 +599,49 @@
         }
       ],
       "description": "What the comparison cannot settle, one object per limit, each of the five codes once and in this order: how the batch was fed is not stated (feed_protocol_not_stated); the plates are toothed and are modelled flat (plates_toothed_modelled_flat); where the throw is measured is not stated (throw_reference_not_stated); the nip angle is not given (nip_angle_assumed); the particles are spheres (spheres)."
+    },
+    "third_case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "rate_source",
+        "imposed",
+        "held_out"
+      ],
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/case_model",
+          "properties": {
+            "package_settings": {
+              "const": "fed_at_measured_rate"
+            },
+            "feed_rate": {
+              "const": "measured"
+            }
+          },
+          "description": "The model of the third case: the package's settings fed_at_measured_rate."
+        },
+        "rate_source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The package's source of the rate: the figure and page of the measured throughput."
+        },
+        "imposed": {
+          "const": [
+            "throughput"
+          ],
+          "description": "The quantity the feed sets."
+        },
+        "held_out": {
+          "const": [
+            "net_power",
+            "reduction_ratio"
+          ],
+          "description": "The quantities no setting of the third case read."
+        }
+      },
+      "description": "The third case: the product's case with the batch released at the measured throughput of each feed class, a calibration named as one; its throughput is imposed, its net power and its product are held out."
     }
   },
   "$defs": {
@@ -1058,6 +1105,8 @@
         "held_spheres",
         "hold_up_kg",
         "pending_kg",
+        "feed",
+        "level_waits",
         "window",
         "throughput_kg_h",
         "throughput_se_kg_h",
@@ -1713,6 +1762,53 @@
             }
           ],
           "description": "The particle frames of the final attempt; null when the attempt recorded no frame."
+        },
+        "feed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "level_height_mm",
+            "rate_kg_h"
+          ],
+          "properties": {
+            "level_height_mm": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The height of the level the feed kept above the discharge opening [mm]; null for a feed that offered its batch at once."
+            },
+            "rate_kg_h": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The rate at which the run released its batch [kg/h]; null when the batch was offered whole."
+            }
+          },
+          "description": "The feed the run used, read from its record."
+        },
+        "level_waits": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The services of the run that had spheres to admit and waited for the level; null for a feed without a level."
         }
       },
       "description": "The particle simulation of the product's case at this operating point: the run of the pinned package, its state and its statistics."
@@ -1996,6 +2092,7 @@
         "paper_simulation",
         "simulation",
         "second_case",
+        "third_case",
         "population_balance",
         "verdicts"
       ],
@@ -2130,7 +2227,8 @@
             "simulation_vs_measured",
             "population_balance_vs_measured",
             "population_balance_vs_simulation",
-            "second_case_vs_measured"
+            "second_case_vs_measured",
+            "third_case_vs_measured"
           ],
           "properties": {
             "simulation_vs_measured": {
@@ -2148,9 +2246,17 @@
             "second_case_vs_measured": {
               "$ref": "#/$defs/verdict_set",
               "description": "The second case against the measurement; its reduction ratio is not held out."
+            },
+            "third_case_vs_measured": {
+              "$ref": "#/$defs/third_case_verdict_set",
+              "description": "The third case against the measurement; its throughput is imposed by the feed and not held out."
             }
           },
-          "description": "The verdicts of the four pairs of sides."
+          "description": "The verdicts of the fivr pairs of sides."
+        },
+        "third_case": {
+          "$ref": "#/$defs/second_case_simulation",
+          "description": "The particle simulation of the third case at this point: the product's case with the batch released at the measured throughput of the feed class; no replay file."
         }
       },
       "description": "One operating point with its three sides and their verdicts."
@@ -2168,6 +2274,12 @@
         "throw_mm",
         "open_side_mm",
         "nip_angle_deg",
+        "feed",
+        "feed_level",
+        "feed_rate",
+        "feed_source",
+        "feed_level_source",
+        "feed_rate_source",
         "time_step_s",
         "service_interval_s"
       ],
@@ -2324,9 +2436,146 @@
           "type": "number",
           "description": "The interval of time between two services of the replacement, the feed and the discharge [s].",
           "exclusiveMinimum": 0
+        },
+        "feed": {
+          "enum": [
+            "at_once",
+            "by_level"
+          ],
+          "description": "How the case feeds its batch: at_once (the whole batch offered in the channel above the plates) or by_level (the feed keeps a level and admits one layer of spheres at a time, with no column above the plates)."
+        },
+        "feed_level": {
+          "oneOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The level a feed by_level keeps, as a fraction of the height of the plates above the discharge opening [dimensionless]; null for a feed at_once."
+        },
+        "feed_rate": {
+          "oneOf": [
+            {
+              "const": "measured"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rate at which the batch is released: null (the batch is offered whole), measured (the measured throughput of the feed class) or a rate [kg/s]."
+        },
+        "feed_source": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The package's source of the feed; null only for a feed at_once, the default."
+        },
+        "feed_level_source": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The package's source of the level; null when there is no level."
+        },
+        "feed_rate_source": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The package's source of the rate; null when there is no rate."
         }
       },
-      "description": "The model of one case as the package returns it, never retyped in the product."
+      "description": "The model of one case as the package returns it, never retyped in the product.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "feed": {
+                "const": "by_level"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "feed_level": {
+                "type": "number"
+              },
+              "feed_source": {
+                "type": "string"
+              },
+              "feed_level_source": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "feed": {
+                "const": "at_once"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "feed_level": {
+                "type": "null"
+              },
+              "feed_level_source": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "feed_rate": {
+                "type": "null"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "feed_rate_source": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "feed_rate_source": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
     },
     "limit": {
       "type": "object",
@@ -2371,6 +2620,8 @@
         "held_spheres",
         "hold_up_kg",
         "pending_kg",
+        "feed",
+        "level_waits",
         "window",
         "throughput_kg_h",
         "throughput_se_kg_h",
@@ -2808,9 +3059,200 @@
         "series": {
           "$ref": "#/$defs/series",
           "description": "The per-stroke series of the final attempt."
+        },
+        "feed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "level_height_mm",
+            "rate_kg_h"
+          ],
+          "properties": {
+            "level_height_mm": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The height of the level the feed kept above the discharge opening [mm]; null for a feed that offered its batch at once."
+            },
+            "rate_kg_h": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The rate at which the run released its batch [kg/h]; null when the batch was offered whole."
+            }
+          },
+          "description": "The feed the run used, read from its record."
+        },
+        "level_waits": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The services of the run that had spheres to admit and waited for the level; null for a feed without a level."
         }
       },
-      "description": "The particle simulation of the second case at this operating point: the same block as the product's case, with no replay file."
+      "description": "The particle simulation of the second case at this operating point: the same block as the product's case, with no replay file. The same block holds the third case's run (no replay file is written for either)."
+    },
+    "imposed_verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "first",
+        "second",
+        "relative_error",
+        "band",
+        "verdict",
+        "basis",
+        "resolved",
+        "edge_distance_se",
+        "held_out"
+      ],
+      "properties": {
+        "first": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value of the first side of the pair, in the unit of the quantity; null when it is absent."
+        },
+        "second": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value of the second side of the pair, in the unit of the quantity; null when it is absent."
+        },
+        "relative_error": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "(first minus second) over second [dimensionless]; null when either value is absent."
+        },
+        "band": {
+          "type": "number",
+          "description": "The relative band set before the runs [dimensionless]: 0.10 throughput, 0.30 net power, 0.15 reduction ratio.",
+          "exclusiveMinimum": 0
+        },
+        "verdict": {
+          "enum": [
+            "imposed",
+            "not compared"
+          ],
+          "description": "imposed when the run completed with a window: the throughput follows the feed, which releases the batch at the measured throughput, so no band decides it and its relative error is stated for the reader; not compared when the run gives no value."
+        },
+        "basis": {
+          "enum": [
+            "feed_rate_imposed",
+            "run_incomplete",
+            "no_window"
+          ],
+          "description": "feed_rate_imposed for an imposed verdict; run_incomplete or no_window as for the other verdicts."
+        },
+        "resolved": {
+          "type": "null",
+          "description": "Always null: no band decides an imposed quantity."
+        },
+        "edge_distance_se": {
+          "type": "null",
+          "description": "Always null: no band decides an imposed quantity."
+        },
+        "held_out": {
+          "const": false,
+          "description": "Never held out: the feed sets it."
+        }
+      },
+      "description": "The throughput verdict of the third case, whose feed releases the batch at the measured throughput.",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "imposed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "basis": {
+                "const": "feed_rate_imposed"
+              },
+              "relative_error": {
+                "type": "number"
+              },
+              "first": {
+                "type": "number"
+              },
+              "second": {
+                "type": "number"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "basis": {
+                "enum": [
+                  "run_incomplete",
+                  "no_window"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "third_case_verdict_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "throughput",
+        "net_power",
+        "reduction_ratio"
+      ],
+      "properties": {
+        "throughput": {
+          "$ref": "#/$defs/imposed_verdict",
+          "description": "Throughput [kg/h], imposed by the feed."
+        },
+        "net_power": {
+          "$ref": "#/$defs/verdict",
+          "description": "Net power [kW]."
+        },
+        "reduction_ratio": {
+          "$ref": "#/$defs/verdict",
+          "description": "The reduction ratio F80 over P80 [dimensionless]."
+        }
+      },
+      "description": "The three verdicts of the third case against the measurement."
     }
   }
 }

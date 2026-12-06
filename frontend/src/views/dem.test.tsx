@@ -386,15 +386,15 @@ describe('DM-015: the states of the row', () => {
     const doc = copy(readiness);
     const row = doc.contracts.find((c) => c.id === 'dem-run')!;
     row.state = 'partial';
-    row.reason = { en: '2 of 6 particle runs (two cases at three points) did not complete.', es: 'Hay 2 de 6 corridas de partículas (dos casos en tres puntos) sin completar.' };
+    row.reason = { en: '2 of 9 particle runs (three cases at three points) did not complete.', es: 'Hay 2 de 9 corridas de partículas (tres casos en tres puntos) sin completar.' };
     const html = render({ readiness: doc as Readiness });
-    expect(textOf(html)).toContain('Partial build: 2 of 6 particle runs (two cases at three points) did not complete.');
+    expect(textOf(html)).toContain('Partial build: 2 of 9 particle runs (three cases at three points) did not complete.');
     expect(html).toContain('data-readiness="partial"');
     expect(html).toContain('data-frames="ready"');
     setLang('es');
     const es = textOf(render({ readiness: doc as Readiness }));
     expect(es).toContain('Versión parcial:');
-    expect(es).toContain('2 de 6');
+    expect(es).toContain('2 de 9');
   });
   it('adversarial: a stale bake says so with its reason, and nothing the document does not hold is drawn', () => {
     const doc = copy(readiness);

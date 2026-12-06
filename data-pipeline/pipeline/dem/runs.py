@@ -1,10 +1,10 @@
-"""Run the laboratory-jaw case of the package ``crushdem`` at the operating points, once for each of the two named settings of the
+"""Run the laboratory-jaw case of the package ``crushdem`` at the operating points, once for each of the three named settings of the
 package, and keep the raw run records (DM-001, DM-002, DM-008, DM-010).
 
 ``run_point`` calls the package's ``run_case`` with the named settings (``settings=``) and returns the raw record: what ``run_case``
 returned, with the wall times and dates removed, and, for the product's case only, the frames of the final attempt. The overlap
 ladder of a run is that of its settings (``Settings.overlap_ladder``) unless the run settings override it (the tests do, to keep a
-run short). ``run_points`` runs the six runs (two cases, three points) in separate processes (spawn) and, with a folder, loads a
+run short). ``run_points`` runs the nine runs (three cases, three points) in separate processes (spawn) and, with a folder, loads a
 run's record instead of running it when one exists under the same key, and saves what it ran the moment its run ends, before
 anything is encoded. The key is the sha256 digest of the settings' name, the point, the run settings, the package version and the
 bytes of every file of the installed package, so a different build never matches. A record that fails to load is run again and
@@ -156,7 +156,7 @@ def run_point(point: Point, settings: RunSettings = DEFAULT_SETTINGS, case_name:
     except ImportError as exc:
         raise PackageMissing(MISSING_PACKAGE) from exc
     named = package_settings(case_name)
-    frames_wanted = settings.frames is not None and case_name == PRODUCT_CASE      # the second case records no frames and has no replay
+    frames_wanted = settings.frames is not None and case_name == PRODUCT_CASE      # the second and the third case record no frames and have no replay
     frame_spec = case.FrameSpec(*settings.frames) if frames_wanted else None
     t0 = time.perf_counter()
     result = case.run_case(run_id(case_name, point), _spec(settings), settings.seed, settings.backend, list(ladder_for(settings, case_name)),
@@ -259,7 +259,7 @@ def run_points(points=POINTS, settings: RunSettings = DEFAULT_SETTINGS, runs_dir
     if only is not None:
         unknown = [r for r in only if r not in RUN_IDS]
         if unknown:
-            split_run_id(unknown[0])                                         # raises, naming the six runs
+            split_run_id(unknown[0])                                         # raises, naming the nine runs
         wanted = [r for r in wanted if r in set(only)]
     out = Outcome()
     todo: list[str] = []
