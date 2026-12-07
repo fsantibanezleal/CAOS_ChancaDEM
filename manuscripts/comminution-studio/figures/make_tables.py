@@ -1621,8 +1621,10 @@ def _runs_rows(pts: list[dict], key: str, batch_kg: float) -> list[list[str]]:
     row("Mass fed and passed (kg)", lambda s: f"{num(s['mass_fed_kg'], 3)} and {num(s['mass_passed_kg'], 3)}")
     row("Last discharge (stroke); mass per stroke up to it (kg)", lambda s: f"{_last_discharge(s['series'], batch_kg)}; {_v(_kg_per_stroke(s, batch_kg), 3)}")
     row("Spheres and mass held at the end (kg)", lambda s: f"{s['held_spheres']} and {num(s['hold_up_kg'], 3)}")
+    row("Spheres and mass that left over the walls (g), never product", lambda s: f"{s['escaped_spheres']} and {num(s['escaped_kg'] * 1e3, 2)}")
     row("Window (first and last stroke)", lambda s: (f"{s['window']['first_stroke']} and {s['window']['last_stroke']}" if s["window"] else DASH))
     row("Power stationary in the window", lambda s: (num(s["power_trend_stationary"]) if s["window"] else DASH))
+    row("Window throughput over the set rate (kept up at 0.90 or more)", lambda s: (DASH if s["rate_ratio"] is None else f"{num(s['rate_ratio'], 3)} ({'kept up' if s['kept_up'] else 'held back'})"))
     row("Whole-run throughput (kg/h)", lambda s: _v(s["throughput_whole_run_kg_h"], 0))
     row("Whole-run net power (kW)", lambda s: _v(s["net_power_whole_run_kw"], 3))
     row("Peak number of spheres (pool)", lambda s: f"{s['breakage']['peak_particles']} ({s['capacity_slots']})")
@@ -1674,6 +1676,7 @@ def _case_macros(prefix: str, w: str, p: dict, s: dict, vs: dict, run: dict) -> 
         "EdgeQ": (vs["throughput"]["edge_distance_se"], 1), "EdgeP": (vs["net_power"]["edge_distance_se"], 1),
         "LevelMm": (s["feed"]["level_height_mm"], 1), "Waits": (s["level_waits"], 0), "RateKgH": (s["feed"]["rate_kg_h"], 0),
         "Pending": (s["pending_kg"], 3),
+        "Escaped": (s["escaped_spheres"], 0), "EscapedG": (s["escaped_kg"] * 1e3, 2), "RateRatio": (s["rate_ratio"], 3),
         "HoldMaxKg": (max(s["series"]["hold_up_kg"]) if s.get("series") and s["series"].get("hold_up_kg") else None, 2),
     }
     out = [f"\\newcommand{{\\dem{prefix}{w}{k}}}{{{val:.{nd}f}}}" for k, (val, nd) in pairs.items() if val is not None]
@@ -1681,7 +1684,7 @@ def _case_macros(prefix: str, w: str, p: dict, s: dict, vs: dict, run: dict) -> 
     out.append(f"\\newcommand{{\\dem{prefix}{w}Att}}{{{len(s['attempts'])}}}")
     for q, word in (("throughput", "Q"), ("net_power", "P"), ("reduction_ratio", "RR")):
         v = vs[q]
-        out.append(f"\\newcommand{{\\dem{prefix}{w}Dec{word}}}{{{v['verdict']}}}")
+        out.append(f"\\newcommand{{\\dem{prefix}{w}Dec{word}}}{{{v['verdict'].replace('_', ' ')}}}")
         if v["resolved"] is not None:
             out.append(f"\\newcommand{{\\dem{prefix}{w}Res{word}}}{{{'resolved' if v['resolved'] else 'not resolved'}}}")
     return out
@@ -1711,9 +1714,10 @@ def tab_dem_results() -> None:
         def dag(s: dict, key: str) -> str:        # a value of a run that did not complete carries a dagger
             return "" if s[key] is None or s["status"] == "complete" else r"$^{\dagger}$"
 
-        imp = r"$^{\ddagger}$"                     # the third case's throughput is imposed by its feed
+        # the third case's throughput: imposed by its feed when the chamber kept up with the rate, held back by the level otherwise
+        imp = {True: r"$^{\ddagger}$", False: r"$^{\S}$"}
         srows.append([nm, "throughput (kg/h)", _v(m["throughput_kg_h"], 1)]
-                     + [_pm(s["throughput_kg_h"], s["throughput_se_kg_h"], 0) + (imp if i == 2 and s["throughput_kg_h"] is not None else "") for i, s in enumerate(runs)]
+                     + [_pm(s["throughput_kg_h"], s["throughput_se_kg_h"], 0) + (imp[bool(s["kept_up"])] if i == 2 and s["throughput_kg_h"] is not None else "") for i, s in enumerate(runs)]
                      + [_v(b["throughput_kg_h"], 0)])
         srows.append(["", "net power (kW)", _v(m["net_power_kw"], 3)] + [_pm(s["net_power_kw"], s["net_power_se_kw"], 3) for s in runs] + [DASH])
         srows.append(["", "specific energy (J/kg)", _v(m["specific_energy_j_kg"], 0)] + [_v(s["specific_energy_j_kg"], 0) for s in runs] + [DASH])
@@ -1754,14 +1758,15 @@ def tab_dem_results() -> None:
              + r"$ for the net power and $" + f"{100 * bands['reduction_ratio_relative']:g}" + r"$ for the reduction ratio RR; sides: sim is the particle simulation of the "
              r"product's case, cal the second case, a calibration of the open side, fed the third case, a calibration that releases the batch at the measured throughput, "
              r"meas the measurement, pb the population balance), the two values (the first side "
-             r"against the second), the relative error of Equation~\eqref{eq:proto-band}, the decision (the third case's throughput is imposed by its feed and no band "
-             r"decides it; its relative error is stated for the reader), the basis of a decision that is not compared or imposed, for a decision that "
+             r"against the second), the relative error of Equation~\eqref{eq:proto-band}, the decision (the third case's throughput is imposed by its feed, or held back when the level held the feed back and the chamber "
+             r"did not take the set rate, Equation~\eqref{eq:dem-rate-ratio}; no band decides either and its relative error is stated for the reader), "
+             r"the basis of a decision that is not compared, imposed or held back, for a decision that "
              r"rests on a steady window whether it is resolved (the nearer band edge more than two standard errors from the window mean) with that distance in standard "
              r"errors, and whether the quantity is held out of every input of its case. Generated from \texttt{jaw-lab.json}.}\label{tab:dem-decisions}\\",
              r"\toprule", dec_head, r"\midrule", r"\endfirsthead",
              r"\multicolumn{10}{@{}l}{\footnotesize Table~\thetable{} (continued)}\\", r"\toprule", dec_head, r"\midrule", r"\endhead",
              r"\bottomrule", r"\endfoot"]
-    counts = {pair: {"met": 0, "not met": 0, "not compared": 0, "imposed": 0, "unresolved": 0, "held_out": 0} for pair in pairs_in_order}
+    counts = {pair: {"met": 0, "not met": 0, "not compared": 0, "imposed": 0, "held_back": 0, "unresolved": 0, "held_out": 0} for pair in pairs_in_order}
     for p in pts:
         for pair in pairs_in_order:
             for q, (qn, unit, nd) in QUANTITY_NAME.items():
@@ -1772,7 +1777,7 @@ def tab_dem_results() -> None:
                 res = DASH if v["resolved"] is None else ("yes" if v["resolved"] else "no") + (f" ({num(v['edge_distance_se'], 1)})" if v["edge_distance_se"] is not None else "")
                 lines.append(" & ".join([r"$" + names[p["id"]] + r"$", SIDE_SHORT[pair], {"throughput": "throughput", "net_power": "power", "reduction_ratio": "RR"}[q], _v(v["first"], nd), _v(v["second"], nd),
                                          _v(None if v["relative_error"] is None else 100 * v["relative_error"], 1),
-                                         tex(v["verdict"].replace("verdict", "decision")), tex((v["basis"] or "").replace("_", " ")) or DASH, res,
+                                         tex(v["verdict"].replace("verdict", "decision").replace("_", " ")), tex((v["basis"] or "").replace("_", " ")) or DASH, res,
                                          "yes" if v["held_out"] else "no"]) + r" \\")
     lines += [r"\end{longtable}", r"\endgroup"]
     write("tab-dem-decisions", "\n".join(lines))
@@ -1839,8 +1844,12 @@ def tab_dem_results() -> None:
            f"\\newcommand{{\\demDocVersion}}{{{d['engine_version']}}}", f"\\newcommand{{\\demSeed}}{{{d['seed']}}}",
            f"\\newcommand{{\\demDocState}}{{{d['state']}}}", f"\\newcommand{{\\demRunsAll}}{{{len(CASE_BLOCKS) * len(pts)}}}",
            f"\\newcommand{{\\demRunsIncomplete}}{{{len(d['incomplete'])}}}",
+           f"\\newcommand{{\\demEscapedAll}}{{{sum(p[k]['escaped_spheres'] for p in pts for k in CASE_BLOCKS)}}}",
+           f"\\newcommand{{\\demEscapedAllG}}{{{sum(p[k]['escaped_kg'] for p in pts for k in CASE_BLOCKS) * 1e3:.2f}}}",
+           f"\\newcommand{{\\demEscapedRuns}}{{{sum(1 for p in pts for k in CASE_BLOCKS if p[k]['escaped_spheres'] > 0)}}}",
            f"\\newcommand{{\\demRunsComplete}}{{{len(CASE_BLOCKS) * len(pts) - len(d['incomplete'])}}}",
-           f"\\newcommand{{\\demDecThirdAll}}{{{thi['met'] + thi['not met'] + thi['not compared'] + thi['imposed']}}}",
+           f"\\newcommand{{\\demDecThirdAll}}{{{thi['met'] + thi['not met'] + thi['not compared'] + thi['imposed'] + thi['held_back']}}}",
+           f"\\newcommand{{\\demDecThirdHeldBack}}{{{thi['held_back']}}}",
            f"\\newcommand{{\\demDecThirdImposed}}{{{thi['imposed']}}}", f"\\newcommand{{\\demDecThirdMet}}{{{thi['met']}}}",
            f"\\newcommand{{\\demDecThirdNotMet}}{{{thi['not met']}}}", f"\\newcommand{{\\demDecThirdNotComp}}{{{thi['not compared']}}}",
            f"\\newcommand{{\\demDecThirdHeldOut}}{{{thi['held_out']}}}",
