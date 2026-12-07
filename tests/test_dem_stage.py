@@ -1203,8 +1203,10 @@ def test_adversarial_the_rate_the_chamber_kept_decides_imposed_or_held_back_and_
         assert t["relative_error"] is not None and t["band"] == band
         assert all(v["verdict"] in ("met", "not met") for q, v in p["verdicts"]["third_case_vs_measured"].items() if q != "throughput")
     # the boundary itself: the largest rate whose ratio is still at least 1 minus the band is imposed, the next one up is held back
-    base = _fake_runs()
-    throughput = document.build(base, VERSION)["points"][0]["third_case"]["throughput_kg_h"]
+    from crushdem import comparison
+
+    series = _fake_runs()[points.run_id(THIRD, points.POINTS[0])].record["attempts"][0]["series"]
+    throughput = comparison.window_statistics(series, 1.0 / 6.0)["throughput"]["mean"]       # the unrounded value the document's ratio is made of
     rate_s, grid = throughput / (1.0 - band) / 3600.0, []
     for _ in range(40):
         rate_s = math.nextafter(rate_s, 0.0)

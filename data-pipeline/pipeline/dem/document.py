@@ -1,7 +1,7 @@
-"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 3.0.0): the measurement, the particle simulation
+"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 4.0.0): the measurement, the particle simulation
 of the product's case, of the second case and of the third case, and the population balance at the three operating points, with their
 verdicts, the model of each case as the package returns it (how it feeds included) and what the comparison cannot settle (DM-003 to DM-008,
-DM-019, DM-020; D1 of #119).
+DM-019, DM-020, DM-032, DM-033; D1 of #119, C1 of #125).
 
 ``build`` is a pure function of the raw run records (``runs.RawRun``, nine: three cases at three points), the package's ``measured()``, its
 named settings and the laboratory-jaw module of the canonical engine: no clock, no host, no path, no wall time, so two bakes of the same
@@ -19,8 +19,13 @@ computed a window for it: its verdicts are ``not compared`` with the basis ``run
 attempts are still recorded (DM-003). Every population-balance power verdict is ``not compared`` with the basis ``no_work_index``.
 Every verdict says whether its quantity is held out: true everywhere except the quantities the second case's observation informs and the
 throughput of the third case. The third case releases its batch at the measured throughput of the feed class, so its throughput follows
-the feed: its verdict is ``imposed`` (the relative error is stated, no band decides it) and it is never read as a prediction. The feed of
-every run, its level and its rate, is read from the run's record, never recomputed here.
+the feed when the chamber keeps up with it: the ratio of the throughput of a run's window to the rate its feed was given is stated for a
+run fed at a rate (``rate_ratio``), the chamber kept up when that ratio is at least 1 minus the throughput band (the boundary counts as
+kept up), and the verdict of a quantity the feed imposes is ``imposed`` when it did and ``held_back`` when it did not (the relative error
+is stated in both, no band decides either, and neither is ever read as a prediction or as met or not met). The feed of every run, its level
+and its rate, is read from the run's record, never recomputed here, and so is what left the jaw by another way than its discharge opening
+(``escaped_spheres``, ``escaped_kg``: the spheres the package removed for leaving outside the opening, never product); a record made by
+a package that does not state it is refused.
 """
 from __future__ import annotations
 
@@ -38,7 +43,7 @@ from ..model.crusher.sieve import passing_at_size
 from . import points as P
 from .runs import MISSING_PACKAGE, PackageMissing, RawRun, ladder_for, package_settings
 
-SCHEMA = "chancadem.dem.run/v3"
+SCHEMA = "chancadem.dem.run/v4"
 KW_PER_W = 1.0e-3                 # [kW/W]
 WH_PER_J = 1.0 / 3600.0           # J/kg to kWh/t: 1 kWh/t = 3600 J/kg [(kWh/t)/(J/kg)]
 J_PER_KG_PER_KW_H_KG = 3600.0     # net power [W] times 3600 s/h over throughput [kg/h] is the specific energy [J/kg] [s/h]
@@ -46,7 +51,7 @@ QUANTITIES = ("throughput", "net_power", "reduction_ratio")
 HELD_OUT = ("throughput", "net_power")          # the quantities no setting of the second case read
 INFORMED = ("reduction_ratio",)                 # the quantity the second case's observation informs: it is a size of the product
 OBSERVATION = "largest_sieve_with_product"      # the one observation of the jaw the second case reads
-IMPOSED = ("throughput",)                       # the quantity the third case's feed sets: the batch is released at the measured throughput
+IMPOSED = ("throughput",)                       # the quantity the third case's feed sets: the batch is released at the measured throughput, which the chamber may not keep up with
 THIRD_HELD_OUT = ("net_power", "reduction_ratio")   # the quantities of the third case no setting of it read
 # what each quantity of the ore's derivation is, for a reader of the document (the package names them as code; BL-043). A quantity the
 # package adds without a label here is refused when the document is built, never printed under its code name.
@@ -142,6 +147,24 @@ def _measured_block(case, point: P.Point, f80: float) -> dict:
     }
 
 
+def _escape_of(flow: dict) -> tuple[int, float]:
+    """The spheres and the mass a run's flow says left over the walls (outside the discharge opening), as its record states them. A record
+    without them was made by a package older than crushdem 0.9.0, which counted such a sphere as product: it is refused, never read as none."""
+    if "mass_escaped_kg" not in flow or "n_escaped" not in flow:
+        raise ValueError("the run's record states no escaped mass: it was made by a package older than crushdem 0.9.0, run it again")
+    return int(flow["n_escaped"]), float(flow["mass_escaped_kg"])
+
+
+def _rate_ratio(throughput_kg_h: float | None, rate_kg_h: float | None) -> float | None:
+    """The throughput the chamber kept over the rate the feed was given; null for a run fed without a rate or without a window."""
+    return None if throughput_kg_h is None or rate_kg_h is None else throughput_kg_h / rate_kg_h
+
+
+def _kept_up(ratio: float | None) -> bool | None:
+    """Whether the chamber kept up with the rate: the ratio is at least 1 minus the throughput band (the boundary counts as kept up)."""
+    return None if ratio is None else ratio >= 1.0 - P.BANDS["throughput"]
+
+
 def _whole_run(rows: list[dict]) -> tuple[float | None, float | None]:
     """The whole run's throughput [kg/h] and net power [kW]: the mass passed over the run's time and the mean of the per-stroke powers."""
     if not rows:
@@ -162,16 +185,19 @@ def _simulation_block(comparison, point: P.Point, rec: dict, f80: float, open_si
     stats = comparison.window_statistics(rows, period) if (complete and rows) else {"window": None}
     window = stats["window"]
     whole_q, whole_p = _whole_run(rows)
+    escaped_spheres, escaped_kg = _escape_of(flow)
     sim: dict = {"status": final["status"], "error": final["error"],
                  "attempts": [{"max_overlap_fraction": a["max_overlap_fraction"], "status": a["status"], "strokes": a["strokes"],
                                "stopped_during_stroke": a["stopped_during_stroke"], "max_overlap_reached": a["max_overlap_reached"],
                                "held_spheres": a["flow"]["n_hold"], "hold_up_kg": a["flow"]["hold_up_kg"],
                                "mass_passed_kg": a["flow"]["mass_out_kg"] + a["flow"]["fines_kg"],
+                               "escaped_spheres": _escape_of(a["flow"])[0], "escaped_kg": _escape_of(a["flow"])[1],
                                "peak_particles": a["breakage"]["peak_particles"],
                                "deferred_placements": a["breakage"]["n_deferred_placement"]} for a in rec["attempts"]],
                  "capacity_slots": final["capacity"], "strokes": final["strokes"], "steps": final["steps"], "time_step_s": final["dt_s"],
                  "simulated_s": final["sim_time_s"], "mass_fed_kg": flow["mass_in_kg"], "mass_passed_kg": flow["mass_out_kg"] + flow["fines_kg"],
                  "held_spheres": flow["n_hold"], "hold_up_kg": flow["hold_up_kg"], "pending_kg": flow["pending_kg"],
+                 "escaped_spheres": escaped_spheres, "escaped_kg": escaped_kg,
                  "feed": _feed_of(final), "level_waits": flow.get("n_level_waits")}
     if window is None:
         sim.update(window=None, throughput_kg_h=None, throughput_se_kg_h=None, net_power_kw=None, net_power_se_kw=None,
@@ -187,6 +213,8 @@ def _simulation_block(comparison, point: P.Point, rec: dict, f80: float, open_si
                    window_strokes_above_overlap_reference=analysis["window_overlap"]["n_strokes_above_reference"],
                    throughput_whole_run_kg_h=analysis["throughput_whole_run_kg_h"],
                    net_power_whole_run_kw=analysis["whole_run_mean_swing_plate_power_w"] * KW_PER_W)
+    sim["rate_ratio"] = _rate_ratio(sim["throughput_kg_h"], sim["feed"]["rate_kg_h"])
+    sim["kept_up"] = _kept_up(sim["rate_ratio"])
     passed_any = prod["total_kg"] > 0
     if passed_any:
         at = comparison.passing_at(prod, list(P.SIEVES_MM), min_d_m)
@@ -255,7 +283,8 @@ def _population_balance(jaw, point: P.Point, ore: dict, measured: dict, f80: flo
 
 def _sim_verdicts(case, comparison, meas: dict, sim: dict, facts: dict, imposed: tuple = ()) -> dict:
     """The three verdicts of a particle run against the measurement. A verdict that rests on the run is not compared when it did not complete.
-    A quantity in ``imposed`` (the third case's throughput) is set by the run's feed: its verdict is ``imposed`` with its relative error stated
+    A quantity in ``imposed`` (the third case's throughput) is set by the run's feed: its verdict is ``imposed`` (basis ``feed_rate_imposed``)
+    when the chamber kept up with the rate and ``held_back`` (basis ``feed_rate_held_back``) when it did not, each with its relative error stated
     and no band decision, whatever the band would say."""
     complete, has_window = facts["complete"], facts["window"]
     bands = P.BANDS
@@ -281,8 +310,12 @@ def _sim_verdicts(case, comparison, meas: dict, sim: dict, facts: dict, imposed:
     for q in imposed:
         v = out[q]
         if v["verdict"] != "not compared":
-            out[q] = {"first": v["first"], "second": v["second"], "relative_error": v["relative_error"], "band": v["band"], "verdict": "imposed",
-                      "basis": "feed_rate_imposed", "resolved": None, "edge_distance_se": None}
+            kept = sim["kept_up"]
+            if kept is None:
+                raise ValueError(f"the {q} of a run fed without a rate cannot be imposed: its record states no rate")
+            out[q] = {"first": v["first"], "second": v["second"], "relative_error": v["relative_error"], "band": v["band"],
+                      "verdict": "imposed" if kept else "held_back", "basis": "feed_rate_imposed" if kept else "feed_rate_held_back",
+                      "resolved": None, "edge_distance_se": None}
     return out
 
 

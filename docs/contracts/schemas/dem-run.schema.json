@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-run.schema.json",
   "title": "DemRun",
-  "description": "Catalog row dem-run 3.0.0: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
+  "description": "Catalog row dem-run 4.0.0: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -26,8 +26,8 @@
   ],
   "properties": {
     "schema": {
-      "const": "chancadem.dem.run/v3",
-      "description": "The document schema identifier, chancadem.dem.run/v2."
+      "const": "chancadem.dem.run/v4",
+      "description": "The document schema identifier, chancadem.dem.run/v4."
     },
     "engine_version": {
       "type": "string",
@@ -947,6 +947,8 @@
         "held_spheres",
         "hold_up_kg",
         "mass_passed_kg",
+        "escaped_spheres",
+        "escaped_kg",
         "peak_particles",
         "deferred_placements"
       ],
@@ -1000,6 +1002,16 @@
         "mass_passed_kg": {
           "type": "number",
           "description": "The mass that had left through the discharge, fines included [kg].",
+          "minimum": 0
+        },
+        "escaped_spheres": {
+          "type": "integer",
+          "description": "The spheres the package removed in this attempt because their centres crossed the discharge plane outside the discharge opening (thrown over the hopper walls); they are not product and are counted apart from the mass that passed; zero when none left that way.",
+          "minimum": 0
+        },
+        "escaped_kg": {
+          "type": "number",
+          "description": "The mass of those spheres [kg]; zero when none left that way.",
           "minimum": 0
         },
         "peak_particles": {
@@ -1105,8 +1117,12 @@
         "held_spheres",
         "hold_up_kg",
         "pending_kg",
+        "escaped_spheres",
+        "escaped_kg",
         "feed",
         "level_waits",
+        "rate_ratio",
+        "kept_up",
         "window",
         "throughput_kg_h",
         "throughput_se_kg_h",
@@ -1209,6 +1225,16 @@
         "pending_kg": {
           "type": "number",
           "description": "The mass of the batch never fed [kg].",
+          "minimum": 0
+        },
+        "escaped_spheres": {
+          "type": "integer",
+          "description": "The spheres of the run's final attempt that left the jaw over the hopper walls instead of through its discharge opening; they are never product; zero when none left that way.",
+          "minimum": 0
+        },
+        "escaped_kg": {
+          "type": "number",
+          "description": "The mass of those spheres [kg]; zero when none left that way.",
           "minimum": 0
         },
         "window": {
@@ -1809,6 +1835,29 @@
             }
           ],
           "description": "The services of the run that had spheres to admit and waited for the level; null for a feed without a level."
+        },
+        "rate_ratio": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The throughput of the run's steady window over the rate its feed released the batch at [dimensionless]: the part of the set rate the chamber took; null for a run fed without a rate or without a window."
+        },
+        "kept_up": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "True when the chamber kept up with the rate its feed was given: rate_ratio is at least 1 minus the throughput band, the boundary included; false when it did not (the level held the feed back); null where rate_ratio is null."
         }
       },
       "description": "The particle simulation of the product's case at this operating point: the run of the pinned package, its state and its statistics."
@@ -2249,7 +2298,7 @@
             },
             "third_case_vs_measured": {
               "$ref": "#/$defs/third_case_verdict_set",
-              "description": "The third case against the measurement; its throughput is imposed by the feed and not held out."
+              "description": "The third case against the measurement; its throughput is imposed by the feed while the chamber keeps up with it, held back when it does not, and not held out."
             }
           },
           "description": "The verdicts of the fivr pairs of sides."
@@ -2620,8 +2669,12 @@
         "held_spheres",
         "hold_up_kg",
         "pending_kg",
+        "escaped_spheres",
+        "escaped_kg",
         "feed",
         "level_waits",
+        "rate_ratio",
+        "kept_up",
         "window",
         "throughput_kg_h",
         "throughput_se_kg_h",
@@ -2723,6 +2776,16 @@
         "pending_kg": {
           "type": "number",
           "description": "The mass of the batch never fed [kg].",
+          "minimum": 0
+        },
+        "escaped_spheres": {
+          "type": "integer",
+          "description": "The spheres of the run's final attempt that left the jaw over the hopper walls instead of through its discharge opening; they are never product; zero when none left that way.",
+          "minimum": 0
+        },
+        "escaped_kg": {
+          "type": "number",
+          "description": "The mass of those spheres [kg]; zero when none left that way.",
           "minimum": 0
         },
         "window": {
@@ -3106,6 +3169,29 @@
             }
           ],
           "description": "The services of the run that had spheres to admit and waited for the level; null for a feed without a level."
+        },
+        "rate_ratio": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The throughput of the run's steady window over the rate its feed released the batch at [dimensionless]: the part of the set rate the chamber took; null for a run fed without a rate or without a window."
+        },
+        "kept_up": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "True when the chamber kept up with the rate its feed was given: rate_ratio is at least 1 minus the throughput band, the boundary included; false when it did not (the level held the feed back); null where rate_ratio is null."
         }
       },
       "description": "The particle simulation of the second case at this operating point: the same block as the product's case, with no replay file. The same block holds the third case's run (no replay file is written for either)."
@@ -3166,32 +3252,34 @@
         "verdict": {
           "enum": [
             "imposed",
+            "held_back",
             "not compared"
           ],
-          "description": "imposed when the run completed with a window: the throughput follows the feed, which releases the batch at the measured throughput, so no band decides it and its relative error is stated for the reader; not compared when the run gives no value."
+          "description": "imposed when the run completed with a window and its chamber kept up with the rate its feed was given: the throughput follows the feed, which releases the batch at the measured throughput, so no band decides it and its relative error is stated for the reader; held_back when the chamber did not (the level held the feed back): the throughput is the chamber's and not the feed's, no band decides it either and its relative error is stated; never met or not met; not compared when the run gives no value."
         },
         "basis": {
           "enum": [
             "feed_rate_imposed",
+            "feed_rate_held_back",
             "run_incomplete",
             "no_window"
           ],
-          "description": "feed_rate_imposed for an imposed verdict; run_incomplete or no_window as for the other verdicts."
+          "description": "feed_rate_imposed for an imposed verdict; feed_rate_held_back for a held_back one; run_incomplete or no_window as for the other verdicts."
         },
         "resolved": {
           "type": "null",
-          "description": "Always null: no band decides an imposed quantity."
+          "description": "Always null: no band decides an imposed or a held-back quantity."
         },
         "edge_distance_se": {
           "type": "null",
-          "description": "Always null: no band decides an imposed quantity."
+          "description": "Always null: no band decides an imposed or a held-back quantity."
         },
         "held_out": {
           "const": false,
           "description": "Never held out: the feed sets it."
         }
       },
-      "description": "The throughput verdict of the third case, whose feed releases the batch at the measured throughput.",
+      "description": "The throughput verdict of the third case, whose feed releases the batch at the measured throughput: imposed while the chamber keeps up with that rate, held back when it does not.",
       "allOf": [
         {
           "if": {
@@ -3216,8 +3304,42 @@
                 "type": "number"
               }
             }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "held_back"
+              }
+            }
           },
-          "else": {
+          "then": {
+            "properties": {
+              "basis": {
+                "const": "feed_rate_held_back"
+              },
+              "relative_error": {
+                "type": "number"
+              },
+              "first": {
+                "type": "number"
+              },
+              "second": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "not compared"
+              }
+            }
+          },
+          "then": {
             "properties": {
               "basis": {
                 "enum": [
@@ -3241,7 +3363,7 @@
       "properties": {
         "throughput": {
           "$ref": "#/$defs/imposed_verdict",
-          "description": "Throughput [kg/h], imposed by the feed."
+          "description": "Throughput [kg/h], imposed by the feed while the chamber keeps up with it, held back when it does not."
         },
         "net_power": {
           "$ref": "#/$defs/verdict",
