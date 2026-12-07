@@ -285,7 +285,7 @@ describe('verdict words, marks and states: only a verdict that is met reads as w
     }
     expect(calloutState('met-unresolved')).toBe('warning');
     expect(calloutState('met')).toBe('normal');
-    expect(new Set(Object.values(VERDICT_MARK)).size).toBe(5);
+    expect(new Set(Object.values(VERDICT_MARK)).size).toBe(6);
   });
 });
 
@@ -2050,7 +2050,7 @@ describe('dem-run 4.0.0: the verdict held back, the rate the chamber kept and wh
     expect([s.points[0].third_case.heldBack, s.points[0].third_case.imposed]).toEqual([true, false]);
     expect([s.points[1].third_case.heldBack, s.points[1].third_case.imposed]).toEqual([false, true]);
     expect(s.points[0].third_case.rateRatio).toBeCloseTo(0.85, 12);
-    expect(comparisonKey(s).find((k) => k.id === 'third-case')?.label.en).toContain('held back where the chamber did not take it');
+    expect(comparisonKey(s).find((k) => k.id === 'third-case')?.label.en).toContain('held back where it did not take it');
     for (const lang of ['en', 'es'] as const) {
       const r = comparisonReader(s, plain, lang);
       const col = r.sides.indexOf('third_case');

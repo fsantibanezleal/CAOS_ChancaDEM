@@ -14,7 +14,7 @@ export type DemPoint = DemRun['points'][number];
 export type DemSimulation = DemPoint['simulation'];
 export type DemReplay = NonNullable<DemSimulation['replay']>;
 export type DemAttempt = DemSimulation['attempts'][number];
-/** A verdict cell of any group: the third case's throughput cell adds the verdict `imposed` and the basis `feed_rate_imposed`. */
+/** A verdict cell of any group: the third case's throughput cell adds the verdicts `imposed` and `held_back` and the bases `feed_rate_imposed` and `feed_rate_held_back`. */
 export type DemVerdictCell = DemPoint['verdicts']['simulation_vs_measured']['throughput'] | DemPoint['verdicts']['third_case_vs_measured']['throughput'];
 export type DemBasis = NonNullable<DemVerdictCell['basis']>;
 /** The run of the second case at a point: the simulation block without a replay. */
@@ -308,11 +308,12 @@ export function sizeClassLabels(feedLowMm: number, num: Num, lang: Lang = 'en'):
 // Verdicts: a state of a cell, its word, its mark and the callout state it takes. Only `met` may read as within the band.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type VerdictState = 'met' | 'met-unresolved' | 'not-met' | 'not-compared' | 'imposed';
+export type VerdictState = 'met' | 'met-unresolved' | 'not-met' | 'not-compared' | 'imposed' | 'held-back';
 
 /** The state of a verdict cell: `met` is unresolved when the document says the package's rule does not resolve it. */
 export function verdictState(c: Pick<DemVerdictCell, 'verdict' | 'resolved'>): VerdictState {
   if (c.verdict === 'imposed') return 'imposed';
+  if (c.verdict === 'held_back') return 'held-back';
   if (c.verdict === 'met') return c.resolved === false ? 'met-unresolved' : 'met';
   return c.verdict === 'not met' ? 'not-met' : 'not-compared';
 }
@@ -323,11 +324,12 @@ const VERDICT_WORD: Record<VerdictState, Text> = {
   'not-met': { en: 'Not met', es: 'No cumple' },
   'not-compared': { en: 'Not compared', es: 'Sin comparar' },
   imposed: { en: 'Imposed', es: 'Impuesto' },
+  'held-back': { en: 'Held back', es: 'Retenido' },
 };
 export const verdictWord = (s: VerdictState): Text => VERDICT_WORD[s];
 
 /** A mark that says the state without colour: a check, a cross, a check with a question, an empty circle. */
-export const VERDICT_MARK: Record<VerdictState, string> = { met: '✓', 'met-unresolved': '✓?', 'not-met': '✕', 'not-compared': '○', imposed: '▣' };
+export const VERDICT_MARK: Record<VerdictState, string> = { met: '✓', 'met-unresolved': '✓?', 'not-met': '✕', 'not-compared': '○', imposed: '▣', 'held-back': '◪' };
 
 /** The state a callout shows (the shell's states): never `normal` for a verdict that is not met. */
 export function calloutState(s: VerdictState): 'normal' | 'warning' | 'alarm' | 'inactive' {
@@ -392,7 +394,7 @@ export function runStateText(s: DemRunBlock, short = false): Text {
 export type RunOf = 'simulation' | 'second_case' | 'third_case';
 
 /** Why a verdict is not compared, in words: the basis the document gives, for the run of the product's case or the calibration's. */
-export function basisText(basis: DemBasis | null, point: DemPoint | null, of: RunOf = 'simulation'): Text {
+export function basisText(basis: DemBasis | null, point: DemPoint | null, of: RunOf = 'simulation', num: Num = plain): Text {
   switch (basis) {
     case 'run_incomplete': {
       const at = point ? finalAttempt(point[of]).stopped_during_stroke : null;
@@ -404,6 +406,20 @@ export function basisText(basis: DemBasis | null, point: DemPoint | null, of: Ru
     }
     case 'feed_rate_imposed':
       return { en: 'its feed releases the batch at the measured throughput, so its throughput is a setting and not a result', es: 'su alimentación entrega el lote a la capacidad medida, así que su capacidad es un ajuste y no un resultado' };
+    case 'feed_rate_held_back': {
+      const block = point ? point[of] : null;
+      const ratio = block?.rate_ratio ?? null;
+      const rate = block?.feed.rate_kg_h ?? null;
+      if (ratio === null || rate === null) {
+        return { en: 'the level held the feed back: the chamber did not take the set rate, so this throughput is the chamber’s, not the feed’s', es: 'el nivel retuvo la alimentación: la cámara no tomó la tasa fijada, así que esta capacidad es la de la cámara, no la de la alimentación' };
+      }
+      const r = num(ratio * 100, { digits: 3 });
+      const q = num(rate, { digits: 3 });
+      return {
+        en: `the level held the feed back: the chamber took ${r} percent of the set rate of ${q} kg/h, so this throughput is the chamber’s, not the feed’s`,
+        es: `el nivel retuvo la alimentación: la cámara tomó ${r} por ciento de la tasa fijada de ${q} kg/h, así que esta capacidad es la de la cámara, no la de la alimentación`,
+      };
+    }
     case 'no_window':
       return { en: 'the run completed without a steady window', es: 'la corrida se completó sin una ventana estacionaria' };
     case 'no_work_index':
@@ -529,6 +545,8 @@ export function basisShort(basis: DemBasis | null): Text {
       return { en: 'nothing passed', es: 'nada pasó' };
     case 'feed_rate_imposed':
       return { en: 'set by its feed', es: 'fijada por su alimentación' };
+    case 'feed_rate_held_back':
+      return { en: 'held back by the level', es: 'retenida por el nivel' };
     default:
       return { en: 'no basis stated', es: 'sin fundamento declarado' };
   }
@@ -585,6 +603,10 @@ export interface SideMark {
   imposed?: boolean;
   /** The rate the run's feed released the batch at [kg/h], beside an imposed value; null where the document states none. */
   rate?: number | null;
+  /** The chamber did not keep up with the rate its feed was given (the level held the feed back): the value is the chamber's, said as held back and never as imposed. */
+  heldBack?: boolean;
+  /** The part of the set rate the chamber took, as the document states it; null where it states none. */
+  rateRatio?: number | null;
 }
 
 export interface SeriesPoint {
@@ -723,8 +745,10 @@ export function comparisonSeries(run: DemRun, q: ChartQuantity, num: Num = plain
         hi: v === null || se === null ? null : v + se,
         reason: v === null ? basisText(tcCell.basis, p, 'third_case') : null,
         stopped: false,
-        imposed: q === 'throughput',
+        imposed: q === 'throughput' && tc.kept_up !== false,
         rate: q === 'throughput' ? tc.feed.rate_kg_h : null,
+        heldBack: q === 'throughput' && tc.kept_up === false,
+        rateRatio: q === 'throughput' ? (tc.rate_ratio ?? null) : null,
       };
     }
     const ps = paperSimulation(p);
@@ -919,7 +943,12 @@ export function comparisonKey(series: QuantitySeries): KeyEntry[] {
   if (any('population_balance', false)) out.push(entry('population-balance', SIDE_NAME.population_balance, 'population_balance'));
   if (any('second_case', false)) out.push(entry('second-case', series.calibration, 'second_case'));
   if (any('second_case', true)) out.push(entry('second-case-stopped', { en: `${series.calibration.en}, product before the stop`, es: `${series.calibration.es}, producto antes de la detención` }, 'second_case', true));
-  const third: Text = series.quantity === 'throughput' ? { en: `${series.thirdCalibration.en}, throughput imposed by its feed`, es: `${series.thirdCalibration.es}, capacidad impuesta por su alimentación` } : series.thirdCalibration;
+  const held = series.quantity === 'throughput' && series.points.some((p) => p.third_case.heldBack === true);
+  const third: Text = series.quantity !== 'throughput'
+    ? series.thirdCalibration
+    : held
+      ? { en: `${series.thirdCalibration.en}, throughput imposed by its feed where the chamber kept up and held back where it did not take it`, es: `${series.thirdCalibration.es}, capacidad impuesta por su alimentación donde la cámara la siguió y retenida donde no la tomó` }
+      : { en: `${series.thirdCalibration.en}, throughput imposed by its feed`, es: `${series.thirdCalibration.es}, capacidad impuesta por su alimentación` };
   if (any('third_case', false)) out.push(entry('third-case', third, 'third_case'));
   if (any('third_case', true)) out.push(entry('third-case-stopped', { en: `${series.thirdCalibration.en}, product before the stop`, es: `${series.thirdCalibration.es}, producto antes de la detención` }, 'third_case', true));
   if (series.points.some((p) => p.paper !== null)) out.push(entry('paper', PAPER_NAME, 'paper'));
@@ -968,6 +997,9 @@ export const STOP_WORDS: Text = { en: 'product before the stop', es: 'producto a
 /** What an imposed value is, in a few words, where a reader table or a readout names it. */
 export const IMPOSED_WORDS: Text = { en: 'imposed by its feed', es: 'impuesta por su alimentación' };
 
+/** What a held-back value is, in a few words, where a reader table or a readout names it: the chamber took less than the rate it was given. */
+export const HELD_BACK_WORDS: Text = { en: 'the chamber did not take the set rate', es: 'la cámara no tomó la tasa fijada' };
+
 /** The word the shell's readout puts before the measurement's value ("63/52 mm: measured 799 kg/h"). */
 const MEASURED_WORD: Text = { en: 'measured', es: 'medido' };
 
@@ -987,7 +1019,7 @@ interface ComparisonColumn {
   /** The side: `measurement`, `simulation`, `population_balance`, `second_case` or `paper`. */
   id: string;
   name: string;
-  cell: (p: SeriesPoint) => { text: string; value: number | null; stopped: boolean; imposed?: boolean };
+  cell: (p: SeriesPoint) => { text: string; value: number | null; stopped: boolean; imposed?: boolean; heldBack?: boolean };
 }
 
 /** The columns of a comparison chart's reader table and the sides of its readout: one per side drawn (measurement, particle simulation, population balance, the calibration, the paper's own simulation where drawn). A cell without a value says the side's reason in words. */
@@ -1003,8 +1035,8 @@ function comparisonColumns(series: QuantitySeries, num: Num, lang: Lang): Compar
         const m = p[side];
         if (m.value === null) return { text: m.reason ? pick(m.reason, lang) : pick(NO_VALUE, lang), value: null, stopped: false };
         const stopped = m.stopped && m.reason ? ` (${pick(m.reason, lang)})` : '';
-        const imposed = m.imposed ? ` (${pick(IMPOSED_WORDS, lang)})` : '';
-        return { text: `${val(m.value)}${stopped}${imposed}`, value: m.value, stopped: m.stopped, imposed: m.imposed === true };
+        const imposed = m.heldBack ? ` (${pick(HELD_BACK_WORDS, lang)})` : m.imposed ? ` (${pick(IMPOSED_WORDS, lang)})` : '';
+        return { text: `${val(m.value)}${stopped}${imposed}`, value: m.value, stopped: m.stopped, imposed: m.imposed === true, heldBack: m.heldBack === true };
       },
     };
   };
@@ -1070,7 +1102,7 @@ export function comparisonSlot(series: QuantitySeries, i: number, num: Num, lang
       const r = c.cell(p);
       const name = capitalised(c.name);
       if (r.value === null) return `${name}: ${pick(NO_VALUE, lang)}`;
-      return `${name} ${num(r.value, { digits: 3 })} ${pick(series.unit, lang)}${r.stopped ? ` (${pick(STOP_WORDS, lang)})` : ''}${r.imposed ? ` (${pick(IMPOSED_WORDS, lang)})` : ''}`;
+      return `${name} ${num(r.value, { digits: 3 })} ${pick(series.unit, lang)}${r.stopped ? ` (${pick(STOP_WORDS, lang)})` : ''}${r.heldBack ? ` (${pick(HELD_BACK_WORDS, lang)})` : r.imposed ? ` (${pick(IMPOSED_WORDS, lang)})` : ''}`;
     })
     .join('; ');
 }
@@ -1280,6 +1312,7 @@ const STATE_CLAUSE: Record<VerdictState, Text> = {
   'not-met': { en: 'not within the band', es: 'fuera de la banda' },
   'not-compared': { en: 'not compared', es: 'sin comparar' },
   imposed: { en: 'imposed by its feed, not a prediction', es: 'impuesta por su alimentación, no es una predicción' },
+  'held-back': { en: 'held back by the level, not a prediction', es: 'retenida por el nivel, no es una predicción' },
 };
 
 /** The sentence under a comparison chart for a point: which side is nearer the measurement and by how many percent, then each side's verdict in words. */
@@ -1907,7 +1940,7 @@ export interface ThirdCaseRow extends Omit<VerdictRow, 'pair'> {
 }
 
 /** The three verdict rows of the third case at a point, each with its `held_out` from the document. */
-export function thirdCaseRows(p: DemPoint): ThirdCaseRow[] {
+export function thirdCaseRows(p: DemPoint, num: Num = plain): ThirdCaseRow[] {
   return QUANTITIES.map((q): ThirdCaseRow => {
     const c = cellOf(p, THIRD_PAIR, q);
     return {
@@ -1919,17 +1952,18 @@ export function thirdCaseRows(p: DemPoint): ThirdCaseRow[] {
       band: c.band,
       state: verdictState(c),
       resolved: c.resolved,
-      basis: c.verdict === 'not compared' ? basisText(c.basis, p, 'third_case') : null,
+      basis: c.verdict === 'not compared' || c.verdict === 'held_back' ? basisText(c.basis, p, 'third_case', num) : null,
       heldOut: c.held_out,
     };
   });
 }
 
 /** The words of a third-case verdict's `held_out`: an imposed throughput is not held out because its feed sets it. */
-export const thirdHeldOutWord = (row: Pick<ThirdCaseRow, 'heldOut' | 'state'>): Text => (row.heldOut ? HELD_OUT_WORD : row.state === 'imposed' ? IMPOSED_NOT_HELD_OUT : { en: 'not held out', es: 'no reservado' });
+export const thirdHeldOutWord = (row: Pick<ThirdCaseRow, 'heldOut' | 'state'>): Text => (row.heldOut ? HELD_OUT_WORD : row.state === 'imposed' || row.state === 'held-back' ? IMPOSED_NOT_HELD_OUT : { en: 'not held out', es: 'no reservado' });
 
 export interface ThirdCaseCounts {
   imposed: number;
+  heldBack: number;
   met: number;
   unresolved: number;
   notMet: number;
@@ -1940,12 +1974,13 @@ export interface ThirdCaseCounts {
 
 /** The counts of the third case's own verdicts (never added to the product's case's or the other calibration's). */
 export function thirdCaseCounts(run: DemRun): ThirdCaseCounts {
-  const out: ThirdCaseCounts = { imposed: 0, met: 0, unresolved: 0, notMet: 0, notCompared: 0, total: 0, heldOut: 0 };
+  const out: ThirdCaseCounts = { imposed: 0, heldBack: 0, met: 0, unresolved: 0, notMet: 0, notCompared: 0, total: 0, heldOut: 0 };
   for (const p of run.points) for (const q of QUANTITIES) {
     const c = cellOf(p, THIRD_PAIR, q);
     out.total++;
     if (c.held_out) out.heldOut++;
     if (c.verdict === 'imposed') out.imposed++;
+    else if (c.verdict === 'held_back') out.heldBack++;
     else if (c.verdict === 'met') {
       out.met++;
       if (c.resolved === false) out.unresolved++;
@@ -1960,9 +1995,10 @@ export function thirdCaseSummary(run: DemRun): Text {
   const c = thirdCaseCounts(run);
   const name = thirdCaseName(false);
   const un: Text = c.unresolved ? { en: ` (${c.unresolved} of them not resolved by the package’s rule)`, es: ` (${c.unresolved} de ellos sin resolver por la regla del paquete)` } : { en: '', es: '' };
+  const held: Text = c.heldBack ? { en: ', except where the level held the feed back: there the chamber did not take the set rate and the throughput is the chamber’s, not the feed’s', es: ', salvo donde el nivel retuvo la alimentación: ahí la cámara no tomó la tasa fijada y la capacidad es la de la cámara, no la de la alimentación' } : { en: '', es: '' };
   return {
-    en: `${name.en}. Of its ${c.total} verdicts, ${c.imposed} imposed, ${c.met} met${un.en}, ${c.notMet} not met and ${c.notCompared} not compared; ${c.heldOut} of them are held out. Its throughput is imposed by its feed, which releases the batch at the measured throughput: it is a setting, not a prediction. Its net power and its product answer whether the energy per kilogram comes out the same when the chamber is fed as slowly as the paper’s machine was. These counts are its own and are not added to those of the product’s case or of the other calibration.`,
-    es: `${name.es}. De sus ${c.total} veredictos, ${agree(c.imposed, 'es impuesto', 'son impuestos')}, ${agree(c.met, 'se cumple', 'se cumplen')}${un.es}, ${agree(c.notMet, 'no se cumple', 'no se cumplen')} y ${agree(c.notCompared, 'no se compara', 'no se comparan')}; ${c.heldOut === 1 ? '1 de ellos es reservado' : `${c.heldOut} de ellos son reservados`}. Su capacidad es impuesta por su alimentación, que entrega el lote a la capacidad medida: es un ajuste, no una predicción. Su potencia neta y su producto responden si la energía por kilogramo resulta igual cuando la cámara se alimenta tan lento como la máquina del artículo. Estas cuentas son las suyas y no se suman a las del caso del producto ni a las de la otra calibración.`,
+    en: `${name.en}. Of its ${c.total} verdicts, ${c.imposed} imposed, ${c.heldBack} held back, ${c.met} met${un.en}, ${c.notMet} not met and ${c.notCompared} not compared; ${c.heldOut} of them are held out. Its throughput is imposed by its feed, which releases the batch at the measured throughput: it is a setting, not a prediction${held.en}. Its net power and its product answer whether the energy per kilogram comes out the same when the chamber is fed as slowly as the paper’s machine was. These counts are its own and are not added to those of the product’s case or of the other calibration.`,
+    es: `${name.es}. De sus ${c.total} veredictos, ${agree(c.imposed, 'es impuesto', 'son impuestos')}, ${agree(c.heldBack, 'es retenido', 'son retenidos')}, ${agree(c.met, 'se cumple', 'se cumplen')}${un.es}, ${agree(c.notMet, 'no se cumple', 'no se cumplen')} y ${agree(c.notCompared, 'no se compara', 'no se comparan')}; ${c.heldOut === 1 ? '1 de ellos es reservado' : `${c.heldOut} de ellos son reservados`}. Su capacidad es impuesta por su alimentación, que entrega el lote a la capacidad medida: es un ajuste, no una predicción${held.es}. Su potencia neta y su producto responden si la energía por kilogramo resulta igual cuando la cámara se alimenta tan lento como la máquina del artículo. Estas cuentas son las suyas y no se suman a las del caso del producto ni a las de la otra calibración.`,
   };
 }
 
@@ -1980,7 +2016,7 @@ export function thirdCaseSentence(run: DemRun, pointIndex: number, q: ChartQuant
   const unit = CHART_UNIT[q];
   const tc = p.third_case;
   const st = verdictState(cell);
-  const why = (lang: Lang): string => basisText(cell.basis, p, 'third_case')[lang];
+  const why = (lang: Lang): string => basisText(cell.basis, p, 'third_case', num)[lang];
   if (q === 'throughput') {
     const rate = tc.feed.rate_kg_h;
     const given: Text = rate === null ? { en: 'with no rate stated', es: 'sin tasa declarada' } : { en: `fed at ${num(rate, { digits: 3 })} kg/h`, es: `alimentada a ${num(rate, { digits: 3 })} kg/h` };
@@ -1988,7 +2024,12 @@ export function thirdCaseSentence(run: DemRun, pointIndex: number, q: ChartQuant
       return { en: `At ${feed} mm the ${name.en}, ${given.en}, states no throughput: ${STATE_CLAUSE['not-compared'].en} (${why('en')}).`, es: `Con ${feed} mm la ${name.es}, ${given.es}, no entrega capacidad: ${STATE_CLAUSE['not-compared'].es} (${why('es')}).` };
     }
     const passed = num(tc.throughput_kg_h, { digits: 3 });
-    const tail: Text = st === 'imposed' ? STATE_CLAUSE.imposed : { en: `${STATE_CLAUSE['not-compared'].en} (${why('en')})`, es: `${STATE_CLAUSE['not-compared'].es} (${why('es')})` };
+    const tail: Text =
+      st === 'imposed'
+        ? STATE_CLAUSE.imposed
+        : st === 'held-back'
+          ? { en: `${STATE_CLAUSE['held-back'].en}: ${why('en')}`, es: `${STATE_CLAUSE['held-back'].es}: ${why('es')}` }
+          : { en: `${STATE_CLAUSE['not-compared'].en} (${why('en')})`, es: `${STATE_CLAUSE['not-compared'].es} (${why('es')})` };
     return {
       en: `At ${feed} mm the ${name.en}, ${given.en}, passed ${passed} kg/h: ${tail.en}.`,
       es: `Con ${feed} mm la ${name.es}, ${given.es}, pasó ${passed} kg/h: ${tail.es}.`,
@@ -2014,9 +2055,11 @@ export function thirdCaseSentence(run: DemRun, pointIndex: number, q: ChartQuant
 /** The note under a comparison chart about the third case: the hollow square, what its throughput is, its bars where the chart draws them, the square with a cross where its run stopped, and that its verdicts are counted apart. */
 export function thirdCaseNote(run: DemRun, q: ChartQuantity): Text {
   const name = thirdCaseName(false);
+  const held = run.points.some((p) => p.third_case.kept_up === false);
+  const heldNote: Text = held ? { en: ' Where the level held the feed back the chamber did not take the set rate and the value is the chamber’s, not the feed’s.', es: ' Donde el nivel retuvo la alimentación la cámara no tomó la tasa fijada y el valor es el de la cámara, no el de la alimentación.' } : { en: '', es: '' };
   const what: Text =
     q === 'throughput'
-      ? { en: ' Its throughput is imposed by its feed, which releases the batch at the measured throughput: the mark shows whether the chamber kept up with that feed, not a prediction.', es: ' Su capacidad es impuesta por su alimentación, que entrega el lote a la capacidad medida: la marca muestra si la cámara siguió esa alimentación, no una predicción.' }
+      ? { en: ` Its throughput is imposed by its feed, which releases the batch at the measured throughput: the mark shows whether the chamber kept up with that feed, not a prediction.${heldNote.en}`, es: ` Su capacidad es impuesta por su alimentación, que entrega el lote a la capacidad medida: la marca muestra si la cámara siguió esa alimentación, no una predicción.${heldNote.es}` }
       : { en: ' It is held out: it answers whether the result comes out the same when the chamber is fed as slowly as the paper’s machine was.', es: ' Es reservada: responde si el resultado resulta igual cuando la cámara se alimenta tan lento como la máquina del artículo.' };
   const bars: Text = q === 'p80' ? { en: '', es: '' } : { en: ' Its bars are one standard error over its steady window.', es: ' Sus barras son un error estándar sobre su ventana estacionaria.' };
   const stopped = q === 'p80' && run.points.some((p) => !isComplete(p.third_case) && p.third_case.p80_mm !== null);
@@ -2040,6 +2083,32 @@ export function feedSentence(p: DemPoint, num: Num = plain): Text {
   return {
     en: `The product’s case kept the chamber full to ${h} mm above the discharge and admitted one layer of spheres at a time${waits.en}.`,
     es: `El caso del producto mantuvo la cámara llena hasta ${h} mm sobre la descarga y admitió una capa de esferas a la vez${waits.es}.`,
+  };
+}
+
+/**
+ * What left the jaw over the hopper walls at a point, for each of the three runs that has any: the count and the mass in grams, said as
+ * spheres that are not product and are counted apart from the mass that passed; null when none of the three has any.
+ */
+export function escapeSentence(run: DemRun, p: DemPoint, num: Num = plain): Text | null {
+  const runs: [Text, DemRunBlock][] = [
+    [{ en: 'the product’s case', es: 'el caso del producto' }, p.simulation],
+    [secondCaseName(run, true, num), p.second_case],
+    [thirdCaseName(true), p.third_case],
+  ];
+  const some = runs.filter(([, b]) => b.escaped_spheres > 0);
+  if (some.length === 0) return null;
+  const items = (lang: Lang) =>
+    some
+      .map(([name, b]) => {
+        const n = b.escaped_spheres;
+        const unit = lang === 'es' ? (n === 1 ? 'esfera' : 'esferas') : n === 1 ? 'sphere' : 'spheres';
+        return `${name[lang]} ${n} ${unit}, ${num(b.escaped_kg * 1000, { digits: 3 })} g`;
+      })
+      .join('; ');
+  return {
+    en: `Spheres that left over the hopper walls are not product and are counted apart from the mass that passed: ${items('en')}.`,
+    es: `Las esferas que salieron por sobre las paredes de la tolva no son producto y se cuentan aparte de la masa que pasó: ${items('es')}.`,
   };
 }
 

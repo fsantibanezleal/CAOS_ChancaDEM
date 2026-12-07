@@ -47,10 +47,10 @@ const BAKE = new URL('../../../data/derived/', import.meta.url);
 const PROVIDER = new URL('../../../docs/contracts/fixtures/data/derived/', import.meta.url);
 
 /**
- * A dem-run document of the shape of 3.0.0 for the tests of the descriptor alone: the provider tree's document with the new keys of the
- * contract written by hand (a copy of one already at 3.0.0 is returned as it is; one at 2.0.0 gains only the keys of 3.0.0). The tests that
- * read the committed bake and the provider tree as they are (the first of the dem-run tests above) stay red until the real bake of 3.0.0 is
- * committed.
+ * A dem-run document of the shape of 4.0.0 for the tests of the descriptor alone: the provider tree's document with the new keys of the
+ * contract written by hand (a copy of one already at 4.0.0 is returned as it is; one at 3.0.0 gains only the keys of 4.0.0, one at 2.0.0
+ * those of 3.0.0 and 4.0.0). The tests that read the committed bake and the provider tree as they are (the first of the dem-run tests
+ * above) stay red until the real bake of 4.0.0 is committed.
  */
 function demNewShape(): DemRun {
   const doc = JSON.parse(readFileSync(new URL('dem/jaw-lab.json', PROVIDER), 'utf8')) as DemRun;
@@ -78,8 +78,9 @@ function demNewShape(): DemRun {
     service_interval_s: 5e-5,
   });
   const raw = doc as unknown as Record<string, unknown> & { points: Array<Record<string, any>>; incomplete: string[] };
-  if (raw.schema === 'chancadem.dem.run/v2') return toV3(raw, feedOf, model) as unknown as DemRun;
-  raw.schema = SCHEMAS.demRun;
+  if (raw.schema === 'chancadem.dem.run/v3') return toV4(raw as never) as unknown as DemRun;
+  if (raw.schema === 'chancadem.dem.run/v2') return toV4(toV3(raw, feedOf, model) as never) as unknown as DemRun;
+  raw.schema = 'chancadem.dem.run/v3';
   raw.model = model('single_particle', 17.5, 10);
   raw.second_case = {
     model: model('open_side_from_product', 13.2, 5.7),
@@ -99,7 +100,24 @@ function demNewShape(): DemRun {
       for (const [q, v] of Object.entries(group)) v.held_out = !(pair === 'second_case_vs_measured' && q === 'reduction_ratio');
     }
   }
-  return toV3(raw, feedOf, model) as unknown as DemRun;
+  return toV4(toV3(raw, feedOf, model) as never) as unknown as DemRun;
+}
+
+/** The keys of 4.0.0 added by hand to a document of 3.0.0: what left over the walls and the rate the chamber kept in every block, and the third case's throughput verdict held back where the chamber did not keep up. */
+function toV4(raw: Record<string, any> & { points: Array<Record<string, any>> }): Record<string, unknown> {
+  raw.schema = SCHEMAS.demRun;
+  const band = raw.bands.throughput_relative as number;
+  for (const p of raw.points) {
+    for (const block of ['simulation', 'second_case', 'third_case']) {
+      const b = p[block];
+      const ratio = b.feed.rate_kg_h === null || b.throughput_kg_h === null ? null : b.throughput_kg_h / b.feed.rate_kg_h;
+      Object.assign(b, { escaped_spheres: 0, escaped_kg: 0, rate_ratio: ratio, kept_up: ratio === null ? null : ratio >= 1 - band });
+      for (const a of b.attempts) Object.assign(a, { escaped_spheres: 0, escaped_kg: 0 });
+    }
+    const t = p.verdicts.third_case_vs_measured.throughput;
+    if (t.verdict === 'imposed' && p.third_case.kept_up === false) Object.assign(t, { verdict: 'held_back', basis: 'feed_rate_held_back' });
+  }
+  return raw;
 }
 
 /** The keys of 3.0.0 added by hand to a document of 2.0.0: how each case feeds, the feed of each run, the third case and its verdicts. */
@@ -108,7 +126,7 @@ function toV3(
   feedOf: (rate: string | null) => Record<string, unknown>,
   model: (name: string, openSide: number, throwMm: number, rate?: string | null) => Record<string, unknown>,
 ): Record<string, unknown> {
-  raw.schema = SCHEMAS.demRun;
+  raw.schema = 'chancadem.dem.run/v3';
   Object.assign(raw.model, feedOf(null));
   Object.assign(raw.second_case.model, feedOf(null));
   raw.third_case = {
@@ -523,6 +541,30 @@ describe('CONTRACT 2: the checker', () => {
     const noObservation = structuredClone(good) as unknown as { second_case: { observation: Record<string, unknown> } };
     delete noObservation.second_case.observation.sieve_mm;
     expect(conform(noObservation, { object: DEM_RUN }).join(' ')).toMatch(/second_case\.observation\.sieve_mm: declared by the web, not written/);
+  });
+  it('adversarial: a dem-run document of 4.0.0 that lacks the escape record or the rate the chamber kept, or writes held_back outside the third case’s throughput, is refused, and the field is named', () => {
+    const good = demNewShape();
+    expect(conform(good, { object: DEM_RUN })).toEqual([]);
+    for (const block of ['simulation', 'second_case', 'third_case'] as const) {
+      for (const key of ['escaped_spheres', 'escaped_kg', 'rate_ratio', 'kept_up']) {
+        const bad = structuredClone(good) as unknown as { points: Array<Record<string, Record<string, unknown>>> };
+        delete bad.points[0][block][key];
+        expect(conform(bad, { object: DEM_RUN }).join(' ')).toContain(`points[0].${block}.${key}: declared by the web, not written`);
+      }
+      const att = structuredClone(good) as unknown as { points: Array<Record<string, { attempts: Array<Record<string, unknown>> }>> };
+      delete att.points[0][block].attempts[0].escaped_kg;
+      expect(conform(att, { object: DEM_RUN }).join(' ')).toMatch(/attempts\[0\]\.escaped_kg: declared by the web, not written/);
+    }
+    const kept = structuredClone(good) as unknown as { points: Array<{ third_case: { kept_up: unknown; escaped_spheres: unknown } }> };
+    kept.points[1].third_case.kept_up = 'no';
+    kept.points[1].third_case.escaped_spheres = 1.5;
+    expect(conform(kept, { object: DEM_RUN }).join(' ')).toMatch(/third_case\.kept_up: expected a boolean/);
+    expect(conform(kept, { object: DEM_RUN }).join(' ')).toMatch(/third_case\.escaped_spheres: expected an integer/);
+    const held = structuredClone(good);
+    Object.assign(held.points[0].verdicts.third_case_vs_measured.throughput, { verdict: 'held_back', basis: 'feed_rate_held_back' });
+    expect(conform(held, { object: DEM_RUN })).toEqual([]);
+    (held.points[0].verdicts.simulation_vs_measured.throughput as { verdict: string }).verdict = 'held_back';
+    expect(conform(held, { object: DEM_RUN }).join(' ')).toMatch(/simulation_vs_measured\.throughput\.verdict: expected one of met, not met, not compared/);
   });
   it('adversarial: a dem-run document that lacks a side, breaks a type or an enum, or carries a wall time is refused, and the field is named', () => {
     const good = demNewShape();
