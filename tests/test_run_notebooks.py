@@ -67,7 +67,7 @@ def stand_in(monkeypatch: pytest.MonkeyPatch, base: Path) -> list[Path]:
     """An execution that writes a byte-identical copy to ``dest``; the list records every path it was given."""
     paths: list[Path] = []
 
-    def execute(src: Path, dest: Path) -> str | None:
+    def execute(src: Path, dest: Path, timeout: int = RUNNER.TIMEOUT_SECONDS) -> str | None:
         paths.extend([src, dest])
         dest.write_bytes((base / REL).read_bytes())
         return None
@@ -105,6 +105,24 @@ def test_adversarial_check_writes_only_under_the_temp_root_and_removes_it(produc
     assert list(tmp.iterdir()) == [], "the fresh folder is removed after the run"
     assert {p: p.read_bytes() for p in product.rglob("*") if p.is_file()} == committed, "--check writes nothing in the product"
     assert set(Path(tempfile.gettempdir()).glob("run-notebooks-*")) == system_before, "never the system temp folder"
+
+
+def test_adversarial_the_cell_timeout_reaches_every_execution_and_defaults_to_600_s(product: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """--cell-timeout is handed to each notebook's execution (a loaded machine runs the live cells slower); without it the limit is
+    TIMEOUT_SECONDS, 600 s, as before the option existed."""
+    limits: list[int] = []
+
+    def execute(src: Path, dest: Path, timeout: int = RUNNER.TIMEOUT_SECONDS) -> str | None:
+        limits.append(timeout)
+        dest.write_bytes((product / REL).read_bytes())
+        return None
+    monkeypatch.setattr(RUNNER, "execute", execute)
+    tmp = tmp_path / "temp-root"
+    tmp.mkdir()
+    assert run(monkeypatch, "--check", "--tmp", str(tmp)) == 0
+    assert run(monkeypatch, "--check", "--tmp", str(tmp), "--cell-timeout", "3600") == 0
+    assert RUNNER.TIMEOUT_SECONDS == 600
+    assert limits == [600, 3600], limits
 
 
 def test_adversarial_the_environment_variable_names_the_temp_root(product: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -179,7 +197,7 @@ def test_adversarial_check_copies_models_so_a_notebook_can_run_a_released_model(
     (product / "models" / "slot.onnx").write_bytes(b"released-model")
     seen: list[bytes | None] = []
 
-    def execute(src: Path, dest: Path) -> str | None:
+    def execute(src: Path, dest: Path, timeout: int = RUNNER.TIMEOUT_SECONDS) -> str | None:
         model = src.parents[3] / "models" / "slot.onnx"  # the notebook reads `../../../models/...` from its folder
         seen.append(model.read_bytes() if model.exists() else None)
         if not model.exists():
@@ -213,7 +231,7 @@ def test_adversarial_check_copies_manuscripts_so_a_notebook_can_import_its_analy
     seen: list[bytes | None] = []
     cached: list[bool] = []
 
-    def execute(src: Path, dest: Path) -> str | None:
+    def execute(src: Path, dest: Path, timeout: int = RUNNER.TIMEOUT_SECONDS) -> str | None:
         mod = src.parents[3] / "manuscripts" / "slug" / "sim" / "module.py"  # the notebook reads `../../../manuscripts/...`
         seen.append(mod.read_bytes() if mod.exists() else None)
         cached.append((mod.parent / "__pycache__").exists())
