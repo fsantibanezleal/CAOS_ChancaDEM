@@ -122,7 +122,10 @@ into its own `dist`.
 
 ## The browser checks
 
-Not stages of the pipeline, and never run in CI; timed on the release build on 2026-12-02 for the record: the story check with
-the particle view's own browser check (`npm run check:story`: 70 checks on the five story steps, 2,599 drawing checks, and
-2,084 checks of the particle view on 24 pages with 672 pointer and keyboard actions) took 17.4 min; the measured shell gate
-(`npm run gate`) took 69.2 min for 2,697 measured states.
+Not stages of the pipeline, and never run in CI; timed on the release build on 2026-12-06 for the record, both unthrottled
+(`tools/audit/run_unthrottled.py`) and run side by side on the shared workstation, so their times are upper figures. The story
+check with the particle view's own browser check (`npm run check:story`: 70 checks on the five story steps, 2,661 drawing checks
+with the worst anchor at 1.2 px, and the particle view's layout on 24 measured pages) took 1,116 s (18.6 min). The measured
+shell gate (`npm run gate`) passed 2,697 measured states with no failure in 4,240 s (70.7 min); it prints 327 waivers, the charts
+whose zoom is off because the shell re-ranges the y axis on a zoom of x (shell known defect 75), each with its reason on the
+page. At 0.16.000 (2026-12-02) the story check took 17.4 min and the gate 69.2 min for 2,697 states.
