@@ -1,7 +1,7 @@
 """The bake stage of the discrete element runs: ``run.py dem`` (catalog row dem-run, DM-001 to DM-010).
 
-The six runs through the published package ``crushdem`` (``pipeline.dem.runs``: the two named settings of the package, the product's
-case ``single_particle`` and the second case ``open_side_from_product``, at three operating points; raw records kept outside the
+The nine runs through the published package ``crushdem`` (``pipeline.dem.runs``: the three named settings of the package, the product's
+case ``single_particle``, the second case ``open_side_from_product`` and the third case ``fed_at_measured_rate``, at three operating points; raw records kept outside the
 repository so a later bake of the same inputs does not run the simulation again), the replay files of the product's case, the document
 (``pipeline.dem.document``), the laboratory units gate (``core.unit_gate.enforce_lab``), then the files: ``<root>/dem/jaw-lab.json``
 through ``write_json`` and one ``<root>/dem/jaw-lab-<point id>.frames.bin`` per replay. Nothing is written after a refusal. The
@@ -43,13 +43,13 @@ def runs_folder(option: str | Path | None, environ: dict | None = None) -> Path 
 
 def run(paths, seed: int = SEED, runs_dir: str | Path | None = None, jobs: int = 3, settings: RunSettings | None = None,
         log: Callable[[str], None] = print, only: Sequence[str] | None = None, threads: int = 1) -> dict | None:
-    """Run (or load) the six runs, build and gate the document, and write it with its replay files under ``paths.root``; with ``only``,
+    """Run (or load) the nine runs, build and gate the document, and write it with its replay files under ``paths.root``; with ``only``,
     run and store the named runs and write nothing else (the return value is None)."""
     runs.require_package()
     settings = dataclasses.replace(settings or DEFAULT_SETTINGS, seed=seed)
     if only:
         for rid in only:
-            runs.split_run_id(rid)                                                  # a name outside the six is refused before any run
+            runs.split_run_id(rid)                                                  # a name outside the nine is refused before any run
         outcome = runs.run_points(POINTS, settings, runs_dir, jobs, log, CASES, only=list(only), threads=threads)
         log(f"dem: stored the records of {', '.join(outcome.runs)}; no document written")
         return None

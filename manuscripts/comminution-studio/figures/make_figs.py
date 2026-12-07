@@ -53,6 +53,9 @@ figure needs a curve no artifact stores, from the product's own engine code (nam
   fig-dem-study.pdf    the study of the package by feed class: mass passed per stroke up to the last discharge, net power and energy
                        per kilogram of every run against the measurement. Reads data/crushdem-jaw-study.json (a copy of the
                        package's record).
+  fig-dem-feed-study.pdf  the study of the feed of crushdem 0.8.0, every run of its record by feed class: the throughput against the
+                       measurement with its band and the energy per kilogram against the measured one; a run that did not complete
+                       is hollow. Reads data/crushdem-jaw-study-feed.json (a copy of the package's record).
   fig-dem-held.pdf     where the last spheres of the runs that stalled stand: the section of the jaw and the plan of its hopper for
                        each measured run. Reads the held entries of data/crushdem-jaw-study.json.
 
@@ -649,6 +652,7 @@ def _dem() -> dict:
 
 
 CAL_LABEL = "second case (calibration of the open side)"
+FED_LABEL = "third case (calibration fed at the measured throughput)"
 
 
 def fig_dem_points() -> None:
@@ -673,20 +677,22 @@ def fig_dem_points() -> None:
             lo, hi = (m / (1 + b), m / (1 - b)) if key == "p80_mm" else (m * (1 - b), m * (1 + b))
             keep("band around the measurement", ax.add_patch(plt.Rectangle((i - 0.36, lo), 0.72, hi - lo, color=GREY, alpha=0.25, lw=0)))
             keep("measured", ax.plot([i - 0.36, i + 0.36], [m, m], color=INK, lw=1.6)[0])
-            for block, dx, col, mk, name in ((p["simulation"], -0.2, ORANGE, "o", "particle simulation"), (p["second_case"], 0.0, GREEN, "D", CAL_LABEL)):
+            for block, dx, col, mk, name in ((p["simulation"], -0.27, ORANGE, "o", "particle simulation"), (p["second_case"], -0.09, GREEN, "D", CAL_LABEL),
+                                             (p["third_case"], 0.09, PURPLE, "s", FED_LABEL)):
                 v = block.get(key)
                 if v is None:
                     continue
                 se = block.get(se_key.get(key, ""), 0.0) or 0.0
                 stopped = block["status"] != "complete"
                 art = ax.errorbar(i + dx, v, yerr=se, fmt=mk, color=col, mfc="white" if stopped else col, ms=4.2, capsize=2.5)
-                keep(name + (", stopped run (hollow)" if stopped else ""), art)
+                keep(name + (", throughput imposed by its feed" if block is p["third_case"] and key == "throughput_kg_h" else "")
+                     + (", stopped run (hollow)" if stopped else ""), art)
             pb = p["population_balance"]
             if key != "net_power_kw":
                 pv = pb["throughput_kg_h"] if key == "throughput_kg_h" else pb["p80_mm"]
                 if key == "p80_mm":
-                    ax.vlines(i + 0.2, *pb["band"]["p80_mm"], color=BLUE, lw=1.2)
-                keep("population balance", ax.plot([i + 0.2], [pv], "s", color=BLUE, ms=4.2)[0])
+                    ax.vlines(i + 0.27, *pb["band"]["p80_mm"], color=BLUE, lw=1.2)
+                keep("population balance", ax.plot([i + 0.27], [pv], "^", color=BLUE, ms=4.2)[0])
         ax.set_xticks(x)
         ax.set_xticklabels(labels, fontsize=7)
         ax.set_xlabel("feed class (mm)", fontsize=7.5)
@@ -694,7 +700,7 @@ def fig_dem_points() -> None:
         ax.set_xlim(-0.6, len(pts) - 0.4)
         ax.set_ylim(bottom=0.0)
         _clean(ax)
-    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=3)
+    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=2)
     _save(fig, "fig-dem-points.pdf")
 
 
@@ -709,7 +715,8 @@ def fig_dem_products() -> None:
                                                                          color=BLUE, alpha=0.18, lw=0))
         handles.setdefault("population balance", ax.plot(pbs["sieves_mm"], pbs["passing_pct"], color=BLUE, lw=1.2)[0])
         handles.setdefault("measured", ax.plot(m["sieves_mm"], m["passing_pct"], "o-", color=INK, ms=3, lw=1.2)[0])
-        for block, col, mk, ls, name in ((p["simulation"], ORANGE, "^", "-", "particle simulation"), (p["second_case"], GREEN, "D", "--", CAL_LABEL)):
+        for block, col, mk, ls, name in ((p["simulation"], ORANGE, "^", "-", "particle simulation"), (p["second_case"], GREEN, "D", "--", CAL_LABEL),
+                                         (p["third_case"], PURPLE, "s", "-.", FED_LABEL)):
             prod = block["product"]
             if not prod:
                 continue
@@ -730,9 +737,9 @@ def fig_dem_products() -> None:
 def fig_dem_series() -> None:
     d = _dem()
     pts = d["points"]
-    fig, axes = plt.subplots(2, 3, figsize=(7.2, 4.9))
+    fig, axes = plt.subplots(3, 3, figsize=(7.2, 7.0))
     batch = d["settings"]["batch_kg"]
-    for row, (key, name) in enumerate((("simulation", "the product's case"), ("second_case", "the second case"))):
+    for row, (key, name) in enumerate((("simulation", "the product's case"), ("second_case", "the second case"), ("third_case", "the third case"))):
         for col, p in enumerate(pts):
             ax, s = axes[row][col], p[key]
             ser = s["series"]
@@ -741,11 +748,11 @@ def fig_dem_series() -> None:
             if s["window"]:
                 ax.axvspan(s["window"]["first_stroke"], s["window"]["last_stroke"], color=GREY, alpha=0.22, lw=0)
             ax.axhline(1e3 * p["measured"]["net_power_kw"], color=INK, lw=0.9, ls=":")
-            if row == 1:
+            if row == 2:
                 ax.set_xlabel("stroke", fontsize=7.5)
             if col == 0:
                 ax.set_ylabel(f"{name}\nswing-plate power (W)", fontsize=7.5, color=ORANGE)
-            ax.set_title(f"({'abcdef'[3 * row + col]}) {p['id'].replace('-', '/')} mm: {s['status'].replace('_', ' ')}", fontsize=7.4)
+            ax.set_title(f"({'abcdefghi'[3 * row + col]}) {p['id'].replace('-', '/')} mm: {s['status'].replace('_', ' ')}", fontsize=7.4)
             ax.set_ylim(bottom=0.0)
             _clean(ax)
             a2 = ax.twinx()
@@ -969,6 +976,65 @@ def fig_dem_study() -> None:
     _save(fig, "fig-dem-study.pdf")
 
 
+FEED_RECORD = HERE.parent / "data" / "crushdem-jaw-study-feed.json"
+FEED_CASES = (("fed_at_once", "fed at once", RED, "s"), ("single_particle", "by level, top of the plates (the product's case)", ORANGE, "o"),
+              ("two_thirds_full", "by level, two thirds of the height", BLUE, "^"), ("contact", "the contact alone", GREY, "v"),
+              ("open_side_from_product", "second case (open side)", GREEN, "D"),
+              ("fed_at_measured_rate", "third case (released at the measured throughput)", PURPLE, "P"),
+              ("nip_15", "nip angle 15 degrees", "#8c564b", ">"), ("nip_25", "nip angle 25 degrees", "#2a9db0", "<"))
+
+
+def fig_dem_feed_study() -> None:
+    """The study of the feed (crushdem 0.8.0), every run of its record by feed class: (a) the window throughput with the measured
+    throughput and its band, (b) the energy per kilogram of the window with the measured one (the net power over the throughput
+    of the measurement). A run that did not complete is hollow; the seeds of one case at one feed stand side by side. Skipped when
+    the copy of the record is absent."""
+    if not FEED_RECORD.is_file():
+        print(f"{FEED_RECORD.name} is not beside the report: fig-dem-feed-study is not regenerated")
+        return
+    rec = _json(FEED_RECORD)
+    feeds = [f for f in ("63/52", "31.5/26.5", "16/13.2") if f in rec["measured"]]
+    band = rec["bands"]["throughput_relative"]
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 3.4))
+    handles: dict[str, object] = {}
+    for i, f in enumerate(feeds):
+        m = rec["measured"][f]
+        q_m = m["throughput_kg_h"]
+        e_m = 3600.0 * 1e3 * m["net_power_kw"] / q_m
+        handles.setdefault("band of the throughput around the measurement", axes[0].add_patch(
+            plt.Rectangle((i - 0.42, q_m * (1 - band)), 0.84, 2 * q_m * band, color=GREY, alpha=0.25, lw=0)))
+        handles.setdefault("measured", axes[0].plot([i - 0.42, i + 0.42], [q_m, q_m], color=INK, lw=1.6)[0])
+        axes[1].plot([i - 0.42, i + 0.42], [e_m, e_m], color=INK, lw=1.6)
+    width = 0.84 / len(FEED_CASES)
+    for r in rec["runs"]:
+        spec = next((c for c in FEED_CASES if c[0] == r["case"]), None)
+        if spec is None or r["feed_class"] not in feeds:
+            continue
+        k = [c[0] for c in FEED_CASES].index(r["case"])
+        _, name, col, mk = spec
+        x = feeds.index(r["feed_class"]) - 0.42 + width * (k + 0.5) + 0.012 * (r["seed"] - 3)
+        a = r["analysis"] or {}
+        done = r["status"] == "complete"
+        style = dict(color=col, mfc=col if done else "white", ms=5.2, mew=1.1, ls="none")
+        if a.get("throughput_kg_h") is not None:
+            handles.setdefault(name, axes[0].plot([x], [a["throughput_kg_h"]], mk, **style)[0])
+        if a.get("specific_energy_window_j_kg") is not None:
+            axes[1].plot([x], [a["specific_energy_window_j_kg"]], mk, **style)
+    handles["a run that did not complete (hollow)"] = plt.Line2D([], [], marker="o", color=INK, mfc="white", mew=1.1, ls="none", ms=5.2)
+    for ax, ylab, title in ((axes[0], "throughput of the window (kg/h)", "(a) throughput"), (axes[1], "energy per kilogram of the window (J/kg)", "(b) energy per kilogram")):
+        ax.set_xticks(range(len(feeds)))
+        ax.set_xticklabels(feeds, fontsize=7)
+        ax.set_xlabel("feed class (mm)", fontsize=7.5)
+        ax.set_ylabel(ylab, fontsize=7.5)
+        ax.set_title(title, fontsize=8.0)
+        ax.set_xlim(-0.6, len(feeds) - 0.4)
+        ax.set_ylim(bottom=0.0)
+        _clean(ax)
+    fig.legend(list(handles.values()), list(handles.keys()), fontsize=6.3, frameon=False, loc="upper center", bbox_to_anchor=(0.5, 0.03), ncol=3)
+    fig.tight_layout()
+    _save(fig, "fig-dem-feed-study.pdf")
+
+
 HELD_FACE = {"hopper": "#d9c7a8", "throat": "#e39a6b", "chamber": "#8fb3d1"}   # where a held sphere stands against the pivot
 HELD_WORD = {"hopper": "wholly above the pivot (hopper)", "throat": "across the pivot's height (throat)", "chamber": "wholly below the pivot (chamber)"}
 
@@ -1061,5 +1127,6 @@ if __name__ == "__main__":
     fig_dem_overlap()
     fig_dem_confined()
     fig_dem_study()
+    fig_dem_feed_study()
     fig_dem_held()
     print("figures written to", HERE)

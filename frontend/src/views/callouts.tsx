@@ -83,6 +83,23 @@ export const BAND_GAP = 8;
 /** The least height the drawing under the band keeps [px]: a chart keeps its plot, its axes and its key, so it is never unmounted. */
 export const MIN_DRAWING_PX = 160;
 
+/** The least plot a chart under a band keeps on a phone [px]: room for three ticks of its value axis (the comparison at 390 px drew
+ * five ticks in a plot 105 px tall). */
+export const MIN_PLOT_PX = 100;
+
+/**
+ * The least height a chart's drawing needs on a phone [px]: the parts of the chart other than its plot, in flow (its axis title, its
+ * key, its foot and readout, the zoom note under it), the gaps between them and the plot, its own padding and border, and a plot of
+ * MIN_PLOT_PX. Never less than MIN_DRAWING_PX. At 390 px in a wide font the comparison's key took 85 px and its readout 26 px of a
+ * 160 px drawing, so the plot got 0 px and the shell never drew it (gate G7, 2026-12-06): the floor is what the chart's parts take,
+ * measured, never a fixed number.
+ */
+export function drawingFloor(partHeights: readonly number[], rowGap: number, chrome: number): number {
+  const parts = partHeights.reduce((s, h) => s + Math.max(0, h), 0);
+  const need = chrome + parts + Math.max(0, rowGap) * partHeights.length + MIN_PLOT_PX;
+  return Math.max(MIN_DRAWING_PX, Math.ceil(need));
+}
+
 /** The largest band a host `hostHeight` tall can reserve (N5 of the 0.13.000 re-check): its height less the drawing's minimum; an
  * unmeasured host (0) does not bound it. */
 export function bandLimit(hostHeight: number): number {

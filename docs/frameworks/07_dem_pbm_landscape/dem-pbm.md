@@ -4,9 +4,11 @@
 
 The discrete element method (DEM) resolves a crusher chamber as flowing, colliding spheres under contact laws. Breakage is by
 particle replacement: a sphere that meets its breakage criterion is removed and replaced by smaller spheres. ChancaDEM runs
-it, offline, through the published package `crushdem` 0.7.0
-([PyPI](https://pypi.org/project/crushdem/0.7.0/), a separate repository; the product declares no package of its own), on one
-laboratory jaw crusher in two cases of its model (the product's case and a second case that is a calibration), and compares it
+it, offline, through the published package `crushdem` 0.8.0
+([PyPI](https://pypi.org/project/crushdem/0.8.0/), a separate repository; the product declares no package of its own), on one
+laboratory jaw crusher in three cases of its model (the product's case, fed by level with the chamber kept full to its feed
+opening; a second case, a calibration of the open side; and a third case, a calibration that releases the batch at the measured
+throughput of its feed class, whose throughput is therefore imposed and not predicted), and compares it
 there with the measurement and with the product's population balance. The result is
 the document `data/derived/dem/jaw-lab.json` (catalog row `dem-run`), shown in the Particle simulation tab of the App's
 Validation group and taught in the Methodology topic of the same name. It is not part of the live lane and it never runs in
@@ -76,66 +78,83 @@ above 13.2 mm, Fig. 7a, p. 7), a throw of 5.7 mm. It reads one observation of th
 wherever it appears: its throughput and net power are held out, its reduction ratio is not, and its decisions are counted apart
 from those of the product's case.
 
+How the batch enters the chamber is part of the case since `crushdem` 0.8.0. The product's case is fed by level: at a service the
+feed admits spheres only while no sphere in use reaches above the top of the plates, and places what it admits in one layer at
+the bottom of the inlet box, so no column of spheres stands over the feed opening. The opening is 90 mm deep, 1.4 to 1.7 coarse
+spheres across, and a standing column of the coarse feed can arch over it (Zuriguel et al. 2005,
+[doi:10.1103/PhysRevE.71.051303](https://doi.org/10.1103/PhysRevE.71.051303), find a finite ratio of outlet to bead above which no
+jam occurs, and cite earlier work that puts it between 5 and 10); the package's study of 0.7.0 found its stalled coarse runs held
+in that column, above the chamber. The level was chosen by a rule the package's study wrote before its runs: the fullest level at
+which every coarse seed completes. All five coarse seeds of that study complete with the chamber full to its opening, so that
+is the level of the case. The third case (`fed_at_measured_rate`) is the product's case with the batch released at the
+measured throughput of its feed class, one sphere entering once half its mass has been credited. It reads the measured
+throughput, so it is a calibration: its throughput is imposed by its feed and carries the decision `imposed`; its net power,
+energy per kilogram and product are compared, and its decisions are counted apart from the other two cases'.
+
 ## The result, read from the document
 
-State `partial`: five of the six runs complete. The second case's 63/52 mm run stalls after 114 strokes with three spheres held
-(0.775946 kg of the 5.95787 kg fed; 5.18192 kg passed), and it has no decision. The product's case and the population balance
-carry 27 decisions (three pairs of sides, three quantities, three points): 1 is met (the net power of the particle simulation at
-the middle feed), 20 are not met and 6 are not compared (the population balance states no net power). In 0.15.000 the same 27
-had 3 met. The second case is counted apart (9): 3 met (the net power at the middle feed, the throughput and the net power at the
-fine feed), 3 not met (the throughput at the middle feed, the reduction ratio at the middle and the fine feed, not held out) and
-3 not compared (the coarse run did not complete).
+State `available`: the nine runs of the three cases complete, all at the one overlap limit of 0.3, every one fed by level to the
+top of the plates. The product's case and the population balance carry 27 decisions (three pairs of sides, three quantities,
+three points): 1 is met (the net power of the particle simulation at the middle feed), 20 are not met and 6 are not compared
+(the population balance states no net power). The second case is counted apart (9): 2 met (the net power at the middle feed,
+the throughput at the fine feed) and 7 not met. The third case is counted apart as well (9): its three throughputs are set by
+its feed and carry the decision `imposed`, not judged; its three net powers and three reduction ratios are not met.
 
 | Feed (mm) | Side | Throughput, kg/h | Net power, kW | Reduction ratio |
 |---|---|---|---|---|
 | 63/52 | measurement | 798.7 | 0.340 | 8.60 |
-| | particle simulation, product's case | 2620 (+228 percent, not met) | 0.204 (-39.9 percent, not met) | 4.61 (-46.4 percent, not met) |
-| | second case (calibration) | not compared (the run stalled) | not compared | not compared (5.82 of the mass passed) |
+| | particle simulation, product's case | 2649 (+232 percent, not met) | 0.203 (-40.1 percent, not met, not resolved) | 4.71 (-45.2 percent, not met) |
+| | second case (calibration) | 1612 (+102 percent, not met) | 0.139 (-59.1 percent, not met) | 5.89 (-31.5 percent, not met; not held out) |
+| | third case (calibration) | 820.0 (imposed: fed at 798.7) | 0.0438 (-87.1 percent, not met) | 4.45 (-48.3 percent, not met) |
 | | population balance | 547.0 (-31.5 percent, not met) | no result | 10.56 (+22.7 percent, not met) |
 | 31.5/26.5 | measurement | 937.2 | 0.1656 | 4.02 |
-| | particle simulation, product's case | 2523 (+169 percent, not met) | 0.183 (+10.3 percent, met, resolved) | 2.32 (-42.3 percent, not met) |
-| | second case (calibration) | 1543 (+64.7 percent, not met) | 0.122 (-26.0 percent, met, not resolved) | 2.86 (-28.9 percent, not met; not held out) |
+| | particle simulation, product's case | 2482 (+165 percent, not met) | 0.152 (-8.0 percent, met, resolved) | 2.25 (-44.1 percent, not met) |
+| | second case (calibration) | 1536 (+63.9 percent, not met) | 0.124 (-25.1 percent, met, not resolved) | 2.81 (-30.2 percent, not met; not held out) |
+| | third case (calibration) | 887.2 (imposed: fed at 937.2) | 0.0494 (-70.2 percent, not met) | 2.13 (-47.1 percent, not met) |
 | | population balance | 826.2 (-11.8 percent, not met) | no result | 5.28 (+31.3 percent, not met) |
 | 16/13.2 | measurement | 1220.4 | 0.1346 | 1.99 |
-| | particle simulation, product's case | 2828 (+132 percent, not met) | 0.0890 (-33.9 percent, not met, not resolved) | 1.02 (-48.5 percent, not met) |
-| | second case (calibration) | 1144 (-6.3 percent, met, resolved) | 0.104 (-22.7 percent, met, resolved) | 1.48 (-25.7 percent, not met; not held out) |
+| | particle simulation, product's case | 2739 (+124 percent, not met) | 0.0769 (-42.8 percent, not met) | 1.03 (-48.4 percent, not met) |
+| | second case (calibration) | 1125 (-7.8 percent, met, not resolved) | 0.0890 (-33.8 percent, not met) | 1.45 (-26.9 percent, not met; not held out) |
+| | third case (calibration) | 1221.4 (imposed: fed at 1220.4) | 0.0188 (-86.0 percent, not met) | 1.02 (-48.7 percent, not met) |
 | | population balance | 876.7 (-28.2 percent, not met) | no result | 1.64 (-17.6 percent, not met) |
 
-- The three runs of the product's case complete at the one overlap limit of 0.3, in 55, 57 and 49 strokes, and no stroke of a
-  steady window is above the reference overlap of 0.3 (0 of 23, 25 and 22 window strokes). In 0.15.000 the 63/52 and the
-  16/13.2 mm runs completed only at the relaxed limit of 0.5, with 18 of 29 and 17 of 25 window strokes above 0.3, and the
-  31.5/26.5 mm run stopped with the package's overlap error at both limits. With the contact of the single-particle curve alone
-  (the package's study, the replacement as released), the coarse and the middle feed already complete under the limit of 0.3
-  (largest overlaps 0.292 and 0.235) and held spheres are still refused their replacement (3725 and 3604 deferred placements): the
-  contact is what removes the overlap failure on those two feeds. The two rules of the replacement do what they state and move
-  the outcome little: replacements that kept load were 245, 276 and 94 in the three runs (34.3, 28.7 and 4.5 J), spheres broken at
-  the failure overlap 2, 0 and 0, and the throughput of the study's runs with them is 6 to 7 percent lower on those two feeds
-  (the package's study).
-- The comparison with the measurement did not improve against 0.15.000. The throughput is higher at the two feeds that had a
-  result (2167 and 2464 kg/h before) and the net power left its band at both (0.301 and 0.111 kW before, both met). What changed
-  for the better is that the three runs of the product's document complete at the one limit with every window stroke inside the
-  contact law, and that the middle feed has a result (in the package's study the coarse run of the same case stalls with its
-  second seed, for the bridged feed described below).
-- The throughput of the product's case hardly depends on the feed (2620, 2523 and 2828 kg/h, where the measured one rises from
-  799 to 1220 kg/h): it is 3.28, 2.69 and 2.32 times the measured one, a chamber that is choked whatever the feed, so the
-  discharge per stroke is set by the open side. The one met net power, at the middle feed, is a compensation: the mass rate is
-  2.7 times too high and the energy per kilogram 0.41 of the measured one (260 against 636 J/kg); at the coarse and the fine
-  feed it is 0.18 and 0.29 of the measured one (281 against 1533 J/kg, 113 against 397 J/kg). The product is coarser than the
-  measured one at every feed (P80 13.28, 13.21 and 15.20 mm against 7.12, 7.62 and 7.83 mm), so the reduction ratio is about
-  half the measured one; at the fine feed the spheres (13.2 to 16 mm) are smaller than the open side of 17.5 mm and part of them
-  leave whole.
-- The second case, a calibration of the open side: the discharge per stroke falls with the open side (0.066 against 0.109 kg a
-  stroke on the middle feed, 0.60 against a ratio of the throws of 0.57). At the fine feed, where no sphere of the feed passes
-  the open side whole, its throughput and its net power are within their bands and the energy per kilogram is 0.82 of the
-  measured one (328 against 397 J/kg): the one point at which the simulated jaw does about what the machine did. At the middle
-  feed the throughput is still 65 percent above the measurement. Its product is finer than the product's case and coarser than
-  the measured one (P80 10.5 to 10.7 mm against 7.1 to 7.8 mm).
-- The population balance is below the measured throughput at the three points, unchanged from 0.15.000 because the capacity model
-  does not read the ore; its reduction ratio is outside the band at the three points (10.41, 4.39 and 1.50 in 0.15.000, the
-  middle one met), now evaluated on the ore of this version. It states no power because no work index, A, b or fracture energy
-  of the ore is published. Its energy per breakage event is the engine's own rule, 0.033 times the throw (mm) times the speed
-  (rpm) over 350, in kWh/t (0.339 kWh/t here), written for the plant machines and applied unchanged.
-- The result is about the particle simulation as `crushdem` 0.7.0 implements it, not a refutation of the published study: the
+- The three runs of the product's case complete in 57, 58 and 48 strokes, and no stroke of a steady window is above the
+  reference overlap of 0.3 (0 of 23, 25 and 23 window strokes; largest overlaps 0.240, 0.223 and 0.203 of the smaller radius).
+  The level held the feed back at 32292, 34112 and 27501 services. The two rules of the replacement: replacements that kept load
+  were 269, 238 and 75 (46.3, 26.3 and 4.2 J), spheres broken at the failure overlap 2, 0 and 0.
+- The feed by level removes the stall and changes nothing the comparison judges. Against the same case fed at once (`crushdem`
+  0.7.0), the throughput moves from 2620, 2523 and 2828 kg/h to 2649, 2482 and 2739 kg/h, by less than the spread of 117 kg/h
+  over the five coarse seeds fed by level in the package's study (2587 to 2703 kg/h), and the net power at the middle feed stays
+  inside its band (0.183 kW fed at once, 0.152 kW by level). The package's study states this as a prediction written before its
+  runs and confirms it.
+- The throughput of the product's case hardly depends on the feed: it is 3.32, 2.65 and 2.24 times the measured one, where the
+  measured one rises from 799 to 1220 kg/h, a chamber that is choked whatever the feed, so the discharge per stroke is set by the
+  open side. The one met net power, at the middle feed, is a compensation: the mass rate is 2.65 times too high and the energy
+  per kilogram 0.35 of the measured one (221 against 636 J/kg); at the coarse and the fine feed it is 0.18 and 0.25 of it (277
+  against 1533 J/kg, 101 against 397 J/kg). The product is coarser than the measured one at every feed (P80 13.00, 13.64 and
+  15.15 mm against 7.12, 7.62 and 7.83 mm), so the reduction ratio is about half the measured one; at the fine feed the spheres
+  (13.2 to 16 mm) are smaller than the open side of 17.5 mm and can leave whole.
+- The second case, a calibration of the open side: the discharge per stroke falls with the open side (0.067, 0.067 and 0.050 kg
+  a stroke against 0.106, 0.103 and 0.125 in the product's case; 0.64 on the middle feed against a ratio of the throws of 0.57),
+  and its coarse run completes in 90 strokes. At the fine feed, where no sphere of the feed passes the open side whole, its
+  throughput is within its band (1125 kg/h, -7.8 percent, not resolved), its net power is not (0.0890 kW, -33.8 percent) and the
+  energy per kilogram is 0.72 of the measured one (285 against 397 J/kg). At the middle feed the throughput is still 64 percent
+  above the measurement. Its product is finer than the product's case and coarser than the measured one (P80 10.4 to 10.9 mm
+  against 7.1 to 7.8 mm).
+- The third case, a calibration of the feed: released at the measured throughput, the chamber keeps up at the three feeds: the
+  hold-up stays bounded (at most 0.49, 0.28 and 0.51 kg against 2.34, 2.18 and 2.21 kg in the product's case) and every run ends
+  with nothing pending. The window throughput is 820.0 kg/h against 798.7 set at the coarse feed, 1221.4 against 1220.4 at the
+  fine one and 5.3 percent below its rate at the middle feed (887.2 against 937.2 kg/h), inside one standard error of the window
+  mean, in the run with the smallest hold-up; the level held the feed back at 11878, 17067 and 92961 services. At the measured throughput the model's jaw does a small part
+  of the measured work: 0.0438, 0.0494 and 0.0188 kW against 0.340, 0.166 and 0.135 kW, an energy per kilogram of 192, 200 and 55
+  J/kg against 1533, 636 and 397 J/kg, lower than the product's case at every feed. The shortfall of energy per kilogram is
+  therefore not something a slower feed corrects: fed at the measured rate, the energy per kilogram falls further. Runs fed at a
+  rate set their own throughput, so they cannot say what sets the excess of throughput.
+- The population balance is below the measured throughput at the three points, because the capacity model does not read the
+  ore; its reduction ratio is outside the band at the three points. It states no power because no work index, A, b or fracture
+  energy of the ore is published. Its energy per breakage event is the engine's own rule, 0.033 times the throw (mm) times the
+  speed (rpm) over 350, in kWh/t (0.339 kWh/t here), written for the plant machines and applied unchanged.
+- The result is about the particle simulation as `crushdem` 0.8.0 implements it, not a refutation of the published study: the
   paper reports very good agreement of its own simulation with its measurements (for the 63/52 mm feed 0.32 kW simulated against
   0.34 kW measured, page 10, which is 5.9 percent low; its simulated throughput curve of Fig. 14a reads about 890 kg/h there
   against 799 measured, about 11 percent high by a by-eye reading). That simulation breaks a particle at a threshold force and
@@ -146,24 +165,27 @@ fine feed), 3 not met (the throughput at the middle feed, the reduction ratio at
   them accounts for the departure is not isolated by this document.
 
 Reproduce: `python data-pipeline/run.py dem --runs <folder> --jobs 3` in `.venv-pipeline` (guide
-[01](../../guides/01_precompute-pipeline.md)); the six runs took, single-threaded each, 4095, 2507 and 6217 s of wall time for the
-product's case at the three feeds and 6754, 4329 and 14424 s for the second case, on the bake's machine.
+[01](../../guides/01_precompute-pipeline.md)); the nine runs took, single-threaded each and four at a time on the bake's machine,
+4283, 2536 and 3890 s of wall time for the product's case at the three feeds, 6587, 4118 and 10064 s for the second case and
+4006, 2817 and 2700 s for the third case.
 
 ## Where it stops being valid
 
 - One machine, one ore (derived, with assumed parameters), one seed and one realisation of each run in the document. The
-  package's study repeated the coarse feed of the product's case with three seeds: window throughput 2620, 2707 and 2642 kg/h (a
-  spread under 2 percent) and net power 0.204, 0.234 and 0.214 kW (about 7 percent); seeds 1 and 3 complete and seed 2 stalls after
-  its window. The distance to the measurement (a factor of 3.3 in throughput) is far outside that spread.
+  package's study repeated the coarse feed of the product's case with five seeds: window throughput 2587 to 2703 kg/h (a spread
+  of 117 kg/h, 4.4 percent of the mean) and net power 0.190 to 0.211 kW (about 10 percent); all five complete. The distance to
+  the measurement (a factor of 3.3 in throughput) is far outside that spread.
 - Spheres, not angular fragments; whole spheres pass the gap by diameter.
 - The Tavares model was proposed for impact loading; in a confined bed the event energy is the compressive work of the
   contacts, a first-order rule that overstates the energy by about 5 percent at the default time step.
-- A run can still end stalled: the model's feed hopper is an assumption of the package (the paper gives the feed opening of 140 by
-  90 mm and no hopper), a channel of the feed opening's section, and the swing plate turns about a pivot at the top of the
-  chamber, where it hardly moves; the last feed-size spheres can bridge in the hopper and at that throat, and no operator
-  clears them. The package's study measured it in its three stalled runs (18 spheres: 14 in the hopper, 4 at the throat, none
-  inside the crushing chamber). The second case's 63/52 mm run ends so, its three spheres level with the pivot, and has no
-  decision; nothing was tuned to avoid it.
+- The model's feed hopper is an assumption of the package (the paper gives the feed opening of 140 by 90 mm and no hopper): a
+  channel of the feed opening's section above a swing plate that turns about a pivot at the top of the chamber, where it hardly
+  moves. Offered at once, the coarse batch can arch in that channel and at the throat, and no operator clears it: the package's
+  study of `crushdem` 0.7.0 measured 18 spheres held in its three stalled runs (14 in the hopper, 4 at the throat, none inside
+  the crushing chamber), and its study of 0.8.0 repeated it in two of five coarse seeds fed at once. Fed by level, the column
+  that arches never stands, and every run of the document completes; of the 25 runs fed by level in the package's study, one
+  did not complete, a nip angle of 25 degrees, which ended with a single piece of 22.2 mm in the chamber, touching no wall and
+  still moving. Nothing was tuned to that end: the level is the one the study's rule chose before its runs.
 - Two readings of the paper are ours: the throw is the horizontal opening of the swing plate's bottom edge (open side 17.5 mm),
   and the net power is the motor power less the no-load power; the DEM power is the work the swing plate delivers to the bed. The
   second case reads the open side from the measured product, a third reading, named as a calibration.
@@ -172,9 +194,9 @@ product's case at the three feeds and 6754, 4329 and 14424 s for the second case
 
 - Not bonded particles, not polyhedra, not wear, not an industrial cone or gyratory: the HP500 calibration and CrusherCal
   ([card 08](../08_calibration_validation/calibration-validation.md)) are untouched, and the HP500 geometry is not public.
-- Not a calibration, with one exception named as such: no parameter of the ore, the preset or the settings of the product's case was
-  adjusted to the jaw's throughput, power or product; the second case reads one observation of the jaw (the open side), and its
-  decisions are counted apart.
+- Not a calibration, with two exceptions named as such: no parameter of the ore, the preset or the settings of the product's case
+  was adjusted to the jaw's throughput, power or product; the second case reads one observation of the jaw (the open side) and
+  the third case another (the throughput, as the rate of its feed), and the decisions of each are counted apart.
 - Not in the live lane: the 3D chamber of the workbench (`frontend/src/engine/chamber.ts`) is a kinematic view, not a particle
   simulation, and the browser reads the committed document and its replay files only.
 - Not a claim of lower error than the paper or than any DEM study.
@@ -195,4 +217,4 @@ verdicts follow the bands, the population-balance block is the engine at the poi
 - Quist and Evertsson 2016, [doi:10.1016/j.mineng.2015.11.004](https://doi.org/10.1016/j.mineng.2015.11.004) (bonded particles, a cone)
 - Johansson et al. 2017, [doi:10.1016/j.mineng.2016.09.015](https://doi.org/10.1016/j.mineng.2016.09.015) (DEM against laboratory experiments)
 - Tsuji et al. 1992, Mindlin 1949, Cundall and Strack 1979 (above)
-- `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/); its study of the laboratory jaw case, the STUDY document in the `docs` folder of [its development repository](https://github.com/fsantibanezleal/CAOS_CrushDEM), which is not public at this release (copies of the study's record and of the package's earlier validation record are in `manuscripts/comminution-studio/data/`)
+- `crushdem` 0.8.0, [pypi.org/project/crushdem/0.8.0](https://pypi.org/project/crushdem/0.8.0/), the engine of this release, with its study of the feed; `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/), the release of its earlier study of the laboratory jaw case; the STUDY document in the `docs` folder of [its development repository](https://github.com/fsantibanezleal/CAOS_CrushDEM), which is not public at this release (copies of the study's record and of the package's earlier validation record are in `manuscripts/comminution-studio/data/`)

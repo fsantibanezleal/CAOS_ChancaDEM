@@ -150,7 +150,7 @@ describe('the particle-simulation document and its replay files', () => {
   const coarse = demDoc.points[0].simulation.replay!;
   it('the document is read through the index when the readiness says partial: what the document holds is drawn', async () => {
     binaryHost({ 'readiness.json': readiness(row('dem-run', 'partial', { en: '1 of 3 particle runs did not complete.', es: '1 de 3' })), 'dem/jaw-lab.json': demDoc }, {});
-    await expect(loadDemRun(index(files))).resolves.toMatchObject({ schema: 'chancadem.dem.run/v2', state: demDoc.state });
+    await expect(loadDemRun(index(files))).resolves.toMatchObject({ schema: demDoc.schema, state: demDoc.state });
   });
   it('adversarial: a document the readiness marks missing is not asked for and carries the row\'s reason', async () => {
     const asked = binaryHost({ 'readiness.json': readiness(row('dem-run', 'missing', { en: 'the bake was not run', es: 'no se ejecutó la generación' })), 'dem/jaw-lab.json': demDoc }, {});

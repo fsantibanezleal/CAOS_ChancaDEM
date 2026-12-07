@@ -676,6 +676,10 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({
   headless: true,
+  // the full Chromium build in its new headless mode, not the headless shell: on the default device on 2026-12-06 the headless shell
+  // stopped sending the first request of a new browser context after its third to fifth context (a 30 s navigation timeout on a
+  // loopback server that answered curl), while the full build loaded 20 of 20 contexts
+  channel: 'chromium',
   // the checks talk only to a loopback server: no proxy resolution, which on a machine that auto-detects its proxy stalls the
   // first request of every new browser context about 21 s (a context per size and setting here, so a 30 s navigation times out)
   args: ['--no-proxy-server'],

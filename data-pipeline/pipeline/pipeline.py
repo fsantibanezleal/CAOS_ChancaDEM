@@ -377,7 +377,7 @@ def main() -> None:
                                 threads=args.threads)
         except dem_stage.PackageMissing as exc:
             raise SystemExit(f"dem: {exc}") from exc
-        except ValueError as exc:                                  # a run named outside the six
+        except ValueError as exc:                                  # a run named outside the nine
             raise SystemExit(f"dem: {exc}") from exc
         if doc is not None:                                        # --only writes no document, so there is nothing to index
             refresh_files(paths)

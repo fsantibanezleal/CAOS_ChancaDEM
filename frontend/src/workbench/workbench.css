@@ -524,7 +524,7 @@
   --cdem-note-lines: 6;
   --cdem-key-lines: 6;
   /* the lines the readout slot under a chart holds (R1 of the third reading): the longest reading of the three charts in either language, at the narrowest card, fits */
-  --cdem-slot-lines: 6;
+  --cdem-slot-lines: 7;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -645,9 +645,9 @@
   }
   /* a phone: the key under the distribution takes several lines, so the card takes the height of its chart and its key (a fixed height gave the chart what the key left, and the key stood over the axis title) */
   .cdem-distribution {
-    /* the card is as wide as a comparison card here: the same readings take up to eight lines; the card takes the height of its parts, so the key
+    /* the card is as wide as a comparison card here: the same readings take up to nine lines (the third case added one); the card takes the height of its parts, so the key
        keeps no slot (its lines are its text's and the plot does not depend on them) */
-    --cdem-slot-lines: 8;
+    --cdem-slot-lines: 9;
     --cdem-distribution-key-lines: 0;
     height: auto;
     min-height: 24rem;
@@ -965,6 +965,22 @@
   min-width: 10rem;
   max-width: 14rem;
   white-space: normal;
+}
+
+/* Three cases beside the name column (dem-run 3.0.0): each value and its quoted source wrap inside an equal share of the card instead of
+   widening it (the story check measured 1741 px of content in a 1036 px card at 1280 by 800 before this rule). Only where the table is
+   a table: under 900 px each row stacks its cells under their labels (the rules below), and an equal share of the width minus the
+   name column left about 30 px per cell at 390 px, where the measured gate found every number of the card broken across lines. */
+@media (min-width: 900px) {
+  .cdem-model [data-model-table] td {
+    width: calc((100% - 17rem) / 3);
+    max-width: 15rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .cdem-model [data-model-table] .cdem-basis {
+    max-width: none;
+  }
 }
 
 /* The counters of the rule table stand under their own header (m5 of the review of 2026-12-02): left-aligned, not at the right of a wide column. */

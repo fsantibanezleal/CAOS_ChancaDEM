@@ -285,7 +285,7 @@ describe('verdict words, marks and states: only a verdict that is met reads as w
     }
     expect(calloutState('met-unresolved')).toBe('warning');
     expect(calloutState('met')).toBe('normal');
-    expect(new Set(Object.values(VERDICT_MARK)).size).toBe(4);
+    expect(new Set(Object.values(VERDICT_MARK)).size).toBe(5);
   });
 });
 
@@ -863,7 +863,7 @@ const QS = ['throughput', 'net_power', 'reduction_ratio'] as const;
 const PAIRS_COUNT = 3;
 
 /** A copy of the document whose run of point `i` of the given case did not complete: the stop, no window statistic, every verdict of that run not compared. */
-function plantStop(d: Mutable<DemRun>, i: number, which: 'simulation' | 'second_case'): Mutable<DemRun> {
+function plantStop(d: Mutable<DemRun>, i: number, which: 'simulation' | 'second_case' | 'third_case'): Mutable<DemRun> {
   const s = d.points[i][which] as Mutable<DemPoint['simulation']>;
   s.status = 'overlap_error';
   s.error = 'planted: overlap of 0.5 of the smaller radius exceeds the limit';
@@ -1027,7 +1027,7 @@ describe('DM-014: the second case is a calibration, beside the product’s case 
 describe('DM-014: the model of each case, the rules and the limits are the document’s', () => {
   it('modelRows equals the document key by key and flags exactly the rows whose two values differ', () => {
     const rows = modelRows(run);
-    expect(rows.map((r) => r.id)).toEqual(['package_settings', 'contact', 'retained_load_fraction', 'failure_overlap', 'throw_mm', 'open_side_mm', 'nip_angle_deg', 'time_step_s', 'service_interval_s']);
+    expect(rows.map((r) => r.id)).toEqual(['package_settings', 'contact', 'retained_load_fraction', 'failure_overlap', 'throw_mm', 'open_side_mm', 'nip_angle_deg', 'feed', 'feed_level', 'feed_rate', 'time_step_s', 'service_interval_s']);
     const a = run.model;
     const b = run.second_case.model;
     const by = (id: string) => rows.find((r) => r.id === id)!;
@@ -1092,7 +1092,12 @@ describe('DM-014: the model of each case, the rules and the limits are the docum
       expect(r.source).toBe(run.limits[i].source);
       expect(r.sentence).toBe(LIMIT_SENTENCE[r.code]);
     });
-    expect(LIMIT_SENTENCE.feed_protocol_not_stated.en).toContain('choked');
+    // D2-1: the simulation feeds by level, one layer at a time; the third case's throughput is a setting; no sentence says the batch is fed at once or the chamber choked
+    expect(LIMIT_SENTENCE.feed_protocol_not_stated.en).toContain('one layer of spheres at a time');
+    expect(LIMIT_SENTENCE.feed_protocol_not_stated.en).toContain('a setting and not a result');
+    expect(LIMIT_SENTENCE.feed_protocol_not_stated.es).toContain('una capa de esferas a la vez');
+    expect(LIMIT_SENTENCE.feed_protocol_not_stated.en).not.toMatch(/at once|choked/i);
+    expect(LIMIT_SENTENCE.feed_protocol_not_stated.es).not.toMatch(/de una vez|atorad/i);
     expect(LIMIT_SENTENCE.plates_toothed_modelled_flat.en).toContain('flat');
   });
   it('the source of the view types no value of a model: no modulus, failure overlap, retained fraction, throw, open side or nip angle of either case as a literal', () => {
@@ -1143,7 +1148,7 @@ describe('B1: what a screen reader gets for the comparison charts and the distri
         // rows are the feed classes of the document, never a drawing offset
         expect(r.rows.map((x) => x[0])).toEqual(run.points.map((p) => `${feedClassText(p.feed_class, plain)} mm`));
         // a column per side with a value somewhere, in the chart's order
-        const sides = (['measurement', 'simulation', 'population_balance', 'second_case'] as const).filter((side) => s.points.some((p) => p[side].value !== null));
+        const sides = (['measurement', 'simulation', 'population_balance', 'second_case', 'third_case'] as const).filter((side) => s.points.some((p) => p[side].value !== null));
         const paper = s.points.some((p) => p.paper !== null);
         expect(r.head.length).toBe(1 + sides.length + (paper ? 1 : 0));
         expect(r.rows.every((x) => x.length === r.head.length)).toBe(true);
@@ -1157,7 +1162,7 @@ describe('B1: what a screen reader gets for the comparison charts and the distri
           });
         });
         // the extremes are taken over every value any series draws, with the side and the feed class named
-        const all = s.points.flatMap((p) => [p.measurement.value, p.simulation.value, p.population_balance.value, p.second_case.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
+        const all = s.points.flatMap((p) => [p.measurement.value, p.simulation.value, p.population_balance.value, p.second_case.value, p.third_case.value, p.paper?.value ?? null]).filter((v): v is number => v !== null);
         expect(r.lowest.value).toBe(Math.min(...all));
         expect(r.highest.value).toBe(Math.max(...all));
         expect(r.summary).toContain(plain(Math.max(...all), { digits: 3 }));
@@ -1173,13 +1178,14 @@ describe('B1: what a screen reader gets for the comparison charts and the distri
     plantStop(d, 1, 'second_case');
     const s = comparisonSeries(d as DemRun, 'throughput', plain);
     const r = comparisonReader(s, plain, 'en');
-    const col = r.head.findIndex((h) => h.startsWith('Calibration'));
+    const col = r.head.findIndex((h) => h.startsWith('Calibration (open side'));
     expect(r.rows[1][col]).toBe(s.points[1].second_case.reason!.en);
     for (const p of d.points) {
       p.second_case.throughput_kg_h = null;
     }
     const gone = comparisonReader(comparisonSeries(d as DemRun, 'throughput', plain), plain, 'en');
-    expect(gone.head.some((h) => h.startsWith('Calibration'))).toBe(false);
+    expect(gone.head.some((h) => h.startsWith('Calibration (open side'))).toBe(false);
+    expect(gone.head.some((h) => h.startsWith('Calibration (fed at the measured throughput)'))).toBe(true);
   });
   it('the size distribution: a row per sieve size with a column per curve, extremes over every curve', () => {
     for (const lang of ['en', 'es'] as const) {
@@ -1281,10 +1287,11 @@ describe('the minor findings of the review of 2026-12-02, in the model', () => {
         const t = pointButtonText(p, plain)[lang];
         const a = runStateText(p.simulation, true)[lang];
         const b = runStateText(p.second_case, true)[lang];
+        const c = runStateText(p.third_case, true)[lang];
         expect(t).toContain(a);
         if (a !== b) expect(t).toContain(b);
-        else expect(t).not.toMatch(/calibration|calibración/);
-        if (a !== b) expect(t).toMatch(/calibration|calibración/);
+        if (a === b && a === c) expect(t).not.toMatch(/calibration|calibración/);
+        if (a !== b || a !== c) expect(t).toMatch(/calibration|calibración/);
       }
     }
     const d = copy();
@@ -1292,6 +1299,8 @@ describe('the minor findings of the review of 2026-12-02, in the model', () => {
     expect(pointButtonText(d.points[1] as DemPoint, plain).en).toBe(`${feedClassText(d.points[1].feed_class, plain)} mm: complete; calibration stopped`);
     plantStop(d, 1, 'simulation');
     expect(pointButtonText(d.points[1] as DemPoint, plain).en).toContain('stopped');
+    expect(pointButtonText(d.points[1] as DemPoint, plain).en).toBe(`${feedClassText(d.points[1].feed_class, plain)} mm: stopped; calibration fed at the measured throughput complete`);
+    plantStop(d, 1, 'third_case');
     expect(pointButtonText(d.points[1] as DemPoint, plain).en).not.toContain('calibration');
   });
   it('adversarial: m7: a document baked by another version than the build says so, in both languages; the build’s own version says nothing', () => {
@@ -1451,7 +1460,9 @@ describe('N1: every side of a chart has a shape of its own, in the key and in th
     const p = run.points[okIndex];
     const curves = distributionCurves(run, p, plain);
     const by = (id: string) => curves.find((c) => c.id === id)!;
-    expect(curves.map((c) => c.id)).toEqual(['simulation', 'pb', 'pb-low', 'pb-high', 'second-case']);
+    expect(curves.map((c) => c.id)).toEqual(['simulation', 'pb', 'pb-low', 'pb-high', 'second-case', 'third-case']);
+    expect(by('third-case').dash).toEqual([12, 3, 2, 3, 2, 3]);
+    expect(by('third-case').color).toBe('--color-step-3');
     expect(by('pb').dash).toEqual([9, 4]);
     expect(by('pb').width).toBe(2.2);
     expect(by('pb-low').dash).toEqual([4, 3]);
@@ -1469,7 +1480,7 @@ describe('N1: every side of a chart has a shape of its own, in the key and in th
     const key = distributionKey(run, p, plain);
     expect(key[0]).toMatchObject({ id: 'measured', shape: 'square', color: '--color-fg' });
     expect(new Set(key.map(sig)).size).toBe(key.length);
-    expect(key.map((e) => e.id)).toEqual(['measured', 'simulation', 'pb', 'pb-spread', 'second-case']);
+    expect(key.map((e) => e.id)).toEqual(['measured', 'simulation', 'pb', 'pb-spread', 'second-case', 'third-case']);
   });
   it('the stopped particle simulation and the stopped calibration differ by pattern from each other and from the population balance', () => {
     const d = copy();
@@ -1518,10 +1529,11 @@ describe('R1: the shell’s readout is one short line, the view’s slot names t
           s.points.forEach((p, i) => {
             const unit = s.unit[lang];
             expect(comparisonReadout(s, i, f, lang)).toBe(`${feedClassText(p.feedClass, f)} mm: ${measured} ${f(p.measurement.value!, { digits: 3 })} ${unit}`);
-            const all: [Text2, 'simulation' | 'population_balance' | 'second_case'][] = [
+            const all: [Text2, 'simulation' | 'population_balance' | 'second_case' | 'third_case'][] = [
               [SIDE_NAME_C8.simulation, 'simulation'],
               [SIDE_NAME_C8.population_balance, 'population_balance'],
               [s.calibration, 'second_case'],
+              [s.thirdCalibration, 'third_case'],
             ];
             // the sides the chart draws: those that state a value at some feed class (a side with none anywhere is not drawn and has no column)
             const drawn = all.filter(([, side]) => s.points.some((q2) => q2[side].value !== null));
@@ -1529,7 +1541,7 @@ describe('R1: the shell’s readout is one short line, the view’s slot names t
             const expected = drawn.map(([name, side]) => {
               const m = p[side];
               const word = capitalised(name[lang]);
-              return m.value === null ? `${word}: ${noValue}` : `${word} ${f(m.value, { digits: 3 })} ${unit}${m.stopped ? ` (${STOP_WORDS[lang]})` : ''}`;
+              return m.value === null ? `${word}: ${noValue}` : `${word} ${f(m.value, { digits: 3 })} ${unit}${m.stopped ? ` (${STOP_WORDS[lang]})` : ''}${m.imposed ? ` (${IMPOSED_WORDS[lang]})` : ''}`;
             });
             // the paper's own simulation is a column wherever one point has it; a point without it says "no value"
             if (s.points.some((q2) => q2.paper !== null)) expected.push(p.paper ? `${PAPER_NAME[lang]} ${f(p.paper.value, { digits: 3 })} ${unit}` : `${PAPER_NAME[lang]}: ${noValue}`);
@@ -1768,5 +1780,205 @@ describe('m11: settingLabelPlacement: a setting mark’s label stands where it c
     const p = one(many);
     expect(p.baseline - 10).toBeGreaterThanOrEqual(plot.top);
     expect(p.baseline).toBeLessThanOrEqual(foot);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// D2 of #119: the third case, a calibration fed at the measured throughput, and the feed of every run (spec-d2-view-third-case.md).
+// ---------------------------------------------------------------------------------------------------------------------------------
+import {
+  IMPOSED_WORDS,
+  THIRD_PAIR,
+  feedSentence,
+  runsStateText,
+  thirdCaseCounts,
+  thirdCaseName,
+  thirdCaseNote,
+  thirdCaseRows,
+  thirdCaseSentence,
+  thirdCaseSummary,
+  thirdHeldOutWord,
+} from './demModel';
+
+/** A copy whose third-case throughput verdict at point `i` is planted: imposed with a value, or not compared because its run stopped. */
+function plantThird(d: Mutable<DemRun>, i: number, how: 'imposed' | 'stopped'): void {
+  const p = d.points[i];
+  const t = p.verdicts.third_case_vs_measured.throughput as Mutable<DemPoint['verdicts']['third_case_vs_measured']['throughput']>;
+  if (how === 'imposed') {
+    p.third_case.throughput_kg_h = 777;
+    p.third_case.feed.rate_kg_h = 800;
+    Object.assign(t, { first: 777, verdict: 'imposed', basis: 'feed_rate_imposed', resolved: null, edge_distance_se: null, held_out: false });
+  } else {
+    plantStop(d, i, 'third_case');
+    Object.assign(t, { first: null, relative_error: null, verdict: 'not compared', basis: 'run_incomplete', resolved: null, edge_distance_se: null, held_out: false });
+    for (const q of ['net_power', 'reduction_ratio'] as const) Object.assign(p.verdicts.third_case_vs_measured[q], { first: null, relative_error: null, verdict: 'not compared', basis: 'run_incomplete', resolved: null, edge_distance_se: null });
+  }
+}
+
+const AGREE_D2 = /within the band|dentro de la banda|\bmet\b|se cumple/i;
+
+describe('D2: the third case, a calibration fed at the measured throughput', () => {
+  it('adversarial: an imposed verdict has a state, a word and a mark of its own, never those of a met one, and says it is not a prediction', () => {
+    expect(verdictState({ verdict: 'imposed', resolved: null })).toBe('imposed');
+    expect(VERDICT_MARK.imposed).not.toBe(VERDICT_MARK.met);
+    expect(verdictWord('imposed')).toEqual({ en: 'Imposed', es: 'Impuesto' });
+    expect(calloutState('imposed')).toBe('inactive');
+    const d = copy();
+    plantThird(d, 0, 'imposed');
+    const row = thirdCaseRows(d.points[0] as DemPoint).find((r) => r.quantity === 'throughput')!;
+    expect(row.state).toBe('imposed');
+    expect(thirdHeldOutWord(row).en).toBe('not held out: the feed sets it');
+  });
+  it('D2-4: on the throughput chart the sentence states the rate the run was given beside what it passed, imposed by its feed, never agreement', () => {
+    const d = copy();
+    plantThird(d, 0, 'imposed');
+    const t = thirdCaseSentence(d as DemRun, 0, 'throughput', plain);
+    expect(t.en).toContain('fed at 800 kg/h');
+    expect(t.en).toContain('passed 777 kg/h');
+    expect(t.en).toContain('imposed by its feed, not a prediction');
+    expect(t.es).toContain('alimentada a 800 kg/h');
+    expect(t.es).toContain('impuesta por su alimentación');
+    for (const lang of ['en', 'es'] as const) expect(t[lang]).not.toMatch(AGREE_D2);
+  });
+  it('adversarial: D2-4: a stopped third run states no throughput and its verdicts are not compared, with the run named; nothing reads as agreement', () => {
+    const d = copy();
+    plantThird(d, 1, 'stopped');
+    for (const q of CHART_QUANTITIES) {
+      const t = thirdCaseSentence(d as DemRun, 1, q, plain);
+      for (const lang of ['en', 'es'] as const) expect(t[lang]).not.toMatch(AGREE_D2);
+      expect(t.en).toMatch(/not compared|no value to compare|with no relative difference/);
+    }
+    expect(thirdCaseSentence(d as DemRun, 1, 'throughput', plain).en).toContain('the run of the calibration fed at the measured throughput did not complete');
+    const s = comparisonSeries(d as DemRun, 'throughput', plain);
+    expect(s.points[1].third_case.value).toBeNull();
+    expect(s.points[1].third_case.reason?.en).toContain('did not complete');
+    const p80 = comparisonSeries(d as DemRun, 'p80', plain);
+    expect(p80.points[1].third_case.stopped).toBe(p80.points[1].third_case.value !== null);
+  });
+  it('D2-4: on the power and the P80 charts the sentence gives the value, its difference, its decision in words and held out', () => {
+    const d = copy();
+    const i = d.points.findIndex((p) => p.third_case.net_power_kw !== null && p.verdicts.third_case_vs_measured.net_power.verdict !== 'not compared');
+    if (i < 0) return;
+    for (const v of ['met', 'not met'] as const) {
+      Object.assign(d.points[i].verdicts.third_case_vs_measured.net_power, { verdict: v, resolved: true, held_out: true });
+      const t = thirdCaseSentence(d as DemRun, i, 'net_power', plain);
+      expect(t.en).toContain(`${plain(d.points[i].third_case.net_power_kw!, { digits: 3 })} kW`);
+      expect(t.en).toContain('held out');
+      expect(t.en).toContain(v === 'met' ? 'within the band' : 'not within the band');
+    }
+  });
+  it('adversarial: D2-5: the third case’s counts are its own, imposed among them, and the product’s counts never move with them', () => {
+    const before = verdictCounts(run);
+    const d = copy();
+    for (const p of d.points) for (const q of ['net_power', 'reduction_ratio'] as const) Object.assign(p.verdicts.third_case_vs_measured[q], { verdict: 'met', resolved: true });
+    expect(verdictCounts(d as DemRun)).toEqual(before);
+    const c = thirdCaseCounts(d as DemRun);
+    expect(c.total).toBe(9);
+    expect(c.imposed + c.met + c.notMet + c.notCompared).toBe(c.total);
+    expect(c.imposed).toBe(d.points.filter((p) => p.verdicts.third_case_vs_measured.throughput.verdict === 'imposed').length);
+    const sum = thirdCaseSummary(d as DemRun);
+    expect(sum.en).toContain(`${c.imposed} imposed`);
+    expect(sum.en).toContain('not added to those of the product’s case');
+    expect(sum.es).toContain('no se suman');
+    expect(THIRD_PAIR).toBe('third_case_vs_measured');
+  });
+  it('adversarial: D2-3: the third case is a side of its own in the three charts: a hollow square (with a cross when stopped), its own token, a key entry naming it a calibration and, on throughput, imposed', () => {
+    for (const q of CHART_QUANTITIES) {
+      const s = comparisonSeries(run, q, plain);
+      const key = comparisonKey(s);
+      const e = key.find((k) => k.id === 'third-case');
+      if (s.points.some((p) => p.third_case.value !== null && !p.third_case.stopped)) {
+        expect(e?.shape).toBe('box');
+        expect(e?.color).toBe('--color-step-3');
+        expect(e?.label.en).toMatch(/^Calibration \(fed at the measured throughput\)/);
+        if (q === 'throughput') expect(e?.label.en).toContain('throughput imposed by its feed');
+        else expect(e?.label.en).not.toContain('imposed');
+      }
+      expect(new Set(key.map((k) => `${k.shape}|${k.color}`)).size).toBe(key.length);
+    }
+    expect(markOf('third_case', true).shape).toBe('box-cross');
+    const d = copy();
+    plantThird(d, 1, 'stopped');
+    const key = comparisonKey(comparisonSeries(d as DemRun, 'p80', plain));
+    if (d.points[1].third_case.p80_mm !== null) expect(key.find((k) => k.id === 'third-case-stopped')?.shape).toBe('box-cross');
+    expect(comparisonSeries(run, 'throughput', plain).points.every((p) => p.third_case.value === null || p.third_case.imposed === true)).toBe(true);
+    expect(comparisonSeries(run, 'net_power', plain).points.every((p) => !p.third_case.imposed)).toBe(true);
+  });
+  it('D2-3: the throughput reader cell and the slot say an imposed value is imposed, in both languages', () => {
+    const s = comparisonSeries(run, 'throughput', plain);
+    const i = s.points.findIndex((p) => p.third_case.value !== null);
+    if (i < 0) return;
+    for (const lang of ['en', 'es'] as const) {
+      const r = comparisonReader(s, plain, lang);
+      const col = r.sides.indexOf('third_case');
+      expect(r.rows[i][1 + col]).toContain(IMPOSED_WORDS[lang]);
+      expect(comparisonSlot(s, i, plain, lang)).toContain(IMPOSED_WORDS[lang]);
+    }
+  });
+  it('D2-3: the note under each chart names the hollow square and says what the third case is on that chart', () => {
+    const t = thirdCaseNote(run, 'throughput');
+    expect(t.en).toMatch(/^Hollow square: Calibration: fed at the measured throughput\./);
+    expect(t.en).toContain('not a prediction');
+    expect(t.es).toContain('Cuadrado hueco');
+    expect(thirdCaseNote(run, 'net_power').en).toContain('held out');
+    expect(thirdCaseNote(run, 'p80').en).not.toContain('bars');
+    for (const q of CHART_QUANTITIES) for (const lang of ['en', 'es'] as const) expect(thirdCaseNote(run, q)[lang]).not.toMatch(/\bmet\b|se cumple/);
+  });
+  it('adversarial: D2-7: the distribution draws the third case’s curve as a line of its own, in its stopped form when its run stopped', () => {
+    const p = run.points[okIndex];
+    const c = distributionCurves(run, p, plain).find((x) => x.id === 'third-case')!;
+    expect(c.name).toEqual(thirdCaseName(true));
+    expect(c.values.length).toBe(distributionChart(run, p, plain).x.length);
+    const d = copy();
+    plantStop(d, okIndex, 'third_case');
+    const stopped = distributionCurves(d as DemRun, d.points[okIndex] as DemPoint, plain).find((x) => x.id === 'third-case')!;
+    expect(stopped.stopped).toBe(true);
+    expect(stopped.label.en).toContain('before the stop');
+    const key = distributionKey(d as DemRun, d.points[okIndex] as DemPoint, plain);
+    expect(new Set(key.map((k) => `${k.shape}|${(k.dash ?? []).join(' ')}|${k.color}`)).size).toBe(key.length);
+  });
+  it('adversarial: D2-6: the model has three columns, the feed’s rows with their sources, and marks per column the rows that differ', () => {
+    const rows = modelRows(run);
+    const by = (id: string) => rows.find((r) => r.id === id)!;
+    expect(by('feed_rate').third.raw).toBe(run.third_case.model.feed_rate);
+    expect(by('feed_rate').thirdDiffers).toBe(JSON.stringify([run.model.feed_rate, run.model.feed_rate_source]) !== JSON.stringify([run.third_case.model.feed_rate, run.third_case.model.feed_rate_source]));
+    expect(by('feed_rate').third.text.en).toBe('the measured throughput of the feed class');
+    expect(by('feed').product.quoted).toEqual(run.model.feed_source ? [run.model.feed_source] : []);
+    expect(by('contact').thirdDiffers).toBe(JSON.stringify(run.model.contact) !== JSON.stringify(run.third_case.model.contact));
+    expect(by('package_settings').third.raw).toBe('fed_at_measured_rate');
+    const d = copy();
+    d.third_case.model.throw_mm = d.model.throw_mm + 1;
+    expect(modelRows(d as DemRun).find((r) => r.id === 'throw_mm')!.thirdDiffers).toBe(true);
+    const rules = ruleRows(run.points[0]);
+    for (const r of rules) expect(r.third).toBe(run.points[0].third_case.breakage[r.id]);
+  });
+  it('adversarial: D2-2: the feed line states the level and the waits of the product’s run, or that the batch was offered at once', () => {
+    const p = run.points[0];
+    const t = feedSentence(p, plain);
+    if (p.simulation.feed.level_height_mm !== null) {
+      expect(t.en).toContain(`${plain(p.simulation.feed.level_height_mm, { digits: 3 })} mm`);
+      expect(t.en).toContain('one layer of spheres at a time');
+      if (p.simulation.level_waits !== null) expect(t.en).toContain(`${p.simulation.level_waits} `);
+    }
+    const d = copy();
+    d.points[0].simulation.feed.level_height_mm = null;
+    d.points[0].simulation.level_waits = null;
+    expect(feedSentence(d.points[0] as DemPoint, plain)).toEqual({ en: 'The product’s case offered its batch at once.', es: 'El caso del producto ofreció su lote de una vez.' });
+    d.points[0].simulation.feed.level_height_mm = 226.7;
+    d.points[0].simulation.level_waits = 1;
+    expect(feedSentence(d.points[0] as DemPoint, plain).es).toContain('1 servicio de la alimentación esperó');
+  });
+  it('adversarial: D2-8: the state line names all three runs when any did not complete, and nothing when all three did', () => {
+    const d = copy();
+    for (const p of d.points) for (const b of ['simulation', 'second_case', 'third_case'] as const) {
+      p[b].status = 'complete';
+      p[b].attempts[p[b].attempts.length - 1].status = 'complete';
+    }
+    expect(runsStateText(d as DemRun, d.points[0] as DemPoint, plain)).toBeNull();
+    plantStop(d, 0, 'third_case');
+    const t = runsStateText(d as DemRun, d.points[0] as DemPoint, plain)!;
+    expect(t.en).toMatch(/^The three runs at this point: product’s case complete/);
+    expect(t.en).toContain('Calibration (fed at the measured throughput) stopped in stroke 7');
+    expect(t.es).toContain('Las tres corridas en este punto');
   });
 });

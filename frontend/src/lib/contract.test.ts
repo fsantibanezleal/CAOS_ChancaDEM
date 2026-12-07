@@ -47,14 +47,23 @@ const BAKE = new URL('../../../data/derived/', import.meta.url);
 const PROVIDER = new URL('../../../docs/contracts/fixtures/data/derived/', import.meta.url);
 
 /**
- * A dem-run document of the shape of 2.0.0 for the tests of the descriptor alone: the provider tree's document with the new keys of the
- * contract written by hand (a copy of one already at 2.0.0 is returned as it is). The tests that read the committed bake and the provider
- * tree as they are (the first of the dem-run tests above) stay red until the real bake of 2.0.0 is committed.
+ * A dem-run document of the shape of 3.0.0 for the tests of the descriptor alone: the provider tree's document with the new keys of the
+ * contract written by hand (a copy of one already at 3.0.0 is returned as it is; one at 2.0.0 gains only the keys of 3.0.0). The tests that
+ * read the committed bake and the provider tree as they are (the first of the dem-run tests above) stay red until the real bake of 3.0.0 is
+ * committed.
  */
 function demNewShape(): DemRun {
   const doc = JSON.parse(readFileSync(new URL('dem/jaw-lab.json', PROVIDER), 'utf8')) as DemRun;
   if (doc.schema === SCHEMAS.demRun) return doc;
-  const model = (name: string, openSide: number, throwMm: number) => ({
+  const feedOf = (rate: string | null) => ({
+    feed: 'by_level',
+    feed_level: 1,
+    feed_rate: rate,
+    feed_source: 'the feed keeps a level',
+    feed_level_source: 'full to the opening',
+    feed_rate_source: rate === null ? null : 'Fig. 14a, p. 12',
+  });
+  const model = (name: string, openSide: number, throwMm: number, rate: string | null = null) => ({
     package_settings: name,
     role: 'the role of the settings',
     contact: { name: 'fig6a', e_star_ore_steel_pa: 3e8, e_star_ore_ore_pa: 2e8, source: 'Fig. 6a, p. 7' },
@@ -64,10 +73,12 @@ function demNewShape(): DemRun {
     throw_mm: throwMm,
     open_side_mm: openSide,
     nip_angle_deg: 20,
+    ...feedOf(rate),
     time_step_s: 1e-6,
     service_interval_s: 5e-5,
   });
   const raw = doc as unknown as Record<string, unknown> & { points: Array<Record<string, any>>; incomplete: string[] };
+  if (raw.schema === 'chancadem.dem.run/v2') return toV3(raw, feedOf, model) as unknown as DemRun;
   raw.schema = SCHEMAS.demRun;
   raw.model = model('single_particle', 17.5, 10);
   raw.second_case = {
@@ -88,7 +99,37 @@ function demNewShape(): DemRun {
       for (const [q, v] of Object.entries(group)) v.held_out = !(pair === 'second_case_vs_measured' && q === 'reduction_ratio');
     }
   }
-  return doc;
+  return toV3(raw, feedOf, model) as unknown as DemRun;
+}
+
+/** The keys of 3.0.0 added by hand to a document of 2.0.0: how each case feeds, the feed of each run, the third case and its verdicts. */
+function toV3(
+  raw: Record<string, any> & { points: Array<Record<string, any>> },
+  feedOf: (rate: string | null) => Record<string, unknown>,
+  model: (name: string, openSide: number, throwMm: number, rate?: string | null) => Record<string, unknown>,
+): Record<string, unknown> {
+  raw.schema = SCHEMAS.demRun;
+  Object.assign(raw.model, feedOf(null));
+  Object.assign(raw.second_case.model, feedOf(null));
+  raw.third_case = {
+    model: model('fed_at_measured_rate', raw.model.open_side_mm, raw.model.throw_mm, 'measured'),
+    rate_source: 'Fig. 14a, p. 12',
+    imposed: ['throughput'],
+    held_out: ['net_power', 'reduction_ratio'],
+  };
+  for (const p of raw.points) {
+    for (const block of ['simulation', 'second_case']) Object.assign(p[block], { feed: { level_height_mm: 226.7, rate_kg_h: null }, level_waits: 4 });
+    const third = structuredClone(p.second_case);
+    third.feed = { level_height_mm: 226.7, rate_kg_h: p.measured.throughput_kg_h.value };
+    p.third_case = third;
+    const group = structuredClone(p.verdicts.simulation_vs_measured) as Record<string, Record<string, unknown>>;
+    for (const [q, v] of Object.entries(group)) v.held_out = q !== 'throughput';
+    const t = group.throughput;
+    if (t.verdict !== 'not compared') Object.assign(t, { verdict: 'imposed', basis: 'feed_rate_imposed', resolved: null, edge_distance_se: null });
+    else if (t.basis !== 'run_incomplete' && t.basis !== 'no_window') t.basis = 'run_incomplete';
+    p.verdicts.third_case_vs_measured = group;
+  }
+  return raw;
 }
 const catalogUrl = new URL('../../../docs/contracts/catalog.md', import.meta.url);
 
@@ -270,10 +311,15 @@ for (const [label, root, run, why] of roots) {
       expect(d.schema).toBe(SCHEMAS.demRun);
       expect(d.points.map((p) => p.id)).toEqual(['63-52', '31.5-26.5', '16-13.2']);
       expect(d.state).toBe(d.incomplete.length > 0 ? 'partial' : 'available');
-      const stopped = d.points.flatMap((p) => [['single_particle', p.simulation.status], ['open_side_from_product', p.second_case.status]].filter(([, status]) => status !== 'complete').map(([name]) => `${name}/${p.id}`));
+      const stopped = d.points.flatMap((p) =>
+        [['single_particle', p.simulation.status], ['open_side_from_product', p.second_case.status], ['fed_at_measured_rate', p.third_case.status]]
+          .filter(([, status]) => status !== 'complete')
+          .map(([name]) => `${name}/${p.id}`),
+      );
       expect(d.incomplete).toEqual(stopped.sort());
       expect(d.model.package_settings).toBe('single_particle');
       expect(d.second_case.model.package_settings).toBe('open_side_from_product');
+      expect(d.third_case.model.package_settings).toBe('fed_at_measured_rate');
       expect(d.limits.map((l) => l.code)).toEqual([...DEM_LIMIT_CODES]);
       for (const p of d.points) {
         const r = p.simulation.replay;
@@ -413,7 +459,7 @@ describe('CONTRACT 2: the checker', () => {
     badCi.targets.kW.paired[0].ci95 = 'wide';
     expect(conform(badCi, { object: HP500_COMPARISON }).join(' ')).toMatch(/ci95/);
   });
-  it('the dem-run descriptor holds the closed sets of the schema, both ways: the five limit codes, the six runs, the settings of the two cases', () => {
+  it('the dem-run descriptor holds the closed sets of the schema, both ways: the five limit codes, the nine runs, the settings of the three cases', () => {
     const schema = JSON.parse(readFileSync(new URL('../../../docs/contracts/schemas/dem-run.schema.json', import.meta.url), 'utf8')) as {
       properties: { limits: { prefixItems: Array<{ properties: { code: { const: string } } }> }; incomplete: { items: { enum: string[] } } };
       $defs: { limit: { properties: { code: { enum: string[] } } } };
@@ -430,7 +476,7 @@ describe('CONTRACT 2: the checker', () => {
     const good = demNewShape();
     expect(conform(good, { object: DEM_RUN })).toEqual([]);
     expect(good.schema).toBe(SCHEMAS.demRun);
-    for (const key of ['model', 'second_case', 'limits'] as const) {
+    for (const key of ['model', 'second_case', 'third_case', 'limits'] as const) {
       const lacking = structuredClone(good) as unknown as Record<string, unknown>;
       delete lacking[key];
       expect(conform(lacking, { object: DEM_RUN }).join(' ')).toMatch(new RegExp(`\\.${key}: declared by the web, not written`));
@@ -441,6 +487,18 @@ describe('CONTRACT 2: the checker', () => {
     const noGroup = structuredClone(good) as unknown as { points: Array<{ verdicts: Record<string, unknown> }> };
     delete noGroup.points[0].verdicts.second_case_vs_measured;
     expect(conform(noGroup, { object: DEM_RUN }).join(' ')).toMatch(/verdicts\.second_case_vs_measured: declared by the web, not written/);
+    const noThird = structuredClone(good) as unknown as { points: Array<Record<string, unknown>> };
+    delete noThird.points[2].third_case;
+    expect(conform(noThird, { object: DEM_RUN }).join(' ')).toMatch(/points\[2\]\.third_case: declared by the web, not written/);
+    const noFeed = structuredClone(good) as unknown as { points: Array<{ simulation: Record<string, unknown> }> };
+    delete noFeed.points[0].simulation.feed;
+    expect(conform(noFeed, { object: DEM_RUN }).join(' ')).toMatch(/points\[0\]\.simulation\.feed: declared by the web, not written/);
+    const imposedElsewhere = structuredClone(good);
+    (imposedElsewhere.points[0].verdicts.simulation_vs_measured.throughput as { verdict: string }).verdict = 'imposed';
+    expect(conform(imposedElsewhere, { object: DEM_RUN }).join(' ')).toMatch(/simulation_vs_measured\.throughput\.verdict: expected one of met/);
+    const bandOnImposed = structuredClone(good);
+    (bandOnImposed.points[0].verdicts.third_case_vs_measured.throughput as { verdict: string }).verdict = 'met';
+    expect(conform(bandOnImposed, { object: DEM_RUN }).join(' ')).toMatch(/third_case_vs_measured\.throughput\.verdict: expected one of imposed/);
   });
   it('adversarial: a dem-run verdict without held_out, an unknown limit code, a replay on the second case and a run named by its point alone are refused', () => {
     const good = demNewShape();
@@ -458,7 +516,7 @@ describe('CONTRACT 2: the checker', () => {
     expect(conform(replay, { object: DEM_RUN }).join(' ')).toMatch(/points\[0\]\.second_case\.replay: written by the pipeline, not declared by the web/);
     const named = structuredClone(good) as unknown as { incomplete: string[] };
     named.incomplete = ['63-52'];
-    expect(conform(named, { object: DEM_RUN }).join(' ')).toMatch(/incomplete\[0\]: expected one of open_side_from_product\/16-13.2/);
+    expect(conform(named, { object: DEM_RUN }).join(' ')).toMatch(/incomplete\[0\]: expected one of fed_at_measured_rate\/16-13.2/);
     const noCounter = structuredClone(good) as unknown as { points: Array<{ second_case: { breakage: Record<string, unknown> } }> };
     delete noCounter.points[0].second_case.breakage.forced_refused;
     expect(conform(noCounter, { object: DEM_RUN }).join(' ')).toMatch(/second_case\.breakage\.forced_refused: declared by the web, not written/);

@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.7.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.8.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
@@ -30,23 +30,28 @@ environments are directory junctions into the venvs root; the scripts do not car
 ### The particle simulation (hours)
 
 ```bash
-python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: the laboratory jaw, two cases at three points, then the document
+python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: the laboratory jaw, three cases at three points, then the document
 python data-pipeline/run.py dem --runs <folder> --output <sandbox>   # the same into a sandbox
 ```
 
-`run.py dem` runs the laboratory-jaw case of the package `crushdem` in its two named settings, `single_particle` (the product's
-case) and `open_side_from_product` (the second case, a calibration of the open side), each at the three feed classes (63/52,
-31.5/26.5 and 16/13.2 mm) with the fixed seed 1: six runs, one process per run. `--jobs` (default 3) is the number of runs that go
+`run.py dem` runs the laboratory-jaw case of the package `crushdem` in three named settings, `single_particle` (the product's
+case: the chamber kept full to its feed opening, one layer of spheres admitted at a time), `open_side_from_product` (the second
+case, a calibration of the open side) and `fed_at_measured_rate` (the third case, a calibration: the batch released at the
+measured throughput of its feed class, so its throughput is imposed), each at the three feed classes (63/52, 31.5/26.5 and
+16/13.2 mm) with the fixed seed 1: nine runs, one process per run. `--jobs` (default 3) is the number of runs that go
 in parallel and `--threads` (default 1) the threads each run may use (only the 16/13.2 mm runs reach the package's threaded
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
 product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
-the command left it. The six runs of the 0.16.000 bake took, single-threaded each, on the bake's machine, 4095, 2507 and 6217 s
-of wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, and 6754, 4329 and 14424 s for
-`open_side_from_product` (read from the `.wall.json` files beside the raw records; 38326 s, about 10.6 hours, for the six);
-measured again from no stored run with `--jobs 3`, the whole stage took 2.9 hours with a peak of 600 MB
-(`docs/design/measured-resources.md`);
-the document holds no wall time or date, so a second bake of the same inputs writes the same bytes.
+the command left it. The nine runs of the 0.17.000 bake took, single-threaded each and four at a time on the bake's machine while
+other jobs ran on it, 4283, 2536 and 3890 s of wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 6587,
+4118 and 10064 s for `open_side_from_product` and 4006, 2817 and 2700 s for `fed_at_measured_rate` (read from the
+`.wall.json` files beside the raw records; 41001 s, about 11.4 hours, for the nine);
+measured again from no stored run with `--jobs 9`, the whole stage took 6.8 hours on a loaded workstation, most of it the
+second case's run at the fine feed, with a peak of 1285 MB over the processes (sampled at intervals of 15 s or more from minute 43, when three runs had ended, so a lower bound;
+`docs/design/measured-resources.md`);
+the document holds no wall time or date, so a second bake of the same inputs writes the same bytes: that bake's raw records and
+replay files equal those of the release byte for byte, and its document differs only in the release stamp `engine_version`.
 
 The raw run records (what the package returned, with the wall times and dates removed, and the frames of the final attempt) are
 kept outside the repository, in the folder of `--runs` or in `<data root>/chancadem/dem-runs` when `CAOS_DATA_ROOT` is set, and

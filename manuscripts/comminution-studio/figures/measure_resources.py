@@ -90,7 +90,8 @@ def main() -> int:
            "measured_on": date.today().isoformat(),
            "host": {"os": f"{platform.system()} {platform.release()}", "python": platform.python_version(),
                     "processor_threads": __import__("os").cpu_count()},
-           "monitor": "process-tree peak memory polled every 20 ms (CAOS_MANAGE tools/audit/measure_command.py)",
+           "monitor": ("process-tree peak memory polled every 20 ms (CAOS_MANAGE tools/audit/measure_command.py); a stage record "
+                       "with a monitor of its own names it"),
            "stages": stages, "engine": engine_times(), "site": site_sizes(args.dist)}
     OUT.write_text(json.dumps(doc, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"resources -> {OUT}: {len(stages)} stages, engine median {doc['engine']['median_of_medians_ms']} ms")

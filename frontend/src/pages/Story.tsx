@@ -24,7 +24,7 @@ import { CompareBody, surveyOfCase, caseOfSurvey, type CompareTarget } from '../
 import { linkedId } from '../views/linked';
 import { MACHINE_FLOOR, openingPass, PassControls, PassesChart, passesWord, passSeriesOf, usePassCount } from '../views/passes';
 import { ViewContext, type ViewCtx } from '../views/shared';
-import { MIN_DRAWING_PX } from '../views/callouts';
+import { drawingFloor, MIN_DRAWING_PX } from '../views/callouts';
 import { counted, EntryProvider, useEntry } from '../views/staging';
 import { operatingOf, railOf, selectionOf, type Selection } from '../workbench/model';
 import type { Machine } from '../engine/types';
@@ -562,6 +562,30 @@ function usePhoneStageHeight(step: string): number {
 /** The least height of a story chart's callout host on a phone: the band and the drawing's minimum, never less than 20rem. */
 const PHONE_HOST_FLOOR = 320;
 
+/** The height a host's drawing needs for its chart (views/callouts.tsx drawingFloor), from the chart's parts as laid out now; 0 before the
+ * chart is mounted. A part out of flow (the shell's screen-reader table and summary) takes no room and is not counted. */
+function measuredDrawingFloor(host: HTMLElement): number {
+  const drawing = host.querySelector<HTMLElement>('.cdem-callout-drawing');
+  const chart = drawing?.querySelector<HTMLElement>('.caos-chart');
+  const plot = chart?.querySelector<HTMLElement>(':scope > .caos-chart-plot');
+  if (!drawing || !chart || !plot) return 0;
+  const inFlow = (el: HTMLElement) => {
+    const c = getComputedStyle(el);
+    return c.display !== 'none' && c.position !== 'absolute' && c.position !== 'fixed' && !el.classList.contains('sr-only');
+  };
+  const outer = (el: HTMLElement) => {
+    const c = getComputedStyle(el);
+    return el.offsetHeight + parseFloat(c.marginTop) + parseFloat(c.marginBottom);
+  };
+  const cs = getComputedStyle(chart);
+  const parts = (Array.from(chart.children) as HTMLElement[]).filter((el) => el !== plot && inFlow(el)).map(outer);
+  // the drawing's own parts beside the chart (the zoom note) are laid out in the drawing's column, under the chart
+  for (const el of Array.from(drawing.children) as HTMLElement[]) if (!el.contains(chart) && inFlow(el)) parts.push(outer(el));
+  const chrome =
+    parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+  return drawingFloor(parts, parseFloat(cs.rowGap) || 0, chrome);
+}
+
 /**
  * On a phone the card's body takes the height of its content (the shell's flowing body below 900 px), so the chart's host would keep
  * its fixed minimum and leave the stage's free height empty under the note (N7), or overflow the stage and squeeze the card's header
@@ -584,7 +608,7 @@ function usePhoneFit(ref: { current: HTMLDivElement | null }) {
         return;
       }
       const band = Number(host.getAttribute('data-callout-band')) || 0;
-      const floor = Math.max(PHONE_HOST_FLOOR, band + MIN_DRAWING_PX);
+      const floor = Math.max(PHONE_HOST_FLOOR, band + Math.max(MIN_DRAWING_PX, measuredDrawingFloor(host)));
       // the stage's height to fit is the phone stage the story asked for (the viewport less the header), never the stage's current
       // height, which the host itself can grow
       const story = stage.closest<HTMLElement>('[data-story]');
