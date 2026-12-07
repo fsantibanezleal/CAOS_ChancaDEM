@@ -62,6 +62,11 @@ complete (#119).
 - `scripts/run_notebooks.py --cell-timeout S` sets the seconds one cell may take (600 by default). On a loaded machine the
   live particle cells of topic 09 run on one thread (`NUMBA_NUM_THREADS=1`): with four, the package's OpenMP pool waited at its
   barrier for threads the machine did not schedule, and one live 0.2 kg run passed 2400 s, where on one thread it took 605 s.
+- The technical report reads the laboratory jaw at the nine runs of crushdem 0.8.0, with the record of the package's feed study,
+  the third case judged against its rate and the measurement, and the resources measured on this release (among them a second
+  bake of the nine particle runs from no stored run, whose raw records and replay files equal the release's byte for byte). A
+  reader other than its writer read it three times and every finding was applied before its Zenodo version; it is deposited as
+  version 0.17.000 (https://doi.org/10.5281/zenodo.24912023), 139 pages, and `product.json` names that version.
 
 ### Fixed
 
@@ -69,6 +74,8 @@ complete (#119).
   160 px for the drawing, and at 390 px with a wider typeface the chart's key and readout took all of it, so the plot was 0 px
   tall and never drawn (the shell gate's G7 on the Compare step). The fit now reserves the band plus what the chart's own parts
   measure (its axis title, key, foot and readout) and a plot of 100 px; in the product's own font nothing moves.
+- The particle view's number-break rule no longer reads a reference as a number: the story check failed on the DOI of Zuriguel
+  et al. (2005), whose digits wrap with the link. A token inside a word that is a URL or a DOI is skipped, with a unit test.
 
 ## [0.16.001] · 2026-12-02
 
