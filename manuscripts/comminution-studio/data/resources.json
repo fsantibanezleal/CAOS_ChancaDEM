@@ -1,13 +1,13 @@
 {
  "schema": "chancadem.report.resources/v1",
- "product_version": "0.16.000",
- "measured_on": "2026-12-02",
+ "product_version": "0.17.000",
+ "measured_on": "2026-12-06",
  "host": {
   "os": "Windows 11",
   "python": "3.12.15",
   "processor_threads": 32
  },
- "monitor": "process-tree peak memory polled every 20 ms (CAOS_MANAGE tools/audit/measure_command.py)",
+ "monitor": "process-tree peak memory polled every 20 ms (CAOS_MANAGE tools/audit/measure_command.py); a stage record with a monitor of its own names it",
  "stages": [
   {
    "command": [
@@ -16,12 +16,12 @@
     "all"
    ],
    "exit": 0,
-   "seconds": 1370.78,
-   "peak_bytes": 1486737408,
-   "peak_mb": 1486.7,
+   "seconds": 4332.65,
+   "peak_bytes": 1543057408,
+   "peak_mb": 1543.1,
    "sizes": {
     "data/derived": {
-     "bytes": 3763725,
+     "bytes": 3390277,
      "files": 71
     }
    },
@@ -34,9 +34,9 @@
     "hp500"
    ],
    "exit": 0,
-   "seconds": 1349.72,
-   "peak_bytes": 1522487296,
-   "peak_mb": 1522.5,
+   "seconds": 3631.54,
+   "peak_bytes": 1542811648,
+   "peak_mb": 1542.8,
    "sizes": {
     "data/derived/hp500": {
      "bytes": 30568,
@@ -49,15 +49,17 @@
    "command": [
     "python.exe",
     "data-pipeline/run.py",
-    "dem"
+    "dem",
+    "--runs",
+    "<sandbox>"
    ],
    "exit": 0,
-   "seconds": 1.65,
-   "peak_bytes": 100982784,
-   "peak_mb": 101.0,
+   "seconds": 6.48,
+   "peak_bytes": 101466112,
+   "peak_mb": 101.5,
    "sizes": {
     "data/derived/dem": {
-     "bytes": 3454677,
+     "bytes": 3081412,
      "files": 4
     }
    },
@@ -68,23 +70,30 @@
     "python.exe",
     "data-pipeline/run.py",
     "dem",
-    "--output",
-    "<sandbox>",
     "--runs",
     "<sandbox>",
     "--jobs",
-    "3"
+    "9",
+    "--threads",
+    "1",
+    "--output",
+    "<sandbox>"
    ],
    "exit": 0,
-   "seconds": 10465.87,
-   "peak_bytes": 600031232,
-   "peak_mb": 600.0,
+   "seconds": 24362.33,
+   "peak_bytes": 1285087232,
+   "peak_mb": 1285.1,
    "sizes": {
     "output": {
-     "bytes": 13107420
+     "bytes": 11143752,
+     "files": 26
     }
    },
-   "label": "demruns"
+   "label": "demruns",
+   "monitor": "resident memory of the process tree sampled every 15 s; the first 42.8 min of the run, when the nine runs had already started, were not sampled",
+   "unsampled_s": 2566.9,
+   "sample_every_s": 15,
+   "runs": 9
   },
   {
    "command": [
@@ -93,9 +102,9 @@
     "models"
    ],
    "exit": 0,
-   "seconds": 37.57,
-   "peak_bytes": 463745024,
-   "peak_mb": 463.7,
+   "seconds": 77.23,
+   "peak_bytes": 468525056,
+   "peak_mb": 468.5,
    "sizes": {
     "data/derived/models": {
      "bytes": 59745,
@@ -106,34 +115,16 @@
   },
   {
    "command": [
-    "python.exe",
-    "-m",
-    "pytest",
-    "-p",
-    "no:cacheprovider",
-    "--basetemp",
-    "<sandbox>"
-   ],
-   "exit": 0,
-   "seconds": 1006.69,
-   "peak_bytes": 469872640,
-   "peak_mb": 469.9,
-   "sizes": {},
-   "label": "tests",
-   "note": "1976 passed, 27 skipped"
-  },
-  {
-   "command": [
     "npm",
     "ci"
    ],
    "exit": 0,
-   "seconds": 20.98,
-   "peak_bytes": 743923712,
-   "peak_mb": 743.9,
+   "seconds": 13.74,
+   "peak_bytes": 750632960,
+   "peak_mb": 750.6,
    "sizes": {
     "node_modules": {
-     "bytes": 342780475,
+     "bytes": 342783472,
      "files": 11560
     }
    },
@@ -146,12 +137,12 @@
     "build"
    ],
    "exit": 0,
-   "seconds": 8.17,
-   "peak_bytes": 705720320,
-   "peak_mb": 705.7,
+   "seconds": 13.49,
+   "peak_bytes": 716058624,
+   "peak_mb": 716.1,
    "sizes": {
     "dist": {
-     "bytes": 22248960,
+     "bytes": 21902069,
      "files": 178
     }
    },
@@ -163,51 +154,69 @@
     "test"
    ],
    "exit": 0,
-   "seconds": 6.95,
-   "peak_bytes": 3643822080,
-   "peak_mb": 3643.8,
+   "seconds": 13.78,
+   "peak_bytes": 3577102336,
+   "peak_mb": 3577.1,
    "sizes": {},
    "label": "webtests",
-   "note": "960 tests in 43 files"
+   "note": "987 tests in 44 files"
+  },
+  {
+   "command": [
+    "python.exe",
+    "-m",
+    "pytest",
+    "-p",
+    "no:cacheprovider",
+    "--basetemp",
+    "<sandbox>"
+   ],
+   "exit": 1,
+   "seconds": 1552.19,
+   "peak_bytes": 5598580736,
+   "peak_mb": 5598.6,
+   "sizes": {},
+   "label": "tests",
+   "note": "2115 passed and 27 skipped; the 4 tests that need a temp root pass with one"
   }
  ],
  "engine": {
   "cases": 27,
   "runs_per_case": 7,
-  "median_of_medians_ms": 1.194,
-  "max_median_ms": 1.392,
+  "median_of_medians_ms": 1.43,
+  "max_median_ms": 1.84,
   "per_case_median_ms": {
-   "CI1": 1.392,
-   "CK1": 1.255,
-   "CP1": 1.126,
-   "G01": 1.177,
-   "G02": 1.242,
-   "H01": 1.203,
-   "H02": 1.251,
-   "HP500-01": 1.189,
-   "HP500-02": 1.183,
-   "HP500-03": 1.198,
-   "HP500-04": 1.194,
-   "HP500-05": 1.16,
-   "HP500-06": 1.166,
-   "HP500-07": 1.08,
-   "HP500-08": 1.191,
-   "HP500-09": 1.117,
-   "HP500-10": 1.116,
-   "J01": 1.212,
-   "J02": 1.235,
-   "S01": 1.241,
-   "S02": 1.156,
-   "S03": 1.118,
-   "S04": 1.171,
-   "S05": 1.205,
-   "S06": 1.242,
-   "T01": 1.242,
-   "T02": 1.221
+   "CI1": 1.385,
+   "CK1": 1.348,
+   "CP1": 1.395,
+   "G01": 1.344,
+   "G02": 1.405,
+   "H01": 1.496,
+   "H02": 1.57,
+   "HP500-01": 1.499,
+   "HP500-02": 1.515,
+   "HP500-03": 1.378,
+   "HP500-04": 1.416,
+   "HP500-05": 1.84,
+   "HP500-06": 1.43,
+   "HP500-07": 1.463,
+   "HP500-08": 1.521,
+   "HP500-09": 1.597,
+   "HP500-10": 1.561,
+   "J01": 1.397,
+   "J02": 1.406,
+   "S01": 1.603,
+   "S02": 1.354,
+   "S03": 1.385,
+   "S04": 1.466,
+   "S05": 1.429,
+   "S06": 1.409,
+   "T01": 1.447,
+   "T02": 1.525
   }
  },
  "site": {
-  "bytes": 22248960,
+  "bytes": 21902069,
   "files": 178,
   "wasm_bytes": 14848852
  }

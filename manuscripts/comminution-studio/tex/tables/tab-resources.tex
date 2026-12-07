@@ -3,14 +3,14 @@
 \toprule
 Stage & Peak memory & Disk & Time & Where it runs \\
 \midrule
-Bake (\texttt{run.py all}: 27 cases, the four HP500 documents, index, readiness) & 1487 MB & 3.8 MB & 22.8 min & workstation \\
-HP500 step alone (\texttt{run.py hp500}: backbone, CrusherCal, the CrusherBayes sampler, the paired comparison) & 1522 MB & 31 KB & 22.5 min & workstation \\
-Particle document (\texttt{run.py dem}: the document and its replay files rebuilt from the stored runs) & 101 MB & 3.5 MB & 1.6 s & workstation \\
-Particle runs (\texttt{run.py dem} from no stored run: the six simulations, three at a time) & 600 MB & 13.1 MB & 174.4 min & workstation \\
-Training (\texttt{run.py models}: sweeps, two networks, export, evaluation) & 464 MB & 60 KB & 37.6 s & workstation, CPU \\
-Python tests, the whole suite (1976 passed, 27 skipped) & 470 MB & none & 16.8 min & workstation \\
-Web install (\texttt{npm ci}) & 744 MB & 342.8 MB & 21.0 s & workstation, CI \\
-Web build (\texttt{npm run build}) & 706 MB & 22.2 MB & 8.2 s & workstation, CI \\
-Web unit tests (960 tests in 43 files) & 3644 MB & none & 7.0 s & workstation, CI \\
+Bake (\texttt{run.py all}: 27 cases, the four HP500 documents, index, readiness) & 1543 MB & 3.4 MB & 72.2 min & workstation \\
+HP500 step alone (\texttt{run.py hp500}: backbone, CrusherCal, the CrusherBayes sampler, the paired comparison) & 1543 MB & 31 KB & 60.5 min & workstation \\
+Particle document (\texttt{run.py dem}: the document and its replay files rebuilt from the stored runs) & 102 MB & 3.1 MB & 6.5 s & workstation \\
+Particle runs (\texttt{run.py dem} from no stored run: the nine simulations, nine at a time) (memory sampled every 15 s from minute 43) & 1285 MB & 11.1 MB & 406.0 min & workstation \\
+Training (\texttt{run.py models}: sweeps, two networks, export, evaluation) & 468 MB & 60 KB & 77.2 s & workstation, CPU \\
+Python tests, the whole suite (2115 passed and 27 skipped; the 4 tests that need a temp root pass with one; exit status 1: the run had failing tests and is a time measurement only) & 5599 MB & none & 25.9 min & workstation \\
+Web install (\texttt{npm ci}) & 751 MB & 342.8 MB & 13.7 s & workstation, CI \\
+Web build (\texttt{npm run build}) & 716 MB & 21.9 MB & 13.5 s & workstation, CI \\
+Web unit tests (987 tests in 44 files) & 3577 MB & none & 13.8 s & workstation, CI \\
 \bottomrule
 \end{tabular}

@@ -89,8 +89,8 @@ particle-replacement check of Section~\ref{sec:validation} uses five seeds per p
 its repetition is the eleven posteriors of the folds, whose convergence diagnostics are reported. The bootstrap of the held-out errors uses the seed $\uqSeed$. The measured run times, recorded on \resDate{} on a
 Windows 11 workstation with Python $\resPython$ and Node $24$, are in Table~\ref{tab:resources}: about $\resBakeMin$~minutes for the whole bake
 and about $\resHpMin$ for the HP500 step run on its own, with the CrusherBayes sampler ($140{,}000$ log-probability evaluations per posterior, eleven
-posteriors), $\resModelsS$~s to train and evaluate both learned models on the processor, about $\resDemRunsHours$~hours for the six particle
-runs three at a time (Section~\ref{sec:arch-resources}), and a median of $\resEngineMed$~ms per engine evaluation. No stage uses a graphics processor.
+posteriors), $\resModelsS$~s to train and evaluate both learned models on the processor, about $\resDemRunsHours$~hours for the \resDemRunsCount{} particle
+runs from no stored run, \resDemRunsJobs{} at a time under the load of other work (Section~\ref{sec:arch-resources}), and a median of $\resEngineMed$~ms per engine evaluation. No stage uses a graphics processor.
 
 \subsection{Acceptance criteria}\label{sec:protocol-acceptance}
 

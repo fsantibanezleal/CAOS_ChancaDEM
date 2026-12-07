@@ -538,12 +538,25 @@ def numbers_drift() -> None:
 RESOURCE_ROWS = [("bake", r"Bake (\texttt{run.py all}: 27 cases, the four HP500 documents, index, readiness)", "workstation"),
                  ("hp500", r"HP500 step alone (\texttt{run.py hp500}: backbone, CrusherCal, the CrusherBayes sampler, the paired comparison)", "workstation"),
                  ("dem", r"Particle document (\texttt{run.py dem}: the document and its replay files rebuilt from the stored runs)", "workstation"),
-                 ("demruns", r"Particle runs (\texttt{run.py dem} from no stored run: the six simulations, three at a time)", "workstation"),
+                 ("demruns", r"Particle runs (\texttt{run.py dem} from no stored run: the {runs} simulations, {jobs} at a time)", "workstation"),
                  ("models", r"Training (\texttt{run.py models}: sweeps, two networks, export, evaluation)", "workstation, CPU"),
                  ("tests", "Python tests, the whole suite", "workstation"),
                  ("install", r"Web install (\texttt{npm ci})", "workstation, CI"),
                  ("build", r"Web build (\texttt{npm run build})", "workstation, CI"),
                  ("webtests", "Web unit tests", "workstation, CI")]
+
+
+_COUNT_WORDS = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}
+
+
+def _count_word(n: int) -> str:
+    return _COUNT_WORDS.get(n, str(n))
+
+
+def _jobs(stage: dict) -> int:
+    """The runs at a time of the particle stage from no stored run: its --jobs argument."""
+    cmd = stage["command"]
+    return int(cmd[cmd.index("--jobs") + 1])
 
 
 def _bytes(b: int) -> str:
@@ -567,6 +580,10 @@ def tab_resources() -> None:
         disk = next(iter(sizes.values()))["bytes"] if sizes else None
         notes = ([tex(s["note"])] if s.get("note") else []) + (
             [f"exit status {s['exit']}: the run had failing tests and is a time measurement only"] if s.get("exit") else [])
+        if label == "demruns":
+            name = name.replace("{runs}", _count_word(s["runs"])).replace("{jobs}", _count_word(_jobs(s)))
+            if s.get("unsampled_s"):
+                notes.append(f"memory sampled every {s['sample_every_s']:g} s from minute {s['unsampled_s'] / 60:.0f}")
         rows.append([name + (f" ({'; '.join(notes)})" if notes else ""), f"{s['peak_mb']:.0f} MB",
                      _bytes(disk) if disk is not None else "none", _secs(s["seconds"]), where])
     write("tab-resources", tabular("@{}L{0.47\\textwidth} r r r l@{}", ["Stage", "Peak memory", "Disk", "Time", "Where it runs"],
@@ -584,7 +601,12 @@ def tab_resources() -> None:
         f"\\newcommand{{\\resSuiteMin}}{{{st['tests']['seconds'] / 60:.0f}}}",
         f"\\newcommand{{\\resDemS}}{{{st['dem']['seconds']:.0f}}}",
     ] + ([f"\\newcommand{{\\resDemRunsHours}}{{{st['demruns']['seconds'] / 3600:.1f}}}",
-          f"\\newcommand{{\\resDemRunsPeak}}{{{st['demruns']['peak_mb']:.0f}}}"] if "demruns" in st else [])))
+          f"\\newcommand{{\\resDemRunsPeak}}{{{st['demruns']['peak_mb']:.0f}}}",
+          f"\\newcommand{{\\resDemRunsCount}}{{{_count_word(st['demruns']['runs'])}}}",
+          f"\\newcommand{{\\resDemRunsJobs}}{{{_count_word(_jobs(st['demruns']))}}}",
+          f"\\newcommand{{\\resDemRunsEvery}}{{{st['demruns'].get('sample_every_s', 0):g}}}",
+          f"\\newcommand{{\\resDemRunsUnsampledMin}}{{{st['demruns'].get('unsampled_s', 0) / 60:.0f}}}"]
+         if "demruns" in st else [])))
 
 
 def numbers_fits() -> None:
