@@ -1,4 +1,4 @@
-"""Catalog row dem-run 3.0.0 (producer side and swap): the document of the discrete element runs of the laboratory jaw crusher,
+"""Catalog row dem-run 4.0.0 (producer side and swap): the document of the discrete element runs of the laboratory jaw crusher,
 ``data/derived/dem/jaw-lab.json``, and the replay file of each point. The same assertions run on the provider tree
 (``docs/contracts/fixtures/data/derived/dem/``, the released document copied), on the committed bake when present, and on a document
 built here from records in the package's own shape (``built sample``: the builder of the stage on nine records made without a
@@ -6,7 +6,8 @@ simulation, so the rules are tested on the new shape before the real bake exists
 tests read documents; the stage's own tests are ``tests/test_dem_stage.py``.
 
 The rules a schema cannot state: every verdict follows its band; a verdict is ``not compared`` exactly when its basis says so; the third
-case's throughput is ``imposed`` whenever its run gives a value, and nothing else is; each verdict says whether its quantity is held out;
+case's throughput is ``imposed`` when its run gives a value and its chamber kept up with the rate it was given, ``held_back`` when it did
+not, and nothing else is; every run states what left over the walls and, fed at a rate, the ratio of the throughput to it; each verdict says whether its quantity is held out;
 every simulation block states the feed its run used; the population-balance block is the laboratory-jaw module at the point's operating
 values; the model of each case is what the installed package returns for its settings; the limits are the five coded items, each with
 its source; the replay file is the file the document names, by its byte count and sha256 digest.
@@ -112,12 +113,15 @@ def verdict_errors(doc: dict) -> list[str]:
                 if v["held_out"] is not (not ((pair == "second_case_vs_measured" and q in informed) or (pair == "third_case_vs_measured" and q in imposed))):
                     out.append(f"{where}: held_out {v['held_out']!r} does not follow what the second case is informed by and the third case's feed sets")
                 is_imposed = pair == "third_case_vs_measured" and q in imposed
-                if v["verdict"] == "imposed" or v["basis"] == "feed_rate_imposed":
+                if v["verdict"] in ("imposed", "held_back") or v["basis"] in ("feed_rate_imposed", "feed_rate_held_back"):
                     if not is_imposed:
-                        out.append(f"{where}: imposed outside the third case's throughput")
+                        out.append(f"{where}: {v['verdict']} outside the third case's throughput")
                         continue
-                    if (v["verdict"], v["basis"], v["resolved"], v["edge_distance_se"]) != ("imposed", "feed_rate_imposed", None, None):
-                        out.append(f"{where}: an imposed verdict with {v['verdict']}, {v['basis']}, {v['resolved']}, {v['edge_distance_se']}")
+                    expected = ("imposed", "feed_rate_imposed") if block["kept_up"] is True else ("held_back", "feed_rate_held_back")
+                    if block["kept_up"] is None or (v["verdict"], v["basis"]) != expected:
+                        out.append(f"{where}: {v['verdict']} with basis {v['basis']} where the run's kept_up is {block['kept_up']!r}")
+                    if (v["resolved"], v["edge_distance_se"]) != (None, None):
+                        out.append(f"{where}: an imposed verdict with {v['resolved']}, {v['edge_distance_se']}")
                     if (v["first"], v["second"]) != (first, second) or v["first"] is None or v["second"] is None:
                         out.append(f"{where}: first and second are not the values of the blocks ({first}, {second})")
                     elif abs((v["first"] - v["second"]) / v["second"] - v["relative_error"]) > 1e-4:
@@ -154,6 +158,34 @@ def verdict_errors(doc: dict) -> list[str]:
                 for q in QUANTITIES:
                     if p["verdicts"][pair][q]["verdict"] != "not compared":
                         out.append(f"{p['id']} {pair} {q}: a verdict rests on a run that did not complete")
+    return out
+
+
+def escape_errors(doc: dict) -> list[str]:
+    """DM-032, DM-033: every block and every attempt states the spheres and the mass that left outside the discharge opening (counts and
+    masses never null, the block's those of its final attempt); a block states the ratio of its throughput to the rate its feed released
+    the batch at, and whether the chamber kept up (at least 1 minus the throughput band), null where there is no rate or no window."""
+    out: list[str] = []
+    band = doc["bands"]["throughput_relative"]
+    for p in doc["points"]:
+        for _, name in CASE_BLOCKS:
+            b, where = p[name], f"{p['id']} {name}"
+            for item, label in [(b, "block")] + [(a, f"attempt {i + 1}") for i, a in enumerate(b["attempts"])]:
+                if not isinstance(item["escaped_spheres"], int) or isinstance(item["escaped_spheres"], bool) or item["escaped_spheres"] < 0:
+                    out.append(f"{where} {label}: escaped_spheres {item['escaped_spheres']!r} is not a count")
+                if not isinstance(item["escaped_kg"], (int, float)) or item["escaped_kg"] < 0 or (item["escaped_spheres"] == 0 and item["escaped_kg"] != 0):
+                    out.append(f"{where} {label}: escaped_kg {item['escaped_kg']!r} does not follow the count {item['escaped_spheres']}")
+            if (b["escaped_spheres"], b["escaped_kg"]) != (b["attempts"][-1]["escaped_spheres"], b["attempts"][-1]["escaped_kg"]):
+                out.append(f"{where}: the block's escapes are not those of its final attempt")
+            rate, throughput = b["feed"]["rate_kg_h"], b["throughput_kg_h"]
+            if rate is None or throughput is None:
+                if (b["rate_ratio"], b["kept_up"]) != (None, None):
+                    out.append(f"{where}: a ratio {b['rate_ratio']!r} and kept_up {b['kept_up']!r} without a rate or a window")
+                continue
+            if b["rate_ratio"] is None or abs(b["rate_ratio"] - throughput / rate) > 1e-4 * max(1.0, abs(throughput / rate)):
+                out.append(f"{where}: rate_ratio {b['rate_ratio']!r} is not the throughput over the rate {throughput / rate}")
+            elif b["kept_up"] is not (b["rate_ratio"] >= 1.0 - band) and abs(b["rate_ratio"] - (1.0 - band)) > 1e-4:
+                out.append(f"{where}: kept_up {b['kept_up']!r} for a ratio of {b['rate_ratio']}")
     return out
 
 
@@ -217,7 +249,7 @@ def replay_errors(root: Path, doc: dict, index_files: list[str] | None = None) -
 def test_dem_run_validates(doc_root):
     root, doc = doc_root
     assert cs.errors("dem-run", doc) == []
-    assert doc["schema"] == "chancadem.dem.run/v3" and [p["id"] for p in doc["points"]] == POINT_IDS
+    assert doc["schema"] == "chancadem.dem.run/v4" and [p["id"] for p in doc["points"]] == POINT_IDS
     assert doc["state"] == ("partial" if doc["incomplete"] else "available")
     assert doc["incomplete"] == runs_that_stopped(doc)
     assert doc["package"]["name"] == "crushdem" and doc["seed"] == 1 and doc["settings"]["speed_rpm"] == 60.0 * doc["settings"]["frequency_hz"]
@@ -713,7 +745,7 @@ def test_adversarial_every_limit_of_the_comparison_has_its_code_and_its_source(d
             assert cs.errors("dem-run", bad), what                                                  # the schema refuses these on its own
 
 
-# --- the schema at 3.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------
+# --- the schema at 4.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------
 
 SETTINGS_NAMES = ("single_particle", "open_side_from_product", "fed_at_measured_rate")
 LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
@@ -734,13 +766,15 @@ def written_limits() -> list[dict]:
 
 
 def upgraded(doc: dict) -> dict:
-    """A document of the shape of 3.0.0 written by hand from a document of 1.1.1 or 2.0.0 (or a copy of one already at 3.0.0): the new keys
-    with plausible values, for the tests of the schema alone."""
+    """A document of the shape of 4.0.0 written by hand from a document of 1.1.1, 2.0.0 or 3.0.0 (or a copy of one already at 4.0.0): the new
+    keys with plausible values, for the tests of the schema alone."""
     d = copy.deepcopy(doc)
-    if d["schema"].endswith("/v3"):
+    if d["schema"].endswith("/v4"):
         return d
+    if d["schema"].endswith("/v3"):
+        return to_v4(d)
     if d["schema"].endswith("/v2"):
-        return to_v3(d)
+        return to_v4(to_v3(d))
     d["schema"] = "chancadem.dem.run/v2"
     d["model"] = written_model("single_particle", 17.5, 10.0)
     d["second_case"] = {"model": written_model("open_side_from_product", 13.2, 5.7),
@@ -757,7 +791,27 @@ def upgraded(doc: dict) -> dict:
         for pair, group in p["verdicts"].items():
             for q, v in group.items():
                 v["held_out"] = not (pair == "second_case_vs_measured" and q == "reduction_ratio")
-    return to_v3(d)
+    return to_v4(to_v3(d))
+
+
+def to_v4(d: dict) -> dict:
+    """The keys of 4.0.0 added by hand to a document of 3.0.0: what left over the walls in every block and attempt, the rate the chamber kept
+    in every block, and the third case's throughput verdict `imposed` or `held_back`."""
+    d["schema"] = "chancadem.dem.run/v4"
+    band = d["bands"]["throughput_relative"]
+    for p in d["points"]:
+        for block in ("simulation", "second_case", "third_case"):
+            b = p[block]
+            b.update(escaped_spheres=0, escaped_kg=0.0)
+            for a in b["attempts"]:
+                a.update(escaped_spheres=0, escaped_kg=0.0)
+            rate, throughput = b["feed"]["rate_kg_h"], b["throughput_kg_h"]
+            ratio = None if rate is None or throughput is None else throughput / rate
+            b.update(rate_ratio=ratio, kept_up=None if ratio is None else ratio >= 1.0 - band)
+        t = p["verdicts"]["third_case_vs_measured"]["throughput"]
+        if t["verdict"] == "imposed" and p["third_case"]["kept_up"] is False:
+            t.update(verdict="held_back", basis="feed_rate_held_back")
+    return d
 
 
 def to_v3(d: dict) -> dict:
@@ -793,9 +847,9 @@ def new_shape_sample() -> dict:
     return upgraded(cs.load_json(path))
 
 
-def test_the_schema_at_3_0_0_accepts_the_new_shape_and_states_its_version():
+def test_the_schema_at_4_0_0_accepts_the_new_shape_and_states_its_version():
     schema = cs.load_json(cs.SCHEMAS / "dem-run.schema.json")
-    assert "dem-run 3.0.0" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v3"
+    assert "dem-run 4.0.0" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v4"
     assert {"model", "second_case", "third_case", "limits"} <= set(schema["required"])
     assert cs.errors("dem-run", new_shape_sample()) == []
 
@@ -836,6 +890,53 @@ def test_adversarial_the_schema_refuses_a_document_that_lacks_a_block_of_the_new
     refused(lambda d: d["points"][1]["third_case"].pop("feed"), "feed")
     refused(lambda d: d["points"][0]["second_case"]["feed"].pop("rate_kg_h"), "rate_kg_h")
     refused(lambda d: d["third_case"].update(held_out=["net_power"]), "held_out")
+    for block in ("simulation", "second_case", "third_case"):                                   # 4.0.0: the escape record and the rate the chamber kept
+        for key in ("escaped_spheres", "escaped_kg", "rate_ratio", "kept_up"):
+            refused(lambda d, block=block, key=key: d["points"][1][block].pop(key), key)
+        refused(lambda d, block=block: d["points"][0][block]["attempts"][-1].pop("escaped_spheres"), "escaped_spheres")
+        refused(lambda d, block=block: d["points"][0][block]["attempts"][-1].pop("escaped_kg"), "escaped_kg")
+        refused(lambda d, block=block: d["points"][2][block].update(escaped_spheres=None), "escaped_spheres")
+        refused(lambda d, block=block: d["points"][2][block].update(escaped_kg=-0.001), "escaped_kg")
+        refused(lambda d, block=block: d["points"][2][block].update(escaped_spheres=1.5), "escaped_spheres")
+        refused(lambda d, block=block: d["points"][2][block].update(kept_up="yes"), "kept_up")
+        refused(lambda d, block=block: d["points"][2][block].update(rate_ratio="0.9"), "rate_ratio")
+    t = good["points"][0]["verdicts"]["third_case_vs_measured"]["throughput"]
+    assert cs.errors("dem-run", good) == [] and t["verdict"] in ("imposed", "held_back")
+    ok = copy.deepcopy(good)                                                                      # held_back is a verdict of the third case's throughput
+    ok["points"][0]["verdicts"]["third_case_vs_measured"]["throughput"].update(verdict="held_back", basis="feed_rate_held_back")
+    assert cs.errors("dem-run", ok) == []
+    refused(lambda d: d["points"][0]["verdicts"]["third_case_vs_measured"]["throughput"].update(verdict="held_back", basis="feed_rate_imposed"), "basis")
+    refused(lambda d: d["points"][0]["verdicts"]["third_case_vs_measured"]["throughput"].update(verdict="imposed", basis="feed_rate_held_back"), "basis")
+    refused(lambda d: d["points"][0]["verdicts"]["third_case_vs_measured"]["net_power"].update(verdict="held_back", basis="feed_rate_held_back"), "held_back")
+    refused(lambda d: d["points"][0]["verdicts"]["simulation_vs_measured"]["throughput"].update(verdict="held_back", basis="feed_rate_held_back"), "held_back")
+
+
+def test_adversarial_the_escape_record_and_the_rate_the_chamber_kept_follow_the_runs(doc_root):
+    """DM-032, DM-033: every block and attempt states what left over the walls, never null; a block fed at a rate states the ratio of its
+    throughput to it and whether the chamber kept up; the throughput verdict of the third case is imposed exactly when it did and held_back
+    exactly when it did not, never the other way; each planted violation is found by the rules."""
+    _, doc = doc_root
+    assert escape_errors(doc) == [] and verdict_errors(doc) == []
+    i = next(i for i, p in enumerate(doc["points"]) if p["third_case"]["kept_up"] is not None)
+
+    def found(rule, change) -> list[str]:
+        bad = copy.deepcopy(doc)
+        change(bad)
+        return rule(bad)
+
+    third = lambda d: d["points"][i]["third_case"]                                             # noqa: E731
+    verdict = lambda d: d["points"][i]["verdicts"]["third_case_vs_measured"]["throughput"]     # noqa: E731
+    assert any("escaped_spheres" in e for e in found(escape_errors, lambda d: third(d).update(escaped_spheres=None)))
+    assert any("escaped_kg" in e for e in found(escape_errors, lambda d: third(d).update(escaped_kg=0.5, escaped_spheres=0)))
+    assert any("final attempt" in e for e in found(escape_errors, lambda d: third(d).update(escaped_spheres=third(d)["escaped_spheres"] + 3, escaped_kg=1.0)))
+    assert any("rate_ratio" in e for e in found(escape_errors, lambda d: third(d).update(rate_ratio=third(d)["rate_ratio"] * 1.5)))
+    assert any("kept_up" in e for e in found(escape_errors, lambda d: third(d).update(kept_up=not third(d)["kept_up"])))
+    assert any("without a rate" in e for e in found(escape_errors, lambda d: d["points"][i]["simulation"].update(rate_ratio=1.0, kept_up=True)))
+    kept = third(doc)["kept_up"]
+    wrong = ("held_back", "feed_rate_held_back") if kept else ("imposed", "feed_rate_imposed")
+    assert any("kept_up" in e for e in found(verdict_errors, lambda d: verdict(d).update(verdict=wrong[0], basis=wrong[1])))
+    for word in ("met", "not met"):                                                              # a held-back throughput is never read as a band decision
+        assert any("must be imposed" in e for e in found(verdict_errors, lambda d: verdict(d).update(verdict=word, basis=None, resolved=True, edge_distance_se=1.0)))
 
 
 # --- the third case at 3.0.0 (D1 of #119) -----------------------------------------------------------------------------------------
