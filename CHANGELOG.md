@@ -22,9 +22,14 @@ complete (#119).
   sources as reader texts without code names; readiness counts nine runs and names any incomplete one by case and point.
 - The view of the particle simulation draws the third case (a hollow square, its imposed verdict with its own word and mark,
   its block of decisions, the model's third column, the feed line and the state of the three runs), both languages.
+  The model card gives each case a third of the table at 900 px and wider; on a phone its rows stack, and the view's
+  browser check measures that no number of the model card or the verdict tables breaks across lines (the measured gate
+  found every number of the card broken at 390 px when the desktop rule applied there too).
 - Notebooks of the particle topic: notebook 02 teaches how the batch enters the chamber (the level, the slab, the outlet-to-bead
   ratio after Zuriguel et al. 2005, the rate's credit and its half-sphere bound) with live cells, and notebook 03 reads the
-  third case; every number a reading quotes is printed by a cell above it.
+  third case; every number a reading quotes is printed by a cell above it. The live runs of notebook 02 pass the product's
+  wall-time limit (`P.MAX_WALL_S`, set so that it never binds), so a run never depends on the machine: a limit of 900 s stopped
+  its 1 kg run at stroke 8 on a loaded machine.
 
 ### Changed
 

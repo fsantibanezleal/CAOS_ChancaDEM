@@ -28,6 +28,7 @@
 //             side has as many marks as the reader table has values, and nothing the view draws over a chart lies outside its plot box (N1);
 //   setting   the labels of the two setting marks of the distribution cover no curve, no measured sieve and no other label (m11);
 //   overflow  no card of the view, no table and no table body in it scrolls sideways, at either size (N2);
+//   numbers   no number in a cell of the model card or of the verdict tables breaks across lines, at either size (the gate's G19, 2026-12-06);
 //   interaction (third reading of 2026-12-02: Z1 and R1) each of the four charts is hovered, left, walked with the arrow keys through every index,
 //             tabbed away from, dragged across, double clicked and sent a wheel event, and the point is changed, at both sizes, in both themes and both
 //             languages; after every action the plot of each chart has its rest height, the three comparison plots one zero line, every mark and curve
@@ -35,7 +36,7 @@
 //             readout line has not grown, the view's slot holds its text at its height, and at every index the two readouts together name every side
 //             the chart draws there; every chart that draws over its plot has its zoom off with a reason.
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, numberBreakProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -177,6 +178,23 @@ async function measure(page) {
           r.selectNodeContents(td);
           return { id: `held out, row ${i + 1}: ${(td.textContent ?? '').slice(0, 30)}`, width: td.getBoundingClientRect().width, lines: new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size };
         });
+    // G19 of the measured gate on the view's tables: every number token of a cell of the model card and of the verdict tables, with the lines its
+    // glyphs stand on (a number broken across lines stands on two or more)
+    const numbers = [];
+    for (const table of document.querySelectorAll('[data-model-table], .cdem-vt table')) {
+      const walker = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const cell = node.parentElement?.closest('td, th');
+        if (!cell) continue;
+        for (const m of (node.textContent ?? '').matchAll(/[-+−±]?\d[\d.,\u202f\u00a0]*\d|[-+−±]?\d/g)) {
+          const r = document.createRange();
+          r.setStart(node, m.index);
+          r.setEnd(node, m.index + m[0].length);
+          const tops = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+          numbers.push({ id: `${cell.getAttribute('data-label') ?? cell.tagName.toLowerCase()}: ${(cell.textContent ?? '').slice(0, 30)}`, text: m[0], lines: tops.size });
+        }
+      }
+    }
     const limitItems = [...document.querySelectorAll('[data-limit]')].map((li) => ({ code: li.getAttribute('data-limit'), text: li.querySelector('span')?.textContent ?? '' }));
     const charts = [...document.querySelectorAll('[data-comparison]')].map((root) => {
       const plot = root.querySelector('.u-over');
@@ -374,6 +392,7 @@ async function measure(page) {
       observation,
       rulesCols,
       heldCells,
+      numbers,
       charts,
       roots,
       leaders,
@@ -774,6 +793,8 @@ export async function demChecks({ browser, base, ok }) {
             for (const p of observationRowProblems({ lang, row: m.observation ? m.observation.text : null, sieve: m.observation ? new Intl.NumberFormat(lang, { maximumSignificantDigits: 3 }).format(Number(m.observation.sieve)) : '', source: m.observation ? m.observation.source : '' })) ok(false, `${where}: ${p}`);
             for (const p of columnAlignmentProblems(m.rulesCols)) ok(false, `${where}, rule table: ${p}`);
             for (const p of columnWidthProblems(m.heldCells)) ok(false, `${where}, calibration table: ${p}`);
+            ok(m.numbers.length > 0, `${where}: the numbers of the model card and the verdict tables are measured`);
+            for (const p of numberBreakProblems(m.numbers)) ok(false, `${where}, numbers: ${p}`);
             limitCounts.push({ where, items: m.limits ? m.limits.items : 0 });
             // BL-036: the zero tick of the three plots, where the three cards share a row
             ok(m.charts.every((c) => c.zeroY !== null && c.card !== null), `${where}: the zero line of every comparison plot is measured`);

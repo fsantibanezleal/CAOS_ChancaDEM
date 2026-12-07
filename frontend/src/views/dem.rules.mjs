@@ -591,6 +591,17 @@ export function columnWidthProblems(cells, min = 120, maxLines = 4) {
   return out;
 }
 
+/**
+ * The measured gate's G19 on the view's own tables (2026-12-06): a number is read whole, so no number in a cell of the model card or of the
+ * verdict tables breaks across lines, at any size (at 390 px a width rule meant for the desktop table left about 30 px per cell and broke
+ * every number of the model card).
+ * @param {{ id: string, text: string, lines: number }[]} numbers each number token of the cells, with the count of lines its glyphs stand on
+ * @returns {string[]}
+ */
+export function numberBreakProblems(numbers) {
+  return numbers.filter((n) => n.lines > 1).map((n) => `"${n.text}" breaks across ${n.lines} lines (${n.id})`);
+}
+
 const hits = (a, b) => a.left < b.right - TOL && b.left < a.right - TOL && a.top < b.bottom - TOL && b.top < a.bottom - TOL;
 
 /**

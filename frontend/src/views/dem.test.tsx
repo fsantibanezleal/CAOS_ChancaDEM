@@ -13,7 +13,7 @@ import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay,
 import { calloutState, cellOf, comparisonKey, distributionCurves, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
-import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, numberBreakProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
 import { ValidationGroup } from './validation';
 
@@ -1871,6 +1871,21 @@ describe('the minor findings of the review of 2026-12-02, on the page', () => {
     for (const rule of ['columnAlignmentProblems', 'columnWidthProblems']) expect(b).toContain(rule);
     expect(b).toContain('[data-rules-table]');
     expect(b).toContain('.cdem-held-out');
+  });
+  it('adversarial: G19 of the gate on the view: the number rule reports a number broken across lines and passes one on a single line', () => {
+    expect(numberBreakProblems([{ id: 'product: 17,5 mm', text: '17,5', lines: 3 }]).join(' ')).toBe('"17,5" breaks across 3 lines (product: 17,5 mm)');
+    expect(numberBreakProblems([{ id: 'product: 17,5 mm', text: '17,5', lines: 1 }])).toEqual([]);
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    expect(b).toContain('numberBreakProblems(m.numbers)');
+    expect(b).toContain("'[data-model-table], .cdem-vt table'");
+  });
+  it('adversarial: the model card gives each case a third of the table only where it is a table (900 px and wider), never in the stacked rows of a phone', () => {
+    const css = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');
+    const at = css.indexOf('.cdem-model [data-model-table] td {');
+    expect(at).toBeGreaterThan(0);
+    const open = css.lastIndexOf('@media', at);
+    expect(css.slice(open, at)).toMatch(/^@media \(min-width: 900px\) \{\s*$/);
+    expect(css.slice(at, css.indexOf('}', at))).toContain('width: calc((100% - 17rem) / 3)');
   });
 });
 
