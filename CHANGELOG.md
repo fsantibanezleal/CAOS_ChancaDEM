@@ -63,6 +63,13 @@ complete (#119).
   live particle cells of topic 09 run on one thread (`NUMBA_NUM_THREADS=1`): with four, the package's OpenMP pool waited at its
   barrier for threads the machine did not schedule, and one live 0.2 kg run passed 2400 s, where on one thread it took 605 s.
 
+### Fixed
+
+- The story's comparison chart on a phone keeps a plot in a wide font: the phone fit reserved the callout band plus a fixed
+  160 px for the drawing, and at 390 px with a wider typeface the chart's key and readout took all of it, so the plot was 0 px
+  tall and never drawn (the shell gate's G7 on the Compare step). The fit now reserves the band plus what the chart's own parts
+  measure (its axis title, key, foot and readout) and a plot of 100 px; in the product's own font nothing moves.
+
 ## [0.16.001] · 2026-12-02
 
 The base of 2026-12-02: template 0.15.017 and shell 0.26.4. No method, data, result or view of the product changes.

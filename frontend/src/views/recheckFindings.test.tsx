@@ -12,7 +12,7 @@ import { evaluate } from '../engine/engine';
 import { neumannPasses, whitenMatrices } from '../engine/passes';
 import type { CaseManifest, Hp500Comparison, Hp500CrusherBayes, Hp500Loo } from '../lib/contract.types';
 import { operatingOf } from '../workbench/model';
-import { bandLimit, MIN_DRAWING_PX, nextBand, reservedBand } from './callouts';
+import { bandLimit, drawingFloor, MIN_DRAWING_PX, MIN_PLOT_PX, nextBand, reservedBand } from './callouts';
 import { defaultP80Target, driftCurve, driftSecant, hoursCallouts, MARGIN_WARNING_SHARE, marginState } from './campaign';
 import { GeometryTable } from './chamber';
 import { certaintyText, CompareBody, compareCallouts, compareRows, openingChoice, recommend, recommendReason } from './compare';
@@ -100,6 +100,24 @@ describe('N3 and M7: the story’s Compare stage states how sure its ranking is'
 });
 
 describe('N5: a callout band that leaves the drawing no room is never reserved', () => {
+  it('on a phone a chart keeps its parts plus a plot of MIN_PLOT_PX: the drawing floor is measured from them (G7 at 390 px, wide font)', () => {
+    expect(MIN_PLOT_PX).toBe(100);
+    // the comparison at 390 px in a wide font: a key of 85 px, a foot of 33 px and a readout of 26 px left a 160 px drawing no plot
+    expect(drawingFloor([85, 33, 26], 0, 0)).toBe(244);
+    expect(drawingFloor([85, 33, 26], 0, 0)).toBeGreaterThan(MIN_DRAWING_PX);
+    // the gaps between the parts and the plot, and the chart's padding and border, are counted
+    expect(drawingFloor([15, 51, 33], 4, 2)).toBe(15 + 51 + 33 + 3 * 4 + 2 + MIN_PLOT_PX);
+    // a chart with no parts still keeps the drawing's minimum
+    expect(drawingFloor([], 0, 0)).toBe(MIN_DRAWING_PX);
+    // a part measured negative (a collapsed element) takes no room; the floor is a whole number of pixels
+    expect(drawingFloor([-3, 10.2], 0, 0)).toBe(MIN_DRAWING_PX);
+    expect(Number.isInteger(drawingFloor([10.2, 99.5], 0.5, 0.3))).toBe(true);
+  });
+  it('the story fits a phone chart’s host to its band plus the measured drawing floor, never the fixed minimum alone', () => {
+    const story = readFileSync(new URL('../pages/Story.tsx', import.meta.url), 'utf8');
+    expect(story).toMatch(/band \+ Math\.max\(MIN_DRAWING_PX, measuredDrawingFloor\(host\)\)/);
+    expect(story).toMatch(/return drawingFloor\(parts, /);
+  });
   it('the band is bounded to the host’s height less the drawing’s minimum', () => {
     expect(MIN_DRAWING_PX).toBe(160);
     expect(bandLimit(544)).toBe(384);
