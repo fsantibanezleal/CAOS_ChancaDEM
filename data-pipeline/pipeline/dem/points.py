@@ -1,13 +1,15 @@
-"""The three operating points of the laboratory jaw crusher, the two cases and the run settings (DM-001, DM-002, DM-007), fixed as frozen data.
+"""The three operating points of the laboratory jaw crusher, the three cases and the run settings (DM-001, DM-002, DM-007), fixed as frozen data.
 
 Nothing here reads a measured throughput, net power or product size of the jaw: the feed classes, the closed-side setting, the
 frequency and the batch are the paper's experimental conditions (Barrios et al. 2020, Minerals 10(8):717,
 https://doi.org/10.3390/min10080717, Table 2 p. 3 and section 2.2), and the bands were set before any run of the product (plan of
 2026-10-27). The run controls (the stall rule, the stroke limit, the particle slots) are never changed to make a run complete.
 
-The two cases are the package's named settings, chosen by name only: the product holds no contact, stiffness, failure overlap,
-retained fraction, throw or overlap ladder of its own (DM-002); the stage and the document read each from the package's settings
-(``crushdem.cases.barrios2020.SETTINGS``). A test holds the points to the package's feed classes.
+The three cases are the package's named settings, chosen by name only: the product holds no contact, stiffness, failure overlap,
+retained fraction, throw, feed level, feed rate or overlap ladder of its own (DM-002); the stage and the document read each from the
+package's settings (``crushdem.cases.barrios2020.SETTINGS``). The third case is fed at the measured throughput of its feed class: the
+package reads that measurement when it builds the run's feed, which is why the third case is a calibration and its throughput is
+never compared as a prediction. A test holds the points to the package's feed classes.
 """
 from __future__ import annotations
 
@@ -19,7 +21,9 @@ BACKEND = "numba"                 # the package's compiled CPU backend
 ROLE = "chancadem dem-run"        # the label of the run in the package's record
 PRODUCT_CASE = "single_particle"            # the package's settings of the product's case (a key of crushdem.cases.barrios2020.SETTINGS)
 SECOND_CASE = "open_side_from_product"      # the package's settings of the second case, a calibration named as one
-CASES = (PRODUCT_CASE, SECOND_CASE)         # the cases, the product's first
+THIRD_CASE = "fed_at_measured_rate"         # the package's settings of the third case: the product's case with the batch released at the
+                                            # measured throughput of the feed class, a calibration named as one (its throughput is imposed)
+CASES = (PRODUCT_CASE, SECOND_CASE, THIRD_CASE)   # the cases, the product's first
 CSS_MM = 7.5                      # closed-side setting of every point [mm] (Table 2, p. 3)
 FREQUENCY_HZ = 6.0                # stroke frequency [Hz] (the paper's experiments)
 SPEED_RPM = 60.0 * FREQUENCY_HZ   # the same frequency in strokes per minute [1/min]
@@ -71,7 +75,7 @@ POINTS = (
     Point("31.5-26.5", "31.5/26.5", 26.5, 31.5, 2000),
     Point("16-13.2", "16/13.2", 13.2, 16.0, 4000),
 )
-RUN_IDS = tuple(f"{c}/{p.id}" for c in CASES for p in POINTS)   # the six runs, named <package settings>/<point id>
+RUN_IDS = tuple(f"{c}/{p.id}" for c in CASES for p in POINTS)   # the nine runs, named <package settings>/<point id>
 
 
 @dataclass(frozen=True)
@@ -104,7 +108,7 @@ def run_id(case: str, point: Point | str) -> str:
 
 
 def split_run_id(rid: str) -> tuple[str, Point]:
-    """The case and the point a run id names; a name outside the six is a ``ValueError`` that lists them."""
+    """The case and the point a run id names; a name outside the nine is a ``ValueError`` that lists them."""
     if rid not in RUN_IDS:
         raise ValueError(f"unknown run {rid!r}: the runs are {', '.join(RUN_IDS)}")
     case, pid = rid.split("/", 1)

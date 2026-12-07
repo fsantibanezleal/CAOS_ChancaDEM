@@ -43,7 +43,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOKS = ROOT / "notebooks"
 VENV = ROOT / ".venv-notebooks"
-# the time one notebook may take, seconds (the example's longest runs in well under a minute)
+# the time one cell may take, seconds, unless --cell-timeout says otherwise (a loaded machine runs the live cells slower)
 TIMEOUT_SECONDS = 600
 KERNEL = "python3"
 KERNELSPEC = {"display_name": "Python 3", "language": "python", "name": "python3"}
@@ -149,7 +149,7 @@ def warm_matplotlib() -> None:
         pass
 
 
-def execute(src: Path, dest: Path) -> str | None:
+def execute(src: Path, dest: Path, timeout: int = TIMEOUT_SECONDS) -> str | None:
     """Execute ``src`` in a fresh kernel in its own folder and write the clean result to ``dest``; None when it ran, else why not."""
     import nbformat
     from nbclient import NotebookClient
@@ -159,7 +159,7 @@ def execute(src: Path, dest: Path) -> str | None:
     for cell in nb.cells:  # a fresh run: no stale output or count survives
         if cell.cell_type == "code":
             cell.outputs, cell.execution_count = [], None
-    client = NotebookClient(nb, timeout=TIMEOUT_SECONDS, kernel_name=KERNEL, resources={"metadata": {"path": str(src.parent)}},
+    client = NotebookClient(nb, timeout=timeout, kernel_name=KERNEL, resources={"metadata": {"path": str(src.parent)}},
                             allow_errors=False)
     try:
         client.execute()
@@ -204,6 +204,8 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="execute copies under the temp root; write nothing, fail on any error")
     ap.add_argument("--tmp", metavar="DIR", help="the temp root of --check (default: the environment variable CAOS_TEMP_ROOT)")
     ap.add_argument("--only", metavar="PATH", help="run one notebook (a path from the repository root)")
+    ap.add_argument("--cell-timeout", type=int, default=TIMEOUT_SECONDS, metavar="S",
+                    help=f"seconds one cell may take (default {TIMEOUT_SECONDS})")
     ap.add_argument("--inner", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
 
@@ -276,7 +278,7 @@ def main() -> int:
             else:
                 src = book
             fresh = (tmp_root / "out.ipynb") if tmp_root else src
-            why = execute(src, fresh)
+            why = execute(src, fresh, a.cell_timeout)
             if why is None and tmp_root is not None and not same_bytes(fresh, book):
                 why = ("stale: the committed outputs differ from a fresh run; run scripts/run_notebooks.py and commit the result "
                        "(a notebook edited by hand keeps outputs it no longer produces)")

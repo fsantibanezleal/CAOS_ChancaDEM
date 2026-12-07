@@ -4,6 +4,79 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.17.000] · 2026-12-07
+
+The particle simulation on `crushdem` 0.8.0: every batch fed by level, a third case fed at the measured rate, and every run
+complete (#119).
+
+### Added
+
+- A third case of the particle simulation, `fed_at_measured_rate`: the product's case with its batch released at the measured
+  throughput of each feed class, a second calibration named as one. Its throughput is set by its feed and carries the verdict
+  `imposed`, never a prediction; its net power and product are compared and held out, and its decisions are counted apart.
+  It keeps up with its rate at the three feeds, its hold-up bounded (at most 0.49, 0.28 and 0.51 kg against 2.34, 2.18 and
+  2.21 kg in the product's case); its window throughput is 820.0 kg/h against 798.7 set, 887.2 against 937.2 (5.3 percent
+  below, inside one standard error) and 1221.4 against 1220.4, and its energy per kilogram is 192, 200 and 55 J/kg against 1533, 636 and 397 J/kg
+  measured: fed as slowly as the paper's machine, the model's jaw does a small part of the measured work.
+- Contract `dem-run` 3.0.0: the third case, the feed of every run (level, rate, the services the level held back), the model's
+  sources as reader texts without code names; readiness counts nine runs and names any incomplete one by case and point.
+- The view of the particle simulation draws the third case (a hollow square, its imposed verdict with its own word and mark,
+  its block of decisions, the model's third column, the feed line and the state of the three runs), both languages.
+  The model card gives each case a third of the table at 900 px and wider; on a phone its rows stack, and the view's
+  browser check measures that no number of the model card or the verdict tables breaks across lines (the measured gate
+  found every number of the card broken at 390 px when the desktop rule applied there too).
+- Notebooks of the particle topic: notebook 02 teaches how the batch enters the chamber (the level, the slab, the outlet-to-bead
+  ratio after Zuriguel et al. 2005, the rate's credit and its half-sphere bound) with live cells, and notebook 03 reads the
+  third case; every number a reading quotes is printed by a cell above it. The live runs of notebook 02 pass the product's
+  wall-time limit (`P.MAX_WALL_S`, set so that it never binds), so a run never depends on the machine: a limit of 900 s stopped
+  its 1 kg run at stroke 8 on a loaded machine.
+
+### Changed
+
+- `crushdem` 0.8.0, pinned exactly with its `jit` extra for the pipeline and the notebooks (from 0.7.0): every case feeds by
+  level to the top of the plates, the level chosen by the package's study of the feed by a rule written before its runs. The
+  nine runs complete and the document is `available` (the local workflow declares `api` its only readiness exception), where on 0.7.0 the second case's coarse run stalled with three spheres
+  arched at the throat. The product's case passes 2649, 2482 and 2739 kg/h (2620, 2523 and 2828 fed at once): it moves by
+  less than the spread of the coarse seeds and its one met verdict, the net power at the middle feed, stays met.
+- The replay encoding reaches three gapes beyond the opening and the cheeks below the plates: the first bake of the nine runs
+  stopped on a fragment thrown to y -175.1 mm; the ranges stay fixed from the geometry and nothing is clipped. A fragment of the
+  coarse run is thrown above the hopper's walls and lands behind the fixed plate, where the package counts it as product
+  (CAOS_CrushDEM#22, about 0.18 g of the batch); the view crops the section to the highest sphere, so it is drawn.
+- The Methodology, the particle framework card, the validation page of the feature, the overview and the precompute guide read
+  the nine runs, the third case and the study of the feed; the run times of the nine runs are those of the release bake.
+
+- Zoom is off on every chart that carries callouts (the product view's gradation and passes, the campaign, the comparison of
+  methods, and the story's solve, compare and operate steps), with the reason printed under the plot: the shell re-ranges a
+  chart's y axis on a zoom of x and publishes only its x range (CAOS_APP_SHELL#245), so after a zoom every callout pointed at a
+  wrong value. Measured by the new browser check `zoom` of `src/views/showcase.browser.mjs`: on 0.16.001 all 42 leaders of the
+  seven charts missed their points after a brush zoom, by 6 px to thousands of px; now 169 zoom and anchor checks pass with the
+  worst anchor at 1.5 and 1.8 px in two runs. Zoom returns when the shell publishes its y range (#117).
+- The operating knobs of the App's rail re-render only when their own props change: one memoized group with bounds memoized on
+  the case's parameters and one stable setter, where every knob was rebuilt on each loading state of the workbench. Measured on
+  the first knob at 390x844 with a 4x CPU throttle, two loads each: 23 attribute writes in six re-renders on 0.16.001, 8 in two
+  now (the case's bounds arriving, then the knob's own enabling), none after the first 1.8 s; this was the motion the release
+  gate's at-rest check read once on `/app` in the live gate of 0.16.001 (#118).
+- The product's browser checks (`check:story`, the particle view's, the showcase's and the story-mode check) launch the full
+  Chromium build in its headless mode instead of the headless shell: on the default device the headless shell stopped sending
+  the first request of a new browser context after three to five contexts, where the full build loaded 20 of 20.
+- `scripts/run_notebooks.py --cell-timeout S` sets the seconds one cell may take (600 by default). On a loaded machine the
+  live particle cells of topic 09 run on one thread (`NUMBA_NUM_THREADS=1`): with four, the package's OpenMP pool waited at its
+  barrier for threads the machine did not schedule, and one live 0.2 kg run passed 2400 s, where on one thread it took 605 s.
+- The technical report reads the laboratory jaw at the nine runs of crushdem 0.8.0, with the record of the package's feed study,
+  the third case judged against its rate and the measurement, and the resources measured on this release (among them a second
+  bake of the nine particle runs from no stored run, whose raw records and replay files equal the release's byte for byte). A
+  reader other than its writer read it three times and every finding was applied before its Zenodo version; it is deposited as
+  version 0.17.000 (https://doi.org/10.5281/zenodo.24912023), 139 pages, and `product.json` names that version.
+
+### Fixed
+
+- The story's comparison chart on a phone keeps a plot in a wide font: the phone fit reserved the callout band plus a fixed
+  160 px for the drawing, and at 390 px with a wider typeface the chart's key and readout took all of it, so the plot was 0 px
+  tall and never drawn (the shell gate's G7 on the Compare step). The fit now reserves the band plus what the chart's own parts
+  measure (its axis title, key, foot and readout) and a plot of 100 px; in the product's own font nothing moves.
+- The particle view's number-break rule no longer reads a reference as a number: the story check failed on the DOI of Zuriguel
+  et al. (2005), whose digits wrap with the link. A token inside a word that is a URL or a DOI is skipped, with a unit test.
+
 ## [0.16.001] · 2026-12-02
 
 The base of 2026-12-02: template 0.15.017 and shell 0.26.4. No method, data, result or view of the product changes.

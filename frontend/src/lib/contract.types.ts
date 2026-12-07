@@ -51,7 +51,7 @@ export const SCHEMAS = {
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
-  demRun: 'chancadem.dem.run/v2',
+  demRun: 'chancadem.dem.run/v3',
 } as const satisfies {
   trace: Trace['schema'];
   manifest: CaseManifest['schema'];
@@ -580,6 +580,21 @@ const DEM_VERDICT = {
   },
 } as const;
 const DEM_VERDICT_SET = { object: { throughput: DEM_VERDICT, net_power: DEM_VERDICT, reduction_ratio: DEM_VERDICT } } as const;
+/** The third case's throughput: its feed releases the batch at the measured throughput, so the verdict is imposed (or not compared). */
+const DEM_IMPOSED_VERDICT = {
+  object: {
+    first: NULLABLE_NUMBER,
+    second: NULLABLE_NUMBER,
+    relative_error: NULLABLE_NUMBER,
+    band: 'number',
+    verdict: { enum: ['imposed', 'not compared'] },
+    basis: { enum: ['feed_rate_imposed', 'run_incomplete', 'no_window'] },
+    resolved: { nullable: 'boolean' },
+    edge_distance_se: NULLABLE_NUMBER,
+    held_out: 'boolean',
+  },
+} as const;
+const DEM_THIRD_VERDICT_SET = { object: { throughput: DEM_IMPOSED_VERDICT, net_power: DEM_VERDICT, reduction_ratio: DEM_VERDICT } } as const;
 const DEM_STATUS = { enum: ['complete', 'overlap_error', 'stalled', 'max_strokes', 'max_wall_time'] } as const;
 const DEM_PAIR = { tuple: ['number', 'number'] } as const;
 const DEM_ATTEMPT = {
@@ -640,6 +655,8 @@ const DEM_SIMULATION_MEMBERS = {
     held_spheres: 'integer',
     hold_up_kg: 'number',
     pending_kg: 'number',
+    feed: { object: { level_height_mm: NULLABLE_NUMBER, rate_kg_h: NULLABLE_NUMBER } },
+    level_waits: { nullable: 'integer' },
     window: { nullable: { object: { first_stroke: 'integer', last_stroke: 'integer', strokes: 'integer' } } },
     throughput_kg_h: NULLABLE_NUMBER,
     throughput_se_kg_h: NULLABLE_NUMBER,
@@ -740,6 +757,9 @@ const DEM_MEASURED = {
 const DEM_POINT_IDS = ['63-52', '31.5-26.5', '16-13.2'] as const;
 /** The runs a document can name as not completed: <package settings>/<point id>, sorted. */
 const DEM_RUN_IDS = [
+  'fed_at_measured_rate/16-13.2',
+  'fed_at_measured_rate/31.5-26.5',
+  'fed_at_measured_rate/63-52',
   'open_side_from_product/16-13.2',
   'open_side_from_product/31.5-26.5',
   'open_side_from_product/63-52',
@@ -766,6 +786,12 @@ const DEM_CASE_MODEL = {
     throw_mm: 'number',
     open_side_mm: 'number',
     nip_angle_deg: 'number',
+    feed: { enum: ['at_once', 'by_level'] },
+    feed_level: NULLABLE_NUMBER,
+    feed_rate: { nullable: { union: [{ enum: ['measured'] }, 'number'] } },
+    feed_source: { nullable: 'string' },
+    feed_level_source: { nullable: 'string' },
+    feed_rate_source: { nullable: 'string' },
     time_step_s: 'number',
     service_interval_s: 'number',
   },
@@ -773,9 +799,9 @@ const DEM_CASE_MODEL = {
 /** The coded limits of the comparison, in the order the schema fixes, each once. */
 export const DEM_LIMIT_CODES = ['feed_protocol_not_stated', 'plates_toothed_modelled_flat', 'throw_reference_not_stated', 'nip_angle_assumed', 'spheres'] as const;
 
-/** dem-run: the discrete element method with particle-replacement breakage on the laboratory jaw crusher at three operating points, beside the measurement and the population balance, with the model of each case as the package returns it, a second case named a calibration, the limits of the comparison, twelve verdicts per point and a replay of particle frames per point. */
+/** dem-run: the discrete element method with particle-replacement breakage on the laboratory jaw crusher at three operating points, beside the measurement and the population balance, with the model of each case as the package returns it (how it feeds included), a second case and a third case fed at the measured throughput, both named calibrations, the limits of the comparison, fifteen verdicts per point and a replay of particle frames per point. */
 export const DEM_RUN = {
-  schema: { enum: ['chancadem.dem.run/v2'] },
+  schema: { enum: ['chancadem.dem.run/v3'] },
   engine_version: 'string',
   machine: { object: { name: 'string', gape_mm: 'number', width_mm: 'number', throw_mm: 'number', source: 'string' } },
   source: { object: { paper: 'string', doi: 'string', license: 'string', digitised: 'string' } },
@@ -826,6 +852,14 @@ export const DEM_RUN = {
       informed: { array: { enum: ['reduction_ratio'] } },
     },
   },
+  third_case: {
+    object: {
+      model: DEM_CASE_MODEL,
+      rate_source: 'string',
+      imposed: { array: { enum: ['throughput'] } },
+      held_out: { array: { enum: ['net_power', 'reduction_ratio'] } },
+    },
+  },
   limits: { array: { object: { code: { enum: DEM_LIMIT_CODES }, source: 'string' } } },
   state: { enum: ['available', 'partial'] },
   incomplete: { array: { enum: DEM_RUN_IDS } },
@@ -841,11 +875,13 @@ export const DEM_RUN = {
         paper_simulation: { nullable: { object: { net_power_kw: { nullable: DEM_PAPER_VALUE }, throughput_kg_h: { nullable: DEM_PAPER_VALUE } } } },
         simulation: DEM_SIMULATION,
         second_case: DEM_SECOND_SIMULATION,
+        third_case: DEM_SECOND_SIMULATION,
         population_balance: DEM_POPULATION_BALANCE,
         verdicts: {
           object: {
             simulation_vs_measured: DEM_VERDICT_SET,
             second_case_vs_measured: DEM_VERDICT_SET,
+            third_case_vs_measured: DEM_THIRD_VERDICT_SET,
             population_balance_vs_measured: DEM_VERDICT_SET,
             population_balance_vs_simulation: DEM_VERDICT_SET,
           },

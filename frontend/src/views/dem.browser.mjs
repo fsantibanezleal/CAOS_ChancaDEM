@@ -28,6 +28,7 @@
 //             side has as many marks as the reader table has values, and nothing the view draws over a chart lies outside its plot box (N1);
 //   setting   the labels of the two setting marks of the distribution cover no curve, no measured sieve and no other label (m11);
 //   overflow  no card of the view, no table and no table body in it scrolls sideways, at either size (N2);
+//   numbers   no number in a cell of the model card or of the verdict tables breaks across lines, at either size (the gate's G19, 2026-12-06);
 //   interaction (third reading of 2026-12-02: Z1 and R1) each of the four charts is hovered, left, walked with the arrow keys through every index,
 //             tabbed away from, dragged across, double clicked and sent a wheel event, and the point is changed, at both sizes, in both themes and both
 //             languages; after every action the plot of each chart has its rest height, the three comparison plots one zero line, every mark and curve
@@ -35,7 +36,7 @@
 //             readout line has not grown, the view's slot holds its text at its height, and at every index the two readouts together name every side
 //             the chart draws there; every chart that draws over its plot has its zoom off with a reason.
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, numberBreakProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -119,6 +120,20 @@ async function measure(page) {
           stacked,
         }
       : null;
+    // the third case's group of the verdict card (D2-5): the same measures as the product's table
+    const thr = document.querySelector('[data-third-case-table]');
+    const thrWrapper = thr?.querySelector('.cdem-tablewrap');
+    const thrSummary = thr?.querySelector('[data-third-case-summary]');
+    const thrCells = stacked ? [...(thr?.querySelectorAll('tbody td') ?? [])] : [...(thr?.querySelectorAll('thead th') ?? [])];
+    const third = thr && card && thrWrapper && thrSummary
+      ? {
+          card: box(card.getBoundingClientRect()),
+          columns: thrCells.map((c, i) => ({ name: (stacked ? c.getAttribute('data-label') : c.textContent) ?? String(i), left: c.getBoundingClientRect().left, right: c.getBoundingClientRect().right })),
+          wrapper: { scrollWidth: thrWrapper.scrollWidth, clientWidth: thrWrapper.clientWidth },
+          summary: { ...box(thrSummary.getBoundingClientRect()), scrollWidth: thrSummary.scrollWidth, clientWidth: thrSummary.clientWidth, text: thrSummary.textContent ?? '' },
+          stacked,
+        }
+      : null;
     // the calibration's group of the verdict card: the same measures as the product's table
     const sec = document.querySelector('[data-second-case-table]');
     const secWrapper = sec?.querySelector('.cdem-tablewrap');
@@ -163,6 +178,29 @@ async function measure(page) {
           r.selectNodeContents(td);
           return { id: `held out, row ${i + 1}: ${(td.textContent ?? '').slice(0, 30)}`, width: td.getBoundingClientRect().width, lines: new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size };
         });
+    // G19 of the measured gate on the view's tables: every number token of a cell of the model card and of the verdict tables, with the lines its
+    // glyphs stand on (a number broken across lines stands on two or more)
+    const numbers = [];
+    for (const table of document.querySelectorAll('[data-model-table], .cdem-vt table')) {
+      const walker = document.createTreeWalker(table, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const cell = node.parentElement?.closest('td, th');
+        if (!cell) continue;
+        for (const m of (node.textContent ?? '').matchAll(/[-+−±]?\d[\d.,\u202f\u00a0]*\d|[-+−±]?\d/g)) {
+          const r = document.createRange();
+          r.setStart(node, m.index);
+          r.setEnd(node, m.index + m[0].length);
+          const tops = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
+          // the run of the text the token stands in, between ordinary spaces (a no-break space belongs to a number): a token inside a
+          // link or a DOI is part of a reference, which may wrap, and the rule leaves it out
+          const text = node.textContent ?? '';
+          const start = Math.max(text.lastIndexOf(' ', m.index), text.lastIndexOf('\n', m.index)) + 1;
+          const ends = [text.indexOf(' ', m.index), text.indexOf('\n', m.index)].filter((i) => i >= 0);
+          const word = text.slice(start, ends.length ? Math.min(...ends) : text.length);
+          numbers.push({ id: `${cell.getAttribute('data-label') ?? cell.tagName.toLowerCase()}: ${(cell.textContent ?? '').slice(0, 30)}`, text: m[0], word, lines: tops.size });
+        }
+      }
+    }
     const limitItems = [...document.querySelectorAll('[data-limit]')].map((li) => ({ code: li.getAttribute('data-limit'), text: li.querySelector('span')?.textContent ?? '' }));
     const charts = [...document.querySelectorAll('[data-comparison]')].map((root) => {
       const plot = root.querySelector('.u-over');
@@ -209,7 +247,7 @@ async function measure(page) {
         : null;
       const key = keyOf(root);
       const stoppedRings = [...root.querySelectorAll('[data-calibration-mark][data-stopped]')].map((c) => c.getAttribute('data-calibration-mark'));
-      const crosses = [...root.querySelectorAll('[data-shape="ring-cross"]')].map((c) => c.getAttribute('data-mark'));
+      const crosses = [...root.querySelectorAll('[data-shape="ring-cross"], [data-shape="box-cross"]')].map((c) => c.getAttribute('data-mark'));
       const shell = shellOf(root);
       const measurementReader = readerOf(root, 'measurement');
       const marks = marksOf(root);
@@ -349,6 +387,7 @@ async function measure(page) {
     return {
       verdict,
       second,
+      third,
       limits,
       model,
       distribution,
@@ -359,6 +398,7 @@ async function measure(page) {
       observation,
       rulesCols,
       heldCells,
+      numbers,
       charts,
       roots,
       leaders,
@@ -751,12 +791,16 @@ export async function demChecks({ browser, base, ok }) {
             if (m.verdict) for (const p of verdictLayoutProblems(m.verdict)) ok(false, `${where}: ${p}`);
             ok(m.second !== null, `${where}: the calibration's group of the verdict table is on the page`);
             if (m.second) for (const p of verdictLayoutProblems(m.second)) ok(false, `${where}, calibration: ${p}`);
+            ok(m.third !== null, `${where}: the third case's group of the verdict table is on the page`);
+            if (m.third) for (const p of verdictLayoutProblems(m.third)) ok(false, `${where}, calibration fed at the measured throughput: ${p}`);
             for (const p of limitsLayoutProblems({ limits: m.limits, model: m.model })) ok(false, `${where}: ${p}`);
             if (lang === 'en') english = Object.fromEntries(m.limitItems.map((i) => [i.code, i.text]));
             for (const p of limitLanguageProblems({ lang, items: m.limitItems, english })) ok(false, `${where}: ${p}`);
             for (const p of observationRowProblems({ lang, row: m.observation ? m.observation.text : null, sieve: m.observation ? new Intl.NumberFormat(lang, { maximumSignificantDigits: 3 }).format(Number(m.observation.sieve)) : '', source: m.observation ? m.observation.source : '' })) ok(false, `${where}: ${p}`);
             for (const p of columnAlignmentProblems(m.rulesCols)) ok(false, `${where}, rule table: ${p}`);
             for (const p of columnWidthProblems(m.heldCells)) ok(false, `${where}, calibration table: ${p}`);
+            ok(m.numbers.length > 0, `${where}: the numbers of the model card and the verdict tables are measured`);
+            for (const p of numberBreakProblems(m.numbers)) ok(false, `${where}, numbers: ${p}`);
             limitCounts.push({ where, items: m.limits ? m.limits.items : 0 });
             // BL-036: the zero tick of the three plots, where the three cards share a row
             ok(m.charts.every((c) => c.zeroY !== null && c.card !== null), `${where}: the zero line of every comparison plot is measured`);
@@ -861,7 +905,10 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   const base = (process.argv[2] ?? '').replace(/\/+$/, '');
   if (!base) throw new Error('usage: node src/views/dem.browser.mjs <origin>');
   const { chromium } = await import('playwright');
-  const browser = await chromium.launch({ headless: true, args: ['--no-proxy-server'] });
+  // the full Chromium build in its new headless mode, not the headless shell: on the default device on 2026-12-06 the headless shell
+  // stopped sending the first request of a new browser context after its third to fifth context (a 30 s navigation timeout on a
+  // loopback server that answered curl), while the full build loaded 20 of 20 contexts
+  const browser = await chromium.launch({ headless: true, channel: 'chromium', args: ['--no-proxy-server'] });
   let checks = 0;
   const failures = [];
   const ok = (cond, msg) => {

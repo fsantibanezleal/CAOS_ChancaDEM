@@ -1,8 +1,9 @@
-"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 2.0.0): the measurement, the particle simulation
-of the product's case and of the second case, and the population balance at the three operating points, with their verdicts, the model
-of each case as the package returns it and what the comparison cannot settle (DM-003 to DM-008, DM-019, DM-020).
+"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 3.0.0): the measurement, the particle simulation
+of the product's case, of the second case and of the third case, and the population balance at the three operating points, with their
+verdicts, the model of each case as the package returns it (how it feeds included) and what the comparison cannot settle (DM-003 to DM-008,
+DM-019, DM-020; D1 of #119).
 
-``build`` is a pure function of the raw run records (``runs.RawRun``, six: two cases at three points), the package's ``measured()``, its
+``build`` is a pure function of the raw run records (``runs.RawRun``, nine: three cases at three points), the package's ``measured()``, its
 named settings and the laboratory-jaw module of the canonical engine: no clock, no host, no path, no wall time, so two bakes of the same
 records are byte identical. The window statistics, the verdicts and the resolved rule come from ``crushdem.comparison`` on the recorded
 series (``window_statistics``, ``analyse_strokes``, ``compare_with_measurement``, ``relative_error``, ``band_verdict``); the particle
@@ -16,7 +17,10 @@ hold and the document names with its source.
 A run that ends in any state other than ``complete`` gives no window statistic and no verdict that needs one, even when the package
 computed a window for it: its verdicts are ``not compared`` with the basis ``run_incomplete``; its series, its product so far and its
 attempts are still recorded (DM-003). Every population-balance power verdict is ``not compared`` with the basis ``no_work_index``.
-Every verdict says whether its quantity is held out: true everywhere except the quantities the second case's observation informs.
+Every verdict says whether its quantity is held out: true everywhere except the quantities the second case's observation informs and the
+throughput of the third case. The third case releases its batch at the measured throughput of the feed class, so its throughput follows
+the feed: its verdict is ``imposed`` (the relative error is stated, no band decides it) and it is never read as a prediction. The feed of
+every run, its level and its rate, is read from the run's record, never recomputed here.
 """
 from __future__ import annotations
 
@@ -34,7 +38,7 @@ from ..model.crusher.sieve import passing_at_size
 from . import points as P
 from .runs import MISSING_PACKAGE, PackageMissing, RawRun, ladder_for, package_settings
 
-SCHEMA = "chancadem.dem.run/v2"
+SCHEMA = "chancadem.dem.run/v3"
 KW_PER_W = 1.0e-3                 # [kW/W]
 WH_PER_J = 1.0 / 3600.0           # J/kg to kWh/t: 1 kWh/t = 3600 J/kg [(kWh/t)/(J/kg)]
 J_PER_KG_PER_KW_H_KG = 3600.0     # net power [W] times 3600 s/h over throughput [kg/h] is the specific energy [J/kg] [s/h]
@@ -42,6 +46,22 @@ QUANTITIES = ("throughput", "net_power", "reduction_ratio")
 HELD_OUT = ("throughput", "net_power")          # the quantities no setting of the second case read
 INFORMED = ("reduction_ratio",)                 # the quantity the second case's observation informs: it is a size of the product
 OBSERVATION = "largest_sieve_with_product"      # the one observation of the jaw the second case reads
+IMPOSED = ("throughput",)                       # the quantity the third case's feed sets: the batch is released at the measured throughput
+THIRD_HELD_OUT = ("net_power", "reduction_ratio")   # the quantities of the third case no setting of it read
+# what each quantity of the ore's derivation is, for a reader of the document (the package names them as code; BL-043). A quantity the
+# package adds without a label here is refused when the document is built, never printed under its code name.
+ORE_QUANTITY = {
+    "e_inf_j_kg": "the fracture energy a very large particle tends to (E_inf)",
+    "d0_m": "the size scale of the fracture energy (d0)",
+    "phi": "the exponent of the fracture energy's size dependence (phi)",
+    "variance": "the spread of the fracture energies of one size",
+    "gamma": "the damage exponent (gamma)",
+    "a_max_percent": "the largest t10 of the breakage function (A)",
+    "b_prime": "the rate of the breakage function (b')",
+    "emax_ratio": "the upper limit of the fracture energy distribution",
+    "force_to_energy": "how a breakage force becomes an energy",
+    "min_diameter_m": "the smallest sphere kept",
+}
 LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
 
 
@@ -151,7 +171,8 @@ def _simulation_block(comparison, point: P.Point, rec: dict, f80: float, open_si
                                "deferred_placements": a["breakage"]["n_deferred_placement"]} for a in rec["attempts"]],
                  "capacity_slots": final["capacity"], "strokes": final["strokes"], "steps": final["steps"], "time_step_s": final["dt_s"],
                  "simulated_s": final["sim_time_s"], "mass_fed_kg": flow["mass_in_kg"], "mass_passed_kg": flow["mass_out_kg"] + flow["fines_kg"],
-                 "held_spheres": flow["n_hold"], "hold_up_kg": flow["hold_up_kg"], "pending_kg": flow["pending_kg"]}
+                 "held_spheres": flow["n_hold"], "hold_up_kg": flow["hold_up_kg"], "pending_kg": flow["pending_kg"],
+                 "feed": _feed_of(final), "level_waits": flow.get("n_level_waits")}
     if window is None:
         sim.update(window=None, throughput_kg_h=None, throughput_se_kg_h=None, net_power_kw=None, net_power_se_kw=None,
                    power_trend_stationary=None, specific_energy_j_kg=None, specific_energy_kwh_t=None,
@@ -193,6 +214,17 @@ def _simulation_block(comparison, point: P.Point, rec: dict, f80: float, open_si
     return sim, {"complete": complete, "window": window is not None, "rows": rows, "period": period}
 
 
+def _feed_of(attempt: dict) -> dict:
+    """The feed the run used, as its record states it: the height of the level it kept above the discharge opening [mm] (null for a feed
+    that offered its batch at once) and the rate at which it released the batch [kg/h] (null when the batch was offered whole). A record
+    without its feed was made by a package before the feed was recorded, and is refused."""
+    if "feed" not in attempt:
+        raise ValueError("the run's record states no feed: it was made by a package older than crushdem 0.8.0, run it again")
+    feed = attempt["feed"]
+    level, rate = feed.get("level"), feed.get("rate_kg_s")
+    return {"level_height_mm": None if level is None else level["height_m"] * 1e3, "rate_kg_h": None if rate is None else rate * 3600.0}
+
+
 def _population_balance(jaw, point: P.Point, ore: dict, measured: dict, f80: float) -> dict:
     """The laboratory-jaw module of the canonical engine at the point's operating values, with the ore's own fracture energies."""
     from crushdem.breakage import median_fracture_energy
@@ -221,8 +253,10 @@ def _population_balance(jaw, point: P.Point, ore: dict, measured: dict, f80: flo
     }
 
 
-def _sim_verdicts(case, comparison, meas: dict, sim: dict, facts: dict) -> dict:
-    """The three verdicts of a particle run against the measurement. A verdict that rests on the run is not compared when it did not complete."""
+def _sim_verdicts(case, comparison, meas: dict, sim: dict, facts: dict, imposed: tuple = ()) -> dict:
+    """The three verdicts of a particle run against the measurement. A verdict that rests on the run is not compared when it did not complete.
+    A quantity in ``imposed`` (the third case's throughput) is set by the run's feed: its verdict is ``imposed`` with its relative error stated
+    and no band decision, whatever the band would say."""
     complete, has_window = facts["complete"], facts["window"]
     bands = P.BANDS
     m_q, m_p, m_r = meas["throughput_kg_h"]["value"], meas["net_power_kw"]["value"], meas["reduction_ratio"]
@@ -244,11 +278,17 @@ def _sim_verdicts(case, comparison, meas: dict, sim: dict, facts: dict) -> dict:
         out["net_power"] = _not_compared(None, m_p, bands["net_power"], window_basis)
     out["reduction_ratio"] = (_not_compared(None, m_r, bands["reduction_ratio"], ratio_basis) if s_ratio is None
                               else _verdict(comparison, s_ratio, m_r, bands["reduction_ratio"]))
+    for q in imposed:
+        v = out[q]
+        if v["verdict"] != "not compared":
+            out[q] = {"first": v["first"], "second": v["second"], "relative_error": v["relative_error"], "band": v["band"], "verdict": "imposed",
+                      "basis": "feed_rate_imposed", "resolved": None, "edge_distance_se": None}
     return out
 
 
-def _verdicts(case, comparison, meas: dict, sim: dict, second: dict, pb: dict, facts: dict, second_facts: dict) -> dict:
-    """The twelve verdicts of a point, each with ``held_out``. The population balance is compared with the product's case."""
+def _verdicts(case, comparison, meas: dict, sim: dict, second: dict, third: dict, pb: dict, facts: dict, second_facts: dict,
+              third_facts: dict) -> dict:
+    """The fifteen verdicts of a point, each with ``held_out``. The population balance is compared with the product's case."""
     complete, has_window = facts["complete"], facts["window"]
     bands = P.BANDS
     m_q, m_p, m_r = meas["throughput_kg_h"]["value"], meas["net_power_kw"]["value"], meas["reduction_ratio"]
@@ -267,10 +307,12 @@ def _verdicts(case, comparison, meas: dict, sim: dict, second: dict, pb: dict, f
                                      else _verdict(comparison, pb["reduction_ratio"], s_ratio, bands["reduction_ratio"]))}
     groups = {"simulation_vs_measured": _sim_verdicts(case, comparison, meas, sim, facts),
               "second_case_vs_measured": _sim_verdicts(case, comparison, meas, second, second_facts),
+              "third_case_vs_measured": _sim_verdicts(case, comparison, meas, third, third_facts, IMPOSED),
               "population_balance_vs_measured": pb_vs_meas, "population_balance_vs_simulation": pb_vs_sim}
     for name, group in groups.items():
         for q, v in group.items():
-            v["held_out"] = not (name == "second_case_vs_measured" and q in INFORMED)    # the observation informs only the reduction ratio
+            # the second case's observation informs only its reduction ratio; the third case's feed sets only its throughput
+            v["held_out"] = not ((name == "second_case_vs_measured" and q in INFORMED) or (name == "third_case_vs_measured" and q in IMPOSED))
     return groups
 
 
@@ -282,6 +324,16 @@ def _source_of(settings, field: str) -> str:
     if field not in sources:
         raise ValueError(f"the package states no source for {field!r} of the settings {settings.name!r}")
     return sources[field]
+
+
+def _feed_model(settings, d: dict) -> dict:
+    """How the case feeds, as the package's settings state it: the feed, its level and its rate, each with the package's source where the
+    value is not the default (a feed by level, a level and a rate each need one; a feed at once with no rate is the default and has none)."""
+    out = {"feed": d["feed"], "feed_level": d["feed_level"], "feed_rate": d["feed_rate"]}
+    out["feed_source"] = _source_of(settings, "feed") if d["feed"] != "at_once" else dict(settings.sources).get("feed")
+    out["feed_level_source"] = _source_of(settings, "feed_level") if d["feed_level"] is not None else None
+    out["feed_rate_source"] = _source_of(settings, "feed_rate") if d["feed_rate"] is not None else None
+    return out
 
 
 def _model(case, name: str, attempts: list[dict]) -> dict:
@@ -309,7 +361,7 @@ def _model(case, name: str, attempts: list[dict]) -> dict:
                                               for cls, v in fo["per_class"].items()],
                                 "source": fo["source"], "assumption": fo["assumption"]},
             "throw_mm": d["throw_m"] * 1e3, "open_side_mm": d["open_side_mm"], "nip_angle_deg": d["nip_angle_deg"],
-            "time_step_s": dt_s, "service_interval_s": feed_every * dt_s}
+            **_feed_model(s, d), "time_step_s": dt_s, "service_interval_s": feed_every * dt_s}
 
 
 def _limits(case, product_settings, second_settings) -> list[dict]:
@@ -322,63 +374,74 @@ def _limits(case, product_settings, second_settings) -> list[dict]:
          "source": f"{paper['batch_p3']}; the paper does not say how the batch was fed. Its measured net power falls to about zero for "
                    "seconds inside a test (Fig. 12a, p. 10: 'the low values represent lack of particles being compressed by the crusher "
                    "plates in those moments in time'), and its own simulations of the mixed feed ran 'in partially choke and non-choke feed "
-                   "condition' (section 3.3, p. 12). The package offers the whole batch at the inlet from the start and a sphere enters as "
-                   "soon as the inlet has room for it, so its chamber is choked until the batch is nearly through"},
+                   "condition' (section 3.3, p. 12). The package keeps the chamber full to its feed opening and admits one layer of spheres "
+                   "at a time, so no column of lumps stands over the opening; the third case also releases the batch at the measured "
+                   "throughput of the feed class, which makes its throughput a setting and not a result"},
         {"code": "plates_toothed_modelled_flat",
          "source": "Fig. 9, pp. 8 and 9: the photographs of the chamber show a row of teeth along the plates, and the geometry of the paper's "
                    "own simulation came from the maker's manual and measurements of the wear surfaces (section 2.4, p. 6); the package models "
-                   "both plates as flat planes (crushdem.machines.jaw)"},
+                   "both plates of its jaw as flat planes"},
         {"code": "throw_reference_not_stated", "source": f"Table 2, p. 3: {machine['throw_interpretation']}"},
-        {"code": "nip_angle_assumed", "source": f"{nip} (crushdem.machines.jaw: the nip angle fixes the height of the plates)"},
+        {"code": "nip_angle_assumed", "source": f"{nip} (in the package's jaw the nip angle fixes the height of the plates)"},
         {"code": "spheres", "source": "the package's statement of its assumption: every particle is a sphere, and a sphere passes a sieve when its "
-                                       "diameter is below the aperture (crushdem.cases.barrios2020, the notes of its comparison)"},
+                                       "diameter is below the aperture (the notes of its comparison of the laboratory jaw case)"},
     ]
+
+
+def _derivation(provenance: list[dict]) -> str:
+    """The ore's derivation for a reader: each quantity by what it is, then the package's source of its value."""
+    unknown = [p["name"] for p in provenance if p["name"] not in ORE_QUANTITY]
+    if unknown:
+        raise ValueError(f"the package derives ore quantities the document has no reader's name for: {unknown}")
+    return " ".join(f"{ORE_QUANTITY[p['name']][0].upper()}{ORE_QUANTITY[p['name']][1:]}: {p['source']}." for p in provenance)
 
 
 def build(raw_runs: Mapping[str, RawRun], version: str, replays: Mapping[str, dict] | None = None,
           settings: P.RunSettings = P.DEFAULT_SETTINGS) -> dict:
-    """The document of dem-run from the raw records of the six runs (a mapping from run id, ``<package settings>/<point id>``), the version
+    """The document of dem-run from the raw records of the nine runs (a mapping from run id, ``<package settings>/<point id>``), the version
     that writes it and the replay blocks the stage encoded for the product's case (a mapping from point id; a point without one has
     ``replay: null``)."""
     case, comparison = _package()
     replays = replays or {}
-    first_case, second_case = P.CASES
+    first_case, second_case, third_case = P.CASES
     run = lambda c, p: raw_runs[P.run_id(c, p)]                                       # noqa: E731
     first = run(first_case, P.POINTS[0]).record
     jaw = labjaw.OTSUKA_BARRIOS_2020
     ore_rec = first["ore"]
     for rid, rr in raw_runs.items():
         if rr.record["ore"] != ore_rec:
-            raise ValueError(f"the run {rid} used an ore other than the product's case: the two cases share one contact and one ore")
+            raise ValueError(f"the run {rid} used an ore other than the product's case: the three cases share one contact and one ore")
         if rr.case != rid.split("/", 1)[0]:
             raise ValueError(f"the run {rid} holds a record of the settings {rr.case!r}")
     model = _model(case, first_case, [run(first_case, p).record["attempts"][-1] for p in P.POINTS])
     second_model = _model(case, second_case, [run(second_case, p).record["attempts"][-1] for p in P.POINTS])
+    third_model = _model(case, third_case, [run(third_case, p).record["attempts"][-1] for p in P.POINTS])
     cls = labjaw.lab_classification(P.CSS_MM, jaw.throw_mm)
     if not math.isclose(cls.k2, model["open_side_mm"]) or P.CSS_MM != cls.k1:
         raise ValueError("the laboratory preset's first estimate is no longer K1 equal to the closed side and K2 to the open side of the product's case")
     second_throw = package_settings(second_case)
     ore = {"name": ore_rec["name"], "density_kg_m3": case.ORE_MATERIAL.density, "e_inf_j_kg": ore_rec["e_inf_j_kg"], "d0_mm": ore_rec["d0_m"] * 1e3,
            "phi": ore_rec["phi"], "variance": ore_rec["variance"], "gamma": ore_rec["gamma"], "a_max_percent": ore_rec["a_max_percent"],
-           "b_prime": ore_rec["b_prime"], "derivation": " ".join(f"{p['name']}: {p['source']}." for p in ore_rec["provenance"])}
+           "b_prime": ore_rec["b_prime"], "derivation": _derivation(ore_rec["provenance"])}
     backends = {a["backend"] for rr in raw_runs.values() for a in rr.record["attempts"]}
     if len(backends) != 1:
         raise ValueError(f"the runs ran on more than one backend: {sorted(backends)}")
     pts, incomplete = [], []
     for point in P.POINTS:
-        raw, raw2 = run(first_case, point), run(second_case, point)
+        raw, raw2, raw3 = run(first_case, point), run(second_case, point), run(third_case, point)
         f80 = labjaw.class_f80_mm(point.lower_mm, point.upper_mm)
         meas = _measured_block(case, point, f80)
         sim, facts = _simulation_block(comparison, point, raw.record, f80, model["open_side_mm"], replays.get(point.id), True)
         sim2, facts2 = _simulation_block(comparison, point, raw2.record, f80, second_model["open_side_mm"], None, False)
+        sim3, facts3 = _simulation_block(comparison, point, raw3.record, f80, third_model["open_side_mm"], None, False)
         pb = _population_balance(jaw, point, raw.record["ore"], meas, f80)
-        for c, s in ((first_case, sim), (second_case, sim2)):
+        for c, s in ((first_case, sim), (second_case, sim2), (third_case, sim3)):
             if s["status"] != "complete":
                 incomplete.append(P.run_id(c, point))
         pts.append({"id": point.id, "feed_class": point.feed_class, "feed_mm": [point.lower_mm, point.upper_mm],
                     "feed_mean_mm": labjaw.class_mean_mm(point.lower_mm, point.upper_mm), "feed_f80_mm": f80, "measured": meas,
-                    "paper_simulation": _paper_simulation(case, point), "simulation": sim, "second_case": sim2, "population_balance": pb,
-                    "verdicts": _verdicts(case, comparison, meas, sim, sim2, pb, facts, facts2)})
+                    "paper_simulation": _paper_simulation(case, point), "simulation": sim, "second_case": sim2, "third_case": sim3,
+                    "population_balance": pb, "verdicts": _verdicts(case, comparison, meas, sim, sim2, sim3, pb, facts, facts2, facts3)})
     from .runs import package_version
 
     doc = {
@@ -404,6 +467,8 @@ def build(raw_runs: Mapping[str, RawRun], version: str, replays: Mapping[str, di
                         "observation": {"quantity": OBSERVATION, "sieve_mm": second_model["open_side_mm"], "source": _source_of(second_throw, "throw_m")},
                         "read": {"open_side_mm": second_model["open_side_mm"], "throw_mm": second_model["throw_mm"]},
                         "held_out": list(HELD_OUT), "informed": list(INFORMED)},
+        "third_case": {"model": third_model, "rate_source": _source_of(package_settings(third_case), "feed_rate"),
+                       "imposed": list(IMPOSED), "held_out": list(THIRD_HELD_OUT)},
         "limits": _limits(case, package_settings(first_case), second_throw),
         "state": "partial" if incomplete else "available", "incomplete": sorted(incomplete), "points": pts,
     }
