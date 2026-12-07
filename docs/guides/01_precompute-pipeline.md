@@ -48,7 +48,7 @@ other jobs ran on it, 4283, 2536 and 3890 s of wall time for `single_particle` a
 4118 and 10064 s for `open_side_from_product` and 4006, 2817 and 2700 s for `fed_at_measured_rate` (read from the
 `.wall.json` files beside the raw records; 41001 s, about 11.4 hours, for the nine);
 measured again from no stored run with `--jobs 9`, the whole stage took 6.8 hours on a loaded workstation, most of it the
-second case's run at the fine feed, with a peak of 1285 MB over the nine processes (sampled every 15 s from minute 43;
+second case's run at the fine feed, with a peak of 1285 MB over the processes (sampled at intervals of 15 s or more from minute 43, when three runs had ended, so a lower bound;
 `docs/design/measured-resources.md`);
 the document holds no wall time or date, so a second bake of the same inputs writes the same bytes: that bake's raw records and
 replay files equal those of the release byte for byte, and its document differs only in the release stamp `engine_version`.

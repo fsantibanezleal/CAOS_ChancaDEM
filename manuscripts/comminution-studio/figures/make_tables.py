@@ -583,8 +583,9 @@ def tab_resources() -> None:
         if label == "demruns":
             name = name.replace("{runs}", _count_word(s["runs"])).replace("{jobs}", _count_word(_jobs(s)))
             if s.get("unsampled_s"):
-                notes.append(f"memory sampled every {s['sample_every_s']:g} s from minute {s['unsampled_s'] / 60:.0f}")
-        rows.append([name + (f" ({'; '.join(notes)})" if notes else ""), f"{s['peak_mb']:.0f} MB",
+                notes.append(f"memory sampled at intervals of {s['sample_every_s']:g} s or more from minute "
+                             f"{s['unsampled_s'] / 60:.0f}, so its peak is a lower bound")
+        rows.append([name + (f" ({'; '.join(notes)})" if notes else ""), f"{s['peak_bytes'] / 1e6:.0f} MB",
                      _bytes(disk) if disk is not None else "none", _secs(s["seconds"]), where])
     write("tab-resources", tabular("@{}L{0.47\\textwidth} r r r l@{}", ["Stage", "Peak memory", "Disk", "Time", "Where it runs"],
                                    rows))
@@ -601,7 +602,7 @@ def tab_resources() -> None:
         f"\\newcommand{{\\resSuiteMin}}{{{st['tests']['seconds'] / 60:.0f}}}",
         f"\\newcommand{{\\resDemS}}{{{st['dem']['seconds']:.0f}}}",
     ] + ([f"\\newcommand{{\\resDemRunsHours}}{{{st['demruns']['seconds'] / 3600:.1f}}}",
-          f"\\newcommand{{\\resDemRunsPeak}}{{{st['demruns']['peak_mb']:.0f}}}",
+          f"\\newcommand{{\\resDemRunsPeak}}{{{st['demruns']['peak_bytes'] / 1e6:.0f}}}",
           f"\\newcommand{{\\resDemRunsCount}}{{{_count_word(st['demruns']['runs'])}}}",
           f"\\newcommand{{\\resDemRunsJobs}}{{{_count_word(_jobs(st['demruns']))}}}",
           f"\\newcommand{{\\resDemRunsEvery}}{{{st['demruns'].get('sample_every_s', 0):g}}}",

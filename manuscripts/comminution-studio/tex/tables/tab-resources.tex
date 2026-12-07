@@ -5,9 +5,9 @@ Stage & Peak memory & Disk & Time & Where it runs \\
 \midrule
 Bake (\texttt{run.py all}: 27 cases, the four HP500 documents, index, readiness) & 1543 MB & 3.4 MB & 72.2 min & workstation \\
 HP500 step alone (\texttt{run.py hp500}: backbone, CrusherCal, the CrusherBayes sampler, the paired comparison) & 1543 MB & 31 KB & 60.5 min & workstation \\
-Particle document (\texttt{run.py dem}: the document and its replay files rebuilt from the stored runs) & 102 MB & 3.1 MB & 6.5 s & workstation \\
-Particle runs (\texttt{run.py dem} from no stored run: the nine simulations, nine at a time) (memory sampled every 15 s from minute 43) & 1285 MB & 11.1 MB & 406.0 min & workstation \\
-Training (\texttt{run.py models}: sweeps, two networks, export, evaluation) & 468 MB & 60 KB & 77.2 s & workstation, CPU \\
+Particle document (\texttt{run.py dem}: the document and its replay files rebuilt from the stored runs) & 101 MB & 3.1 MB & 6.5 s & workstation \\
+Particle runs (\texttt{run.py dem} from no stored run: the nine simulations, nine at a time) (memory sampled at intervals of 15 s or more from minute 43, so its peak is a lower bound) & 1285 MB & 11.1 MB & 406.0 min & workstation \\
+Training (\texttt{run.py models}: sweeps, two networks, export, evaluation) & 469 MB & 60 KB & 77.2 s & workstation, CPU \\
 Python tests, the whole suite (2115 passed and 27 skipped; the 4 tests that need a temp root pass with one; exit status 1: the run had failing tests and is a time measurement only) & 5599 MB & none & 25.9 min & workstation \\
 Web install (\texttt{npm ci}) & 751 MB & 342.8 MB & 13.7 s & workstation, CI \\
 Web build (\texttt{npm run build}) & 716 MB & 21.9 MB & 13.5 s & workstation, CI \\

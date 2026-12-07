@@ -13,7 +13,8 @@ Measured on 2026-12-06 on the development workstation (Windows 11, Python 3.12.1
   20:52;
 - the web install, build and unit tests and the Python suite, on a copy of `2693947b7e0475b2e5569be3fb2f22132a809fa8`, from
   22:13 to 22:39, with `CAOS_DATA_ROOT` unset and `CAOS_VENVS_ROOT` set to the venvs root (the commits after it change a browser
-  check, the documents and the report, no file of the site or the pipeline);
+  check, a rule module of the particle view that the site imports only for a function they leave unchanged, one added web unit
+  test, the documents and the report; no file of the pipeline);
 - the particle runs from no stored run (the section below), in the working tree, from 14:06 to 20:52.
 
 The load on the workstation. Every measurement ran while the machine was shared: other sessions' jobs, and this release's own
@@ -63,7 +64,7 @@ in 0.16.000, 3,081,412 now): the replay files hold the runs of crushdem 0.8.0.
 ## The particle runs
 
 The nine runs of the particle simulation (three cases at three operating points) are not part of a release bake when their raw
-records are stored. The release's bake read the runs made on 2026-12-06 from 10:11, one thread each, four at a time beside the
+records are stored. The release's bake read the runs made on 2026-12-06 from 10:09, one thread each, four at a time beside the
 runs of the package's study, which wrote a wall-time file beside each raw record: 4,283, 2,536 and 3,890 s for the product's case
 (63/52, 31.5/26.5 and 16/13.2 mm), 6,587, 4,118 and 10,064 s for the second case and 4,006, 2,817 and 2,700 s for the third.
 They are kept outside the repository, in `<data root>/chancadem/dem-runs`, where a bake with `CAOS_DATA_ROOT` set finds them.
@@ -72,12 +73,14 @@ training root, nine at a time, with `crushdem` 0.8.0:
 
 ```
 $ (cwd .) python.exe data-pipeline/run.py dem --runs <training root>/chancadem-017/dem-runs-2 --jobs 9 --threads 1 --output <training root>/chancadem-017/bake2-root
-demruns: exit 0, 24362.33 s, peak 1285.1 MB (sampled every 15 s from minute 43)
+demruns: exit 0, 24362.33 s, peak 1285.1 MB (sampled at intervals of 15 s or more from minute 43)
 ```
 
 that is 6.77 h (406.0 min) for the nine runs, most of it the second case's run at the fine feed, which ran alone for its last
-hours. The command ran before the monitor: its memory was sampled every 15 s by a second process from 14:48 (minute 43, when the
-nine runs had all started) to the end, with a peak of 1285 MB over the processes together; the first 43 minutes are not sampled. It
+hours. The command ran before the monitor: its memory was sampled at intervals of 15 s or more (15.0 to 36.4 s, median 21.5 s)
+by a second process from 14:48 (minute 43, when the nine runs had all started and three had ended) to the end, with a peak of
+1285 MB over the processes together at about minute 107, when one run was still simulating; the first 43 minutes, with nine runs
+at once, are not sampled, so the peak is a lower bound. It
 wrote 11,143,752 bytes in 26 files: the document, its three replay files and the readiness document (3,084,587 in 5 files) and the
 raw records with their frames and wall-time files (8,059,165 in 21 files), which is the disk figure of this stage in the report's
 table. Its own wall-time files say 2,698, 1,522 and 3,026 s for the product's case, 3,935, 2,599 and 24,359 s for the second case
