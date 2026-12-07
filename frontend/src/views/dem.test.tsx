@@ -13,7 +13,7 @@ import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay,
 import { calloutState, cellOf, comparisonKey, distributionCurves, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
-import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, numberBreakProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, isReferenceWord, numberBreakProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
 import { ValidationGroup } from './validation';
 
@@ -1878,6 +1878,18 @@ describe('the minor findings of the review of 2026-12-02, on the page', () => {
     const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
     expect(b).toContain('numberBreakProblems(m.numbers)');
     expect(b).toContain("'[data-model-table], .cdem-vt table'");
+  });
+  it('adversarial: the number rule leaves out the digits of a cited link or DOI, which may wrap, and still reports a quantity broken beside one', () => {
+    const doi = 'https://doi.org/10.1103/PhysRevE.71.051303;';
+    expect(isReferenceWord(doi)).toBe(true);
+    expect(isReferenceWord('(doi:10.3390/min10080717)')).toBe(true);
+    expect(isReferenceWord('10.1016/j.powtec.2024.120178')).toBe(true);
+    for (const w of ['71,05', '17.5', '1 285', '63/52', 'v0.8.0', undefined]) expect(isReferenceWord(w)).toBe(false);
+    // the story check's finding on 2026-12-06: the DOI of Zuriguel et al. 2005 in the product's case wraps at 1280 px
+    expect(numberBreakProblems([{ id: 'by level', text: '71.051303', word: doi, lines: 2 }])).toEqual([]);
+    expect(numberBreakProblems([{ id: 'by level', text: '17,5', word: '17,5', lines: 2 }])).toEqual(['"17,5" breaks across 2 lines (by level)']);
+    const b = readFileSync(new URL('./dem.browser.mjs', import.meta.url), 'utf8');
+    expect(b).toMatch(/text: m\[0\], word, lines: tops\.size/);
   });
   it('adversarial: the model card gives each case a third of the table only where it is a table (900 px and wider), never in the stacked rows of a phone', () => {
     const css = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');

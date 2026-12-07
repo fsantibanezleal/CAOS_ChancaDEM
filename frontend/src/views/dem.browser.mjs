@@ -191,7 +191,13 @@ async function measure(page) {
           r.setStart(node, m.index);
           r.setEnd(node, m.index + m[0].length);
           const tops = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top)));
-          numbers.push({ id: `${cell.getAttribute('data-label') ?? cell.tagName.toLowerCase()}: ${(cell.textContent ?? '').slice(0, 30)}`, text: m[0], lines: tops.size });
+          // the run of the text the token stands in, between ordinary spaces (a no-break space belongs to a number): a token inside a
+          // link or a DOI is part of a reference, which may wrap, and the rule leaves it out
+          const text = node.textContent ?? '';
+          const start = Math.max(text.lastIndexOf(' ', m.index), text.lastIndexOf('\n', m.index)) + 1;
+          const ends = [text.indexOf(' ', m.index), text.indexOf('\n', m.index)].filter((i) => i >= 0);
+          const word = text.slice(start, ends.length ? Math.min(...ends) : text.length);
+          numbers.push({ id: `${cell.getAttribute('data-label') ?? cell.tagName.toLowerCase()}: ${(cell.textContent ?? '').slice(0, 30)}`, text: m[0], word, lines: tops.size });
         }
       }
     }

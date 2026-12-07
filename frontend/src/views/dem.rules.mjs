@@ -599,7 +599,13 @@ export function columnWidthProblems(cells, min = 120, maxLines = 4) {
  * @returns {string[]}
  */
 export function numberBreakProblems(numbers) {
-  return numbers.filter((n) => n.lines > 1).map((n) => `"${n.text}" breaks across ${n.lines} lines (${n.id})`);
+  return numbers.filter((n) => n.lines > 1 && !isReferenceWord(n.word)).map((n) => `"${n.text}" breaks across ${n.lines} lines (${n.id})`);
+}
+
+/** A run of text that is a reference, not a quantity: a link or a DOI (the source a cell cites, for example
+ * https://doi.org/10.1103/PhysRevE.71.051303, whose digits are no number of the table and which may wrap). */
+export function isReferenceWord(word) {
+  return typeof word === 'string' && /:\/\/|(^|[^\w])doi\.org\/|(^|[^\w.])10\.\d{4,9}\//i.test(word);
 }
 
 const hits = (a, b) => a.left < b.right - TOL && b.left < a.right - TOL && a.top < b.bottom - TOL && b.top < a.bottom - TOL;
