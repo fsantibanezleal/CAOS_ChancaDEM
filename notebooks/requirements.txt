@@ -14,7 +14,7 @@ ipykernel==7.4.0
 # CrusherBayes (topic 08) samples the engine scalars live on one fold: the sampler of the pipeline (requirements-precompute.txt pins the same release)
 emcee==3.1.6
 # the particle simulation (topic 09) runs live on small batches through the published package crushdem, with its compiled CPU
-# kernels (requirements-precompute.txt pins the same releases; 0.8.0 is the release whose named settings of the case state how the batch is fed)
-crushdem[jit]==0.8.0
+# kernels (requirements-precompute.txt pins the same releases; 0.9.0 is the release that counts a sphere leaving outside the discharge opening apart and states the rate the chamber kept)
+crushdem[jit]==0.9.0
 numba==0.68.1
 llvmlite==0.50.0
