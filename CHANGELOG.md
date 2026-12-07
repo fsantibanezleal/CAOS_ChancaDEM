@@ -4,7 +4,7 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
-## [0.17.000] · unreleased
+## [0.17.000] · 2026-12-07
 
 The particle simulation on `crushdem` 0.8.0: every batch fed by level, a third case fed at the measured rate, and every run
 complete (#119).
