@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use ChancaDEM, please cite the software as below, and its technical report and manuscripts as the README states them."
 title: "ChancaDEM"
 type: software
-version: "0.18.000"
+version: "0.19.000"
 doi: "10.5281/zenodo.23686602"
 license: MIT
 repository-code: "https://github.com/fsantibanezleal/CAOS_ChancaDEM"
