@@ -24,7 +24,7 @@ run fed at a rate (``rate_ratio``), the chamber kept up when that ratio is at le
 kept up), and the verdict of a quantity the feed imposes is ``imposed`` when it did and ``held_back`` when it did not (the relative error
 is stated in both, no band decides either, and neither is ever read as a prediction or as met or not met). The feed of every run, its level
 and its rate, is read from the run's record, never recomputed here, and so is what left the jaw by another way than its discharge opening
-(``escaped_spheres``, ``escaped_kg``: the spheres the package removed for leaving outside the opening, never product); a record made by
+(``escaped_spheres``, ``escaped_kg``: the spheres the package removed for leaving the jaw over its walls, never product); a record made by
 a package that does not state it is refused.
 """
 from __future__ import annotations
