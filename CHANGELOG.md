@@ -6,19 +6,22 @@ open industrial data.
 
 ## [0.18.000] · unreleased
 
-The particle runs on `crushdem` 0.9.0 (#125): a sphere that leaves the jaw over its walls is counted apart and never as product,
+The particle runs on `crushdem` 0.9.1 (#125): a sphere that leaves the jaw over its walls is counted apart and never as product,
 and the run fed at a rate states the share of its rate the chamber kept.
 
 ### Added
 
-- The nine particle runs again on `crushdem` 0.9.0 (their stored records are keyed by the package's bytes) and the document
-  baked from them through `scripts/local/02_generate-data --release`. Every run had escapes: 73 spheres and 17.6 g over the nine
-  runs, at most 22 spheres and 5.4 g in one (the second case at the fine feed), each removed as before and now outside the product
-  and the throughput: the window throughputs are lower by at most 0.11 percent (819.98 to 819.10 kg/h, the third case at
-  63/52 mm), the product P80 moves by at most 0.002 mm and the net power not at all; the trajectories, and so the three replay
-  files, are byte for byte those of 0.17.000. The third case kept
-  up with its rate at the three feeds (rate ratio 1.026, 0.947 and 1.001), so its three throughput verdicts stay `imposed`;
-  none is `held_back`. The decisions are those of 0.17.000.
+- The nine particle runs again on `crushdem` 0.9.1 (their stored records are keyed by the package's bytes) and the document
+  baked from them through `scripts/local/02_generate-data --release`. Five of the nine runs had escapes: 8 spheres and 2.76 g
+  over the nine runs, at most 3 spheres and 1.70 g in one (the third case at 63/52 mm), each removed as before and now outside
+  the product and the throughput. The coarse run of the product's case has the one sphere issue CAOS_CrushDEM#22 saw thrown
+  over the fixed plate (0.18 g). The window throughputs are lower by at most 0.06 percent (819.98 to 819.50 kg/h, the third case
+  at 63/52 mm), the product P80 and the net power do not change, and the trajectories, and so the three replay files, are byte
+  for byte those of 0.17.000. The release first ran on `crushdem` 0.9.0, whose rule took a sphere for an escape by where it
+  crossed the discharge plane; the frames showed that most of the 73 spheres it counted were fragments thrown sideways out of
+  the opening, which are product, so the package decides an escape by the walls' enclosure since 0.9.1 (CAOS_CrushDEM#38) and
+  the runs were made again on it. The third case kept up with its rate at the three feeds (rate ratio 1.026, 0.947 and 1.001),
+  so its three throughput verdicts stay `imposed`; none is `held_back`. The decisions are those of 0.17.000.
 - `CITATION.cff`, the software's citation with its concept DOI, held to `VERSION` by `scripts/check_version_coherence.py`.
 
 ### Changed
