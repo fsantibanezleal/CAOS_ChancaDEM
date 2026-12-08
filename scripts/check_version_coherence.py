@@ -5,6 +5,7 @@ Fails when:
   - VERSION is not X.XX.XXX;
   - frontend/package.json's version is not the semver form of VERSION (0.02.000 -> 0.2.0);
   - the top entry of CHANGELOG.md is not VERSION;
+  - CITATION.cff, when present, does not state VERSION as its version;
   - a source file writes a version literal (X.XX.XXX) in CODE instead of reading VERSION (Python, TypeScript,
     TSX, JavaScript modules). Comments, docstrings and the prose of the documentation pages are history, not a
     source: "Until 0.05.000 the gate never read the benchmark" explains why a check exists and stays
@@ -131,6 +132,11 @@ def main() -> int:
     top = re.search(r"^## \[([^\]]+)\]", (root / "CHANGELOG.md").read_text(encoding="utf-8"), re.MULTILINE)
     if not top or top.group(1) != version:
         errs.append(f"the top CHANGELOG entry is {top.group(1) if top else 'missing'}, not {version}")
+    cff = root / "CITATION.cff"
+    if cff.is_file():
+        cited = re.search(r'^version:\s*"?([^"\s]+)"?\s*$', cff.read_text(encoding="utf-8"), re.MULTILINE)
+        if not cited or cited.group(1) != version:
+            errs.append(f"CITATION.cff version is {cited.group(1) if cited else 'missing'}, not {version}")
     for base in SCANNED:
         for f in sorted((root / base).rglob("*")):
             rel = f.relative_to(root).as_posix()
