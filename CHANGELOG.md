@@ -4,6 +4,24 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [Unreleased]
+
+### Added
+
+- Gap A of the HP500 lane, held to the setting-only line (#134): the stiff-subspace engine, the multi-fidelity engine and the
+  nested stack, run under the strict leave-one-survey-out and the comparison's paired bootstrap (seed 42, 20,000 resamples) with
+  the accept and kill rules of the plan written before the run. The contract `hp500-subspace` 1.0.0
+  (`data/derived/hp500/subspace.json`, `python data-pipeline/run.py subspace`, about 90 s) holds per method and target the
+  ten predictions, the paired difference with its interval, the choices of every fold (k, the ridge penalty, the weights) and
+  the verdict. The three methods are killed by the written rules: none moves a target by 3 points below the line with the
+  interval's upper bound under 0, and the stack's weights are unstable between folds. The stack with CrusherBayes as a fourth
+  member is reported as exploratory and not judged, because that document's predictions of a training survey were fitted with
+  the held-out survey. The SDD records the candidates and requirements GA-001 to GA-008.
+- The Implementation page's table of contracts, the readiness rows and their tests carry the new row. Open, for the unit that
+  writes the notebook and the report section: `notebooks/coverage.json` and `manuscripts/comminution-studio/coverage.json` do
+  not map `hp500-subspace` yet (no notebook teaches it, the technical report does not cover it), and the committed outputs of
+  `01-getting-started/02-case-matrix-and-replay` (both languages), which count the catalog's contracts, are stale by one.
+
 ## [0.18.000] · 2026-12-08
 
 The particle runs on `crushdem` 0.9.1 (#125): a sphere that leaves the jaw over its walls is counted apart and never as product,
