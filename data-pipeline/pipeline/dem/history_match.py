@@ -1,0 +1,858 @@
+"""History matching of the laboratory-jaw particle simulation against the measured throughput and net power (DM-035 to DM-041).
+
+The particle simulation of the laboratory jaw of Barrios et al. 2020 (``crushdem``, the product's case ``single_particle``) gives a
+throughput of 2.2 to 2.9 times the measured one and, with the measured throughput imposed, 0.12 to 0.28 of the measured net power. The
+published package 0.10.0 exposes the parameters that set the work per kilogram as optional fields of the case's ``Settings`` (CD-029).
+History matching (Craig et al. 1997; Vernon, Goldstein and Bower 2010, https://doi.org/10.1214/10-BA524) asks which parts of the space
+of those parameters the measurement does not rule out, wave by wave: a wave of runs is made, a Gaussian-process emulator of each output
+is fitted to every completed run so far, and the next wave is drawn from the points whose emulated outputs are not implausible against
+the measurement. This module is the tool; it runs no study by itself: the waves are run by whoever calls ``run_wave`` or the command
+``python data-pipeline/run.py history-match`` (a wave of nine runs at the calibration feed is about an hour of wall time on nine cores).
+
+The seven parameters (``PARAMETERS``, ranges fixed before any run): ``fracture_energy_scale`` 0.5 to 8 and ``damage_gamma`` 0.25 to 4
+times the released value, both on a log scale; ``restitution_ore_ore`` and ``restitution_ore_steel`` 0.10 to 0.60;
+``rolling_friction_scale`` 0 to 4; ``throw_m`` 0.006 to 0.012 [m]; ``nip_angle_deg`` 15 to 25 [degrees]. Every design is in the unit cube
+(the log parameters on their logarithm) and mapped to the parameters' own values by ``Space``.
+
+The outputs of a run are z1 = log(whole-run throughput / measured throughput) and z2 = log(whole-run net power / measured net power),
+both read from the run's record through ``document._simulation_block``, the derivation of the product's own document, never recomputed
+here. A run that does not complete is recorded with its status and is never a value of an emulator, and never repaired (DM-003).
+
+The emulator (``GaussianProcess``) is numpy only (neither scipy nor scikit-learn is in the pipeline environment): a squared-exponential
+kernel with one length scale per parameter, a constant mean (the generalised least squares estimate, with its uncertainty in the
+predictive variance), a nugget, the hyperparameters by maximising the log marginal likelihood from a multistart of Adam on the analytic
+gradient (a fixed seed; the best value seen is kept). The leave-one-out standardized errors use the closed form of the plug-in mean.
+
+Implausibility: I_j(x) = |0 - mu_j(x)| / sqrt(s_j(x)^2 + v_obs_j + v_disc_j); v_obs is the digitisation noise of the measurement over the
+measured value, squared (the difference of the two digitisation passes taken as one standard deviation; zero for a power the paper
+states in its text, as the product's document does); v_disc is 0.10 squared for the throughput and 0.15 squared for the net power. A
+point is not implausible when the largest I_j is at most 3.
+
+A wave file (``wave-NN.json`` in the runs folder; ``wave-NN-<feed>.json`` for a held-out feed) holds the design, every run, the failed
+runs, the emulator and the region. Re-running a wave takes its design from its file and its runs from the store: nothing runs twice.
+"""
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import contextlib
+import dataclasses
+import hashlib
+import json
+import math
+import multiprocessing
+import re
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Callable, Mapping, Sequence
+
+import numpy as np
+
+from . import points as P
+from . import runs as R
+
+PIN = "0.10.0"
+INSTALL_LINE = f'uv pip install --python .venv-pipeline/Scripts/python.exe "crushdem[jit]=={PIN}"'
+SCHEMA = "chancadem.hm.wave/v1"
+CALIBRATION_FEED = "63/52"
+FEEDS = tuple(p.feed_class for p in P.POINTS)
+OUTPUTS = ("throughput", "net_power")
+STATUSES = ("complete", "stalled", "max_strokes", "max_wall_time", "overlap_error", "worker_error")
+WAVE_STATUSES = ("designed", "analysed")
+DESIGN_METHODS = ("maximin_latin_hypercube", "non_implausible_rejection")
+WAVE_SIZE = 9                      # the runs of a wave [runs]
+N_CANDIDATES = 100_000             # the uniform candidate set a later wave is drawn from [points]
+THRESHOLD = 3.0                    # a point is not implausible when its largest implausibility is at most this [dimensionless]
+V_DISC = {"throughput": 0.10 ** 2, "net_power": 0.15 ** 2}   # the model discrepancy variances in log terms [dimensionless]
+MIN_COMPLETED = 3                  # the completed runs an emulator needs [runs]
+LHS_TRIES = 2000                   # the random hypercubes the maximin one is chosen from [designs]
+GP_STARTS = 8                      # the multistart of the hyperparameter search [starts]
+GP_ITERATIONS = 300                # Adam steps of each start [steps]
+JITTER = 1.0e-8                    # added to the diagonal of the standardized kernel [dimensionless]
+DESIGN_SEED = 20261208             # the seeds are fixed so a design and a fit are reproduced
+GP_SEED = 20261209
+CANDIDATE_SEED = 20261210
+RUN_SETTINGS = P.RunSettings(frames=None)    # the product's run settings, with no frames (a study run needs none)
+
+
+class PackageTooOld(RuntimeError):
+    """crushdem is absent or below 0.10.0 (the message carries the install line)."""
+
+
+class NoNextWave(RuntimeError):
+    """The next wave cannot be designed: the non-implausible region is empty, or the wave before it has no analysed file."""
+
+
+# --- the package ----------------------------------------------------------------------------------------------------------------------
+
+def installed_crushdem_version() -> str | None:
+    """The installed ``crushdem`` version, or None when it is not installed."""
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+
+        return version("crushdem")
+    except PackageNotFoundError:
+        return None
+
+
+def _version_tuple(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
+
+
+def require_crushdem() -> str:
+    """The installed version when it is ``PIN`` or later; otherwise ``PackageTooOld`` with the install line (nothing runs or is written)."""
+    v = installed_crushdem_version()
+    if v is None or _version_tuple(v) < _version_tuple(PIN):
+        raise PackageTooOld(f"history-match needs crushdem {PIN} or later, the release whose Settings carry the seven parameters "
+                            f"(installed: {v or 'none'}); install it with `{INSTALL_LINE}`")
+    return v
+
+
+def package_released() -> dict[str, float]:
+    """The seven parameters at the values the package's product case takes (``Settings.energy_parameters`` and the throw and nip angle)."""
+    st = R.package_settings(P.PRODUCT_CASE)
+    ep = st.energy_parameters()
+    out = {k: float(ep[k]) for k in PARAMETER_NAMES if k in ep}
+    out.update(throw_m=float(st.throw_m), nip_angle_deg=float(st.nip_angle_deg))
+    return out
+
+
+def package_measured(feed: str):
+    """The package's measurement of a feed class (throughput, net power, their digitisation noise and sources)."""
+    from crushdem.cases import barrios2020 as case
+
+    return case.measured(feed)
+
+
+def point_for(feed: str) -> P.Point:
+    """The product's operating point of a feed class; a class outside the paper's three is a ``ValueError`` that lists them."""
+    for p in P.POINTS:
+        if p.feed_class == feed:
+            return p
+    raise ValueError(f"unknown feed class {feed!r}: the feed classes are {', '.join(FEEDS)}")
+
+
+# --- the space ------------------------------------------------------------------------------------------------------------------------
+
+PARAMETER_NAMES = ("fracture_energy_scale", "damage_gamma", "restitution_ore_ore", "restitution_ore_steel", "rolling_friction_scale",
+                   "throw_m", "nip_angle_deg")
+
+
+@dataclass(frozen=True)
+class Parameter:
+    """One parameter: its range, whether the design is uniform on its logarithm, and its released value."""
+
+    name: str
+    low: float
+    high: float
+    log: bool
+    released: float
+
+    def to_value(self, u):
+        if self.log:
+            return np.exp(math.log(self.low) + np.asarray(u) * (math.log(self.high) - math.log(self.low)))
+        return self.low + np.asarray(u) * (self.high - self.low)
+
+    def to_unit(self, v):
+        v = np.asarray(v, dtype=float)
+        if self.log:
+            return (np.log(v) - math.log(self.low)) / (math.log(self.high) - math.log(self.low))
+        return (v - self.low) / (self.high - self.low)
+
+
+@dataclass(frozen=True)
+class Space:
+    parameters: tuple[Parameter, ...]
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        return tuple(p.name for p in self.parameters)
+
+    @property
+    def dimension(self) -> int:
+        return len(self.parameters)
+
+    def to_values(self, u: np.ndarray) -> list[dict[str, float]]:
+        """The parameters' values of each row of a unit-cube design."""
+        u = np.atleast_2d(u)
+        cols = [p.to_value(u[:, i]) for i, p in enumerate(self.parameters)]
+        return [{p.name: float(cols[i][r]) for i, p in enumerate(self.parameters)} for r in range(u.shape[0])]
+
+    def to_unit(self, values: Mapping[str, float]) -> np.ndarray:
+        return np.array([float(p.to_unit(values[p.name])) for p in self.parameters])
+
+    def to_unit_many(self, values: Sequence[Mapping[str, float]]) -> np.ndarray:
+        return np.array([self.to_unit(v) for v in values])
+
+    def released_values(self) -> dict[str, float]:
+        return {p.name: p.released for p in self.parameters}
+
+
+def parameter_space(released: Mapping[str, float] | None = None) -> Space:
+    """The space of the seven parameters. ``released`` (default: the package's product case) sets the released value of each, and the
+    range of ``damage_gamma`` is 0.25 to 4 times its released value."""
+    rel = dict(package_released() if released is None else released)
+    missing = [n for n in PARAMETER_NAMES if n not in rel]
+    if missing:
+        raise ValueError(f"the released values lack {', '.join(missing)}")
+    g = float(rel["damage_gamma"])
+    spec = {"fracture_energy_scale": (0.5, 8.0, True), "damage_gamma": (0.25 * g, 4.0 * g, True), "restitution_ore_ore": (0.10, 0.60, False),
+            "restitution_ore_steel": (0.10, 0.60, False), "rolling_friction_scale": (0.0, 4.0, False), "throw_m": (0.006, 0.012, False),
+            "nip_angle_deg": (15.0, 25.0, False)}
+    return Space(tuple(Parameter(n, *spec[n], float(rel[n])) for n in PARAMETER_NAMES))
+
+
+# --- the design -----------------------------------------------------------------------------------------------------------------------
+
+def min_distance(u: np.ndarray) -> float:
+    """The smallest distance between two rows (the maximin criterion)."""
+    d = np.sqrt(((u[:, None, :] - u[None, :, :]) ** 2).sum(axis=2))
+    return float(d[np.triu_indices(len(u), 1)].min())
+
+
+def strata_counts(u: np.ndarray, n: int) -> np.ndarray:
+    """For each column of a unit-cube design, the points in each of ``n`` equal strata (shape columns by strata)."""
+    idx = np.minimum((np.asarray(u) * n).astype(int), n - 1)
+    return np.array([np.bincount(idx[:, k], minlength=n) for k in range(idx.shape[1])])
+
+
+def latin_hypercube(n: int, d: int, seed: int, tries: int = LHS_TRIES) -> np.ndarray:
+    """The maximin Latin hypercube of ``n`` points in ``d`` dimensions: the best of ``tries`` random hypercubes (one point in each of ``n``
+    strata of every column, at a random place inside it) by the smallest distance between two points. Fixed seed, same design."""
+    rng = np.random.default_rng(seed)
+    best, best_d = None, -1.0
+    for _ in range(tries):
+        u = (np.argsort(rng.random((n, d)), axis=0) + rng.random((n, d))) / n
+        m = min_distance(u)
+        if m > best_d:
+            best, best_d = u, m
+    return best
+
+
+def maximin_subset(u: np.ndarray, k: int) -> np.ndarray:
+    """``k`` rows of ``u`` chosen greedily to maximise the smallest distance between two of them, from its first row (``u`` comes from a
+    seeded random draw, so the first row is a random survivor)."""
+    k = min(k, len(u))
+    chosen = [0]
+    nearest = np.sqrt(((u - u[0]) ** 2).sum(axis=1))
+    while len(chosen) < k:
+        nxt = int(np.argmax(nearest))
+        chosen.append(nxt)
+        nearest = np.minimum(nearest, np.sqrt(((u - u[nxt]) ** 2).sum(axis=1)))
+    return u[chosen]
+
+
+# --- the emulator -------------------------------------------------------------------------------------------------------------------
+
+def _sq_distance(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    d2 = (a ** 2).sum(1)[:, None] + (b ** 2).sum(1)[None, :] - 2.0 * a @ b.T
+    return np.maximum(d2, 0.0)
+
+
+def _lml(theta: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[float, np.ndarray]:
+    """The concentrated log marginal likelihood (constant mean at its generalised least squares value) and its gradient in the logarithms
+    of the length scales, the signal variance and the noise variance."""
+    n, d = x.shape
+    ell, sf2, sn2 = np.exp(theta[:d]), math.exp(theta[d]), math.exp(theta[d + 1])
+    sq = ((x[:, None, :] - x[None, :, :]) ** 2) / ell ** 2
+    kf = np.exp(-0.5 * sq.sum(axis=2))
+    k = sf2 * kf + (sn2 + JITTER) * np.eye(n)
+    try:
+        chol = np.linalg.cholesky(k)
+    except np.linalg.LinAlgError:
+        return -np.inf, np.zeros(d + 2)
+    kinv = np.linalg.inv(k)
+    one = np.ones(n)
+    ki1 = kinv @ one
+    mu = float(ki1 @ y) / float(ki1 @ one)
+    r = y - mu
+    alpha = kinv @ r
+    lml = -0.5 * float(r @ alpha) - float(np.log(np.diag(chol)).sum()) - 0.5 * n * math.log(2.0 * math.pi)
+    w = np.outer(alpha, alpha) - kinv
+    skf = sf2 * kf
+    g = np.empty(d + 2)
+    g[:d] = 0.5 * np.einsum("ij,ijk->k", w * skf, sq)
+    g[d] = 0.5 * float((w * skf).sum())
+    g[d + 1] = 0.5 * float(np.trace(w)) * sn2
+    return lml, g
+
+
+def _bounds(d: int) -> tuple[np.ndarray, np.ndarray]:
+    """Bounds of the logarithms of the hyperparameters on standardized outputs: length scales 0.05 to 50 on the unit cube, signal variance
+    0.01 to 100, noise variance 1e-6 to 1."""
+    lo = np.r_[np.full(d, math.log(0.05)), math.log(1e-2), math.log(1e-6)]
+    hi = np.r_[np.full(d, math.log(50.0)), math.log(1e2), math.log(1.0)]
+    return lo, hi
+
+
+def _ascend(theta0: np.ndarray, x: np.ndarray, y: np.ndarray, iterations: int) -> tuple[float, np.ndarray]:
+    """Adam on the log marginal likelihood from ``theta0`` inside the bounds; the best point seen."""
+    lo, hi = _bounds(x.shape[1])
+    theta = np.clip(theta0, lo, hi)
+    m, v = np.zeros_like(theta), np.zeros_like(theta)
+    best, best_theta = -np.inf, theta.copy()
+    for t in range(1, iterations + 1):
+        f, g = _lml(theta, x, y)
+        if f > best:
+            best, best_theta = f, theta.copy()
+        lr = 0.1 * 0.05 ** (t / iterations)
+        m = 0.9 * m + 0.1 * g
+        v = 0.999 * v + 0.001 * g * g
+        theta = np.clip(theta + lr * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-8), lo, hi)
+    f, _ = _lml(theta, x, y)
+    return (f, theta) if f > best else (best, best_theta)
+
+
+class GaussianProcess:
+    """A Gaussian process on ``x`` (rows in the unit cube) with a constant mean, a squared-exponential kernel with one length scale per
+    column and a nugget; ``hyper`` states the fitted hyperparameters in the units of the output."""
+
+    def __init__(self, x: np.ndarray, y: np.ndarray, theta: np.ndarray, start: int = 0):
+        self.x = np.asarray(x, dtype=float)
+        y = np.asarray(y, dtype=float)
+        self.n, self.d = self.x.shape
+        self.y = y
+        self._y0 = float(y.mean())
+        self._sd = float(y.std()) if float(y.std()) > 1e-12 else 1.0
+        ys = (y - self._y0) / self._sd
+        self.theta = np.asarray(theta, dtype=float)
+        self._ell = np.exp(self.theta[: self.d])
+        self._sf2, self._sn2 = math.exp(self.theta[self.d]), math.exp(self.theta[self.d + 1])
+        lml, _ = _lml(self.theta, self.x, ys)
+        sq = _sq_distance(self.x / self._ell, self.x / self._ell)
+        k = self._sf2 * np.exp(-0.5 * sq) + (self._sn2 + JITTER) * np.eye(self.n)
+        self._kinv = np.linalg.inv(k)
+        one = np.ones(self.n)
+        self._ki1 = self._kinv @ one
+        self._denom = float(self._ki1 @ one)
+        self._mu = float(self._ki1 @ ys) / self._denom
+        self._alpha = self._kinv @ (ys - self._mu)
+        self.hyper = {"length_scale": [float(v) for v in self._ell], "signal_variance": self._sf2 * self._sd ** 2,
+                      "noise_variance": self._sn2 * self._sd ** 2, "mean": self._y0 + self._mu * self._sd,
+                      "log_marginal_likelihood": lml - self.n * math.log(self._sd), "output_scale": self._sd, "start": int(start)}
+
+    def predict(self, xs: np.ndarray, chunk: int = 20000) -> tuple[np.ndarray, np.ndarray]:
+        """The posterior mean and variance of the latent function (the nugget is not part of it) at the rows of ``xs``."""
+        xs = np.atleast_2d(np.asarray(xs, dtype=float))
+        means, variances = [], []
+        a = self.x / self._ell
+        for i in range(0, len(xs), chunk):
+            ks = self._sf2 * np.exp(-0.5 * _sq_distance(xs[i:i + chunk] / self._ell, a))
+            means.append(self._mu + ks @ self._alpha)
+            kk = ks @ self._kinv
+            var = self._sf2 - (kk * ks).sum(axis=1) + (1.0 - ks @ self._ki1) ** 2 / self._denom
+            variances.append(np.maximum(var, 0.0))
+        return self._y0 + self._sd * np.concatenate(means), self._sd ** 2 * np.concatenate(variances)
+
+    def loo(self) -> dict:
+        """Leave-one-out at the fitted hyperparameters (closed form, the constant mean held at its fitted value): the standardized errors
+        (observed minus predicted over the predictive standard deviation of the observation), their mean square and the root mean square
+        error in the units of the output."""
+        diag = np.diag(self._kinv)
+        e = self._alpha / np.sqrt(diag)
+        err = self._alpha / diag * self._sd
+        return {"n": int(self.n), "standardized_errors": [float(v) for v in e], "mean_square": float(np.mean(e ** 2)),
+                "max_abs": float(np.abs(e).max()), "rmse": float(math.sqrt(float(np.mean(err ** 2))))}
+
+
+def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = GP_STARTS, iterations: int = GP_ITERATIONS) -> GaussianProcess:
+    """Fit the emulator by maximising the log marginal likelihood from ``starts`` starts (the first a fixed one, the rest drawn from the
+    seed), on the standardized output."""
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    n, d = x.shape
+    sd = float(y.std()) if float(y.std()) > 1e-12 else 1.0
+    ys = (y - y.mean()) / sd
+    rng = np.random.default_rng(seed)
+    best, best_theta, best_start = -np.inf, None, 0
+    for s in range(starts):
+        if s == 0:
+            theta0 = np.r_[np.zeros(d), 0.0, math.log(1e-3)]
+        else:
+            theta0 = np.r_[rng.uniform(math.log(0.2), math.log(3.0), d), rng.uniform(math.log(0.3), math.log(3.0)),
+                           rng.uniform(math.log(1e-4), math.log(1e-1))]
+        f, theta = _ascend(theta0, x, ys, iterations)
+        if f > best:
+            best, best_theta, best_start = f, theta, s
+    if best_theta is None:
+        raise ValueError("no hyperparameters gave a positive definite kernel")
+    return GaussianProcess(x, y, best_theta, best_start)
+
+
+# --- the implausibility ---------------------------------------------------------------------------------------------------------------
+
+def implausibility(mean, var, v_obs, v_disc):
+    """I(x) = |0 - mu(x)| / sqrt(s(x)^2 + v_obs + v_disc): the distance of the emulated output from its target (zero, the measurement in
+    log terms) in standard deviations of the emulator, the observation and the model discrepancy together."""
+    return np.abs(np.asarray(mean, dtype=float)) / np.sqrt(np.asarray(var, dtype=float) + v_obs + v_disc)
+
+
+def observation_variances(measured) -> dict[str, float]:
+    """The variance of the measurement in log terms: the digitisation noise over the measured value, squared. A net power the paper states
+    in its text carries no digitisation noise (as in the product's document)."""
+    power_noise = 0.0 if str(measured.net_power_source).startswith("text") else measured.net_power_noise_kw
+    return {"throughput": (measured.throughput_noise_kg_h / measured.throughput_kg_h) ** 2,
+            "net_power": (power_noise / measured.net_power_kw) ** 2}
+
+
+def outputs_of(throughput_kg_h, net_power_kw, measured) -> dict[str, float] | None:
+    """z1 and z2 of a run, or None when either output is absent or not positive and finite (the logarithm does not exist)."""
+    if throughput_kg_h is None or net_power_kw is None:
+        return None
+    if not (math.isfinite(throughput_kg_h) and math.isfinite(net_power_kw) and throughput_kg_h > 0.0 and net_power_kw > 0.0):
+        return None
+    return {"throughput": math.log(throughput_kg_h / measured.throughput_kg_h), "net_power": math.log(net_power_kw / measured.net_power_kw)}
+
+
+# --- the run of a point ---------------------------------------------------------------------------------------------------------------
+
+def settings_for(values: Mapping[str, float]):
+    """The package's settings of the product's case with the seven parameters replaced (``dataclasses.replace`` on its ``Settings``)."""
+    unknown = sorted(set(values) - set(PARAMETER_NAMES))
+    missing = [n for n in PARAMETER_NAMES if n not in values]
+    if missing or unknown:
+        raise ValueError(f"the seven values are {', '.join(PARAMETER_NAMES)}; missing: {', '.join(missing) or 'none'}; unknown: {', '.join(unknown) or 'none'}")
+    return dataclasses.replace(R.package_settings(P.PRODUCT_CASE), **{n: float(values[n]) for n in PARAMETER_NAMES})
+
+
+def hm_run_key(point: P.Point, settings: P.RunSettings, values: Mapping[str, float], package_id: tuple[str, str] | None = None) -> str:
+    """The key of a stored run: the sha256 digest of the point, the run settings, the seven values, the package version and the bytes of the
+    installed package (``package_id``, a version and a digest, defaults to the installed one). Another value of any of the seven never
+    gives the same key."""
+    missing = [n for n in PARAMETER_NAMES if n not in values]
+    if missing:
+        raise ValueError(f"the key needs the seven values; missing: {', '.join(missing)}")
+    version, digest = package_id if package_id is not None else (R.package_version(), R.package_digest())
+    payload = {"case": P.PRODUCT_CASE, "point": dataclasses.asdict(point), "settings": dataclasses.asdict(settings),
+               "parameters": {n: float(values[n]) for n in sorted(PARAMETER_NAMES)}, "package": version, "files": digest}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def outcome_of_record(record: dict, point: P.Point, throw_m: float) -> dict:
+    """The status and the whole-run throughput [kg/h] and net power [kW] of a run's record, through the product's document
+    (``document._simulation_block``): never recomputed here."""
+    from ..model.crusher import labjaw
+    from . import document
+
+    _, comparison = document._package()
+    f80 = labjaw.class_f80_mm(point.lower_mm, point.upper_mm)
+    sim, _ = document._simulation_block(comparison, point, record, f80, P.CSS_MM + 1e3 * throw_m, None, False)
+    return {"status": sim["status"], "error": sim["error"], "throughput_whole_run_kg_h": sim["throughput_whole_run_kg_h"],
+            "net_power_whole_run_kw": sim["net_power_whole_run_kw"], "strokes": sim["strokes"]}
+
+
+@contextlib.contextmanager
+def _case_settings(named):
+    """Inside the block the product's run path (``runs.run_point``) reads ``named`` as the package's settings of the product's case. The
+    override lives in the process that opens the block (a spawned worker), and ends with it."""
+    original = R.package_settings
+    R.package_settings = lambda name: named if name == P.PRODUCT_CASE else original(name)
+    try:
+        yield
+    finally:
+        R.package_settings = original
+
+
+def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict) -> dict:
+    """The process of one run: the product's run path with the seven values, the record saved under their key, its outcome."""
+    R.limit_threads(threads)
+    st = P.RunSettings(**{**settings, "overlaps": None if settings["overlaps"] is None else tuple(settings["overlaps"]),
+                          "frames": None if settings["frames"] is None else tuple(settings["frames"])})
+    point = point_for(feed)
+    try:
+        with _case_settings(settings_for(values)):
+            raw = R.run_point(point, st, P.PRODUCT_CASE)
+        raw = dataclasses.replace(raw, key=hm_run_key(point, st, values))
+        R.save_raw(Path(runs_dir), raw)
+        return {**outcome_of_record(raw.record, point, values["throw_m"]), "wall_s": raw.wall_s, "origin": "ran"}
+    except Exception as exc:                               # a run that cannot finish is a result to record, never to repair
+        return {"status": "worker_error", "error": f"{type(exc).__name__}: {exc}", "throughput_whole_run_kg_h": None,
+                "net_power_whole_run_kw": None, "strokes": None, "wall_s": None, "origin": "ran"}
+
+
+class PackageRunner:
+    """The run function of the study: each point is the product's case with the seven values, run through the product's run path in
+    spawned processes (at most ``jobs``, each of at most ``threads`` threads) and stored under its key; a run that exists is loaded."""
+
+    def __init__(self, runs_dir: str | Path, jobs: int = WAVE_SIZE, threads: int = 1, run_settings: P.RunSettings = RUN_SETTINGS,
+                 log: Callable[[str], None] = print):
+        self.runs_dir, self.jobs, self.threads, self.settings, self.log = Path(runs_dir), jobs, threads, run_settings, log
+
+    def key(self, values: Mapping[str, float], feed: str) -> str:
+        return hm_run_key(point_for(feed), self.settings, values)
+
+    def run(self, values_list: list[dict], feed: str) -> list[dict]:
+        point = point_for(feed)
+        out: list[dict | None] = [None] * len(values_list)
+        todo = []
+        for i, v in enumerate(values_list):
+            raw = R.load_raw(self.runs_dir, point, self.key(v, feed), P.PRODUCT_CASE)
+            if raw is None:
+                todo.append(i)
+            else:
+                out[i] = {**outcome_of_record(raw.record, point, v["throw_m"]), "wall_s": raw.wall_s, "origin": "loaded"}
+        if todo:
+            sdict = dataclasses.asdict(self.settings)
+            ctx = multiprocessing.get_context("spawn")
+            with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, min(self.jobs, len(todo))), mp_context=ctx) as pool:
+                futures = {pool.submit(_worker, values_list[i], feed, str(self.runs_dir), self.threads, sdict): i for i in todo}
+                for fut in concurrent.futures.as_completed(futures):
+                    i = futures[fut]
+                    out[i] = fut.result()
+                    self.log(f"history-match: run {i} at {feed} ended with status {out[i]['status']}")
+        return out  # type: ignore[return-value]
+
+
+# --- the region of a wave ---------------------------------------------------------------------------------------------------------------
+
+@dataclass
+class Region:
+    """What the emulators of the waves up to ``wave`` say about the whole space: the non-implausible points of a uniform candidate set."""
+
+    wave: int
+    waves: list[int]
+    training_ids: list[str]
+    reason: str | None = None
+    emulators: dict[str, GaussianProcess] | None = None
+    candidates: int | None = None
+    survivors: np.ndarray = dataclasses.field(default_factory=lambda: np.zeros((0, 0)))
+    survivor_means: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
+    v_obs: dict[str, float] = dataclasses.field(default_factory=dict)
+
+    @property
+    def non_implausible(self) -> int | None:
+        return None if self.candidates is None else int(self.survivors.shape[0])
+
+    @property
+    def share(self) -> float | None:
+        return None if self.candidates is None else self.survivors.shape[0] / self.candidates
+
+    def implausibility(self, u: np.ndarray) -> np.ndarray:
+        """The largest implausibility over the two outputs at the rows of ``u`` (unit cube)."""
+        if self.emulators is None:
+            raise ValueError(self.reason or "no emulator was fitted")
+        return np.max([self._one(j, u) for j in OUTPUTS], axis=0)
+
+    def _one(self, j: str, u: np.ndarray) -> np.ndarray:
+        mean, var = self.emulators[j].predict(u)
+        return implausibility(mean, var, self.v_obs[j], V_DISC[j])
+
+
+def training_set(waves: Sequence[dict], space: Space) -> tuple[list[str], np.ndarray, dict[str, np.ndarray]]:
+    """The runs of the calibration waves an emulator may see: those with both outputs (a run that did not complete has none)."""
+    ids, xs, zs = [], [], {j: [] for j in OUTPUTS}
+    for doc in waves:
+        for r in doc["runs"]:
+            if r.get("outputs") is not None and r["status"] == "complete":
+                ids.append(r["id"])
+                xs.append(space.to_unit(r["values"]))
+                for j in OUTPUTS:
+                    zs[j].append(r["outputs"][j])
+    return ids, (np.array(xs) if xs else np.zeros((0, space.dimension))), {j: np.array(v) for j, v in zs.items()}
+
+
+def analyse(waves: Sequence[dict], space: Space, wave: int) -> Region:
+    """Fit an emulator per output to the completed runs of ``waves`` (calibration waves up to ``wave``, each with its ``runs``) and find
+    the non-implausible points of ``N_CANDIDATES`` uniform candidates (a seed fixed by the wave). The measurement is the one the waves'
+    files state."""
+    ids, x, z = training_set(waves, space)
+    region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids)
+    if len(ids) < MIN_COMPLETED:
+        region.reason = f"fewer than {MIN_COMPLETED} completed runs ({len(ids)}): no emulator is fitted"
+        return region
+    meas = waves[0]["measured"]
+    region.v_obs = observation_variances(SimpleNamespace(**meas))
+    region.emulators = {j: fit_gp(x, z[j]) for j in OUTPUTS}
+    u = np.random.default_rng(CANDIDATE_SEED + wave).random((N_CANDIDATES, space.dimension))
+    imp = region.implausibility(u)
+    keep = imp <= THRESHOLD
+    region.candidates = N_CANDIDATES
+    region.survivors = u[keep]
+    region.survivor_means = {j: region.emulators[j].predict(region.survivors)[0] for j in OUTPUTS} if keep.any() else {}
+    return region
+
+
+def _quantiles(v: np.ndarray) -> dict:
+    return {"min": float(v.min()), "median": float(np.median(v)), "max": float(v.max())}
+
+
+def region_block(region: Region, space: Space, runs: list[dict]) -> dict:
+    """The region as the wave file states it: the counts, the predicted ratios to the measurement and the parameter ranges of the
+    survivors, with the share of them at each edge of the range, and the closest observed run."""
+    if region.reason is not None:
+        return {"candidates": None, "non_implausible": None, "share": None, "reason": region.reason, "threshold": THRESHOLD}
+    block: dict[str, Any] = {"candidates": region.candidates, "non_implausible": region.non_implausible, "share": region.share, "reason": None,
+                             "threshold": THRESHOLD, "predicted_ratio": None, "parameters": None}
+    if region.non_implausible:
+        block["predicted_ratio"] = {j: _quantiles(np.exp(region.survivor_means[j])) for j in OUTPUTS}
+        vals = {p.name: p.to_value(region.survivors[:, i]) for i, p in enumerate(space.parameters)}
+        block["parameters"] = {p.name: {"min": float(vals[p.name].min()), "max": float(vals[p.name].max()),
+                                         "share_at_lower_edge": float(np.mean(region.survivors[:, i] < 0.02)),
+                                         "share_at_upper_edge": float(np.mean(region.survivors[:, i] > 0.98))}
+                               for i, p in enumerate(space.parameters)}
+    seen = [r for r in runs if r.get("observed_implausibility") is not None]
+    block["closest_run"] = None if not seen else min(({"id": r["id"], "observed_implausibility": r["observed_implausibility"]} for r in seen),
+                                                       key=lambda r: r["observed_implausibility"])
+    return block
+
+
+def emulator_block(region: Region) -> dict | None:
+    """The emulators as the wave file states them: the waves and runs they were fitted on, each output's hyperparameters, leave-one-out
+    diagnostics and training outputs."""
+    if region.emulators is None:
+        return None
+    return {"fitted_on_waves": region.waves, "n_train": len(region.training_ids), "training_runs": region.training_ids,
+            "seed": GP_SEED, "starts": GP_STARTS, "iterations": GP_ITERATIONS,
+            "outputs": {j: {"hyper": region.emulators[j].hyper, "leave_one_out": region.emulators[j].loo(),
+                            "training_z": [float(v) for v in region.emulators[j].y]} for j in OUTPUTS}}
+
+
+# --- the wave files -------------------------------------------------------------------------------------------------------------------
+
+def wave_path(runs_dir: str | Path, wave: int, feed: str) -> Path:
+    """``wave-NN.json`` for the calibration feed, ``wave-NN-<feed>.json`` for a held-out one."""
+    return Path(runs_dir) / (f"wave-{wave:02d}" + ("" if feed == CALIBRATION_FEED else "-" + feed.replace("/", "-")) + ".json")
+
+
+def kind_of(feed: str) -> str:
+    return "calibration" if feed == CALIBRATION_FEED else "held_out"
+
+
+def read_wave(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def write_wave(path: Path, doc: dict) -> dict:
+    """Write a wave file (a number that is not finite is refused) and return its JSON form."""
+    text = json.dumps(doc, indent=1, allow_nan=False)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text + "\n", encoding="utf-8")
+    return json.loads(text)
+
+
+def _finite(x: Any, where: str) -> None:
+    if isinstance(x, bool):
+        return
+    if isinstance(x, float) and not math.isfinite(x):
+        raise ValueError(f"the wave file holds a number that is not finite at {where}")
+    if isinstance(x, dict):
+        for k, v in x.items():
+            _finite(v, f"{where}.{k}")
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            _finite(v, f"{where}[{i}]")
+
+
+def validate_wave(doc: dict, space: Space) -> None:
+    """Refuse a wave file that lacks a field, holds a number that is not finite or a status outside the closed set, or whose design leaves
+    the parameters' ranges or (wave 1) puts two points in one stratum. The message names the field."""
+    for f in ("schema", "wave", "feed_class", "kind", "status", "parameters", "measured", "design", "runs", "failed", "emulator", "region", "next_wave"):
+        if f not in doc:
+            raise ValueError(f"the wave file lacks the field {f!r}")
+    if doc["schema"] != SCHEMA:
+        raise ValueError(f"the wave file's schema is {doc['schema']!r}, not {SCHEMA!r}")
+    if doc["feed_class"] not in FEEDS or doc["kind"] != kind_of(doc["feed_class"]):
+        raise ValueError(f"feed_class {doc['feed_class']!r} and kind {doc['kind']!r} do not agree")
+    if doc["status"] not in WAVE_STATUSES:
+        raise ValueError(f"status {doc['status']!r} is outside {WAVE_STATUSES}")
+    if [p["name"] for p in doc["parameters"]] != list(space.names):
+        raise ValueError(f"the parameters of the file are not {', '.join(space.names)}")
+    design = doc["design"]
+    if design.get("method") not in DESIGN_METHODS or not design.get("points"):
+        raise ValueError("the design has no method of the closed set or no points")
+    for pt in design["points"]:
+        for p in space.parameters:
+            v = pt["values"].get(p.name)
+            if v is None or not (p.low * (1 - 1e-9) - 1e-12 <= v <= p.high * (1 + 1e-9) + 1e-12):
+                raise ValueError(f"the design point {pt.get('id')} has {p.name} = {v!r} outside {p.low:g} to {p.high:g}")
+    if design["method"] == "maximin_latin_hypercube":
+        n = len(design["points"])
+        counts = strata_counts(space.to_unit_many([pt["values"] for pt in design["points"]]), n)
+        for i, p in enumerate(space.parameters):
+            if not (counts[i] == 1).all():
+                raise ValueError(f"the design has two points in one of the {n} strata of {p.name}")
+    if doc["status"] == "designed":
+        if doc["runs"] or doc["failed"] or doc["emulator"] is not None or doc["region"] is not None:
+            raise ValueError("a designed wave has runs, failed runs, an emulator or a region")
+        return
+    if len(doc["runs"]) != len(design["points"]):
+        raise ValueError("the wave has a run for each design point and no other")
+    ids = set()
+    for r in doc["runs"]:
+        ids.add(r["id"])
+        if r.get("status") not in STATUSES:
+            raise ValueError(f"the run {r.get('id')} has the status {r.get('status')!r}, outside {STATUSES}")
+        for f in ("throughput_whole_run_kg_h", "net_power_whole_run_kw"):
+            v = r.get(f, "absent")
+            if v == "absent":
+                raise ValueError(f"the run {r['id']} lacks {f}")
+            if v is not None and (not isinstance(v, (int, float)) or not math.isfinite(v)):
+                raise ValueError(f"the run {r['id']} has {f} = {v!r}, which is not finite")
+            if v is None and r["status"] == "complete":
+                raise ValueError(f"the run {r['id']} completed and has no {f}")
+        _finite(r, f"run {r['id']}")
+    for f in doc["failed"]:
+        if f["id"] not in ids:
+            raise ValueError(f"the failed run {f['id']} is not a run of the wave")
+    em = doc["emulator"]
+    if em is not None:
+        if em["n_train"] != len(em["training_runs"]):
+            raise ValueError(f"n_train {em['n_train']} is not the {len(em['training_runs'])} training runs")
+        _finite(em, "emulator")
+        for j in OUTPUTS:
+            if em["outputs"][j]["leave_one_out"]["n"] != em["n_train"]:
+                raise ValueError(f"the leave-one-out of {j} does not cover the {em['n_train']} training runs")
+    _finite(doc["region"], "region")
+    _finite(doc["measured"], "measured")
+
+
+# --- designing and running a wave ---------------------------------------------------------------------------------------------------------
+
+def _measured_block(measured) -> dict:
+    return {"feed_class": measured.feed_class, "throughput_kg_h": measured.throughput_kg_h, "throughput_noise_kg_h": measured.throughput_noise_kg_h,
+            "net_power_kw": measured.net_power_kw, "net_power_noise_kw": measured.net_power_noise_kw,
+            "net_power_source": measured.net_power_source, "v_obs": observation_variances(measured), "v_disc": dict(V_DISC)}
+
+
+def _wave_id(wave: int, feed: str, i: int) -> str:
+    return f"w{wave:02d}" + ("" if feed == CALIBRATION_FEED else "-" + feed.replace("/", "-")) + f"-p{i}"
+
+
+def _calibration_history(runs_dir: Path, upto: int) -> list[dict]:
+    docs = []
+    for k in range(1, upto + 1):
+        doc = read_wave(wave_path(runs_dir, k, CALIBRATION_FEED))
+        if doc is None or doc.get("status") != "analysed":
+            raise NoNextWave(f"wave {k} has no analysed wave file in {runs_dir}: run it before a wave that is drawn from it")
+        docs.append(doc)
+    return docs
+
+
+def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measured, log: Callable[[str], None] = print) -> dict:
+    """The design of a wave, written as a ``designed`` wave file (a wave file that holds a design already keeps it). Wave 1 at the
+    calibration feed is a maximin Latin hypercube; any later wave, and a wave at a held-out feed, is drawn from the non-implausible region
+    of the emulator of the wave before it (of ``wave`` itself for a held-out feed): ``NoNextWave`` when that region is empty, or the wave
+    before it has no analysed file, and then no file is written."""
+    runs_dir = Path(runs_dir)
+    point_for(feed)
+    path = wave_path(runs_dir, wave, feed)
+    existing = read_wave(path)
+    if existing is not None and existing.get("design", {}).get("points"):
+        return existing
+    if feed == CALIBRATION_FEED and wave == 1:
+        u = latin_hypercube(WAVE_SIZE, space.dimension, DESIGN_SEED)
+        design: dict[str, Any] = {"method": "maximin_latin_hypercube", "seed": DESIGN_SEED, "tries": LHS_TRIES, "candidates": None,
+                                  "non_implausible": None, "non_implausible_share": None, "source_wave": None}
+    else:
+        source = wave - 1 if feed == CALIBRATION_FEED else wave
+        region = analyse(_calibration_history(runs_dir, source), space, source)
+        if region.reason is not None:
+            raise NoNextWave(f"wave {wave} is not designed: {region.reason}")
+        if not region.non_implausible:
+            raise NoNextWave(f"wave {wave} is not designed: the non-implausible region of wave {source} is empty "
+                             f"(none of {region.candidates} candidates has an implausibility of at most {THRESHOLD:g})")
+        u = maximin_subset(region.survivors, WAVE_SIZE)
+        design = {"method": "non_implausible_rejection", "seed": CANDIDATE_SEED + source, "tries": None, "candidates": region.candidates,
+                  "non_implausible": region.non_implausible, "non_implausible_share": region.share, "source_wave": source}
+    values = space.to_values(u)
+    design["points"] = [{"id": _wave_id(wave, feed, i), "values": v, "unit": [float(x) for x in u[i]]} for i, v in enumerate(values)]
+    doc = {"schema": SCHEMA, "wave": wave, "feed_class": feed, "kind": kind_of(feed), "status": "designed", "crushdem": installed_crushdem_version(),
+           "parameters": [{"name": p.name, "low": p.low, "high": p.high, "log": p.log, "released": p.released} for p in space.parameters],
+           "measured": _measured_block(measured), "design": design, "runs": [], "failed": [], "emulator": None, "region": None, "next_wave": None}
+    validate_wave(doc, space)
+    out = write_wave(path, doc)
+    log(f"history-match: wave {wave} at {feed} designed ({design['method']}) -> {path}")
+    return out
+
+
+def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space, measured, log: Callable[[str], None] = print) -> dict:
+    """Run a wave: its design (from its file, or designed now), its runs through ``runner`` (``key(values, feed)`` and
+    ``run(values_list, feed)`` giving each run's status, whole-run throughput and net power), the outputs of each, and, at the calibration
+    feed, the emulators of the waves so far and the region; at a held-out feed, each run's ratios to the measurement. The wave file is
+    written and its JSON form returned."""
+    runs_dir = Path(runs_dir)
+    doc = design_wave(runs_dir, wave, feed, space, measured, log)
+    points_ = doc["design"]["points"]
+    meas = _measured_block(measured)
+    outcomes = runner.run([pt["values"] for pt in points_], feed)
+    runs_out, failed = [], []
+    v = meas["v_obs"]
+    for pt, oc in zip(points_, outcomes):
+        q, p = oc.get("throughput_whole_run_kg_h"), oc.get("net_power_whole_run_kw")
+        z = outputs_of(q, p, measured) if oc["status"] == "complete" else None
+        rec = {"id": pt["id"], "values": pt["values"], "key": runner.key(pt["values"], feed), "origin": oc.get("origin"), "status": oc["status"],
+               "error": oc.get("error"), "throughput_whole_run_kg_h": q, "net_power_whole_run_kw": p, "wall_s": oc.get("wall_s"), "outputs": z,
+               "used_by_emulator": z is not None and kind_of(feed) == "calibration",
+               "observed_implausibility": None if z is None else max(abs(z[j]) / math.sqrt(v[j] + V_DISC[j]) for j in OUTPUTS)}
+        if kind_of(feed) == "held_out":
+            rec["ratios"] = None if z is None else {"throughput": q / measured.throughput_kg_h, "net_power": p / measured.net_power_kw,
+                                                    "energy": (p / q) / (measured.net_power_kw / measured.throughput_kg_h)}
+        if z is None:
+            failed.append({"id": pt["id"], "status": oc["status"], "error": oc.get("error"),
+                           "reason": oc["status"] if oc["status"] != "complete" else "an output is absent or not positive"})
+        runs_out.append(rec)
+    doc = {**doc, "measured": meas, "status": "analysed", "runs": runs_out, "failed": failed, "crushdem": installed_crushdem_version()}
+    if kind_of(feed) == "calibration":
+        waves = _calibration_history(runs_dir, wave - 1) if wave > 1 else []
+        region = analyse([*waves, doc], space, wave)
+        doc["emulator"] = emulator_block(region)
+        doc["region"] = region_block(region, space, runs_out)
+        if region.reason is not None:
+            doc["next_wave"] = {"possible": False, "reason": region.reason}
+        elif not region.non_implausible:
+            doc["next_wave"] = {"possible": False, "reason": f"the non-implausible region is empty: none of {region.candidates} candidates "
+                                                             f"has an implausibility of at most {THRESHOLD:g}; no wave {wave + 1} is designed"}
+        else:
+            doc["next_wave"] = {"possible": True, "reason": None}
+    else:
+        doc["emulator"], doc["region"], doc["next_wave"] = None, None, None
+    validate_wave(doc, space)
+    out = write_wave(wave_path(runs_dir, wave, feed), doc)
+    log(f"history-match: wave {wave} at {feed}: {len(runs_out) - len(failed)} runs usable, {len(failed)} failed"
+        + ("" if out["region"] is None or out["region"]["share"] is None else f"; {out['region']['non_implausible']} of {out['region']['candidates']} candidates not implausible"))
+    return out
+
+
+# --- the command ----------------------------------------------------------------------------------------------------------------------
+
+def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measured=None, runner=None) -> int:
+    """``run.py history-match --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``. Returns 0; 3 when the wave
+    cannot be designed (an empty region, or no wave before it). ``space``, ``measured`` and ``runner`` replace the package's, for tests."""
+    ap = argparse.ArgumentParser(prog="run.py history-match", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--wave", type=int, required=True, help="the wave to design and run (1 is the Latin hypercube)")
+    ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
+    ap.add_argument("--feed", default=CALIBRATION_FEED, help=f"the feed class (default {CALIBRATION_FEED}, the calibration; the others are held out)")
+    ap.add_argument("--jobs", type=int, default=WAVE_SIZE, help=f"the runs in parallel, one process each (default {WAVE_SIZE})")
+    ap.add_argument("--threads", type=int, default=1, help="the threads each run may use (default 1; the 16/13.2 mm runs need 16)")
+    ap.add_argument("--design-only", action="store_true", help="write the design of the wave from the earlier wave files and run nothing")
+    args = ap.parse_args(argv)
+    try:
+        require_crushdem()
+    except PackageTooOld as exc:
+        raise SystemExit(f"history-match: {exc}") from exc
+    if args.wave < 1:
+        raise SystemExit("history-match: the wave starts at 1")
+    try:
+        point_for(args.feed)
+    except ValueError as exc:
+        raise SystemExit(f"history-match: {exc}") from exc
+    space = space or parameter_space()
+    measured = measured or package_measured(args.feed)
+    try:
+        if args.design_only:
+            doc = design_wave(args.runs, args.wave, args.feed, space, measured)
+        else:
+            runner = runner or PackageRunner(args.runs, jobs=args.jobs, threads=args.threads)
+            doc = run_wave(args.runs, args.wave, args.feed, runner, space=space, measured=measured)
+    except NoNextWave as exc:
+        print(f"history-match: {exc}", file=sys.stderr)
+        return 3
+    print(f"history-match: wave {doc['wave']} at {doc['feed_class']} is {doc['status']} -> {wave_path(args.runs, doc['wave'], doc['feed_class'])}")
+    if doc["next_wave"] is not None and not doc["next_wave"]["possible"]:
+        print(f"history-match: {doc['next_wave']['reason']}")
+    return 0

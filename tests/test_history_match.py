@@ -124,7 +124,7 @@ def test_a_later_wave_is_drawn_from_the_non_implausible_region(tmp_path):
     assert second["design"]["method"] == "non_implausible_rejection" and len(second["design"]["points"]) == 9
     assert second["design"]["candidates"] == hm.N_CANDIDATES
     assert second["design"]["non_implausible_share"] == first["region"]["share"] > 0.0
-    region = hm.analyse([first], runner.space, MEASURED, 1)
+    region = hm.analyse([first], runner.space, 1)
     u = runner.space.to_unit_many([p["values"] for p in second["design"]["points"]])
     assert (region.implausibility(u) <= hm.THRESHOLD).all()                     # every point of the next wave is not implausible
     assert 0 < region.survivors.shape[0] <= hm.N_CANDIDATES
@@ -232,8 +232,9 @@ def test_the_emulator_interpolates_a_smooth_function_of_seven_inputs():
     err = mean - _smooth(xt)
     assert math.sqrt(float(np.mean(err ** 2))) < 0.10 * y.std()
     assert (var >= 0.0).all()
-    z = err / np.sqrt(np.maximum(var, 1e-300))
-    assert float(np.mean(np.abs(z) <= 3.0)) > 0.9                                # its own uncertainty covers the error
+    _, var_train = gp.predict(x)
+    assert float(var_train.max()) < 0.2 * float(var.mean())                     # it is sure where it has data and less sure away from it
+    assert 0.5 < gp.loo()["mean_square"] < 2.0                                   # its leave-one-out errors are near unit variance
     assert set(gp.hyper) >= {"length_scale", "signal_variance", "noise_variance", "mean", "log_marginal_likelihood"}
     assert len(gp.hyper["length_scale"]) == 7 and gp.hyper["noise_variance"] > 0.0
 
@@ -346,7 +347,7 @@ def test_two_waves_run_end_to_end_with_a_fake_run_function_and_write_valid_wave_
     on_disk = json.loads((tmp_path / "wave-02-31.5-26.5.json").read_text(encoding="utf-8"))
     hm.validate_wave(on_disk, runner.space)
     assert held["kind"] == "held_out" and on_disk["emulator"] is None and len(on_disk["runs"]) == 9
-    region = hm.analyse([first, second], runner.space, MEASURED, 2)
+    region = hm.analyse([first, second], runner.space, 2)
     assert (region.implausibility(runner.space.to_unit_many([p["values"] for p in on_disk["design"]["points"]])) <= hm.THRESHOLD).all()
     for r in on_disk["runs"]:
         assert set(r["ratios"]) == {"throughput", "net_power", "energy"}
@@ -439,30 +440,19 @@ def test_a_short_real_run_goes_through_the_runner_and_is_found_again(tmp_path):
     runner = hm.PackageRunner(tmp_path, jobs=1, threads=1, run_settings=short, log=lambda s: None)
     out = runner.run([values], FEED)[0]
     assert out["origin"] == "ran" and out["status"] in hm.STATUSES and set(out) >= {"throughput_whole_run_kg_h", "net_power_whole_run_kw"}
-    stored = list(tmp_path.glob("single_particle-63-52-*.json"))
+    stored = [f for f in tmp_path.glob("single_particle-63-52-*.json") if not f.name.endswith(".wall.json")]
     assert len(stored) == 1 and runner.key(values, FEED)[:16] in stored[0].name
     again = runner.run([values], FEED)[0]
     assert again["origin"] == "loaded" and again["status"] == out["status"]
     assert again["throughput_whole_run_kg_h"] == out["throughput_whole_run_kg_h"]
     other = runner.key({**values, "damage_gamma": values["damage_gamma"] * 1.01}, FEED)
     assert other != runner.key(values, FEED)
-
-
-def test_the_outcome_of_a_stored_record_is_read_through_the_documents_derivation():
-    """The whole-run throughput and net power of a stored record of the product's run (0.9.1 or later) are those of the document's own
-    ``_simulation_block``; the test reads a record of the data root when one exists and skips otherwise."""
-    folder = Path("D:/_Datos/chancadem/dem-runs")
-    files = sorted(folder.glob("single_particle-63-52-*.json")) if folder.is_dir() else []
-    if not files:
-        pytest.skip("no stored run of the product's case under the data root")
+    # the outcome is the document's own derivation of the stored record, not a recomputation
     from pipeline.dem import document
 
-    try:
-        rec = json.loads(files[0].read_text(encoding="utf-8"))["record"]
-        case, comparison = document._package()
-    except Exception as exc:                                            # the package is absent or the record is of another build
-        pytest.skip(f"the stored record cannot be read: {exc}")
-    out = hm.outcome_of_record(rec, POINT, 0.010)
+    rec = json.loads(stored[0].read_text(encoding="utf-8"))["record"]
+    _, comparison = document._package()
     sim, _ = document._simulation_block(comparison, POINT, rec, 1.0, 17.5, None, False)
-    assert out["status"] == sim["status"]
+    assert out["status"] == sim["status"] == rec["attempts"][-1]["status"]
     assert out["throughput_whole_run_kg_h"] == sim["throughput_whole_run_kg_h"] and out["net_power_whole_run_kw"] == sim["net_power_whole_run_kw"]
+    assert rec["settings"]["energy_parameters"]["damage_gamma"] == pytest.approx(values["damage_gamma"])      # the record is of the seven values

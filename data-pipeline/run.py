@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
-"""Repo-local build tooling. Invoked BY PATH, never installed, never a distribution."""
-from pipeline.pipeline import main
+"""Repo-local build tooling. Invoked BY PATH, never installed, never a distribution.
+
+``run.py history-match ...`` is the history-matching command of the laboratory-jaw particle simulation (pipeline/dem/history_match.py);
+every other command is the pipeline's.
+"""
+import sys
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "history-match":
+        from pipeline.dem.history_match import main as history_match
+
+        sys.exit(history_match(sys.argv[2:]))
+    from pipeline.pipeline import main
+
     main()
