@@ -9,7 +9,7 @@ is fitted to every completed run so far, and the next wave is drawn from the poi
 the measurement. This module is the tool; it runs no study by itself: the waves are run by whoever calls ``run_wave`` or the command
 ``python data-pipeline/run.py history-match`` (a wave of nine runs at the calibration feed is about an hour of wall time on nine cores).
 
-The seven parameters (``PARAMETERS``, ranges fixed before any run): ``fracture_energy_scale`` 0.5 to 8 and ``damage_gamma`` 0.25 to 4
+The seven parameters (``parameter_space``, ranges fixed before any run): ``fracture_energy_scale`` 0.5 to 8 and ``damage_gamma`` 0.25 to 4
 times the released value, both on a log scale; ``restitution_ore_ore`` and ``restitution_ore_steel`` 0.10 to 0.60;
 ``rolling_friction_scale`` 0 to 4; ``throw_m`` 0.006 to 0.012 [m]; ``nip_angle_deg`` 15 to 25 [degrees]. Every design is in the unit cube
 (the log parameters on their logarithm) and mapped to the parameters' own values by ``Space``.
