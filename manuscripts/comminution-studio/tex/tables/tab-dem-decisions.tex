@@ -2,7 +2,7 @@
 \begingroup\scriptsize
 \setlength{\tabcolsep}{4pt}
 \begin{longtable}{@{}l l l r r r l L{0.12\textwidth} l l@{}}
-\caption{The $45$ decisions of the laboratory jaw, read from the committed document: for each operating point, each pair of sides and each quantity (the bands are $10$ percent for the throughput, $30$ for the net power and $15$ for the reduction ratio RR; sides: sim is the particle simulation of the product's case, cal the second case, a calibration of the open side, fed the third case, a calibration that releases the batch at the measured throughput, meas the measurement, pb the population balance), the two values (the first side against the second), the relative error of Equation~\eqref{eq:proto-band}, the decision (the third case's throughput is imposed by its feed and no band decides it; its relative error is stated for the reader), the basis of a decision that is not compared or imposed, for a decision that rests on a steady window whether it is resolved (the nearer band edge more than two standard errors from the window mean) with that distance in standard errors, and whether the quantity is held out of every input of its case. Generated from \texttt{jaw-lab.json}.}\label{tab:dem-decisions}\\
+\caption{The $45$ decisions of the laboratory jaw, read from the committed document: for each operating point, each pair of sides and each quantity (the bands are $10$ percent for the throughput, $30$ for the net power and $15$ for the reduction ratio RR; sides: sim is the particle simulation of the product's case, cal the second case, a calibration of the open side, fed the third case, a calibration that releases the batch at the measured throughput, meas the measurement, pb the population balance), the two values (the first side against the second), the relative error of Equation~\eqref{eq:proto-band}, the decision (the third case's throughput is imposed by its feed, or held back when the level held the feed back and the chamber did not take the set rate, Equation~\eqref{eq:dem-rate-ratio}; no band decides either and its relative error is stated for the reader), the basis of a decision that is not compared, imposed or held back, for a decision that rests on a steady window whether it is resolved (the nearer band edge more than two standard errors from the window mean) with that distance in standard errors, and whether the quantity is held out of every input of its case. Generated from \texttt{jaw-lab.json}.}\label{tab:dem-decisions}\\
 \toprule
 Point & Sides & Quantity & First & Second & Error (\%) & Decision & Basis & Resolved & Held out \\
 \midrule
@@ -14,31 +14,31 @@ Point & Sides & Quantity & First & Second & Error (\%) & Decision & Basis & Reso
 \endhead
 \bottomrule
 \endfoot
-$63/52$ & sim/meas & throughput & $2649.2$ & $798.7$ & $231.7$ & not met & -- & yes ($16.5$) & yes \\
+$63/52$ & sim/meas & throughput & $2647.6$ & $798.7$ & $231.5$ & not met & -- & yes ($16.6$) & yes \\
 $63/52$ & sim/meas & power & $0.203$ & $0.340$ & $-40.1$ & not met & -- & no ($1.8$) & yes \\
 $63/52$ & sim/meas & RR & $4.71$ & $8.60$ & $-45.2$ & not met & -- & -- & yes \\
 $63/52$ & pb/meas & throughput & $547.0$ & $798.7$ & $-31.5$ & not met & -- & -- & yes \\
 $63/52$ & pb/meas & power & -- & $0.340$ & -- & not compared & no work index & -- & yes \\
 $63/52$ & pb/meas & RR & $10.56$ & $8.60$ & $22.7$ & not met & -- & -- & yes \\
-$63/52$ & pb/sim & throughput & $547.0$ & $2649.2$ & $-79.4$ & not met & -- & -- & yes \\
+$63/52$ & pb/sim & throughput & $547.0$ & $2647.6$ & $-79.3$ & not met & -- & -- & yes \\
 $63/52$ & pb/sim & power & -- & $0.203$ & -- & not compared & no work index & -- & yes \\
 $63/52$ & pb/sim & RR & $10.56$ & $4.71$ & $124.0$ & not met & -- & -- & yes \\
-$63/52$ & cal/meas & throughput & $1611.8$ & $798.7$ & $101.8$ & not met & -- & yes ($18.8$) & yes \\
+$63/52$ & cal/meas & throughput & $1611.3$ & $798.7$ & $101.7$ & not met & -- & yes ($18.8$) & yes \\
 $63/52$ & cal/meas & power & $0.139$ & $0.340$ & $-59.1$ & not met & -- & yes ($10.4$) & yes \\
 $63/52$ & cal/meas & RR & $5.89$ & $8.60$ & $-31.5$ & not met & -- & -- & no \\
-$63/52$ & fed/meas & throughput & $820.0$ & $798.7$ & $2.7$ & imposed & feed rate imposed & -- & no \\
+$63/52$ & fed/meas & throughput & $819.1$ & $798.7$ & $2.6$ & imposed & feed rate imposed & -- & no \\
 $63/52$ & fed/meas & power & $0.044$ & $0.340$ & $-87.1$ & not met & -- & yes ($24.5$) & yes \\
 $63/52$ & fed/meas & RR & $4.45$ & $8.60$ & $-48.3$ & not met & -- & -- & yes \\
-$31.5/26.5$ & sim/meas & throughput & $2482.2$ & $937.2$ & $164.9$ & not met & -- & yes ($24.2$) & yes \\
+$31.5/26.5$ & sim/meas & throughput & $2482.0$ & $937.2$ & $164.8$ & not met & -- & yes ($24.2$) & yes \\
 $31.5/26.5$ & sim/meas & power & $0.152$ & $0.166$ & $-8.0$ & met & -- & yes ($3.4$) & yes \\
 $31.5/26.5$ & sim/meas & RR & $2.25$ & $4.02$ & $-44.1$ & not met & -- & -- & yes \\
 $31.5/26.5$ & pb/meas & throughput & $826.2$ & $937.2$ & $-11.8$ & not met & -- & -- & yes \\
 $31.5/26.5$ & pb/meas & power & -- & $0.166$ & -- & not compared & no work index & -- & yes \\
 $31.5/26.5$ & pb/meas & RR & $5.28$ & $4.02$ & $31.3$ & not met & -- & -- & yes \\
-$31.5/26.5$ & pb/sim & throughput & $826.2$ & $2482.2$ & $-66.7$ & not met & -- & -- & yes \\
+$31.5/26.5$ & pb/sim & throughput & $826.2$ & $2482.0$ & $-66.7$ & not met & -- & -- & yes \\
 $31.5/26.5$ & pb/sim & power & -- & $0.152$ & -- & not compared & no work index & -- & yes \\
 $31.5/26.5$ & pb/sim & RR & $5.28$ & $2.25$ & $134.9$ & not met & -- & -- & yes \\
-$31.5/26.5$ & cal/meas & throughput & $1536.0$ & $937.2$ & $63.9$ & not met & -- & yes ($17.8$) & yes \\
+$31.5/26.5$ & cal/meas & throughput & $1535.5$ & $937.2$ & $63.8$ & not met & -- & yes ($17.8$) & yes \\
 $31.5/26.5$ & cal/meas & power & $0.124$ & $0.166$ & $-25.1$ & met & -- & no ($1.2$) & yes \\
 $31.5/26.5$ & cal/meas & RR & $2.81$ & $4.02$ & $-30.2$ & not met & -- & -- & no \\
 $31.5/26.5$ & fed/meas & throughput & $887.2$ & $937.2$ & $-5.3$ & imposed & feed rate imposed & -- & no \\
@@ -53,10 +53,10 @@ $16/13.2$ & pb/meas & RR & $1.64$ & $1.99$ & $-17.6$ & not met & -- & -- & yes \
 $16/13.2$ & pb/sim & throughput & $876.7$ & $2739.4$ & $-68.0$ & not met & -- & -- & yes \\
 $16/13.2$ & pb/sim & power & -- & $0.077$ & -- & not compared & no work index & -- & yes \\
 $16/13.2$ & pb/sim & RR & $1.64$ & $1.03$ & $59.6$ & not met & -- & -- & yes \\
-$16/13.2$ & cal/meas & throughput & $1125.4$ & $1220.4$ & $-7.8$ & met & -- & no ($1.9$) & yes \\
+$16/13.2$ & cal/meas & throughput & $1124.7$ & $1220.4$ & $-7.8$ & met & -- & no ($1.8$) & yes \\
 $16/13.2$ & cal/meas & power & $0.089$ & $0.135$ & $-33.8$ & not met & -- & yes ($2.1$) & yes \\
 $16/13.2$ & cal/meas & RR & $1.45$ & $1.99$ & $-26.9$ & not met & -- & -- & no \\
-$16/13.2$ & fed/meas & throughput & $1221.4$ & $1220.4$ & $0.1$ & imposed & feed rate imposed & -- & no \\
+$16/13.2$ & fed/meas & throughput & $1221.1$ & $1220.4$ & $0.1$ & imposed & feed rate imposed & -- & no \\
 $16/13.2$ & fed/meas & power & $0.019$ & $0.135$ & $-86.0$ & not met & -- & yes ($13.6$) & yes \\
 $16/13.2$ & fed/meas & RR & $1.02$ & $1.99$ & $-48.7$ & not met & -- & -- & yes \\
 \end{longtable}
