@@ -26,7 +26,7 @@ and the run fed at a rate states the share of its rate the chamber kept.
 
 ### Changed
 
-- `dem-run` 4.0.0 (`chancadem.dem.run/v4`): every simulation block and each of its attempts states the spheres and the mass
+- `dem-run` 4.0.1 (`chancadem.dem.run/v4`; 4.0.0 with the escape keys described by the rule of `crushdem` 0.9.0): every simulation block and each of its attempts states the spheres and the mass
   the package removed for leaving the jaw over the hopper walls instead of through its discharge opening (`escaped_spheres`,
   `escaped_kg`; they are never product, and a record made before `crushdem` 0.9.0 is refused when the document is built).
   Every simulation block states the ratio of its throughput to the rate its feed was given and whether the chamber kept up

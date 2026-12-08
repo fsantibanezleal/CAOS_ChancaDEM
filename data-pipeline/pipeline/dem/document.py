@@ -1,4 +1,4 @@
-"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 4.0.0): the measurement, the particle simulation
+"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 4.0.1): the measurement, the particle simulation
 of the product's case, of the second case and of the third case, and the population balance at the three operating points, with their
 verdicts, the model of each case as the package returns it (how it feeds included) and what the comparison cannot settle (DM-003 to DM-008,
 DM-019, DM-020, DM-032, DM-033; D1 of #119, C1 of #125).

@@ -89,7 +89,7 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
   },
   {
     id: 'dem-run',
-    version: '4.0.0',
+    version: '4.0.1',
     schema: 'chancadem.dem.run/v4',
     governs: [
       'The particle simulation (the discrete element method of the package crushdem) on the laboratory jaw crusher at three operating points, beside the measurement and the population balance with a laboratory preset: nine verdicts per point against bands set before the runs, each run’s feed (the level it kept, the rate it released the batch at), what left the jaw over the walls and is not product, the rate the chamber kept beside the rate it was given, two calibrations judged apart (the open side read from the measured product, and the product’s case fed at the measured throughput, whose throughput is imposed by its feed while the chamber keeps up with it and held back when it does not), and one replay file of particle frames per point, with, as context that no verdict uses, what the source paper reports for its own simulation where it states it.',

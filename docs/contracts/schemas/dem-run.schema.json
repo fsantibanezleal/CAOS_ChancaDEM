@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-run.schema.json",
   "title": "DemRun",
-  "description": "Catalog row dem-run 4.0.0: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
+  "description": "Catalog row dem-run 4.0.1: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -1006,7 +1006,7 @@
         },
         "escaped_spheres": {
           "type": "integer",
-          "description": "The spheres the package removed in this attempt because their centres crossed the discharge plane outside the discharge opening (thrown over the hopper walls); they are not product and are counted apart from the mass that passed; zero when none left that way.",
+          "description": "The spheres of this attempt that left the jaw over its walls (the package marks a sphere whose centre leaves the lateral box of the walls above the discharge opening) and crossed the discharge plane marked; they are never product and are counted apart from the mass that passed; zero when none left that way.",
           "minimum": 0
         },
         "escaped_kg": {
@@ -1229,7 +1229,7 @@
         },
         "escaped_spheres": {
           "type": "integer",
-          "description": "The spheres of the run's final attempt that left the jaw over the hopper walls instead of through its discharge opening; they are never product; zero when none left that way.",
+          "description": "The spheres of the run's final attempt that left the jaw over its walls (marked by the enclosure of the walls above the discharge opening) and crossed the discharge plane marked; they are never product; zero when none left that way.",
           "minimum": 0
         },
         "escaped_kg": {
@@ -2780,7 +2780,7 @@
         },
         "escaped_spheres": {
           "type": "integer",
-          "description": "The spheres of the run's final attempt that left the jaw over the hopper walls instead of through its discharge opening; they are never product; zero when none left that way.",
+          "description": "The spheres of the run's final attempt that left the jaw over its walls (marked by the enclosure of the walls above the discharge opening) and crossed the discharge plane marked; they are never product; zero when none left that way.",
           "minimum": 0
         },
         "escaped_kg": {
