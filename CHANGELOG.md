@@ -4,7 +4,7 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
-## [0.18.000] · unreleased
+## [0.18.000] · 2026-12-08
 
 The particle runs on `crushdem` 0.9.1 (#125): a sphere that leaves the jaw over its walls is counted apart and never as product,
 and the run fed at a rate states the share of its rate the chamber kept.
