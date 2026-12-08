@@ -448,12 +448,20 @@ function NotReproduced({ d }: { d: DemRun }) {
   });
   const third = d.points.flatMap((p) => (['throughput', 'net_power', 'reduction_ratio'] as const).map((q) => p.verdicts.third_case_vs_measured[q].verdict));
   const tImp = third.filter((v) => v === 'imposed').length;
+  const tHeld = third.filter((v) => v === 'held_back').length;
   const tMet = third.filter((v) => v === 'met').length;
   const tNot = third.filter((v) => v === 'not met').length;
   const tNc = third.filter((v) => v === 'not compared').length;
   items.push({
-    en: <>The third case, the calibration fed at the measured throughput, is judged apart too: of its {f(third.length, i0)} verdicts {f(tImp, i0)} are imposed (its throughput, which its feed sets), {f(tMet, i0)} are met, {f(tNot, i0)} are not met and {f(tNc, i0)} are not compared. Its net power and its product are what it adds: what the model gives for them when the chamber is fed at the rate the paper measured instead of kept full. None of them is added to the counts of the other two cases.</>,
-    es: <>El tercer caso, la calibración alimentada a la capacidad medida, también se juzga aparte: de sus {f(third.length, i0)} veredictos {f(tImp, i0)} son impuestos (su capacidad, que fija su alimentación), {f(tMet, i0)} cumplen, {f(tNot, i0)} no cumplen y {f(tNc, i0)} no se comparan. Su potencia neta y su producto son lo que aporta: lo que da el modelo para ellos cuando la cámara se alimenta a la tasa que midió el artículo en vez de mantenerse llena. Ninguno se suma a los conteos de los otros dos casos.</>,
+    en: <>The third case, the calibration fed at the measured throughput, is judged apart too: of its {f(third.length, i0)} verdicts {f(tImp, i0)} are imposed (its throughput, which its feed sets while the chamber keeps up with it), {f(tHeld, i0)} are held back (its throughput where the level held the feed back and the chamber did not take the set rate), {f(tMet, i0)} are met, {f(tNot, i0)} are not met and {f(tNc, i0)} are not compared. Its net power and its product are what it adds: what the model gives for them when the chamber is fed at the rate the paper measured instead of kept full. None of them is added to the counts of the other two cases.</>,
+    es: <>El tercer caso, la calibración alimentada a la capacidad medida, también se juzga aparte: de sus {f(third.length, i0)} veredictos {f(tImp, i0)} son impuestos (su capacidad, que fija su alimentación mientras la cámara la sigue), {f(tHeld, i0)} son retenidos (su capacidad donde el nivel retuvo la alimentación y la cámara no tomó la tasa fijada), {f(tMet, i0)} cumplen, {f(tNot, i0)} no cumplen y {f(tNc, i0)} no se comparan. Su potencia neta y su producto son lo que aporta: lo que da el modelo para ellos cuando la cámara se alimenta a la tasa que midió el artículo en vez de mantenerse llena. Ninguno se suma a los conteos de los otros dos casos.</>,
+  });
+  const blocks = d.points.flatMap((p) => [p.simulation, p.second_case, p.third_case]);
+  const escaped = blocks.reduce((n, b) => n + (b.escaped_spheres ?? 0), 0);
+  const escapedG = blocks.reduce((m, b) => m + (b.escaped_kg ?? 0), 0) * 1000;
+  items.push({
+    en: <>A sphere whose centre crosses the discharge plane outside the discharge opening, one thrown over the hopper walls, is removed and counted apart in the mass balance and never as product: over the {f(blocks.length, i0)} runs {f(escaped, i0)} {escaped === 1 ? 'sphere' : 'spheres'} left that way, {f(escapedG, i1)} g in all.</>,
+    es: <>Una esfera cuyo centro cruza el plano de descarga fuera de la abertura de descarga, una lanzada por sobre las paredes de la tolva, se retira y se cuenta aparte en el balance de masa y nunca como producto: en las {f(blocks.length, i0)} corridas {f(escaped, i0)} {escaped === 1 ? 'esfera salió' : 'esferas salieron'} así, {f(escapedG, i1)} g en total.</>,
   });
   const rules = done.map((p) => p.simulation.breakage);
   if (done.length) {

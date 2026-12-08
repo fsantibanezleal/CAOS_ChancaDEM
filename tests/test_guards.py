@@ -397,6 +397,19 @@ def test_version_guard_reads_code_not_history(tmp_path):
     assert "a.py" not in bad.stdout and "a.ts" not in bad.stdout
 
 
+def test_version_guard_holds_the_citation_to_version(tmp_path):
+    """CITATION.cff is optional; when present, the version it cites is VERSION, so a release cannot leave it stale."""
+    root = _version_tree(tmp_path)
+    assert _run("check_version_coherence.py", str(root)).returncode == 0
+    _put(root, "CITATION.cff", 'cff-version: 1.2.0\ntitle: "p"\nversion: "0.03.000"\n')
+    ok = _run("check_version_coherence.py", str(root))
+    assert ok.returncode == 0, ok.stdout
+    _put(root, "CITATION.cff", 'cff-version: 1.2.0\ntitle: "p"\nversion: "0.02.000"\n')
+    bad = _run("check_version_coherence.py", str(root))
+    assert bad.returncode == 1
+    assert "CITATION.cff version is 0.02.000, not 0.03.000" in bad.stdout
+
+
 def _web_tree(tmp: Path, pin: str, app_css: str) -> Path:
     root = tmp / "repo"
     shell = "frontend/node_modules/@fasl-work/caos-app-shell"

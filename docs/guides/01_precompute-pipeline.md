@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.8.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.9.1`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
@@ -43,10 +43,12 @@ in parallel and `--threads` (default 1) the threads each run may use (only the 1
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
 product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
-the command left it. The nine runs of the 0.17.000 bake took, single-threaded each and four at a time on the bake's machine while
-other jobs ran on it, 4283, 2536 and 3890 s of wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 6587,
-4118 and 10064 s for `open_side_from_product` and 4006, 2817 and 2700 s for `fed_at_measured_rate` (read from the
-`.wall.json` files beside the raw records; 41001 s, about 11.4 hours, for the nine);
+the command left it. The nine runs of the 0.18.000 bake, on `crushdem` 0.9.1 and unthrottled, took 3690, 2295 and 3403 s of
+wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 5046, 3606 and 5478 s for `open_side_from_product` and
+3833, 3202 and 3092 s for `fed_at_measured_rate` (read from the `.wall.json` files beside the raw records; 33645 s, about 9.3
+hours, for the nine; the nine started together, eight with `--jobs 8 --threads 1`, which ended within 84 minutes, and the
+second case's fine run alone with `--threads 16`, which ended in 91 minutes, so the stage took 91 minutes of wall clock). The 0.17.000 bake's runs, four at a time
+on a loaded machine, took 41001 s, about 11.4 hours;
 measured again from no stored run with `--jobs 9`, the whole stage took 6.8 hours on a loaded workstation, most of it the
 second case's run at the fine feed, with a peak of 1285 MB over the processes (sampled at intervals of 15 s or more from minute 43, when three runs had ended, so a lower bound;
 `docs/design/measured-resources.md`);
@@ -63,6 +65,14 @@ its ladder, a stall, the stroke limit) is recorded as it stopped, not repaired, 
 of 0.16.000 has one such run: the second case's 63/52 mm run stalls after 114 strokes with three feed-size spheres bridged at
 the throat of the chamber, level with the pivot of the swing plate (measured by the package's study), and has no decision. The
 release bake through `scripts/precompute.sh` has the stage `dem` after `all`.
+
+**A release that changes a contract's schema version** (as `dem-run` 3.0.0 to 4.0.0 in 0.18.000) builds its document in place
+before the release bake, because the provider tree `docs/contracts/fixtures/data` holds a copy of the released particle document
+and `scripts/local/02_generate-data.ps1` (or `.sh`) admits a stage only when that tree validates against the new schema; the tree is an input of
+the generation and is never rebuilt inside the stage. In order: `python data-pipeline/run.py dem --runs <data root>/chancadem/dem-runs`
+(seconds, from the stored runs), `python data-pipeline/run.py fixtures`, then `scripts/local/02_generate-data.ps1 --release` (or `.sh`) with
+`CAOS_DATA_ROOT` and `CAOS_TEMP_ROOT` set. Without the first two steps the release bake runs its 30 minutes and is refused at
+`documents: INVALID`, naming the fixture copy of the document.
 
 `scripts/precompute.ps1` is the same on Windows. Both call `data-pipeline/run.py` in `.venv-pipeline`. A bake without
 `--output` writes the committed evidence in `data/derived/`: do it only as a deliberate release operation, then review

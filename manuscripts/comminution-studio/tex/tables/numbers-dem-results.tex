@@ -14,13 +14,17 @@
 \newcommand{\demDecSecNotMet}{7}
 \newcommand{\demDecSecNotComp}{0}
 \newcommand{\demDecSecHeldOut}{6}
-\newcommand{\demDocVersion}{0.17.000}
+\newcommand{\demDocVersion}{0.18.000}
 \newcommand{\demSeed}{1}
 \newcommand{\demDocState}{available}
 \newcommand{\demRunsAll}{9}
 \newcommand{\demRunsIncomplete}{0}
+\newcommand{\demEscapedAll}{8}
+\newcommand{\demEscapedAllG}{2.76}
+\newcommand{\demEscapedRuns}{5}
 \newcommand{\demRunsComplete}{9}
 \newcommand{\demDecThirdAll}{9}
+\newcommand{\demDecThirdHeldBack}{0}
 \newcommand{\demDecThirdImposed}{3}
 \newcommand{\demDecThirdMet}{0}
 \newcommand{\demDecThirdNotMet}{6}
@@ -87,7 +91,7 @@
 \newcommand{\demCoarseAbsorbedJ}{1316}
 \newcommand{\demCoarseInjectedJ}{10.8}
 \newcommand{\demCoarseProgeny}{8830}
-\newcommand{\demCoarseQwholeSim}{2294}
+\newcommand{\demCoarseQwholeSim}{2293}
 \newcommand{\demCoarsePwholeSim}{0.168}
 \newcommand{\demCoarseSlots}{2000}
 \newcommand{\demCoarseSimTime}{9.5}
@@ -109,6 +113,8 @@
 \newcommand{\demCoarseLevelMm}{226.7}
 \newcommand{\demCoarseWaits}{32292}
 \newcommand{\demCoarsePending}{0.000}
+\newcommand{\demCoarseEscaped}{1}
+\newcommand{\demCoarseEscapedG}{0.18}
 \newcommand{\demCoarseHoldMaxKg}{2.34}
 \newcommand{\demCoarseStatus}{complete}
 \newcommand{\demCoarseAtt}{1}
@@ -170,6 +176,8 @@
 \newcommand{\demSecCoarseLevelMm}{226.7}
 \newcommand{\demSecCoarseWaits}{55471}
 \newcommand{\demSecCoarsePending}{0.000}
+\newcommand{\demSecCoarseEscaped}{0}
+\newcommand{\demSecCoarseEscapedG}{0.00}
 \newcommand{\demSecCoarseHoldMaxKg}{2.32}
 \newcommand{\demSecCoarseStatus}{complete}
 \newcommand{\demSecCoarseAtt}{1}
@@ -209,7 +217,7 @@
 \newcommand{\demThirdCoarseAbsorbedJ}{1027}
 \newcommand{\demThirdCoarseInjectedJ}{2.0}
 \newcommand{\demThirdCoarseProgeny}{8133}
-\newcommand{\demThirdCoarseQwholeSim}{777}
+\newcommand{\demThirdCoarseQwholeSim}{776}
 \newcommand{\demThirdCoarsePwholeSim}{0.042}
 \newcommand{\demThirdCoarseSlots}{2000}
 \newcommand{\demThirdCoarseSimTime}{27.7}
@@ -231,6 +239,9 @@
 \newcommand{\demThirdCoarseWaits}{11878}
 \newcommand{\demThirdCoarseRateKgH}{799}
 \newcommand{\demThirdCoarsePending}{0.000}
+\newcommand{\demThirdCoarseEscaped}{3}
+\newcommand{\demThirdCoarseEscapedG}{1.70}
+\newcommand{\demThirdCoarseRateRatio}{1.026}
 \newcommand{\demThirdCoarseHoldMaxKg}{0.49}
 \newcommand{\demThirdCoarseStatus}{complete}
 \newcommand{\demThirdCoarseAtt}{1}
@@ -320,6 +331,8 @@
 \newcommand{\demMidLevelMm}{226.7}
 \newcommand{\demMidWaits}{34112}
 \newcommand{\demMidPending}{0.000}
+\newcommand{\demMidEscaped}{0}
+\newcommand{\demMidEscapedG}{0.00}
 \newcommand{\demMidHoldMaxKg}{2.18}
 \newcommand{\demMidStatus}{complete}
 \newcommand{\demMidAtt}{1}
@@ -381,6 +394,8 @@
 \newcommand{\demSecMidLevelMm}{226.7}
 \newcommand{\demSecMidWaits}{53691}
 \newcommand{\demSecMidPending}{0.000}
+\newcommand{\demSecMidEscaped}{0}
+\newcommand{\demSecMidEscapedG}{0.00}
 \newcommand{\demSecMidHoldMaxKg}{2.14}
 \newcommand{\demSecMidStatus}{complete}
 \newcommand{\demSecMidAtt}{1}
@@ -442,6 +457,9 @@
 \newcommand{\demThirdMidWaits}{17067}
 \newcommand{\demThirdMidRateKgH}{937}
 \newcommand{\demThirdMidPending}{0.000}
+\newcommand{\demThirdMidEscaped}{1}
+\newcommand{\demThirdMidEscapedG}{0.09}
+\newcommand{\demThirdMidRateRatio}{0.947}
 \newcommand{\demThirdMidHoldMaxKg}{0.28}
 \newcommand{\demThirdMidStatus}{complete}
 \newcommand{\demThirdMidAtt}{1}
@@ -526,6 +544,8 @@
 \newcommand{\demFineLevelMm}{226.7}
 \newcommand{\demFineWaits}{27501}
 \newcommand{\demFinePending}{0.000}
+\newcommand{\demFineEscaped}{0}
+\newcommand{\demFineEscapedG}{0.00}
 \newcommand{\demFineHoldMaxKg}{2.21}
 \newcommand{\demFineStatus}{complete}
 \newcommand{\demFineAtt}{1}
@@ -587,6 +607,8 @@
 \newcommand{\demSecFineLevelMm}{226.7}
 \newcommand{\demSecFineWaits}{69620}
 \newcommand{\demSecFinePending}{0.000}
+\newcommand{\demSecFineEscaped}{1}
+\newcommand{\demSecFineEscapedG}{0.45}
 \newcommand{\demSecFineHoldMaxKg}{2.31}
 \newcommand{\demSecFineStatus}{complete}
 \newcommand{\demSecFineAtt}{1}
@@ -648,6 +670,9 @@
 \newcommand{\demThirdFineWaits}{92961}
 \newcommand{\demThirdFineRateKgH}{1220}
 \newcommand{\demThirdFinePending}{0.000}
+\newcommand{\demThirdFineEscaped}{2}
+\newcommand{\demThirdFineEscapedG}{0.35}
+\newcommand{\demThirdFineRateRatio}{1.001}
 \newcommand{\demThirdFineHoldMaxKg}{0.51}
 \newcommand{\demThirdFineStatus}{complete}
 \newcommand{\demThirdFineAtt}{1}

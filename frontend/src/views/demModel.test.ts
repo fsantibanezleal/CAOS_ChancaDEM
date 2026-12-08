@@ -285,7 +285,7 @@ describe('verdict words, marks and states: only a verdict that is met reads as w
     }
     expect(calloutState('met-unresolved')).toBe('warning');
     expect(calloutState('met')).toBe('normal');
-    expect(new Set(Object.values(VERDICT_MARK)).size).toBe(5);
+    expect(new Set(Object.values(VERDICT_MARK)).size).toBe(6);
   });
 });
 
@@ -1980,5 +1980,140 @@ describe('D2: the third case, a calibration fed at the measured throughput', () 
     expect(t.en).toMatch(/^The three runs at this point: product’s case complete/);
     expect(t.en).toContain('Calibration (fed at the measured throughput) stopped in stroke 7');
     expect(t.es).toContain('Las tres corridas en este punto');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// dem-run 4.0.0 (C1 of #125, DM-032 to DM-034): what left over the walls, the rate the chamber kept and the verdict held back.
+// ---------------------------------------------------------------------------------------------------------------------------------
+import { basisShort, HELD_BACK_WORDS, escapeSentence } from './demModel';
+
+/** A copy of the provider tree's document with the keys of 4.0.0 written by hand: nothing escaped, the ratio of each block to its rate. */
+function asV4(d: Mutable<DemRun>): Mutable<DemRun> {
+  for (const p of d.points) {
+    for (const b of ['simulation', 'second_case', 'third_case'] as const) {
+      const blk = p[b] as Record<string, unknown> & { feed: { rate_kg_h: number | null }; throughput_kg_h: number | null; attempts: Record<string, unknown>[] };
+      const ratio = blk.feed.rate_kg_h === null || blk.throughput_kg_h === null ? null : blk.throughput_kg_h / blk.feed.rate_kg_h;
+      Object.assign(blk, { escaped_spheres: 0, escaped_kg: 0, rate_ratio: ratio, kept_up: ratio === null ? null : ratio >= 1 - d.bands.throughput_relative });
+      for (const a of blk.attempts) Object.assign(a, { escaped_spheres: 0, escaped_kg: 0 });
+    }
+  }
+  return d;
+}
+
+/** The third case at point `i` released at 800 kg/h and passing `ratio` of it, its throughput verdict the one the document would write. */
+function plantRate(d: Mutable<DemRun>, i: number, ratio: number): void {
+  const p = d.points[i];
+  const q = 800 * ratio;
+  const kept = ratio >= 1 - d.bands.throughput_relative;
+  Object.assign(p.third_case, { throughput_kg_h: q, rate_ratio: ratio, kept_up: kept });
+  p.third_case.feed.rate_kg_h = 800;
+  Object.assign(p.verdicts.third_case_vs_measured.throughput, {
+    first: q, relative_error: (q - p.measured.throughput_kg_h.value) / p.measured.throughput_kg_h.value, verdict: kept ? 'imposed' : 'held_back',
+    basis: kept ? 'feed_rate_imposed' : 'feed_rate_held_back', resolved: null, edge_distance_se: null, held_out: false,
+  });
+}
+
+const v4Doc = (): Mutable<DemRun> => asV4(copy());
+
+describe('dem-run 4.0.0: the verdict held back, the rate the chamber kept and what left over the walls', () => {
+  it('adversarial: DM-034: a held-back verdict has a state, a word and a mark of its own, never those of a met, an imposed or a not-compared one', () => {
+    expect(verdictState({ verdict: 'held_back', resolved: null })).toBe('held-back');
+    expect(verdictWord('held-back')).toEqual({ en: 'Held back', es: 'Retenido' });
+    expect(VERDICT_MARK['held-back']).toBe('◪');
+    const marks = Object.values(VERDICT_MARK);
+    expect(new Set(marks).size).toBe(marks.length);
+    expect(calloutState('held-back')).not.toBe('normal');
+    expect(verdictState({ verdict: 'imposed', resolved: null })).toBe('imposed');
+  });
+  it('adversarial: DM-034: the basis feed_rate_held_back says the chamber took a part of the set rate and that the throughput is the chamber’s, in both languages with the Spanish comma', () => {
+    const d = v4Doc();
+    plantRate(d, 0, 0.85);
+    const point = d.points[0] as DemPoint;
+    const en = basisText('feed_rate_held_back', point, 'third_case', plain);
+    expect(en.en).toContain('the level held the feed back');
+    expect(en.en).toContain('took 85 percent of the set rate of 800 kg/h');
+    expect(en.en).toContain('the chamber’s, not the feed’s');
+    const es0 = basisText('feed_rate_held_back', point, 'third_case', (v, o) => String(Number(v.toPrecision(o?.digits ?? 3))).replace('.', ','));
+    expect(es0.es).toContain('el nivel retuvo la alimentación');
+    expect(es0.es).toContain('tomó 85 por ciento de la tasa fijada de 800 kg/h');
+    expect(es0.es).toContain('la de la cámara, no la de la alimentación');
+    plantRate(d, 0, 0.8125);
+    expect(basisText('feed_rate_held_back', d.points[0] as DemPoint, 'third_case', (v) => String(v).replace('.', ',')).es).toContain('81,25 por ciento');
+    expect(basisShort('feed_rate_held_back')).toEqual({ en: 'held back by the level', es: 'retenida por el nivel' });
+  });
+  it('adversarial: DM-034: a held-back throughput is drawn and said as held back on the chart: its flag, key entry, reader cell, readout and sentence; an imposed one keeps its own', () => {
+    const d = v4Doc();
+    plantRate(d, 0, 0.85);
+    plantRate(d, 1, 1.027);
+    const s = comparisonSeries(d as DemRun, 'throughput', plain);
+    expect([s.points[0].third_case.heldBack, s.points[0].third_case.imposed]).toEqual([true, false]);
+    expect([s.points[1].third_case.heldBack, s.points[1].third_case.imposed]).toEqual([false, true]);
+    expect(s.points[0].third_case.rateRatio).toBeCloseTo(0.85, 12);
+    expect(comparisonKey(s).find((k) => k.id === 'third-case')?.label.en).toContain('held back where it did not take it');
+    for (const lang of ['en', 'es'] as const) {
+      const r = comparisonReader(s, plain, lang);
+      const col = r.sides.indexOf('third_case');
+      expect(r.rows[0][1 + col]).toContain(HELD_BACK_WORDS[lang]);
+      expect(r.rows[0][1 + col]).not.toContain(IMPOSED_WORDS[lang]);
+      expect(r.rows[1][1 + col]).toContain(IMPOSED_WORDS[lang]);
+      expect(comparisonSlot(s, 0, plain, lang)).toContain(HELD_BACK_WORDS[lang]);
+      expect(comparisonSlot(s, 0, plain, lang)).not.toContain(IMPOSED_WORDS[lang]);
+    }
+    const t = thirdCaseSentence(d as DemRun, 0, 'throughput', plain);
+    expect(t.en).toContain('fed at 800 kg/h');
+    expect(t.en).toContain('passed 680 kg/h');
+    expect(t.en).toContain('held back');
+    expect(t.en).toContain('took 85 percent');
+    expect(t.es).toContain('retenida');
+    for (const lang of ['en', 'es'] as const) expect(t[lang]).not.toMatch(AGREE_D2);
+    expect(t.en).not.toContain('imposed by its feed, not a prediction');
+    expect(thirdCaseSentence(d as DemRun, 1, 'throughput', plain).en).toContain('imposed by its feed, not a prediction');
+    expect(thirdCaseNote(d as DemRun, 'throughput').en).toContain('did not take the set rate');
+    expect(thirdCaseNote(v4Doc() as DemRun, 'throughput').en).not.toContain('did not take the set rate');
+    const rows = thirdCaseRows(d.points[0] as DemPoint).find((r) => r.quantity === 'throughput')!;
+    expect(rows.state).toBe('held-back');
+    expect(rows.basis?.en).toContain('the level held the feed back');
+    expect(thirdHeldOutWord(rows).en).toBe('not held out: the feed sets it');
+    for (const q of ['net_power', 'p80'] as const) expect(comparisonSeries(d as DemRun, q, plain).points.every((p) => !p.third_case.heldBack)).toBe(true);
+  });
+  it('adversarial: DM-034: the third case counts held back apart, and neither the product’s counts nor the other calibration’s move', () => {
+    const base = v4Doc();
+    const before = [verdictCounts(base as DemRun), secondCaseCounts(base as DemRun)];
+    const d = v4Doc();
+    plantRate(d, 0, 0.85);
+    plantRate(d, 1, 0.6);
+    plantRate(d, 2, 0.99);
+    const c = thirdCaseCounts(d as DemRun);
+    expect(c.heldBack).toBe(2);
+    expect(c.imposed).toBe(1);
+    expect(c.imposed + c.heldBack + c.met + c.notMet + c.notCompared).toBe(c.total);
+    expect([verdictCounts(d as DemRun), secondCaseCounts(d as DemRun)]).toEqual(before);
+    const sum = thirdCaseSummary(d as DemRun);
+    expect(sum.en).toContain('1 imposed, 2 held back');
+    expect(sum.es).toContain('2 son retenidos');
+    expect(thirdCaseSummary(base as DemRun).en).toContain('0 held back');
+    expect(thirdCaseSummary(d as DemRun).en).not.toMatch(/2 met|2 not met/);
+  });
+  it('adversarial: DM-034: what left over the walls is stated for each of the three runs that has any, in grams, in both languages, and not at all when none has', () => {
+    const d = v4Doc();
+    const point = d.points[1] as DemPoint;
+    expect(escapeSentence(d as DemRun, point, plain)).toBeNull();
+    Object.assign(d.points[1].simulation, { escaped_spheres: 1, escaped_kg: 0.00018 });
+    Object.assign(d.points[1].third_case, { escaped_spheres: 3, escaped_kg: 0.0005 });
+    const t = escapeSentence(d as DemRun, d.points[1] as DemPoint, plain)!;
+    expect(t.en).toContain('left over the hopper walls');
+    expect(t.en).toContain('are not product');
+    expect(t.en).toContain('1 sphere, 0.18 g');
+    expect(t.en).toContain('3 spheres, 0.5 g');
+    expect(t.en).toContain(thirdCaseName(true).en);
+    expect(t.en).not.toContain('open side');
+    expect(t.es).toContain('por sobre las paredes de la tolva');
+    expect(t.es).toContain('1 esfera, 0.18 g');
+    expect(t.es).toContain('3 esferas, 0.5 g');
+    expect(escapeSentence(d as DemRun, d.points[0] as DemPoint, plain)).toBeNull();
+    const es = escapeSentence(d as DemRun, d.points[1] as DemPoint, (v) => String(Number(v.toPrecision(3))).replace('.', ','))!;
+    expect(es.es).toContain('1 esfera, 0,18 g');
+    expect(es.es).toContain('3 esferas, 0,5 g');
   });
 });
