@@ -1,6 +1,34 @@
 # Measured resources of ChancaDEM
 
-The evidence behind the numbers of the [`SDD.md`](SDD.md) sections Resources, Lanes and Deploy driver, for release 0.17.000.
+The evidence behind the numbers of the [`SDD.md`](SDD.md) sections Resources, Lanes and Deploy driver, for release 0.17.000,
+and what release 0.18.000 measured again (the next section).
+
+## Release 0.18.000
+
+Release 0.18.000 changes no stage of the bake; its only change of the pipeline is the particle document on `crushdem` 0.9.0
+(contract `dem-run` 4.0.0). The measurements of 0.17.000 below stand for every stage it does not change. Measured on 2026-12-08,
+unthrottled (CAOS_MANAGE `tools/audit/run_unthrottled.py`), with `tools/audit/measure_command.py`:
+
+```
+$ (cwd .) python.exe data-pipeline/run.py dem --runs <data root>/chancadem/dem-runs
+dem: exit 0, 2.01 s, peak 99.9 MB; data/derived/dem: 3082535 bytes in 4 files
+$ (cwd .) python.exe scripts/local/workflow.py generate --release      # models, all, dem in one staged tree, then promoted
+bake: exit 0, 1521.59 s, peak 1608.4 MB; data/derived: 3391400 bytes in 70 files
+```
+
+The release bake wrote every artifact equal to that of 0.17.000 but for the release stamp, except the particle document and, in
+the readiness record, the version of `dem-run` and the digest of the contract catalog (compared field by field with the release
+stamp removed). Its first attempt was refused at `documents: INVALID` after 1,831 s: the provider tree still held the particle
+document of 0.17.000 (schema v3), and the tree is an input of the generation; the order a schema change needs is in
+[`docs/guides/01_precompute-pipeline.md`](../guides/01_precompute-pipeline.md).
+
+The nine runs on `crushdem` 0.9.0 (`.wall.json` beside each raw record): 2919, 1832 and 2867 s for `single_particle` at 63/52,
+31.5/26.5 and 16/13.2 mm; 4027, 2850 and 4414 s for `open_side_from_product`; 3102, 2650 and 2535 s for `fed_at_measured_rate`;
+27,197 s summed. Eight ran together with `--jobs 9 --threads 1` and ended within 4,027 s; the second case's fine run, whose first
+attempt was stopped at stroke 115 when the session that ran it ended, ran again alone with `--threads 16` (about 31 to 47 s a
+stroke, against about 66 s on one thread). Their memory was not monitored. The nine raw records with their wall-time files and
+the frames of the product's three runs take 8,056,766 bytes in 21 files in `<data root>/chancadem/dem-runs`. The three replay files equal those of
+0.17.000 byte for byte: the package removes an escaped sphere as it removed it before, so the trajectories do not change.
 Measured on 2026-12-06 on the development workstation (Windows 11, Python 3.12.15, Node 24.14.1, 32 processor threads) by
 `tools/audit/measure_stages.py` of CAOS_MANAGE on `git archive` copies, each committed as one snapshot in a fresh repository
 (the tests that read the repository through git run), so the working tree was never touched. Each stage ran under
