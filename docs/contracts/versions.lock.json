@@ -44,6 +44,11 @@
     "schema": "docs/contracts/schemas/hp500-comparison.schema.json",
     "sha256": "40d676e7628f8e86ca8bbbdee23fcb4e3132d9e589a882bc8a0540f2c23cc114"
   },
+  "hp500-subspace": {
+    "version": "1.0.0",
+    "schema": "docs/contracts/schemas/hp500-subspace.schema.json",
+    "sha256": "6f4668b977ce05b4113c3878ebd40fa1174784c6cf0c579f1e784ab318e5e545"
+  },
   "surrogate-model": {
     "version": "1.0.1",
     "schema": "docs/contracts/schemas/surrogate-model.schema.json",

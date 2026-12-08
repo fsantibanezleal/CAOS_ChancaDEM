@@ -244,6 +244,28 @@ replacement (M16), run through the separate published package `crushdem` on the 
 (https://doi.org/10.3390/min10080717) and compared there with the measurement and with the population balance. Open: a
 cone (no readable result of a laboratory cone test was found; CAOS_MANAGE `plans/chancadem/dem-plan.md`, units K1 to K4).
 
+### Candidate methods under a pre-registered test (gap A)
+
+No method of the product beats the setting-only line B-lin on the ten HP500 surveys (held-out MAPE on throughput and power: the
+engine 12.09 and 25.94, B-lin 13.67 and 12.78, CrusherBayes 12.00 and 14.31). Three candidates are held to the line under the
+existing strict leave-one-survey-out and paired bootstrap (CAOS_MANAGE `plans/chancadem/plan-methods-2026-12.md` decision 3;
+research `wip/chancadem/r4-proposed-methods-research-2026-12-08.md` sections A3, A4, A5). The rules below were written before
+any run and are never tuned after a result. A candidate that is accepted is promoted to a claim BS-<n> of `## Beyond the
+state of the art` with its notebooks and manuscript in the unit that records the result; one that is killed stays a reported
+negative of the product and is no claim, so these rows sit beside the ladder, not in it (the ladder's gates ask a notebook
+and a manuscript of every beyond and every state-of-the-art row).
+
+| id | candidate | rule written before the run | gate |
+|---|---|---|---|
+| CA-5 | The stiff-subspace engine: inside each fold the Jacobian of the engine's log throughput and log power with respect to its eight fitted scalars (`Hp500Scalars`) at the shipped calibration, on the nine training surveys' inputs only; its singular value decomposition; the coefficients of the k leading right singular vectors (k at most 3, at most the numerical rank) fitted by ridge least squares on the training targets, k and the ridge penalty chosen by an inner leave-one-out (Transtrum et al. 2015, https://arxiv.org/abs/1501.07668, for the stiff and sloppy directions; the choice by input-only sensitivity inside the held-out folds is the product's) | accepted when the paired mean difference against B-lin is at most -3.0 points with the upper bound of its 95 percent bootstrap interval below 0 on a target and the other target is no worse than +1.0 point; otherwise killed with the numbers | `tests/test_hp500_subspace.py::test_adversarial_the_stiff_subspace_prediction_ignores_the_held_out_targets`, `tests/contracts/test_hp500_subspace.py::test_subspace_validates` |
+| CA-3 | The multi-fidelity engine: y = rho engine + a + b css, ridge toward (rho, a, b) = (1, 0, 0) with the penalty from an inner leave-one-out, the engine at its shipped constants (Kennedy and O'Hagan 2000, https://tonyohagan.co.uk/academic/abs/techrep9.html); tested on throughput, power exploratory | the accept rule of CA-5 on throughput; the power row is labelled exploratory and carries no part of the verdict | `tests/test_hp500_subspace.py::test_adversarial_the_multifidelity_prediction_ignores_the_held_out_targets`, `tests/test_hp500_subspace.py::test_an_exploratory_target_carries_no_part_of_the_verdict` |
+| CA-4 | The nested stack: B-lin, the line on css and f80 and the engine (each refit on the training surveys of the fold), weights on the simplex by the inner leave-one-out log predictive density with each member's inner residual variance (Yao et al. 2018, https://arxiv.org/abs/1704.02030); CrusherBayes enters only as an exploratory fourth member, because its document holds one posterior per survey, not one per inner fold | retained when its MAPE is at least 1.5 points below its best member's on a target and the largest L1 distance between two folds' weight vectors is at most 0.5; killed otherwise | `tests/test_hp500_subspace.py::test_adversarial_the_stack_prediction_and_weights_ignore_the_held_out_targets`, `tests/test_hp500_subspace.py::test_adversarial_each_clause_of_the_stack_rule_kills_alone` |
+
+The bootstrap is the one of `comparison.py` (`numpy.random.default_rng(42).integers(0, n, size=(20000, n))`, the 2.5 and 97.5
+percent quantiles), so the intervals print comparable to the comparison document's; the product's 20,000 resamples supersede the
+10,000 of the research dossier. The result is the contract `hp500-subspace` (`data/derived/hp500/subspace.json`); requirements
+GA-001 to GA-008 in `docs/design/features/gap-a-methods/`.
+
 ## Cases
 
 27 cases in five categories (`data-pipeline/pipeline/cases/`; the coverage matrix is [`docs/cases/README.md`](../cases/README.md)):
