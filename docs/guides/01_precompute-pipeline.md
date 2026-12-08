@@ -68,9 +68,9 @@ release bake through `scripts/precompute.sh` has the stage `dem` after `all`.
 
 **A release that changes a contract's schema version** (as `dem-run` 3.0.0 to 4.0.0 in 0.18.000) builds its document in place
 before the release bake, because the provider tree `docs/contracts/fixtures/data` holds a copy of the released particle document
-and `scripts/local/02_generate-data` admits a stage only when that tree validates against the new schema; the tree is an input of
+and `scripts/local/02_generate-data.ps1` (or `.sh`) admits a stage only when that tree validates against the new schema; the tree is an input of
 the generation and is never rebuilt inside the stage. In order: `python data-pipeline/run.py dem --runs <data root>/chancadem/dem-runs`
-(seconds, from the stored runs), `python data-pipeline/run.py fixtures`, then `scripts/local/02_generate-data --release` with
+(seconds, from the stored runs), `python data-pipeline/run.py fixtures`, then `scripts/local/02_generate-data.ps1 --release` (or `.sh`) with
 `CAOS_DATA_ROOT` and `CAOS_TEMP_ROOT` set. Without the first two steps the release bake runs its 30 minutes and is refused at
 `documents: INVALID`, naming the fixture copy of the document.
 
