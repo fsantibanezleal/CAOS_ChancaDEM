@@ -113,9 +113,15 @@ def test_the_multifidelity_penalty_pulls_toward_the_engine(data: subspace.Data) 
     idx = np.array([k for k in range(10) if k != 3])
     rho, a, b = subspace.multifidelity_fit(data, "tph", idx, 1e9)
     assert rho == pytest.approx(1.0, abs=1e-6) and abs(a) < 1e-3 and abs(b) < 1e-3
-    free = subspace.multifidelity_fit(data, "tph", idx, 1e-9)
-    ols = np.linalg.lstsq(np.column_stack([data.eta["tph"][idx], np.ones(9), data.css[idx]]), data.y["tph"][idx], rcond=None)[0]
-    assert np.allclose(free, ols, rtol=1e-3, atol=1e-3)
+    # with almost no penalty the fit moves off the engine and fits the nine training surveys at least as well as any
+    # stronger penalty (the engine's capacity is a function of css alone, so (eta, 1, css) is nearly collinear and the
+    # coefficients of the unpenalised fit are not comparable, its fit is)
+    def sse(lam: float) -> float:
+        rho, a, b = subspace.multifidelity_fit(data, "tph", idx, lam)
+        return float(np.sum((data.y["tph"][idx] - (rho * data.eta["tph"][idx] + a + b * data.css[idx])) ** 2))
+
+    assert abs(subspace.multifidelity_fit(data, "tph", idx, 1e-9)[0] - 1.0) > 1e-3
+    assert sse(1e-9) <= sse(1e-2) <= sse(1.0) <= sse(1e9) + 1e-6
 
 
 def test_the_stack_weights_are_on_the_simplex_and_favour_the_member_that_fits(data: subspace.Data) -> None:
@@ -146,12 +152,12 @@ def _ape_series(ape: float) -> np.ndarray:
 
 
 def _accept(diff_tph: float, diff_kw: float, spread: float = 0.0) -> dict:
-    """The accept rule on synthetic predictions: B-lin errs by 10 percent everywhere, the method by 10 + diff, with an
+    """The accept rule on synthetic predictions: B-lin errs by 20 percent everywhere, the method by 20 + diff, with an
     optional alternating spread that widens the bootstrap interval."""
     idx = np.random.default_rng(42).integers(0, 10, size=(subspace.BOOT_RESAMPLES, 10))
     sign = np.where(np.arange(10) % 2 == 0, 1.0, -1.0)
-    preds = {"tph": M * (1 + (10 + diff_tph + spread * sign) / 100.0), "kW": M * (1 + (10 + diff_kw + spread * sign) / 100.0)}
-    blin_ape = {t: _ape_series(10.0) for t in subspace.TARGETS}
+    preds = {"tph": M * (1 + (20 + diff_tph + spread * sign) / 100.0), "kW": M * (1 + (20 + diff_kw + spread * sign) / 100.0)}
+    blin_ape = {t: _ape_series(20.0) for t in subspace.TARGETS}
     return subspace.accept_rule({t: M for t in subspace.TARGETS}, preds, blin_ape, idx)
 
 

@@ -9,6 +9,7 @@ committed scientific evidence.
     python data-pipeline/run.py readiness            # recompute data/derived/readiness.json from the catalog (no bake)
     python data-pipeline/run.py hp500                # the HP500 documents (backbone, CrusherCal LOO, CrusherBayes, the comparison)
     python data-pipeline/run.py comparison           # only the paired comparison, from the committed LOO and CrusherBayes documents
+    python data-pipeline/run.py subspace             # only the three gap A predictors against B-lin, from the committed backbone, LOO and CrusherBayes documents (about two minutes)
     python data-pipeline/run.py models               # train then evaluate the two model slots (heavy lane, needs torch)
     python data-pipeline/run.py fixtures             # regenerate the provider tree docs/contracts/fixtures/data
     python data-pipeline/run.py dem --runs <folder>  # the particle simulation of the laboratory jaw (hours; needs crushdem): the dem-run document
@@ -38,6 +39,7 @@ from .hp500 import backbone as backbone_doc
 from .hp500 import comparison as comparison_doc
 from .hp500 import crusherbayes as crusherbayes_doc
 from .hp500 import loo as loo_doc
+from .hp500 import subspace as subspace_doc
 from .hp500 import surveys as survey_contract
 from .io.contract import PARAMS_CSV
 from .io.formats import read_csv_rows, write_json
@@ -59,7 +61,8 @@ MODEL_FILES = ("models/surrogate.json", "models/surrogate.onnx", "models/surroga
                "models/psd-ae.onnx")
 CRUSHERBAYES_FILE = "hp500/crusherbayes.json"
 COMPARISON_FILE = "hp500/comparison.json"
-HP500_FILES = ("hp500/backbone.json", "hp500/loo.json", CRUSHERBAYES_FILE, COMPARISON_FILE)
+SUBSPACE_FILE = "hp500/subspace.json"
+HP500_FILES = ("hp500/backbone.json", "hp500/loo.json", CRUSHERBAYES_FILE, COMPARISON_FILE, SUBSPACE_FILE)
 METRICS_FILE = "model-metrics.json"
 DEM_FILE = "dem/jaw-lab.json"   # the particle-simulation document (catalog row dem-run); its replay files sit beside it as *.frames.bin
 DEM_SEED = 1                    # the seed of every particle run (pipeline.dem.points.SEED): the dem command takes it unless --seed says otherwise
@@ -177,10 +180,27 @@ def write_comparison(paths: PipelinePaths) -> str | None:
     return COMPARISON_FILE
 
 
+def write_subspace(paths: PipelinePaths) -> str | None:
+    """Write ``<root>/hp500/subspace.json`` (the stiff-subspace engine, the multi-fidelity engine and the nested stack against
+    B-lin) from the backbone and LOO documents under ``<root>`` and, when it is there, the CrusherBayes document; None (nothing
+    written, a stale document removed) when the backbone or the LOO document is absent."""
+    from .io.formats import read_json
+
+    bb_path, loo_path, cb_path = (paths.root / "hp500" / "backbone.json", paths.root / "hp500" / "loo.json",
+                                  paths.root / CRUSHERBAYES_FILE)
+    out = paths.root / SUBSPACE_FILE
+    if not (bb_path.is_file() and loo_path.is_file()):
+        out.unlink(missing_ok=True)
+        return None
+    cb = read_json(cb_path) if cb_path.is_file() else None
+    write_json(out, subspace_doc.build(read_json(bb_path), read_json(loo_path), cb, __version__))
+    return SUBSPACE_FILE
+
+
 def bake_hp500(paths: PipelinePaths, surveys: list[survey_contract.Survey], seed: int = SEED, sample: bool = True) -> list[str]:
     """Write the HP500 documents under ``<root>/hp500`` from the accepted surveys (the backbone, CrusherCal, CrusherBayes,
-    whose sampler is the slow step of the bake, and the paired comparison of their held-out predictions); none when there is
-    no survey. ``sample=False`` leaves CrusherBayes out (the provider tree copies the released document instead and writes
+    whose sampler is the slow step of the bake, the paired comparison of their held-out predictions and the three gap A
+    predictors against B-lin); none when there is no survey. ``sample=False`` leaves CrusherBayes out (the provider tree copies the released document instead and writes
     the comparison again)."""
     if not surveys:
         return []
@@ -191,9 +211,11 @@ def bake_hp500(paths: PipelinePaths, surveys: list[survey_contract.Survey], seed
     if not sample:
         (paths.root / CRUSHERBAYES_FILE).unlink(missing_ok=True)
         write_comparison(paths)
+        write_subspace(paths)
         return [f for f in HP500_FILES if f != CRUSHERBAYES_FILE]
     write_json(paths.root / "hp500" / CRUSHERBAYES_FILE.split("/")[1], crusherbayes_doc.build(bb, loo, __version__, seed=seed))
     write_comparison(paths)
+    write_subspace(paths)
     return list(HP500_FILES)
 
 
@@ -308,6 +330,7 @@ def write_fixtures(out: str | Path | None = None) -> Path:
     if surveys and released_cb.is_file():       # the sampler is not re-run for the provider tree: it copies the released document
         shutil.copyfile(released_cb, derived / CRUSHERBAYES_FILE)
         write_comparison(paths)
+        write_subspace(paths)
     if (RELEASED / DEM_FILE).is_file():         # the released particle-simulation document and its replay files are copied, never simulated
         shutil.copytree(RELEASED / "dem", derived / "dem")
     write_json(paths.manifests / "index.json", build_index(entries, "FX01", index_files(derived)))
@@ -327,7 +350,7 @@ def write_fixtures(out: str | Path | None = None) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser(prog="pipeline.pipeline")
     ap.add_argument("command", nargs="?", default="all",
-                    help="a case id, or all, readiness, hp500, comparison, models, dem, fixtures (default all)")
+                    help="a case id, or all, readiness, hp500, comparison, subspace, models, dem, fixtures (default all)")
     ap.add_argument("--seed", type=int, default=None, help=f"the seed (default {SEED}; {DEM_SEED} for dem)")
     ap.add_argument("--runs", type=Path, help="dem: the folder of the raw particle-run records (default <CAOS_DATA_ROOT>/chancadem/dem-runs)")
     ap.add_argument("--jobs", type=int, default=3, help="dem: the runs that go in parallel, one process each (default 3)")
@@ -366,6 +389,13 @@ def main() -> None:
         refresh_files(paths)
         write_readiness(paths)
         print(f"comparison: {written or 'no hp500/loo.json, nothing written'} -> {paths.root}")
+    elif args.command == "subspace":
+        t0 = time.perf_counter()
+        written = write_subspace(paths)
+        refresh_files(paths)
+        write_readiness(paths)
+        print(f"subspace: {written or 'no hp500/backbone.json or hp500/loo.json, nothing written'} -> {paths.root} "
+              f"in {time.perf_counter() - t0:.1f} s")
     elif args.command == "models":
         train_models(paths)
         print(f"models -> {paths.models}; metrics -> {paths.root / METRICS_FILE}")

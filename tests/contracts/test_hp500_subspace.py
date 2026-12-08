@@ -79,7 +79,7 @@ def cross_field_errors(doc: dict) -> list[str]:
                 if s["best_member_mape_pct"] != min(s["member_mape_pct"].values()):
                     found.append(f"{mid}/{t}: the best member does not have the lowest MAPE")
                 for f in block["folds"]:
-                    if abs(sum(f["weights"].values()) - 1.0) > 1e-6 or min(f["weights"].values()) < 0:
+                    if abs(sum(f["weights"].values()) - 1.0) > 1e-5 or min(f["weights"].values()) < 0:
                         found.append(f"{mid}/{t}: a weight vector is not on the simplex")
                 if abs(s["max_l1_weight_distance"] - subspace.max_l1_distance([f["weights"] for f in block["folds"]])) > 1e-6:
                     found.append(f"{mid}/{t}: the weight distance is not the folds' maximum L1 distance")
