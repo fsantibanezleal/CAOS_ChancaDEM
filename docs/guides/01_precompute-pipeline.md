@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.9.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.9.1`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
