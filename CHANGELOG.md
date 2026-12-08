@@ -8,7 +8,7 @@ open industrial data.
 
 ### Added
 
-- History matching of the laboratory-jaw particle simulation (#135; requirements DM-035 to DM-041; method row M17):
+- History matching of the laboratory-jaw particle simulation (#135; requirements DM-035 to DM-041):
   `data-pipeline/pipeline/dem/history_match.py` and the command `python data-pipeline/run.py history-match --wave N --runs <folder>
   --feed 63/52 --jobs 9 --threads 1 [--design-only]`. It designs waves of nine runs over seven parameters of `crushdem` 0.10.0
   (a maximin Latin hypercube, then points drawn from the non-implausible region of the previous wave's emulator), runs them as the
