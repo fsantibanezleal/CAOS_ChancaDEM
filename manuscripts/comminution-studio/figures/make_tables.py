@@ -1308,6 +1308,16 @@ def _sci_math(x: float, digits: int = 3) -> str:
     return f"{float(mant):g}\\times10^{{{int(exp)}}}"
 
 
+def _sci_math_up(x: float, digits: int = 2) -> str:
+    """An upper bound in the form of ``_sci_math``: the mantissa rounded up, so the printed value is never below ``x``."""
+    exp = math.floor(math.log10(x))
+    scale = 10.0 ** (digits - 1)
+    mant = math.ceil(round(x / 10.0 ** exp * scale, 9)) / scale
+    if mant >= 10.0:
+        mant, exp = mant / 10.0, exp + 1
+    return f"{mant:g}\\times10^{{{exp}}}"
+
+
 def _replay_range_macros(pts: list[dict]) -> list[str]:
     """The quantisation ranges of the replay files (the same for every point, from the chamber's geometry): x, y and z in mm."""
     encs = [p["simulation"]["replay"]["encoding"] for p in pts if p["simulation"].get("replay")]
@@ -2161,7 +2171,7 @@ def _dem_against_study(runs: list[dict]) -> list[str]:
                           f"\\newcommand{{\\demCrossCoarsePdoc}}{{{1e3 * s['net_power_kw']:.6g}}}",
                           f"\\newcommand{{\\demCrossCoarsePrec}}{{{a['mean_swing_plate_power_w']:.10g}}}"]
     return [f"\\newcommand{{\\demCrossRuns}}{{{compared}}}", f"\\newcommand{{\\demCrossSame}}{{{same}}}",
-            f"\\newcommand{{\\demCrossWorst}}{{{_sci_math(worst, 1) if worst > 0 else '0'}}}", *exact]
+            f"\\newcommand{{\\demCrossWorst}}{{{_sci_math_up(worst) if worst > 0 else '0'}}}", *exact]
 
 
 def _paper(p: dict, key: str) -> float | None:
