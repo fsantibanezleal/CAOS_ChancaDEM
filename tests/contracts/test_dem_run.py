@@ -849,7 +849,7 @@ def new_shape_sample() -> dict:
 
 def test_the_schema_at_4_0_0_accepts_the_new_shape_and_states_its_version():
     schema = cs.load_json(cs.SCHEMAS / "dem-run.schema.json")
-    assert "dem-run 4.0.0" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v4"
+    assert "dem-run 4.0.1" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v4"
     assert {"model", "second_case", "third_case", "limits"} <= set(schema["required"])
     assert cs.errors("dem-run", new_shape_sample()) == []
 
