@@ -203,18 +203,17 @@ simulations took $\resDemRunsHours$~hours, most of it the second case's run at t
 peak of $\resDemRunsPeak$~MB over the processes together in the sampled part, a lower bound (their disk figure is the document, its replay files
 and the raw records of the runs). The raw records and the three replay files they wrote are equal, byte for byte, to those of
 the release, and the document differs from the committed one only in its \texttt{engine\_version} field
-(Section~\ref{sec:repro} gives that field and the time of each run). Every other
+(Section~\ref{sec:repro} gives that field). Every other
 stage takes seconds to minutes. The built site is $\resSite$~MB, of which $\resWasm$~MB is the ONNX Runtime WebAssembly binary.
 
 \emph{What release \docrelease{} measured again.} The table is the measurement of release 0.17.000, kept because release
 \docrelease{} changes no stage of the bake: its only change of the pipeline is the particle document on \texttt{crushdem}
-\demPackageVersion{}. Its release bake ran once through the product's generation script, the model step, the bake and the
-particle document from the stored runs in one staged tree, unthrottled: $1{,}522$~s with a peak of $1{,}608$~MB, and every
-artifact it wrote equals that of 0.17.000 but for the release stamp, except the particle document and, in the readiness record,
-the version of its contract and the digest of the contract catalog. The particle-document stage
-alone took $2.0$~s with a peak of $100$~MB. The nine runs on \texttt{crushdem} \demPackageVersion{} took $27{,}197$~s of wall
-time summed over the runs: eight ran together, one thread each, and ended within $4{,}027$~s; the second case's run at the fine
-feed ran alone with sixteen threads in $4{,}414$~s. Their memory was not monitored.
+\demPackageVersion{}. Its release bake ran through the product's generation script, the model step, the bake and the
+particle document from the stored runs in one staged tree, unthrottled: $1{,}535$~s with a peak of $1{,}617$~MB over the
+processes, with $83$ documents valid and the set promoted, and every artifact it wrote equals that of 0.17.000 but for the version
+stamps, except the particle document. The nine runs on \texttt{crushdem} \demPackageVersion{} took $33{,}645$~s of wall
+time summed over the runs: the nine started together, eight of them with one thread each, which ended within $5{,}046$~s; the
+second case's run at the fine feed, with sixteen threads, ended in $5{,}478$~s. Their memory was not monitored.
 
 \begin{table}[!t]
 \centering
