@@ -654,6 +654,7 @@ def _fake_result(point: points.Point, case_name: str, status: str, strokes: int 
            "backend": "numba", "strokes": strokes, "steps": 1000 * strokes, "dt_s": 1e-6, "sim_time_s": strokes / 6.0, "capacity": point.capacity,
            "series": rows, "flow": {"mass_in_kg": 6.0, "mass_out_kg": prod_total * 0.9, "fines_kg": prod_total * 0.1, "hold_up_kg": 6.0 - prod_total,
                                     "balance_residual_kg": 0.0, "n_in": 100, "n_out": 80, "n_hold": 100, "pending_kg": 0.0,
+                                    "mass_escaped_kg": 0.0, "n_escaped": 0,
                                     **({"n_level_waits": 11} if named.feed == "by_level" else {})},
            "product": {"total_kg": prod_total, "fines_kg": prod_total * 0.1, "sizes_m": sizes if prod_total else [],
                        "cum_mass_passing": cum if prod_total else []},
@@ -1135,6 +1136,111 @@ def test_adversarial_replacing_the_third_case_runs_touches_nothing_of_the_other_
         for group in ("simulation_vs_measured", "second_case_vs_measured", "population_balance_vs_measured", "population_balance_vs_simulation"):
             assert dump(x["verdicts"][group]) == dump(y["verdicts"][group]), (x["id"], group)
     assert [p["third_case"] for p in replaced["points"]] != [p["third_case"] for p in base["points"]]
+
+
+# --- dem-run 4.0.0: the escape record of every run, the rate the chamber kept, held_back (DM-032, DM-033) ---------------------------
+
+def _with_rate_ratio(raws: dict, index: int, ratio: float) -> dict:
+    """The fake runs with the third case's run at point ``index`` released at the rate that makes its window throughput ``ratio`` of it."""
+    throughput = document.build(raws, VERSION)["points"][index]["third_case"]["throughput_kg_h"]
+    for att in raws[points.run_id(THIRD, points.POINTS[index])].record["attempts"]:
+        att["feed"]["rate_kg_s"] = throughput / ratio / 3600.0
+    return raws
+
+
+@needs_package
+def test_adversarial_every_run_and_attempt_records_what_left_over_the_walls_and_an_older_record_is_refused():
+    """DM-032: the block and each attempt state the spheres and the mass the package removed for leaving outside the discharge opening
+    (zero, never null, for a run with none); a record made before crushdem 0.9.0 has no such counts and is refused, never read as zero."""
+    raws = _fake_runs()
+    run_id = points.run_id(PRODUCT, points.POINTS[0])
+    record = raws[run_id].record
+    first = copy.deepcopy(record["attempts"][0])
+    first.update(status="overlap_error", stopped_during_stroke=3, max_overlap_fraction=0.2)
+    first["flow"].update(n_escaped=1, mass_escaped_kg=0.0001)
+    record["attempts"][0]["flow"].update(n_escaped=2, mass_escaped_kg=0.0004)
+    record["attempts"] = [first, record["attempts"][0]]
+    record["final_attempt"] = 1
+    doc = document.build(raws, VERSION)
+    assert errors("dem-run", doc) == []
+    sim = doc["points"][0]["simulation"]
+    assert (sim["escaped_spheres"], sim["escaped_kg"]) == (2, 0.0004)
+    assert [(a["escaped_spheres"], a["escaped_kg"]) for a in sim["attempts"]] == [(1, 0.0001), (2, 0.0004)]
+    for p in doc["points"]:
+        for block in ("simulation", "second_case", "third_case"):
+            b = p[block]
+            if (p["id"], block) == (doc["points"][0]["id"], "simulation"):
+                continue
+            assert (b["escaped_spheres"], b["escaped_kg"]) == (0, 0.0), (p["id"], block)
+            assert isinstance(b["escaped_spheres"], int) and isinstance(b["escaped_kg"], float)
+            assert all((a["escaped_spheres"], a["escaped_kg"]) == (0, 0.0) for a in b["attempts"])
+    for key in ("mass_escaped_kg", "n_escaped"):                                 # a record of crushdem 0.8.0: no key, refused
+        old = _fake_runs()
+        for att in old[points.run_id(SECOND, points.POINTS[2])].record["attempts"]:
+            att["flow"].pop(key)
+        with pytest.raises(ValueError, match=r"crushdem 0\.9\.0"):
+            document.build(old, VERSION)
+
+
+@needs_package
+def test_adversarial_the_rate_the_chamber_kept_decides_imposed_or_held_back_and_the_boundary_is_kept_up():
+    """DM-033: for the third case the document states the ratio of the throughput to the set rate and whether the chamber kept up
+    (at least 1 minus the band, the boundary included); the throughput verdict is imposed when it did and held_back when it did not,
+    with its own basis, the relative error stated and no band deciding; held_back is never met, not met or imposed."""
+    band = points.BANDS["throughput"]
+    assert document._rate_ratio(90.0, 100.0) == 0.9 and document._rate_ratio(1.0, None) is None and document._rate_ratio(None, 5.0) is None
+    assert document._kept_up(1.0 - band) is True and document._kept_up(math.nextafter(1.0 - band, 0.0)) is False
+    assert document._kept_up(1.027) is True and document._kept_up(None) is None
+    for ratio, held in ((0.947, False), (1.027, False), (0.85, True)):
+        raws = _with_rate_ratio(_fake_runs(), 1, ratio)
+        doc = document.build(raws, VERSION)
+        assert errors("dem-run", doc) == []
+        p = doc["points"][1]
+        t = p["verdicts"]["third_case_vs_measured"]["throughput"]
+        assert p["third_case"]["rate_ratio"] == pytest.approx(ratio, rel=1e-9) and p["third_case"]["kept_up"] is (not held)
+        assert (t["verdict"], t["basis"]) == (("held_back", "feed_rate_held_back") if held else ("imposed", "feed_rate_imposed")), ratio
+        assert (t["resolved"], t["edge_distance_se"], t["held_out"]) == (None, None, False)
+        assert t["relative_error"] is not None and t["band"] == band
+        assert all(v["verdict"] in ("met", "not met") for q, v in p["verdicts"]["third_case_vs_measured"].items() if q != "throughput")
+    # the boundary itself: the largest rate whose ratio is still at least 1 minus the band is imposed, the next one up is held back
+    from crushdem import comparison
+
+    series = _fake_runs()[points.run_id(THIRD, points.POINTS[0])].record["attempts"][0]["series"]
+    throughput = comparison.window_statistics(series, 1.0 / 6.0)["throughput"]["mean"]       # the unrounded value the document's ratio is made of
+    rate_s, grid = throughput / (1.0 - band) / 3600.0, []
+    for _ in range(40):
+        rate_s = math.nextafter(rate_s, 0.0)
+    for _ in range(80):
+        grid.append((rate_s, throughput / (rate_s * 3600.0)))
+        rate_s = math.nextafter(rate_s, math.inf)
+    kept = [r for r, q in grid if q >= 1.0 - band]
+    assert kept and len(kept) < len(grid), "the grid does not straddle the boundary"
+    for rate_s, expected in ((max(kept), "imposed"), (min(r for r, q in grid if q < 1.0 - band), "held_back")):
+        raws = _fake_runs()
+        for att in raws[points.run_id(THIRD, points.POINTS[0])].record["attempts"]:
+            att["feed"]["rate_kg_s"] = rate_s
+        doc = document.build(raws, VERSION)
+        assert doc["points"][0]["verdicts"]["third_case_vs_measured"]["throughput"]["verdict"] == expected
+
+
+@needs_package
+def test_adversarial_a_run_without_a_window_or_a_rate_states_no_rate_ratio_and_compares_nothing():
+    """DM-033: a third-case run without a window gives no ratio and not compared; the product's case and the second case are fed without
+    a rate and give no ratio and no kept-up flag; a third-case run that stalls states neither."""
+    doc = document.build({**_fake_runs(), RUNS[6]: _fake_record(points.POINTS[0], "complete", strokes=4, case_name=THIRD)}, VERSION)
+    p = doc["points"][0]
+    assert p["third_case"]["window"] is None and (p["third_case"]["rate_ratio"], p["third_case"]["kept_up"]) == (None, None)
+    t = p["verdicts"]["third_case_vs_measured"]["throughput"]
+    assert (t["verdict"], t["basis"], t["relative_error"]) == ("not compared", "no_window", None)
+    stalled = document.build(_fake_runs(third=("complete", "stalled", "complete")), VERSION)["points"][1]
+    assert (stalled["third_case"]["rate_ratio"], stalled["third_case"]["kept_up"]) == (None, None)
+    assert stalled["verdicts"]["third_case_vs_measured"]["throughput"]["verdict"] == "not compared"
+    whole = document.build(_fake_runs(), VERSION)
+    for q in whole["points"]:
+        for block in ("simulation", "second_case"):
+            assert (q[block]["rate_ratio"], q[block]["kept_up"]) == (None, None), (q["id"], block)
+        assert q["third_case"]["rate_ratio"] is not None and isinstance(q["third_case"]["kept_up"], bool)
+        assert all(v["verdict"] != "held_back" for g in ("simulation_vs_measured", "second_case_vs_measured") for v in q["verdicts"][g].values())
 
 
 @needs_package

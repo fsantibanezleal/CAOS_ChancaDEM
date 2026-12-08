@@ -2783,3 +2783,64 @@ describe('D2: the third case and the feed on the page', () => {
     if (comparisonSeries(run, 'throughput').points.some((p) => p.third_case.value !== null)) expect(textOf(html)).toContain('Calibration (fed at the measured throughput), throughput imposed by its feed');
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// dem-run 4.0.0 on the page (C1 of #125, DM-034): the verdict held back in the card of the decisions and what left over the walls under the stage.
+// ---------------------------------------------------------------------------------------------------------------------------------
+import { escapeSentence } from './demModel';
+
+/** A copy with the keys of 4.0.0 written by hand (nothing escaped), and the third case at point `held` released at 800 kg/h and passing 85 percent of it. */
+function v4WithHeldBack(held: number | null): Mutable<DemRun> {
+  const d = copy(run);
+  for (const p of d.points) for (const b of ['simulation', 'second_case', 'third_case'] as const) {
+    Object.assign(p[b], { escaped_spheres: 0, escaped_kg: 0, rate_ratio: null, kept_up: null });
+    for (const a of p[b].attempts) Object.assign(a, { escaped_spheres: 0, escaped_kg: 0 });
+  }
+  if (held !== null) {
+    const p = d.points[held];
+    Object.assign(p.third_case, { throughput_kg_h: 680, rate_ratio: 0.85, kept_up: false });
+    p.third_case.feed.rate_kg_h = 800;
+    Object.assign(p.verdicts.third_case_vs_measured.throughput, { first: 680, verdict: 'held_back', basis: 'feed_rate_held_back', resolved: null, edge_distance_se: null, held_out: false });
+  }
+  return d;
+}
+
+describe('dem-run 4.0.0 on the page', () => {
+  it('adversarial: DM-034: the card of the decisions counts held back apart and its band cell says none: held back, in both languages; the product’s counts do not move', () => {
+    const d = v4WithHeldBack(0);
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render({}, d as DemRun);
+      const block = html.match(/<div data-third-case-table="[^"]+"[^>]*>(.*?)<\/table>/s)![1];
+      const row = block.match(/<tr[^>]*data-quantity="throughput"[^>]*data-verdict="held-back"[^>]*>(.*?)<\/tr>/s);
+      expect(row, lang).not.toBeNull();
+      expect(textOf(row![1])).toContain(lang === 'es' ? 'Retenido' : 'Held back');
+      expect(textOf(row![1])).toContain(lang === 'es' ? 'ninguna: retenido' : 'none: held back');
+      expect(textOf(row![1])).toContain(lang === 'es' ? 'el nivel retuvo la alimentación' : 'the level held the feed back');
+      expect(textOf(row![1])).toContain(lang === 'es' ? 'la de la cámara, no la de la alimentación' : 'the chamber’s, not the feed’s');
+      expect(textOf(block)).toContain(lang === 'es' ? '1 es retenido' : '1 held back');
+      expect(textOf(row![1])).not.toMatch(/Cumple|\bMet\b|Imposed|Impuesto/);
+    }
+    setLang('en');
+    expect(productCounts(d as DemRun)).toEqual(productCounts(v4WithHeldBack(null) as DemRun));
+  });
+  it('adversarial: DM-034: under the stage the state line states what left over the walls for each run that has any, in both languages, and nothing when none has', () => {
+    const none = v4WithHeldBack(null);
+    expect(render({}, none as DemRun)).not.toContain('data-escapes=""');
+    const d = v4WithHeldBack(null);
+    Object.assign(d.points[0].simulation, { escaped_spheres: 1, escaped_kg: 0.00018 });
+    Object.assign(d.points[0].second_case, { escaped_spheres: 2, escaped_kg: 0.0004 });
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const f = (v: number, o?: { digits?: number; decimals?: number }) => formatNumber(v, lang, o);
+      const html = render({}, d as DemRun);
+      expect(html, lang).toContain('data-escapes=""');
+      expect(textOf(html)).toContain(escapeSentence(d as DemRun, d.points[0] as DemPoint, f)![lang]);
+    }
+    setLang('en');
+    const other = copy(d);
+    other.points[0].simulation.escaped_spheres = 0;
+    other.points[0].second_case.escaped_spheres = 0;
+    expect(render({}, other as DemRun)).not.toContain('data-escapes=""');
+  });
+});

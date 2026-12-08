@@ -1,6 +1,36 @@
 # Measured resources of ChancaDEM
 
-The evidence behind the numbers of the [`SDD.md`](SDD.md) sections Resources, Lanes and Deploy driver, for release 0.17.000.
+The evidence behind the numbers of the [`SDD.md`](SDD.md) sections Resources, Lanes and Deploy driver, for release 0.17.000,
+and what release 0.18.000 measured again (the next section).
+
+## Release 0.18.000
+
+Release 0.18.000 changes no stage of the bake; its only change of the pipeline is the particle document on `crushdem` 0.9.1
+(contract `dem-run` 4.0.1). The measurements of 0.17.000 below stand for every stage it does not change. Measured on 2026-12-08,
+unthrottled (CAOS_MANAGE `tools/audit/run_unthrottled.py`), with `tools/audit/measure_command.py`:
+
+```
+$ (cwd .) python.exe scripts/local/workflow.py generate --release      # models, all, dem in one staged tree, then promoted
+bake: exit 0, 1535.4 s, peak 1616.8 MB over the processes; 83 documents valid, the set promoted
+```
+
+The particle-document stage alone (`run.py dem --runs <data root>/chancadem/dem-runs`) was measured on the documents of the
+runs on `crushdem` 0.9.0 (2.01 s, peak 99.9 MB) and not again on 0.9.1: it reads the stored runs and runs no simulation. The release bake wrote every artifact equal to that of 0.17.000 but for the version
+stamps, except the particle document. The first release bake of this release, on `crushdem` 0.9.0, was refused at
+`documents: INVALID` after 1,831 s: the provider tree still held the particle document of 0.17.000 (schema v3), and the tree is
+an input of the generation; the order a schema change needs is in
+[`docs/guides/01_precompute-pipeline.md`](../guides/01_precompute-pipeline.md). The runs of 0.9.0 were then replaced: its
+footprint rule counted as escapes the spheres thrown sideways out of the discharge opening, and the nine runs were made again
+on `crushdem` 0.9.1, which decides an escape by the enclosure of the walls.
+
+The nine runs on `crushdem` 0.9.1 (`.wall.json` beside each raw record): 3690, 2295 and 3403 s for `single_particle` at 63/52,
+31.5/26.5 and 16/13.2 mm; 5046, 3606 and 5478 s for `open_side_from_product`; 3833, 3202 and 3092 s for `fed_at_measured_rate`;
+33,645 s summed. All nine started together at 02:44 on 2026-12-08: eight ran with `--jobs 8 --threads 1` and ended within 5,046 s
+(84 minutes), and the second case's fine run ran as a command of its own with `--threads 16` and ended after 5,478 s (91
+minutes), so the stage took 91 minutes of wall clock. Their memory was not monitored. The nine raw records with their wall-time
+files and the frames of the product's three runs take 8,059,320 bytes in 21 files in `<data root>/chancadem/dem-runs`. The
+three replay files equal those of 0.17.000 byte for byte: the package removes an escaped sphere as it removed it before, so the
+trajectories do not change.
 Measured on 2026-12-06 on the development workstation (Windows 11, Python 3.12.15, Node 24.14.1, 32 processor threads) by
 `tools/audit/measure_stages.py` of CAOS_MANAGE on `git archive` copies, each committed as one snapshot in a fresh repository
 (the tests that read the repository through git run), so the working tree was never touched. Each stage ran under

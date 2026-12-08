@@ -51,7 +51,7 @@ export const SCHEMAS = {
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
-  demRun: 'chancadem.dem.run/v3',
+  demRun: 'chancadem.dem.run/v4',
 } as const satisfies {
   trace: Trace['schema'];
   manifest: CaseManifest['schema'];
@@ -580,15 +580,15 @@ const DEM_VERDICT = {
   },
 } as const;
 const DEM_VERDICT_SET = { object: { throughput: DEM_VERDICT, net_power: DEM_VERDICT, reduction_ratio: DEM_VERDICT } } as const;
-/** The third case's throughput: its feed releases the batch at the measured throughput, so the verdict is imposed (or not compared). */
+/** The third case's throughput: its feed releases the batch at the measured throughput, so the verdict is imposed when the chamber kept up with it, held back when it did not (or not compared). */
 const DEM_IMPOSED_VERDICT = {
   object: {
     first: NULLABLE_NUMBER,
     second: NULLABLE_NUMBER,
     relative_error: NULLABLE_NUMBER,
     band: 'number',
-    verdict: { enum: ['imposed', 'not compared'] },
-    basis: { enum: ['feed_rate_imposed', 'run_incomplete', 'no_window'] },
+    verdict: { enum: ['imposed', 'held_back', 'not compared'] },
+    basis: { enum: ['feed_rate_imposed', 'feed_rate_held_back', 'run_incomplete', 'no_window'] },
     resolved: { nullable: 'boolean' },
     edge_distance_se: NULLABLE_NUMBER,
     held_out: 'boolean',
@@ -607,6 +607,8 @@ const DEM_ATTEMPT = {
     held_spheres: 'integer',
     hold_up_kg: 'number',
     mass_passed_kg: 'number',
+    escaped_spheres: 'integer',
+    escaped_kg: 'number',
     peak_particles: 'integer',
     deferred_placements: 'integer',
   },
@@ -655,8 +657,12 @@ const DEM_SIMULATION_MEMBERS = {
     held_spheres: 'integer',
     hold_up_kg: 'number',
     pending_kg: 'number',
+    escaped_spheres: 'integer',
+    escaped_kg: 'number',
     feed: { object: { level_height_mm: NULLABLE_NUMBER, rate_kg_h: NULLABLE_NUMBER } },
     level_waits: { nullable: 'integer' },
+    rate_ratio: NULLABLE_NUMBER,
+    kept_up: { nullable: 'boolean' },
     window: { nullable: { object: { first_stroke: 'integer', last_stroke: 'integer', strokes: 'integer' } } },
     throughput_kg_h: NULLABLE_NUMBER,
     throughput_se_kg_h: NULLABLE_NUMBER,
@@ -801,7 +807,7 @@ export const DEM_LIMIT_CODES = ['feed_protocol_not_stated', 'plates_toothed_mode
 
 /** dem-run: the discrete element method with particle-replacement breakage on the laboratory jaw crusher at three operating points, beside the measurement and the population balance, with the model of each case as the package returns it (how it feeds included), a second case and a third case fed at the measured throughput, both named calibrations, the limits of the comparison, fifteen verdicts per point and a replay of particle frames per point. */
 export const DEM_RUN = {
-  schema: { enum: ['chancadem.dem.run/v3'] },
+  schema: { enum: ['chancadem.dem.run/v4'] },
   engine_version: 'string',
   machine: { object: { name: 'string', gape_mm: 'number', width_mm: 'number', throw_mm: 'number', source: 'string' } },
   source: { object: { paper: 'string', doi: 'string', license: 'string', digitised: 'string' } },

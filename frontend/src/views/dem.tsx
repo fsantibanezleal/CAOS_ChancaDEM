@@ -76,6 +76,7 @@ import {
   thirdCaseSummary,
   thirdHeldOutWord,
   feedSentence,
+  escapeSentence,
   runsStateText,
   QUANTITY_DECIMALS,
   QUANTITY_NAME,
@@ -371,6 +372,19 @@ function RunsState({ run, point }: { run: DemRun; point: DemPoint }) {
   );
 }
 
+/** What left the jaw over the hopper walls in the three runs of the chosen point, said only when any run has any (DM-034): spheres that are not product. */
+function EscapeLine({ run, point }: { run: DemRun; point: DemPoint }) {
+  const lang = useShellLang();
+  const num = useNum();
+  const text = escapeSentence(run, point, num);
+  if (!text) return null;
+  return (
+    <p className="cdem-status" data-escapes="" data-escaped-spheres={[point.simulation, point.second_case, point.third_case].map((b) => b.escaped_spheres).join(' ')}>
+      {pick(text, lang)}
+    </p>
+  );
+}
+
 /** The state of the run of the calibration fed at the measured throughput, with the package's message, when that run did not complete. */
 function ThirdCaseStatus({ point }: { point: DemPoint }) {
   const lang = useShellLang();
@@ -468,6 +482,7 @@ function AfterStage({ run, point, readiness, stale }: { run: DemRun; point: DemP
         {pick(feedSentence(point, num), lang)}
       </p>
       <RunsState run={run} point={point} />
+      <EscapeLine run={run} point={point} />
       <SecondCaseStatus run={run} point={point} />
       <ThirdCaseStatus point={point} />
       {stale && (
@@ -683,10 +698,10 @@ export const sideOffset = (side: MarkSide, dx: number): number => (side === 'sim
 export const CATEGORY = { dx: 0.14, half: 0.3 } as const;
 
 /** One mark of a side in the plot: the glyph of its key entry (the same drawing) at the pixel of its value. A calibration mark also carries `data-calibration-mark`, a run that stopped `data-stopped`. */
-function SideMark({ id, side, stopped, imposed, at }: { id: string; side: MarkSide; stopped?: boolean; imposed?: boolean; at: { x: number; y: number } }) {
+function SideMark({ id, side, stopped, imposed, heldBack, at }: { id: string; side: MarkSide; stopped?: boolean; imposed?: boolean; heldBack?: boolean; at: { x: number; y: number } }) {
   const m = markOf(side, stopped);
   return (
-    <g data-mark={id} data-side={side} data-shape={m.shape} data-calibration-mark={side === 'second_case' || side === 'third_case' ? id : undefined} data-imposed={imposed ? '' : undefined} data-stopped={stopped ? '' : undefined} transform={`translate(${at.x} ${at.y})`}>
+    <g data-mark={id} data-side={side} data-shape={m.shape} data-calibration-mark={side === 'second_case' || side === 'third_case' ? id : undefined} data-imposed={imposed ? '' : undefined} data-held-back={heldBack ? '' : undefined} data-stopped={stopped ? '' : undefined} transform={`translate(${at.x} ${at.y})`}>
       <MarkGlyph entry={{ id: side, label: { en: '', es: '' }, ...m }} />
     </g>
   );
@@ -702,7 +717,7 @@ export function ComparisonOverlay({ series, at, inView = () => true }: { series:
   const rows = series.points.map((p, i) => ({ p, c: i + 1 }));
   // a mark or a bar whose point lies outside the rendered view is not drawn (Z1: `at` would clamp it onto the plot's edge, where the marks of several classes stack)
   const whisker = (x: number, lo: number, hi: number, color: string) => (inView({ x, y: lo }) && inView({ x, y: hi }) ? <Whisker x={x} lo={lo} hi={hi} color={color} at={at} /> : null);
-  const mark = (id: string, side: MarkSide, x: number, y: number, stopped?: boolean, imposed?: boolean) => (inView({ x, y }) ? <SideMark id={id} side={side} stopped={stopped} imposed={imposed} at={at({ x, y })} /> : null);
+  const mark = (id: string, side: MarkSide, x: number, y: number, stopped?: boolean, imposed?: boolean, heldBack?: boolean) => (inView({ x, y }) ? <SideMark id={id} side={side} stopped={stopped} imposed={imposed} heldBack={heldBack} at={at({ x, y })} /> : null);
   return (
     <g data-comparison-overlay={series.quantity}>
       {rows.map(({ p, c }) => {
@@ -728,7 +743,7 @@ export function ComparisonOverlay({ series, at, inView = () => true }: { series:
           {p.simulation.value !== null && mark(p.id, 'simulation', c + sideOffset('simulation', CATEGORY.dx), p.simulation.value, p.simulation.stopped)}
           {p.population_balance.value !== null && mark(p.id, 'population_balance', c + sideOffset('population_balance', CATEGORY.dx), p.population_balance.value)}
           {p.second_case.value !== null && mark(p.id, 'second_case', c + sideOffset('second_case', CATEGORY.dx), p.second_case.value, p.second_case.stopped)}
-          {p.third_case.value !== null && mark(p.id, 'third_case', c + sideOffset('third_case', CATEGORY.dx), p.third_case.value, p.third_case.stopped, p.third_case.imposed)}
+          {p.third_case.value !== null && mark(p.id, 'third_case', c + sideOffset('third_case', CATEGORY.dx), p.third_case.value, p.third_case.stopped, p.third_case.imposed, p.third_case.heldBack)}
           {p.paper !== null && mark(p.id, 'paper', c + sideOffset('paper', CATEGORY.dx), p.paper.value)}
         </g>
       ))}
@@ -1110,7 +1125,7 @@ export function ThirdCaseTable({ run, point }: { run: DemRun; point: DemPoint })
   const lang = useShellLang();
   const num = useNum();
   const t = useT();
-  const rows = thirdCaseRows(point);
+  const rows = thirdCaseRows(point, num);
   const full = pick(thirdCaseName(false), lang);
   const short = pick(thirdCaseName(true), lang);
   const fmt = (q: (typeof QUANTITIES)[number], v: number | null) => (v === null ? t('no value', 'sin valor') : `${num(v, { decimals: QUANTITY_DECIMALS[q] })}${q === 'reduction_ratio' ? '' : ` ${pick(QUANTITY_UNIT[q], lang)}`}`);
@@ -1149,7 +1164,7 @@ export function ThirdCaseTable({ run, point }: { run: DemRun; point: DemPoint })
                 <td data-label={head[3]}>{fmt(r.quantity, r.first)}</td>
                 <td data-label={head[4]}>{fmt(r.quantity, r.second)}</td>
                 <td data-label={head[5]}>{r.relativeError === null ? t('none', 'ninguno') : `${signedPct(r.relativeError, (v) => num(v, { decimals: 1 }))} %`}</td>
-                <td data-label={head[6]}>{r.state === 'imposed' ? t('none: imposed', 'ninguna: impuesto') : `±${num(r.band * 100, { digits: 2 })} %`}</td>
+                <td data-label={head[6]}>{r.state === 'imposed' ? t('none: imposed', 'ninguna: impuesto') : r.state === 'held-back' ? t('none: held back', 'ninguna: retenido') : `±${num(r.band * 100, { digits: 2 })} %`}</td>
                 <td data-label={head[7]}>{r.resolved === null ? t('not applicable', 'no aplica') : r.resolved ? t('yes', 'sí') : t('no', 'no')}</td>
                 <td data-label={head[8]} className="cdem-held-out">{pick(thirdHeldOutWord(r), lang)}</td>
               </tr>

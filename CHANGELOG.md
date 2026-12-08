@@ -4,6 +4,40 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.18.000] · unreleased
+
+The particle runs on `crushdem` 0.9.1 (#125): a sphere that leaves the jaw over its walls is counted apart and never as product,
+and the run fed at a rate states the share of its rate the chamber kept.
+
+### Added
+
+- The nine particle runs again on `crushdem` 0.9.1 (their stored records are keyed by the package's bytes) and the document
+  baked from them through `scripts/local/02_generate-data --release`. Five of the nine runs had escapes: 8 spheres and 2.76 g
+  over the nine runs, at most 3 spheres and 1.70 g in one (the third case at 63/52 mm), each removed as before and now outside
+  the product and the throughput. The coarse run of the product's case has the one sphere issue CAOS_CrushDEM#22 saw thrown
+  over the fixed plate (0.18 g). The window throughputs are lower by at most 0.06 percent (819.98 to 819.50 kg/h, the third case
+  at 63/52 mm), the product P80 and the net power do not change, and the trajectories, and so the three replay files, are byte
+  for byte those of 0.17.000. The release first ran on `crushdem` 0.9.0, whose rule took a sphere for an escape by where it
+  crossed the discharge plane; the frames showed that most of the 73 spheres it counted were fragments thrown sideways out of
+  the opening, which are product, so the package decides an escape by the walls' enclosure since 0.9.1 (CAOS_CrushDEM#38) and
+  the runs were made again on it. The third case kept up with its rate at the three feeds (rate ratio 1.026, 0.947 and 1.001),
+  so its three throughput verdicts stay `imposed`; none is `held_back`. The decisions are those of 0.17.000.
+- `CITATION.cff`, the software's citation with its concept DOI, held to `VERSION` by `scripts/check_version_coherence.py`.
+
+### Changed
+
+- `dem-run` 4.0.1 (`chancadem.dem.run/v4`; 4.0.0 with the escape keys described by the rule of `crushdem` 0.9.0): every simulation block and each of its attempts states the spheres and the mass
+  the package removed for leaving the jaw over the hopper walls instead of through its discharge opening (`escaped_spheres`,
+  `escaped_kg`; they are never product, and a record made before `crushdem` 0.9.0 is refused when the document is built).
+  Every simulation block states the ratio of its throughput to the rate its feed was given and whether the chamber kept up
+  (`rate_ratio`, `kept_up`; kept up is at least 1 minus the throughput band, the boundary included). The third case's
+  throughput verdict is `imposed` when the chamber kept up and `held_back` (basis `feed_rate_held_back`) when the level held
+  the feed back, the relative error stated and no band decision, never `met` or `not met` (DM-032, DM-033).
+- The particle view says a held-back verdict with a word, a mark and a basis of its own in English and Spanish, counts it
+  apart in the card of the third case, says on the throughput chart that the chamber did not take the set rate, and states
+  under the stage the spheres that left over the walls and are not product when any run of the selected feed has any
+  (DM-034). The method page counts the held-back verdicts and the escaped spheres of the nine runs.
+
 ## [0.17.000] · 2026-12-07
 
 The particle simulation on `crushdem` 0.8.0: every batch fed by level, a third case fed at the measured rate, and every run
