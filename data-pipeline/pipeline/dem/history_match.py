@@ -237,7 +237,7 @@ def maximin_subset(u: np.ndarray, k: int) -> np.ndarray:
     k = min(k, len(u))
     chosen = [0]
     nearest = np.sqrt(((u - u[0]) ** 2).sum(axis=1))
-    while len(chosen) < k:
+    for _ in range(k - 1):
         nxt = int(np.argmax(nearest))
         chosen.append(nxt)
         nearest = np.minimum(nearest, np.sqrt(((u - u[nxt]) ** 2).sum(axis=1)))

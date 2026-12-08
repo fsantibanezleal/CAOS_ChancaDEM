@@ -19,9 +19,9 @@ open industrial data.
 
 ### Changed
 
-- The `crushdem` pin moves from 0.9.1 to 0.10.0 in `requirements-precompute.txt` and the SDD technology
-  table; `notebooks/requirements.txt` and the pin in the metadata of the particle notebooks stay at 0.9.1 until a notebook unit moves them
-  (`scripts/check_tech_matrix.py` fails until then: one package, one version). The runs of the settings the product names run as in 0.9.1 (the package's released-path tests), but the stored raw records are
+- The `crushdem` pin moves from 0.9.1 to 0.10.0 in `requirements-precompute.txt`, the SDD technology table,
+  `notebooks/requirements.txt` and the install cell and metadata of the six particle notebooks, which are executed again on 0.10.0.
+  The runs of the settings the product names run as in 0.9.1 (the package's released-path tests), but the stored raw records are
   keyed by the bytes of the installed package, so the stored runs of release 0.18.000 no longer match: the next release bake runs the nine
   particle runs again (about 7 hours on nine cores), and the document is read from them as before.
 
