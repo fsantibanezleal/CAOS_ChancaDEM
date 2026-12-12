@@ -51,6 +51,11 @@ open industrial data.
   keyed by the bytes of the installed package, so the stored runs of release 0.18.000 no longer match: the next release bake runs the nine
   particle runs again (about 7 hours on nine cores), and the document is read from them as before.
 
+### Fixed
+
+- Running a history-matching wave again (#148) goes straight to the stored rerun of a point that overflowed its contacts; before, the
+  point was simulated from the start until it overflowed again, because a run that ends in a worker error is not stored.
+
 ## [0.18.000] · 2026-12-08
 
 The particle runs on `crushdem` 0.9.1 (#125): a sphere that leaves the jaw over its walls is counted apart and never as product,

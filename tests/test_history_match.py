@@ -482,6 +482,21 @@ def test_a_contact_overflow_runs_again_once_with_max_contacts_64(tmp_path):
     assert len(runner.ran) == before and {x["origin"] for x in again["runs"]} == {"loaded"}
 
 
+def test_running_a_wave_again_goes_straight_to_the_stored_rerun_of_an_overflow(tmp_path):
+    runner = StoppingRunner(_space(), overflow=(4,))
+    first = _run(tmp_path, 1, runner)
+    for key in [k for k, v in runner.store.items() if v["status"] == "worker_error"]:
+        del runner.store[key]                                                    # the real store keeps no worker error
+    runner.calls.clear()
+    before = len(runner.ran)
+    again = _run(tmp_path, 1, runner)
+    assert len(runner.ran) == before and {x["origin"] for x in again["runs"]} == {"loaded"}
+    assert runner.calls == [None, hm.RERUN_MAX_CONTACTS]                          # eight points at once, then p4 with its rerun's setting
+    r = {x["id"]: x for x in again["runs"]}["w01-p4"]
+    assert r["rerun"] == {x["id"]: x for x in first["runs"]}["w01-p4"]["rerun"] and r["status"] == "complete"
+    assert r["key"] == runner.key(r["values"], FEED, hm.RERUN_MAX_CONTACTS)
+
+
 def test_adversarial_a_worker_error_or_an_unknown_share_never_enters_and_a_mislabelled_file_is_refused(tmp_path):
     space = _space()
     runner = StoppingRunner(space, partial={2: ("stalled", 0.999)}, overflow=(6,))
