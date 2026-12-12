@@ -1,4 +1,4 @@
-"""History matching of the laboratory-jaw particle simulation (requirements DM-035 to DM-041): the design of the waves over the seven
+"""History matching of the laboratory-jaw particle simulation (requirements DM-035 to DM-042): the design of the waves over the seven
 parameters of crushdem 0.10.0, the run of a point as the product's case, the Gaussian-process emulator per output, the implausibility
 and the wave files.
 
@@ -399,6 +399,127 @@ def test_adversarial_a_region_that_is_empty_is_never_filled_with_points(tmp_path
     assert code == 3 and not (tmp_path / "wave-02.json").exists()      # the command says so with its own exit code
     with pytest.raises(hm.NoNextWave, match="wave 1"):           # a wave with no file before it has no region either
         hm.design_wave(tmp_path / "none", 3, FEED, runner.space, MEASURED)
+
+
+# --- the failed-run rule: DM-042 -----------------------------------------------------------------------------------------------------
+
+BATCH_KG = 10.0
+
+
+class StoppingRunner(FakeRunner):
+    """The fake run function with stopped runs that carry the masses of their batch: ``partial`` maps a design index to a status and the
+    share of the batch passed; ``overflow`` names the indices whose first run ends in a contact overflow (a run with ``max_contacts``
+    set completes); ``calls`` records each call's ``max_contacts``."""
+
+    def __init__(self, space, partial=None, overflow=(), **kw):
+        super().__init__(space, **kw)
+        self.partial, self.overflow, self.calls = dict(partial or {}), set(overflow), []
+
+    def key(self, values, feed, max_contacts=None):
+        return hm.hm_run_key(points.by_id(feed.replace("/", "-")), hm.RUN_SETTINGS, values, package_id=PACKAGE_ID, max_contacts=max_contacts)
+
+    def run(self, values_list, feed, max_contacts=None):
+        self.calls.append(max_contacts)
+        out = []
+        for i, values in enumerate(values_list):
+            key = self.key(values, feed, max_contacts)
+            if key in self.store:
+                out.append({**self.store[key], "origin": "loaded"})
+                continue
+            q, p = self.response(values, feed)
+            masses = {"mass_fed_kg": BATCH_KG, "mass_passed_kg": BATCH_KG, "pending_kg": 0.0}
+            if max_contacts is None and i in self.overflow:
+                rec = {"status": "worker_error", "error": "ContactOverflowError: a sphere has more than 32 simultaneous contacts; raise max_contacts",
+                       "throughput_whole_run_kg_h": None, "net_power_whole_run_kw": None,
+                       "mass_fed_kg": None, "mass_passed_kg": None, "pending_kg": None}
+            elif max_contacts is None and i in self.partial:
+                status, share = self.partial[i]
+                rec = {"status": status, "error": None, "throughput_whole_run_kg_h": q * share, "net_power_whole_run_kw": p,
+                       "mass_fed_kg": 0.8 * BATCH_KG, "mass_passed_kg": share * BATCH_KG, "pending_kg": 0.2 * BATCH_KG}
+            else:
+                rec = {"status": "complete", "error": None, "throughput_whole_run_kg_h": q, "net_power_whole_run_kw": p, **masses}
+            self.store[key] = {**rec, "wall_s": None}
+            self.ran.append(key)
+            out.append({**self.store[key], "origin": "ran"})
+        return out
+
+
+def test_stopped_runs_enter_as_drained_or_choked_and_the_region_is_stated_under_both_rules(tmp_path):
+    runner = StoppingRunner(_space(), partial={1: ("stalled", 0.995), 3: ("max_strokes", 0.40), 5: ("max_strokes", 0.99)})
+    doc = _run(tmp_path, 1, runner)
+    hm.validate_wave(doc, runner.space)
+    by_id = {r["id"]: r for r in doc["runs"]}
+    assert doc["failed_run_rule"] == hm.FAILED_RUN_RULE == "2026-12-12"
+    assert by_id["w01-p1"]["emulator_entry"] == "drained" and by_id["w01-p1"]["passed_share"] == pytest.approx(0.995)
+    assert by_id["w01-p5"]["emulator_entry"] == "drained"                       # exactly 99 percent is drained
+    assert by_id["w01-p3"]["emulator_entry"] == "choked" and by_id["w01-p3"]["throughput_upper_bound"] is True
+    assert all(r["throughput_upper_bound"] is False for r in doc["runs"] if r["id"] != "w01-p3")
+    assert doc["failed"] == [] and doc["emulator"]["n_train"] == 9
+    assert {"w01-p1", "w01-p3", "w01-p5"} <= set(doc["emulator"]["training_runs"])
+    rules = doc["regions_by_rule"]
+    assert set(rules) == set(hm.FAILED_RUN_RULES)
+    assert rules["2026-12-12"]["n_train"] == 9 and rules["2026-12-12"]["share"] == doc["region"]["share"]
+    assert rules["2026-12-08"]["n_train"] == 6 and not {"w01-p1", "w01-p3", "w01-p5"} & set(rules["2026-12-08"]["training_runs"])
+    # the rule of 2026-12-08 run as the wave's rule admits none of them
+    old = hm.run_wave(tmp_path / "old", 1, FEED, StoppingRunner(_space(), partial=runner.partial), space=runner.space, measured=MEASURED,
+                      log=lambda s: None, rule="2026-12-08")
+    assert old["failed_run_rule"] == "2026-12-08" and old["emulator"]["n_train"] == 6
+    assert {f["id"] for f in old["failed"]} == {"w01-p1", "w01-p3", "w01-p5"}
+
+
+def test_a_contact_overflow_runs_again_once_with_max_contacts_64(tmp_path):
+    runner = StoppingRunner(_space(), overflow=(4,))
+    doc = _run(tmp_path, 1, runner)
+    r = {x["id"]: x for x in doc["runs"]}["w01-p4"]
+    assert runner.calls == [None, hm.RERUN_MAX_CONTACTS] and r["status"] == "complete" and r["emulator_entry"] == "complete"
+    assert r["rerun"]["max_contacts"] == 64 and "ContactOverflowError" in r["rerun"]["first_error"]
+    assert r["key"] == runner.key(r["values"], FEED, 64) != r["rerun"]["first_key"] == runner.key(r["values"], FEED)
+    # the keys of runs that do not set max_contacts are the ones they had
+    assert runner.key(r["values"], FEED) == hm.hm_run_key(POINT, hm.RUN_SETTINGS, r["values"], package_id=PACKAGE_ID)
+    # running the wave again loads the second run and runs nothing
+    before = len(runner.ran)
+    again = _run(tmp_path, 1, runner)
+    assert len(runner.ran) == before and {x["origin"] for x in again["runs"]} == {"loaded"}
+
+
+def test_adversarial_a_worker_error_or_an_unknown_share_never_enters_and_a_mislabelled_file_is_refused(tmp_path):
+    space = _space()
+    runner = StoppingRunner(space, partial={2: ("stalled", 0.999)}, overflow=(6,))
+    runner.run = _overflow_twice(runner)
+    doc = _run(tmp_path, 1, runner)
+    by_id = {r["id"]: r for r in doc["runs"]}
+    assert by_id["w01-p6"]["status"] == "worker_error" and by_id["w01-p6"]["emulator_entry"] is None
+    assert "w01-p6" not in doc["emulator"]["training_runs"] and {f["id"] for f in doc["failed"]} == {"w01-p6"}
+    assert runner.calls.count(64) == 1                                          # run again once, never twice
+    # a stopped run whose masses are absent stays out, as does a max_wall_time run that passed its whole batch
+    assert hm.emulator_entry("stalled", None) is None and hm.emulator_entry("max_wall_time", 1.0) is None
+    assert hm.emulator_entry("overlap_error", 1.0) is None and hm.emulator_entry("stalled", 0.5, "2026-12-08") is None
+    with pytest.raises(ValueError, match="failed-run rule"):
+        hm.emulator_entry("stalled", 0.5, "2026-12-31")
+    # a file that marks a drained run as an upper bound, or a choked run as not one, or a share above one, is refused
+    for field, value in (("throughput_upper_bound", True), ("passed_share", 1.5), ("emulator_entry", "partial")):
+        bad = copy.deepcopy(doc)
+        {r["id"]: r for r in bad["runs"]}["w01-p2"][field] = value
+        with pytest.raises(ValueError):
+            hm.validate_wave(bad, space)
+    bad = copy.deepcopy(doc)
+    bad["failed_run_rule"] = "2026-12-31"
+    with pytest.raises(ValueError, match="failed_run_rule"):
+        hm.validate_wave(bad, space)
+
+
+def _overflow_twice(runner):
+    """A run function whose contact overflow also overflows with max_contacts set: the second outcome stays a worker error."""
+    original = runner.run
+
+    def run(values_list, feed, max_contacts=None):
+        if max_contacts is not None:
+            runner.calls.append(max_contacts)
+            return [{"status": "worker_error", "error": "ContactOverflowError: a sphere has more than 64 simultaneous contacts",
+                     "throughput_whole_run_kg_h": None, "net_power_whole_run_kw": None, "mass_fed_kg": None, "mass_passed_kg": None,
+                     "pending_kg": None, "wall_s": None, "origin": "ran"} for _ in values_list]
+        return original(values_list, feed)
+    return run
 
 
 # --- the command and the package: DM-041 -----------------------------------------------------------------------------------------------
