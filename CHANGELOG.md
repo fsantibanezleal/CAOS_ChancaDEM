@@ -20,6 +20,10 @@ open industrial data.
   emulator with its whole-run figures, as drained when its batch passed at least 99 percent of its mass and as choked (its throughput an
   upper bound, marked in the wave file) below that; a contact overflow is run again once with the package's `max_contacts` at 64; a worker
   error never enters. Every calibration wave file states the region under this rule and under the earlier one (completed runs only).
+- The choke screen of the history matching (#146; requirement DM-043), the primary rule from wave 4: a choked run is no longer a value
+  of the throughput and power emulators (two runs of wave 3 that passed almost nothing raised the throughput emulator's signal variance
+  from 0.39 to 4.0 and the region grew wave by wave); a least-squares Gaussian-process classifier on labels +1 (complete or drained) and
+  -1 (choked) rules out the candidates it predicts below 0. Each calibration wave file states the region under the three rules.
 
 - Gap A of the HP500 lane, held to the setting-only line (#134): the stiff-subspace engine, the multi-fidelity engine and the
   nested stack, run under the strict leave-one-survey-out and the comparison's paired bootstrap (seed 42, 20,000 resamples) with
