@@ -83,7 +83,7 @@ the diff. Stages and what each command does: [architecture 05](../architecture/0
 `python data-pipeline/run.py history-match` is the tool of the study that asks which values of seven parameters of `crushdem` 0.10.0
 (the fracture energy scale, the damage coefficient, the two coefficients of restitution, the rolling friction scale, the throw and the
 nip angle, in the ranges of `pipeline/dem/history_match.py`) the measured throughput and net power of the laboratory jaw do not rule out
-(requirements DM-035 to DM-042). It is not part of the bake and no release depends on it. A wave is nine runs of the product's case with
+(requirements DM-035 to DM-043). It is not part of the bake and no release depends on it. A wave is nine runs of the product's case with
 the seven values replaced, run through the product's own run path; after each wave a Gaussian-process emulator of the logarithm of the
 whole-run throughput and of the whole-run net power over their measured values is fitted to the runs the failed-run rule admits, and the next wave is
 drawn from the points that are not implausible (an implausibility of at most 3, with the variances stated in the module).
@@ -101,11 +101,14 @@ JSON file per wave: `wave-NN.json` at the calibration feed (63/52 mm), `wave-NN-
 mm; the 16/13.2 mm runs need `--threads 16`). Wave 1 is a maximin Latin hypercube; a later wave takes its design from the file of the wave
 before it, a held-out wave from the region of the wave of its number. A wave file states the design, every run with its status and
 outputs, the share of its batch that passed and how it entered the emulator, the failed runs (recorded, never repaired), the emulator's
-hyperparameters and leave-one-out diagnostics, and the share of the candidates that are not implausible under each failed-run rule. Under
+hyperparameters and leave-one-out diagnostics, and the share of the candidates that are not implausible under each failed-run rule (and, under the screen, the candidates the classifier rules out). Under
 the rule of 2026-12-12 (the primary one from wave 3) a run that stalled or reached the stroke limit enters with its whole-run figures, as
 drained when its batch passed at least 99 percent of its mass and as choked below that (its throughput is then an upper bound and the file
 says so); a contact overflow is run again once with the package's `max_contacts` at 64 under a key of its own; a worker error never enters.
-Under the rule of 2026-12-08 only completed runs enter. Running waves 1 and 2 again rewrites their files under the current rule from the
+Under the rule `2026-12-12-choke-screen` (the primary one from wave 4) a choked run is no value of the emulators: they see the
+complete and drained runs, and a least-squares Gaussian-process classifier on labels +1 (complete or drained) and -1 (choked) rules out
+the candidates it predicts below 0, so the neighbourhood of a choked chamber leaves the region. Under the rule of 2026-12-08 only
+completed runs enter. Running waves 1 and 2 again rewrites their files under the current rule from the
 stored runs; only the run again after a contact overflow is new. A wave drawn from an empty region
 is not designed: the command says so and exits with 3, which is the study's kill condition, not an error. The command refuses a `crushdem`
 below 0.10.0 and prints the install line. One run of the 63/52 mm feed is about an hour; nine at a time use nine cores.
