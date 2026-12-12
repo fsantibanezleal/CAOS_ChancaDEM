@@ -926,11 +926,25 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
     doc = design_wave(runs_dir, wave, feed, space, measured, log)
     points_ = doc["design"]["points"]
     meas = _measured_block(measured)
-    outcomes = runner.run([pt["values"] for pt in points_], feed)
     keys = [runner.key(pt["values"], feed) for pt in points_]
     reruns: dict[int, dict] = {}
+    known: dict[int, dict] = {}            # a point whose file already records its rerun goes straight to it (a worker error is not stored)
     if rule != "2026-12-08":
-        for i, oc in enumerate(outcomes):
+        prior = {r["id"]: r for r in (read_wave(wave_path(runs_dir, wave, feed)) or {}).get("runs", []) if r.get("rerun")}
+        for i, pt in enumerate(points_):
+            if pt["id"] in prior:
+                known[i] = prior[pt["id"]]["rerun"]
+    first = [i for i in range(len(points_)) if i not in known]
+    outcomes: list[dict] = [None] * len(points_)  # type: ignore[list-item]
+    for i, oc in zip(first, runner.run([points_[i]["values"] for i in first], feed) if first else []):
+        outcomes[i] = oc
+    for i, rr in known.items():
+        outcomes[i] = runner.run([points_[i]["values"]], feed, max_contacts=rr["max_contacts"])[0]
+        reruns[i] = rr
+        keys[i] = runner.key(points_[i]["values"], feed, max_contacts=rr["max_contacts"])
+    if rule != "2026-12-08":
+        for i in first:
+            oc = outcomes[i]
             if _overflowed(oc):
                 again = runner.run([points_[i]["values"]], feed, max_contacts=RERUN_MAX_CONTACTS)[0]
                 reruns[i] = {"max_contacts": RERUN_MAX_CONTACTS, "first_status": oc["status"], "first_error": oc.get("error"),
