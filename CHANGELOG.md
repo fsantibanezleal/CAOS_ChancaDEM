@@ -20,6 +20,10 @@ open industrial data.
   emulator with its whole-run figures, as drained when its batch passed at least 99 percent of its mass and as choked (its throughput an
   upper bound, marked in the wave file) below that; a contact overflow is run again once with the package's `max_contacts` at 64; a worker
   error never enters. Every calibration wave file states the region under this rule and under the earlier one (completed runs only).
+- The choke screen of the history matching (#146; requirement DM-043), the primary rule from wave 4: a choked run is no longer a value
+  of the throughput and power emulators (two runs of wave 3 that passed almost nothing raised the throughput emulator's signal variance
+  from 0.39 to 4.0 and the region grew wave by wave); a least-squares Gaussian-process classifier on labels +1 (complete or drained) and
+  -1 (choked) rules out the candidates it predicts below 0. Each calibration wave file states the region under the three rules.
 
 - Gap A of the HP500 lane, held to the setting-only line (#134): the stiff-subspace engine, the multi-fidelity engine and the
   nested stack, run under the strict leave-one-survey-out and the comparison's paired bootstrap (seed 42, 20,000 resamples) with
@@ -46,6 +50,11 @@ open industrial data.
   The runs of the settings the product names run as in 0.9.1 (the package's released-path tests), but the stored raw records are
   keyed by the bytes of the installed package, so the stored runs of release 0.18.000 no longer match: the next release bake runs the nine
   particle runs again (about 7 hours on nine cores), and the document is read from them as before.
+
+### Fixed
+
+- Running a history-matching wave again (#148) goes straight to the stored rerun of a point that overflowed its contacts; before, the
+  point was simulated from the start until it overflowed again, because a run that ends in a worker error is not stored.
 
 ## [0.18.000] · 2026-12-08
 

@@ -1,4 +1,4 @@
-"""History matching of the laboratory-jaw particle simulation (requirements DM-035 to DM-042): the design of the waves over the seven
+"""History matching of the laboratory-jaw particle simulation (requirements DM-035 to DM-043): the design of the waves over the seven
 parameters of crushdem 0.10.0, the run of a point as the product's case, the Gaussian-process emulator per output, the implausibility
 and the wave files.
 
@@ -446,10 +446,10 @@ class StoppingRunner(FakeRunner):
 
 def test_stopped_runs_enter_as_drained_or_choked_and_the_region_is_stated_under_both_rules(tmp_path):
     runner = StoppingRunner(_space(), partial={1: ("stalled", 0.995), 3: ("max_strokes", 0.40), 5: ("max_strokes", 0.99)})
-    doc = _run(tmp_path, 1, runner)
+    doc = hm.run_wave(tmp_path, 1, FEED, runner, space=runner.space, measured=MEASURED, log=lambda s: None, rule="2026-12-12")
     hm.validate_wave(doc, runner.space)
     by_id = {r["id"]: r for r in doc["runs"]}
-    assert doc["failed_run_rule"] == hm.FAILED_RUN_RULE == "2026-12-12"
+    assert doc["failed_run_rule"] == "2026-12-12" and hm.FAILED_RUN_RULE == hm.SCREEN_RULE
     assert by_id["w01-p1"]["emulator_entry"] == "drained" and by_id["w01-p1"]["passed_share"] == pytest.approx(0.995)
     assert by_id["w01-p5"]["emulator_entry"] == "drained"                       # exactly 99 percent is drained
     assert by_id["w01-p3"]["emulator_entry"] == "choked" and by_id["w01-p3"]["throughput_upper_bound"] is True
@@ -480,6 +480,21 @@ def test_a_contact_overflow_runs_again_once_with_max_contacts_64(tmp_path):
     before = len(runner.ran)
     again = _run(tmp_path, 1, runner)
     assert len(runner.ran) == before and {x["origin"] for x in again["runs"]} == {"loaded"}
+
+
+def test_running_a_wave_again_goes_straight_to_the_stored_rerun_of_an_overflow(tmp_path):
+    runner = StoppingRunner(_space(), overflow=(4,))
+    first = _run(tmp_path, 1, runner)
+    for key in [k for k, v in runner.store.items() if v["status"] == "worker_error"]:
+        del runner.store[key]                                                    # the real store keeps no worker error
+    runner.calls.clear()
+    before = len(runner.ran)
+    again = _run(tmp_path, 1, runner)
+    assert len(runner.ran) == before and {x["origin"] for x in again["runs"]} == {"loaded"}
+    assert runner.calls == [None, hm.RERUN_MAX_CONTACTS]                          # eight points at once, then p4 with its rerun's setting
+    r = {x["id"]: x for x in again["runs"]}["w01-p4"]
+    assert r["rerun"] == {x["id"]: x for x in first["runs"]}["w01-p4"]["rerun"] and r["status"] == "complete"
+    assert r["key"] == runner.key(r["values"], FEED, hm.RERUN_MAX_CONTACTS)
 
 
 def test_adversarial_a_worker_error_or_an_unknown_share_never_enters_and_a_mislabelled_file_is_refused(tmp_path):
@@ -520,6 +535,66 @@ def _overflow_twice(runner):
                      "pending_kg": None, "wall_s": None, "origin": "ran"} for _ in values_list]
         return original(values_list, feed)
     return run
+
+
+# --- the choke screen: DM-043 ---------------------------------------------------------------------------------------------------------
+
+class ChokeRunner(StoppingRunner):
+    """The fake run function with a choked corner: a point whose first unit coordinate is below ``edge`` stalls with 5 percent of its batch
+    passed and a throughput a hundredth of the response."""
+
+    def __init__(self, space, edge=1 / 3, **kw):
+        super().__init__(space, **kw)
+        self.edge = edge
+
+    def run(self, values_list, feed, max_contacts=None):
+        self.partial = {i: ("stalled", 0.05) for i, v in enumerate(values_list) if self.space.to_unit(v)[0] < self.edge}
+        out = super().run(values_list, feed, max_contacts)
+        for i, o in enumerate(out):
+            if i in self.partial and o["origin"] == "ran":
+                o["throughput_whole_run_kg_h"] *= 0.01 / 0.05
+                self.store[self.key(values_list[i], feed, max_contacts)]["throughput_whole_run_kg_h"] = o["throughput_whole_run_kg_h"]
+        return out
+
+
+def test_the_choke_screen_keeps_choked_runs_out_of_the_emulators_and_rules_out_their_neighbourhood(tmp_path):
+    space = _space()
+    doc = _run(tmp_path, 1, ChokeRunner(space))
+    hm.validate_wave(doc, space)
+    assert doc["failed_run_rule"] == hm.SCREEN_RULE
+    choked = {r["id"] for r in doc["runs"] if r["emulator_entry"] == "choked"}
+    assert len(choked) == 3                                                       # one Latin-hypercube stratum in three of the first column
+    em = doc["emulator"]
+    assert em["n_train"] == 6 and not choked & set(em["training_runs"])
+    screen = em["choke_screen"]
+    assert screen["training_runs"] == [r["id"] for r in doc["runs"]] and sorted(screen["labels"]) == [-1] * 3 + [1] * 6
+    assert {rid for rid, lab in zip(screen["training_runs"], screen["labels"]) if lab < 0} == choked
+    assert doc["region"]["choke_screen"]["n_choked"] == 3 and doc["region"]["choke_screen"]["ruled_out"] >= 0
+    assert set(doc["regions_by_rule"]) == set(hm.FAILED_RUN_RULES)
+    assert doc["regions_by_rule"]["2026-12-12"]["n_train"] == 9 and doc["regions_by_rule"][hm.SCREEN_RULE]["n_train"] == 6
+    # the screen predicts the labels at its runs and rules out the choked corner of the space
+    screened = hm.analyse([doc], space, 1, hm.SCREEN_RULE)
+    x = space.to_unit_many([r["values"] for r in doc["runs"]])
+    labels = np.array([-1.0 if r["id"] in choked else 1.0 for r in doc["runs"]])
+    assert (np.sign(screened.screen.predict(x)[0]) == labels).all()
+    corner = screened.survivors[:, 0] < 0.15
+    assert corner.mean() < 0.05
+
+
+def test_adversarial_the_screen_needs_both_labels_and_a_file_whose_screen_disagrees_is_refused(tmp_path):
+    space = _space()
+    plain = _run(tmp_path / "plain", 1, StoppingRunner(space))                    # nothing choked: one label only, no screen
+    assert plain["emulator"]["choke_screen"] is None and plain["region"]["choke_screen"] is None
+    assert plain["regions_by_rule"][hm.SCREEN_RULE]["share"] == plain["regions_by_rule"]["2026-12-12"]["share"]
+    doc = _run(tmp_path / "choke", 1, ChokeRunner(space))
+    for edit in (lambda cs: cs["labels"].pop(), lambda cs: cs.update(labels=[1] * len(cs["labels"]))):
+        bad = copy.deepcopy(doc)
+        edit(bad["emulator"]["choke_screen"])
+        with pytest.raises(ValueError, match="choke screen"):
+            hm.validate_wave(bad, space)
+    # a choked run with no logarithm (nothing passed) still labels the screen, and never enters the emulators
+    zero = dict(doc["runs"][0], status="stalled", passed_share=0.0, outputs=None, emulator_entry=None, throughput_upper_bound=False)
+    assert hm.screen_label(zero) == -1 and not hm.enters(zero, hm.SCREEN_RULE) and not hm.enters(zero, "2026-12-12")
 
 
 # --- the command and the package: DM-041 -----------------------------------------------------------------------------------------------

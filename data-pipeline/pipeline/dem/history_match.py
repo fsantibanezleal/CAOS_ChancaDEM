@@ -1,4 +1,4 @@
-"""History matching of the laboratory-jaw particle simulation against the measured throughput and net power (DM-035 to DM-042).
+"""History matching of the laboratory-jaw particle simulation against the measured throughput and net power (DM-035 to DM-043).
 
 The particle simulation of the laboratory jaw of Barrios et al. 2020 (``crushdem``, the product's case ``single_particle``) gives a
 throughput of 2.2 to 2.9 times the measured one and, with the measured throughput imposed, 0.12 to 0.28 of the measured net power. The
@@ -20,8 +20,10 @@ here. A run that does not complete is recorded with its status and never repaire
 rule of the wave (``FAILED_RUN_RULES``, DM-042): under the rule of 2026-12-08 only a run that completed; under the rule of 2026-12-12 (the
 primary one from wave 3) also a run that stalled or reached the stroke limit, with its whole-run figures: as ``drained`` when its batch
 passed at least 99 percent of its mass, as ``choked`` (its throughput an upper bound, marked so) below that. A worker error never enters;
-a ``ContactOverflowError`` is run again once with the package's ``max_contacts`` at 64. Every calibration wave states its region under
-both rules.
+a ``ContactOverflowError`` is run again once with the package's ``max_contacts`` at 64. Under the rule ``2026-12-12-choke-screen`` (the
+primary one from wave 4, DM-043) a choked run is no value of the emulators: they see the complete and drained runs, and a least-squares
+Gaussian-process classifier (Rasmussen and Williams 2006, section 6.5) on labels +1 (complete or drained) and -1 (choked) rules out a
+candidate whose predicted label is below 0. Every calibration wave states its region under the three rules.
 
 The emulator (``GaussianProcess``) is numpy only (neither scipy nor scikit-learn is in the pipeline environment): a squared-exponential
 kernel with one length scale per parameter, a constant mean (the generalised least squares estimate, with its uncertainty in the
@@ -80,7 +82,8 @@ DESIGN_SEED = 20261208             # the seeds are fixed so a design and a fit a
 GP_SEED = 20261209
 CANDIDATE_SEED = 20261210
 RUN_SETTINGS = P.RunSettings(frames=None)    # the product's run settings, with no frames (a study run needs none)
-FAILED_RUN_RULES = ("2026-12-08", "2026-12-12")   # the closed set of failed-run rules (DM-042); the last one is the primary rule
+FAILED_RUN_RULES = ("2026-12-08", "2026-12-12", "2026-12-12-choke-screen")   # the failed-run rules (DM-042, DM-043); the last is primary
+SCREEN_RULE = "2026-12-12-choke-screen"
 FAILED_RUN_RULE = FAILED_RUN_RULES[-1]
 DRAINED_SHARE = 0.99               # a stopped run whose batch passed at least this share of its mass enters as drained [dimensionless]
 PARTIAL_STATUSES = ("stalled", "max_strokes")   # the stopped runs the rule of 2026-12-12 admits
@@ -474,7 +477,7 @@ def emulator_entry(status: str, share: float | None, rule: str = FAILED_RUN_RULE
         raise ValueError(f"the failed-run rule {rule!r} is outside {FAILED_RUN_RULES}")
     if status == "complete":
         return "complete"
-    if rule == "2026-12-08" or status not in PARTIAL_STATUSES or share is None:
+    if rule == "2026-12-08" or status not in PARTIAL_STATUSES or share is None:     # the screen rule classifies runs as 2026-12-12 does
         return None
     return "drained" if share >= DRAINED_SHARE else "choked"
 
@@ -581,6 +584,17 @@ class Region:
     survivors: np.ndarray = dataclasses.field(default_factory=lambda: np.zeros((0, 0)))
     survivor_means: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
     v_obs: dict[str, float] = dataclasses.field(default_factory=dict)
+    screen: GaussianProcess | None = None
+    screen_ids: list[str] = dataclasses.field(default_factory=list)
+    screened_out: int | None = None
+
+    def keeps(self, u: np.ndarray) -> np.ndarray:
+        """Whether the rows of ``u`` are not implausible: an implausibility of at most the threshold and, when the choke screen applies,
+        a predicted label of at least 0."""
+        keep = self.implausibility(u) <= THRESHOLD
+        if self.screen is not None:
+            keep &= self.screen.predict(u)[0] >= 0.0
+        return keep
 
     @property
     def non_implausible(self) -> int | None:
@@ -602,15 +616,40 @@ class Region:
 
 
 def enters(run: Mapping[str, Any], rule: str = FAILED_RUN_RULE) -> bool:
-    """Whether a run of a wave file is a value of the emulator under ``rule``: it has both outputs and it completed or, under the rule of
-    2026-12-12, it entered as drained or choked (a file written before that rule has no entry, and only its completed runs enter)."""
+    """Whether a run of a wave file is a value of the emulators under ``rule``: it has both outputs and it completed or, under the rule of
+    2026-12-12, it entered as drained or choked, or under the screen rule as drained (a file written before the rule of 2026-12-12 has no
+    entry, and only its completed runs enter)."""
     if rule not in FAILED_RUN_RULES:
         raise ValueError(f"the failed-run rule {rule!r} is outside {FAILED_RUN_RULES}")
     if run.get("outputs") is None:
         return False
     if run["status"] == "complete":
         return True
-    return rule != "2026-12-08" and run.get("emulator_entry") in ("drained", "choked")
+    if rule == "2026-12-08":
+        return False
+    return run.get("emulator_entry") in (("drained",) if rule == SCREEN_RULE else ("drained", "choked"))
+
+
+def screen_label(run: Mapping[str, Any]) -> int | None:
+    """The label of a run for the choke screen (DM-043): +1 when it completed or drained, -1 when it choked (by its status and the share
+    of its batch passed, as the rule of 2026-12-12 classifies it, whether or not its outputs have a logarithm), None otherwise."""
+    entry = emulator_entry(run["status"], run.get("passed_share"), "2026-12-12")
+    if entry is None:
+        return None
+    return -1 if entry == "choked" else 1
+
+
+def screen_set(waves: Sequence[dict], space: Space) -> tuple[list[str], np.ndarray, np.ndarray]:
+    """The runs of the calibration waves the choke screen sees, their unit coordinates and their labels."""
+    ids, xs, ys = [], [], []
+    for doc in waves:
+        for r in doc["runs"]:
+            label = screen_label(r)
+            if label is not None:
+                ids.append(r["id"])
+                xs.append(space.to_unit(r["values"]))
+                ys.append(float(label))
+    return ids, (np.array(xs) if xs else np.zeros((0, space.dimension))), np.array(ys)
 
 
 def training_set(waves: Sequence[dict], space: Space, rule: str = FAILED_RUN_RULE) -> tuple[list[str], np.ndarray, dict[str, np.ndarray]]:
@@ -632,6 +671,10 @@ def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_R
     measurement is the one the waves' files state."""
     ids, x, z = training_set(waves, space, rule)
     region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids)
+    if rule == SCREEN_RULE:
+        s_ids, s_x, s_y = screen_set(waves, space)
+        if len(s_ids) >= MIN_COMPLETED and (s_y > 0).any() and (s_y < 0).any():
+            region.screen, region.screen_ids = fit_gp(s_x, s_y), s_ids
     if len(ids) < MIN_COMPLETED:
         region.reason = f"fewer than {MIN_COMPLETED} completed or admitted runs ({len(ids)}): no emulator is fitted"
         return region
@@ -641,6 +684,10 @@ def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_R
     u = np.random.default_rng(CANDIDATE_SEED + wave).random((N_CANDIDATES, space.dimension))
     imp = region.implausibility(u)
     keep = imp <= THRESHOLD
+    if region.screen is not None:
+        passed = region.screen.predict(u)[0] >= 0.0
+        region.screened_out = int((keep & ~passed).sum())
+        keep &= passed
     region.candidates = N_CANDIDATES
     region.survivors = u[keep]
     region.survivor_means = {j: region.emulators[j].predict(region.survivors)[0] for j in OUTPUTS} if keep.any() else {}
@@ -665,6 +712,8 @@ def region_block(region: Region, space: Space, runs: list[dict]) -> dict:
                                          "share_at_lower_edge": float(np.mean(region.survivors[:, i] < 0.02)),
                                          "share_at_upper_edge": float(np.mean(region.survivors[:, i] > 0.98))}
                                for i, p in enumerate(space.parameters)}
+    block["choke_screen"] = None if region.screen is None else {
+        "n": len(region.screen_ids), "n_choked": int((region.screen.y < 0).sum()), "ruled_out": region.screened_out}
     seen = [r for r in runs if r.get("observed_implausibility") is not None]
     block["closest_run"] = None if not seen else min(({"id": r["id"], "observed_implausibility": r["observed_implausibility"]} for r in seen),
                                                        key=lambda r: r["observed_implausibility"])
@@ -679,7 +728,10 @@ def emulator_block(region: Region) -> dict | None:
     return {"fitted_on_waves": region.waves, "n_train": len(region.training_ids), "training_runs": region.training_ids,
             "seed": GP_SEED, "starts": GP_STARTS, "iterations": GP_ITERATIONS,
             "outputs": {j: {"hyper": region.emulators[j].hyper, "leave_one_out": region.emulators[j].loo(),
-                            "training_z": [float(v) for v in region.emulators[j].y]} for j in OUTPUTS}}
+                            "training_z": [float(v) for v in region.emulators[j].y]} for j in OUTPUTS},
+            "choke_screen": None if region.screen is None else {
+                "training_runs": region.screen_ids, "labels": [int(v) for v in region.screen.y], "hyper": region.screen.hyper,
+                "leave_one_out": region.screen.loo()}}
 
 
 # --- the wave files -------------------------------------------------------------------------------------------------------------------
@@ -790,6 +842,10 @@ def validate_wave(doc: dict, space: Space) -> None:
         for j in OUTPUTS:
             if em["outputs"][j]["leave_one_out"]["n"] != em["n_train"]:
                 raise ValueError(f"the leave-one-out of {j} does not cover the {em['n_train']} training runs")
+        cs = em.get("choke_screen")
+        if cs is not None:
+            if len(cs["labels"]) != len(cs["training_runs"]) or set(cs["labels"]) != {-1, 1}:
+                raise ValueError("the choke screen has a label for each of its runs, and both labels")
     _finite(doc["region"], "region")
     _finite(doc["measured"], "measured")
 
@@ -870,11 +926,25 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
     doc = design_wave(runs_dir, wave, feed, space, measured, log)
     points_ = doc["design"]["points"]
     meas = _measured_block(measured)
-    outcomes = runner.run([pt["values"] for pt in points_], feed)
     keys = [runner.key(pt["values"], feed) for pt in points_]
     reruns: dict[int, dict] = {}
+    known: dict[int, dict] = {}            # a point whose file already records its rerun goes straight to it (a worker error is not stored)
     if rule != "2026-12-08":
-        for i, oc in enumerate(outcomes):
+        prior = {r["id"]: r for r in (read_wave(wave_path(runs_dir, wave, feed)) or {}).get("runs", []) if r.get("rerun")}
+        for i, pt in enumerate(points_):
+            if pt["id"] in prior:
+                known[i] = prior[pt["id"]]["rerun"]
+    first = [i for i in range(len(points_)) if i not in known]
+    outcomes: list[dict] = [None] * len(points_)  # type: ignore[list-item]
+    for i, oc in zip(first, runner.run([points_[i]["values"] for i in first], feed) if first else []):
+        outcomes[i] = oc
+    for i, rr in known.items():
+        outcomes[i] = runner.run([points_[i]["values"]], feed, max_contacts=rr["max_contacts"])[0]
+        reruns[i] = rr
+        keys[i] = runner.key(points_[i]["values"], feed, max_contacts=rr["max_contacts"])
+    if rule != "2026-12-08":
+        for i in first:
+            oc = outcomes[i]
             if _overflowed(oc):
                 again = runner.run([points_[i]["values"]], feed, max_contacts=RERUN_MAX_CONTACTS)[0]
                 reruns[i] = {"max_contacts": RERUN_MAX_CONTACTS, "first_status": oc["status"], "first_error": oc.get("error"),
@@ -916,7 +986,7 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
             r_other = region if other == rule else analyse([*waves, doc], space, wave, other)
             doc["regions_by_rule"][other] = {"n_train": len(r_other.training_ids), "training_runs": r_other.training_ids,
                                              "candidates": r_other.candidates, "non_implausible": r_other.non_implausible,
-                                             "share": r_other.share, "reason": r_other.reason}
+                                             "share": r_other.share, "reason": r_other.reason, "screened_out": r_other.screened_out}
         if region.reason is not None:
             doc["next_wave"] = {"possible": False, "reason": region.reason}
         elif not region.non_implausible:
