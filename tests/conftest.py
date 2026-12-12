@@ -136,9 +136,17 @@ def _committed_crusherbayes(backbone: dict, loo_doc: dict, version: str, **_: ob
     return doc
 
 
+def _committed_subspace(backbone: dict, loo_doc: dict, cb: object, version: str) -> dict:
+    """The bake's gap A step in a test (about 90 s of the engine's evaluations): the committed document, re-stamped. The
+    producer is held by tests/test_hp500_gap_a_methods.py and tests/contracts/test_hp500_subspace.py, which call it directly."""
+    doc = json.loads((ROOT / "data" / "derived" / "hp500" / "subspace.json").read_text(encoding="utf-8"))
+    doc["engine_version"] = version
+    return doc
+
+
 @pytest.fixture(autouse=True, scope="session")
 def _the_bake_never_samples() -> object:
-    """Session scoped, so it holds for the module-scoped bakes too: a test bake copies the committed CrusherBayes document. The
+    """Session scoped, so it holds for the module-scoped bakes too: a test bake copies the committed CrusherBayes and gap A documents. The
     guard tests run in CI with the standard library and pytest only (ADR-0074): there the pipeline cannot be imported, no test
     bakes, and nothing is patched."""
     try:
@@ -149,6 +157,7 @@ def _the_bake_never_samples() -> object:
 
     patch = pytest.MonkeyPatch()
     patch.setattr(pipeline, "crusherbayes_doc", types.SimpleNamespace(build=_committed_crusherbayes))
+    patch.setattr(pipeline, "subspace_doc", types.SimpleNamespace(build=_committed_subspace))
     yield
     patch.undo()
 

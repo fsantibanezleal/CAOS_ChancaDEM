@@ -4,6 +4,49 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [Unreleased]
+
+### Added
+
+- History matching of the laboratory-jaw particle simulation (#135; requirements DM-035 to DM-041):
+  `data-pipeline/pipeline/dem/history_match.py` and the command `python data-pipeline/run.py history-match --wave N --runs <folder>
+  --feed 63/52 --jobs 9 --threads 1 [--design-only]`. It designs waves of nine runs over seven parameters of `crushdem` 0.10.0
+  (a maximin Latin hypercube, then points drawn from the non-implausible region of the previous wave's emulator), runs them as the
+  product's case through the product's own run path (the seven values are part of the key a stored run is found by), fits a Gaussian
+  process per output in numpy (the logarithm of the whole-run throughput and of the whole-run net power over the measured values),
+  scores every point by its implausibility against the measurement and writes one JSON file per wave. It runs no study by itself.
+  Guide: `docs/guides/01_precompute-pipeline.md`.
+- The failed-run rule of the history matching (#141; requirement DM-042): a run that stalled or reached the stroke limit enters the
+  emulator with its whole-run figures, as drained when its batch passed at least 99 percent of its mass and as choked (its throughput an
+  upper bound, marked in the wave file) below that; a contact overflow is run again once with the package's `max_contacts` at 64; a worker
+  error never enters. Every calibration wave file states the region under this rule and under the earlier one (completed runs only).
+
+- Gap A of the HP500 lane, held to the setting-only line (#134): the stiff-subspace engine, the multi-fidelity engine and the
+  nested stack, run under the strict leave-one-survey-out and the comparison's paired bootstrap (seed 42, 20,000 resamples) with
+  the accept and kill rules of the plan written before the run. The contract `hp500-subspace` 1.0.0
+  (`data/derived/hp500/subspace.json`, `python data-pipeline/run.py subspace`, about 90 s) holds per method and target the
+  ten predictions, the paired difference with its interval, the choices of every fold (k, the ridge penalty, the weights) and
+  the verdict. The three methods are killed by the written rules: none moves a target by 3 points below the line with the
+  interval's upper bound under 0, and the stack's weights are unstable between folds. The stack with CrusherBayes as a fourth
+  member is reported as exploratory and not judged, because that document's predictions of a training survey were fitted with
+  the held-out survey. The SDD records the candidates and requirements GA-001 to GA-008.
+- The Implementation page's table of contracts, the readiness rows and their tests carry the new row. The result is taught and reported (#134):
+  the notebook `06-crushercal/05-three-reparameterisations-held-out` (both languages, level 3: identifiability and the singular value
+  decomposition, the three methods refit inside a fold, the paired design and the rule written beforehand, the live refit checked against
+  the document, where the methods break, and using them on your own surveys) maps `hp500-subspace` in `notebooks/coverage.json`; the
+  technical report gains the methods subsection, the protocol and decision rule, the results with three figures and three tables, a
+  discussion paragraph and the contract's data section (`manuscripts/comminution-studio/coverage.json` maps `hp500-subspace`), all read
+  from the document by `figures/make_subspace.py`; the outputs of `01-getting-started/02-case-matrix-and-replay` (both languages) are
+  re-executed and count the catalog's contracts again. `product.json` lists the new entry points for the notebook gate.
+
+### Changed
+
+- The `crushdem` pin moves from 0.9.1 to 0.10.0 in `requirements-precompute.txt`, the SDD technology table,
+  `notebooks/requirements.txt` and the install cell and metadata of the six particle notebooks, which are executed again on 0.10.0.
+  The runs of the settings the product names run as in 0.9.1 (the package's released-path tests), but the stored raw records are
+  keyed by the bytes of the installed package, so the stored runs of release 0.18.000 no longer match: the next release bake runs the nine
+  particle runs again (about 7 hours on nine cores), and the document is read from them as before.
+
 ## [0.18.000] · 2026-12-08
 
 The particle runs on `crushdem` 0.9.1 (#125): a sphere that leaves the jaw over its walls is counted apart and never as product,

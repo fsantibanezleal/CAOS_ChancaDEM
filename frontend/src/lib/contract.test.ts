@@ -588,7 +588,7 @@ describe('CONTRACT 2: the checker', () => {
     (bad.loo.kW.strict.Morrell as Record<string, unknown>).mape_pct = 'x';
     expect(conform(bad, { object: HP500_LOO }).join(' ')).toMatch(/Morrell\.mape_pct: expected a finite number/);
   });
-  it('the catalog table is parsed: fifteen rows, readiness among them', () => {
+  it('the catalog table is parsed: sixteen rows, readiness among them', () => {
     expect(catalogIds()).toEqual([
       'params-record',
       'hp500-survey',
@@ -599,6 +599,7 @@ describe('CONTRACT 2: the checker', () => {
       'hp500-loo',
       'hp500-crusherbayes',
       'hp500-comparison',
+      'hp500-subspace',
       'surrogate-model',
       'anomaly-model',
       'model-metrics',

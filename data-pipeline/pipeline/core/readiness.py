@@ -28,6 +28,7 @@ BACKBONE_REL = "hp500/backbone.json"
 LOO_REL = "hp500/loo.json"
 CRUSHERBAYES_REL = "hp500/crusherbayes.json"
 COMPARISON_REL = "hp500/comparison.json"
+SUBSPACE_REL = "hp500/subspace.json"
 DEM_REL = "dem/jaw-lab.json"
 METRICS_REL = "model-metrics.json"
 STATUSES = ("real", "active")  # the catalog's status vocabulary (its Contracts section), exactly, lower case
@@ -154,6 +155,7 @@ class _Facts:
         self.loo = _json(derived_root / LOO_REL)
         self.crusherbayes = _json(derived_root / CRUSHERBAYES_REL)
         self.comparison = _json(derived_root / COMPARISON_REL)
+        self.subspace = _json(derived_root / SUBSPACE_REL)
         self.metrics = _json(derived_root / METRICS_REL)
         self.dem = _json(derived_root / DEM_REL)
         self.slots = released_slots(models_dir)
@@ -195,7 +197,7 @@ def _rule(row: dict[str, str], f: _Facts) -> dict:
     if rid == "hp500-survey" and f.surveys_rejected_rows:
         return _entry(row, "partial", "real", _fill(T_SURVEYS_REJECTED, n=f.surveys_rejected_rows, total=f.surveys_total),
                       f.surveys_rejected)
-    hp500 = {"hp500-backbone": f.backbone, "hp500-loo": f.loo, "hp500-crusherbayes": f.crusherbayes, "hp500-comparison": f.comparison}
+    hp500 = {"hp500-backbone": f.backbone, "hp500-loo": f.loo, "hp500-crusherbayes": f.crusherbayes, "hp500-comparison": f.comparison, "hp500-subspace": f.subspace}
     if rid in hp500 and not isinstance(hp500[rid], dict):
         return _entry(row, "missing", None, _fill(T_NO_HP500))
     if rid == "dem-run" and not isinstance(f.dem, dict):
