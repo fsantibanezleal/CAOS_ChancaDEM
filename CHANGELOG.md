@@ -30,10 +30,14 @@ open industrial data.
   interval's upper bound under 0, and the stack's weights are unstable between folds. The stack with CrusherBayes as a fourth
   member is reported as exploratory and not judged, because that document's predictions of a training survey were fitted with
   the held-out survey. The SDD records the candidates and requirements GA-001 to GA-008.
-- The Implementation page's table of contracts, the readiness rows and their tests carry the new row. Open, for the unit that
-  writes the notebook and the report section: `notebooks/coverage.json` and `manuscripts/comminution-studio/coverage.json` do
-  not map `hp500-subspace` yet (no notebook teaches it, the technical report does not cover it), and the committed outputs of
-  `01-getting-started/02-case-matrix-and-replay` (both languages), which count the catalog's contracts, are stale by one.
+- The Implementation page's table of contracts, the readiness rows and their tests carry the new row. The result is taught and reported (#134):
+  the notebook `06-crushercal/05-three-reparameterisations-held-out` (both languages, level 3: identifiability and the singular value
+  decomposition, the three methods refit inside a fold, the paired design and the rule written beforehand, the live refit checked against
+  the document, where the methods break, and using them on your own surveys) maps `hp500-subspace` in `notebooks/coverage.json`; the
+  technical report gains the methods subsection, the protocol and decision rule, the results with three figures and three tables, a
+  discussion paragraph and the contract's data section (`manuscripts/comminution-studio/coverage.json` maps `hp500-subspace`), all read
+  from the document by `figures/make_subspace.py`; the outputs of `01-getting-started/02-case-matrix-and-replay` (both languages) are
+  re-executed and count the catalog's contracts again. `product.json` lists the new entry points for the notebook gate.
 
 ### Changed
 
