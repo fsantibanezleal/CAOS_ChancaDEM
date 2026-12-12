@@ -16,6 +16,10 @@ open industrial data.
   process per output in numpy (the logarithm of the whole-run throughput and of the whole-run net power over the measured values),
   scores every point by its implausibility against the measurement and writes one JSON file per wave. It runs no study by itself.
   Guide: `docs/guides/01_precompute-pipeline.md`.
+- The failed-run rule of the history matching (#141; requirement DM-042): a run that stalled or reached the stroke limit enters the
+  emulator with its whole-run figures, as drained when its batch passed at least 99 percent of its mass and as choked (its throughput an
+  upper bound, marked in the wave file) below that; a contact overflow is run again once with the package's `max_contacts` at 64; a worker
+  error never enters. Every calibration wave file states the region under this rule and under the earlier one (completed runs only).
 
 ### Changed
 

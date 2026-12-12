@@ -47,6 +47,7 @@ The Python tests run from the repository root with `.venv-pipeline/Scripts/pytho
 | DM-039 | copies of a valid wave file lose a required field, gain a non-finite number or name a status outside the closed set: each is refused by the wave-file check, the field named | `tests/test_history_match.py::test_adversarial_a_wave_file_that_loses_a_field_or_gains_a_nan_is_refused` |
 | DM-040 | a run function whose every output is ten times the measured value makes the region empty: the file says that no next wave is designed, and a request for the next design is refused and writes no wave | `tests/test_history_match.py::test_adversarial_a_region_that_is_empty_is_never_filled_with_points` |
 | DM-041 | the installed version is planted as 0.9.1, 0.9.9 and as absent: each is refused with the install line and no file is written; 0.10.0 and 0.10.1 are accepted | `tests/test_history_match.py::test_adversarial_a_version_below_0_10_0_is_refused_and_0_10_0_is_not` |
+| DM-042 | a contact overflow that overflows again with `max_contacts` set stays a worker error and is run again once only; a worker error, a stopped run without masses and a run stopped by the wall-time limit never enter; a wave file that marks a drained run as an upper bound, holds a share above one, an entry outside the closed set or a rule outside the closed set is refused | `tests/test_history_match.py::test_adversarial_a_worker_error_or_an_unknown_share_never_enters_and_a_mislabelled_file_is_refused` |
 
 ## Findings of the bake that the checks above recorded
 

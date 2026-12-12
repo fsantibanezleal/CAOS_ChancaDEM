@@ -1,4 +1,4 @@
-"""History matching of the laboratory-jaw particle simulation against the measured throughput and net power (DM-035 to DM-041).
+"""History matching of the laboratory-jaw particle simulation against the measured throughput and net power (DM-035 to DM-042).
 
 The particle simulation of the laboratory jaw of Barrios et al. 2020 (``crushdem``, the product's case ``single_particle``) gives a
 throughput of 2.2 to 2.9 times the measured one and, with the measured throughput imposed, 0.12 to 0.28 of the measured net power. The
@@ -16,7 +16,12 @@ times the released value, both on a log scale; ``restitution_ore_ore`` and ``res
 
 The outputs of a run are z1 = log(whole-run throughput / measured throughput) and z2 = log(whole-run net power / measured net power),
 both read from the run's record through ``document._simulation_block``, the derivation of the product's own document, never recomputed
-here. A run that does not complete is recorded with its status and is never a value of an emulator, and never repaired (DM-003).
+here. A run that does not complete is recorded with its status and never repaired (DM-003). Which runs an emulator sees is the failed-run
+rule of the wave (``FAILED_RUN_RULES``, DM-042): under the rule of 2026-12-08 only a run that completed; under the rule of 2026-12-12 (the
+primary one from wave 3) also a run that stalled or reached the stroke limit, with its whole-run figures: as ``drained`` when its batch
+passed at least 99 percent of its mass, as ``choked`` (its throughput an upper bound, marked so) below that. A worker error never enters;
+a ``ContactOverflowError`` is run again once with the package's ``max_contacts`` at 64. Every calibration wave states its region under
+both rules.
 
 The emulator (``GaussianProcess``) is numpy only (neither scipy nor scikit-learn is in the pipeline environment): a squared-exponential
 kernel with one length scale per parameter, a constant mean (the generalised least squares estimate, with its uncertainty in the
@@ -75,6 +80,13 @@ DESIGN_SEED = 20261208             # the seeds are fixed so a design and a fit a
 GP_SEED = 20261209
 CANDIDATE_SEED = 20261210
 RUN_SETTINGS = P.RunSettings(frames=None)    # the product's run settings, with no frames (a study run needs none)
+FAILED_RUN_RULES = ("2026-12-08", "2026-12-12")   # the closed set of failed-run rules (DM-042); the last one is the primary rule
+FAILED_RUN_RULE = FAILED_RUN_RULES[-1]
+DRAINED_SHARE = 0.99               # a stopped run whose batch passed at least this share of its mass enters as drained [dimensionless]
+PARTIAL_STATUSES = ("stalled", "max_strokes")   # the stopped runs the rule of 2026-12-12 admits
+ENTRIES = ("complete", "drained", "choked")
+OVERFLOW_ERROR = "ContactOverflowError"
+RERUN_MAX_CONTACTS = 64            # the package's max_contacts of the one run again after a contact overflow [contacts per sphere]
 
 
 class PackageTooOld(RuntimeError):
@@ -417,22 +429,25 @@ def settings_for(values: Mapping[str, float]):
     return dataclasses.replace(R.package_settings(P.PRODUCT_CASE), **{n: float(values[n]) for n in PARAMETER_NAMES})
 
 
-def hm_run_key(point: P.Point, settings: P.RunSettings, values: Mapping[str, float], package_id: tuple[str, str] | None = None) -> str:
+def hm_run_key(point: P.Point, settings: P.RunSettings, values: Mapping[str, float], package_id: tuple[str, str] | None = None,
+               max_contacts: int | None = None) -> str:
     """The key of a stored run: the sha256 digest of the point, the run settings, the seven values, the package version and the bytes of the
-    installed package (``package_id``, a version and a digest, defaults to the installed one). Another value of any of the seven never
-    gives the same key."""
+    installed package (``package_id``, a version and a digest, defaults to the installed one), and the package's ``max_contacts`` when a
+    run sets it (a run that does not keeps the key it had). Another value of any of the seven never gives the same key."""
     missing = [n for n in PARAMETER_NAMES if n not in values]
     if missing:
         raise ValueError(f"the key needs the seven values; missing: {', '.join(missing)}")
     version, digest = package_id if package_id is not None else (R.package_version(), R.package_digest())
     payload = {"case": P.PRODUCT_CASE, "point": dataclasses.asdict(point), "settings": dataclasses.asdict(settings),
                "parameters": {n: float(values[n]) for n in sorted(PARAMETER_NAMES)}, "package": version, "files": digest}
+    if max_contacts is not None:
+        payload["max_contacts"] = int(max_contacts)
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 def outcome_of_record(record: dict, point: P.Point, throw_m: float) -> dict:
-    """The status and the whole-run throughput [kg/h] and net power [kW] of a run's record, through the product's document
-    (``document._simulation_block``): never recomputed here."""
+    """The status, the whole-run throughput [kg/h] and net power [kW] and the masses of the batch [kg] (fed, passed, still to feed) of a
+    run's record, through the product's document (``document._simulation_block``): never recomputed here."""
     from ..model.crusher import labjaw
     from . import document
 
@@ -440,7 +455,51 @@ def outcome_of_record(record: dict, point: P.Point, throw_m: float) -> dict:
     f80 = labjaw.class_f80_mm(point.lower_mm, point.upper_mm)
     sim, _ = document._simulation_block(comparison, point, record, f80, P.CSS_MM + 1e3 * throw_m, None, False)
     return {"status": sim["status"], "error": sim["error"], "throughput_whole_run_kg_h": sim["throughput_whole_run_kg_h"],
-            "net_power_whole_run_kw": sim["net_power_whole_run_kw"], "strokes": sim["strokes"]}
+            "net_power_whole_run_kw": sim["net_power_whole_run_kw"], "strokes": sim["strokes"], "mass_fed_kg": sim["mass_fed_kg"],
+            "mass_passed_kg": sim["mass_passed_kg"], "pending_kg": sim["pending_kg"]}
+
+
+def passed_share(outcome: Mapping[str, Any]) -> float | None:
+    """The share of its batch a run passed: the mass passed over the mass fed plus the mass still to feed; None when a mass is absent or
+    the batch is empty."""
+    fed, passed, pending = outcome.get("mass_fed_kg"), outcome.get("mass_passed_kg"), outcome.get("pending_kg")
+    if fed is None or passed is None or pending is None or not (fed + pending > 0.0):
+        return None
+    return float(passed) / float(fed + pending)
+
+
+def emulator_entry(status: str, share: float | None, rule: str = FAILED_RUN_RULE) -> str | None:
+    """How a run enters the emulator under ``rule`` (DM-042): ``complete``, ``drained`` or ``choked``, or None when it stays out."""
+    if rule not in FAILED_RUN_RULES:
+        raise ValueError(f"the failed-run rule {rule!r} is outside {FAILED_RUN_RULES}")
+    if status == "complete":
+        return "complete"
+    if rule == "2026-12-08" or status not in PARTIAL_STATUSES or share is None:
+        return None
+    return "drained" if share >= DRAINED_SHARE else "choked"
+
+
+@contextlib.contextmanager
+def _max_contacts(n: int | None):
+    """Inside the block the package's case builds its simulation with ``max_contacts`` at ``n`` (nothing changes for None). The override
+    lives in the process that opens the block (a spawned worker), and ends with it."""
+    if n is None:
+        yield
+        return
+    from crushdem.cases import barrios2020
+
+    original = barrios2020.Simulation
+
+    class _Simulation(original):  # type: ignore[misc, valid-type]
+        def __init__(self, *args, **kwargs):
+            kwargs.setdefault("max_contacts", int(n))
+            super().__init__(*args, **kwargs)
+
+    barrios2020.Simulation = _Simulation
+    try:
+        yield
+    finally:
+        barrios2020.Simulation = original
 
 
 @contextlib.contextmanager
@@ -455,21 +514,23 @@ def _case_settings(named):
         R.package_settings = original
 
 
-def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict) -> dict:
-    """The process of one run: the product's run path with the seven values, the record saved under their key, its outcome."""
+def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict, max_contacts: int | None = None) -> dict:
+    """The process of one run: the product's run path with the seven values (and the package's ``max_contacts`` when given), the record
+    saved under their key, its outcome."""
     R.limit_threads(threads)
     st = P.RunSettings(**{**settings, "overlaps": None if settings["overlaps"] is None else tuple(settings["overlaps"]),
                           "frames": None if settings["frames"] is None else tuple(settings["frames"])})
     point = point_for(feed)
     try:
-        with _case_settings(settings_for(values)):
+        with _case_settings(settings_for(values)), _max_contacts(max_contacts):
             raw = R.run_point(point, st, P.PRODUCT_CASE)
-        raw = dataclasses.replace(raw, key=hm_run_key(point, st, values))
+        raw = dataclasses.replace(raw, key=hm_run_key(point, st, values, max_contacts=max_contacts))
         R.save_raw(Path(runs_dir), raw)
         return {**outcome_of_record(raw.record, point, values["throw_m"]), "wall_s": raw.wall_s, "origin": "ran"}
     except Exception as exc:                               # a run that cannot finish is a result to record, never to repair
         return {"status": "worker_error", "error": f"{type(exc).__name__}: {exc}", "throughput_whole_run_kg_h": None,
-                "net_power_whole_run_kw": None, "strokes": None, "wall_s": None, "origin": "ran"}
+                "net_power_whole_run_kw": None, "strokes": None, "mass_fed_kg": None, "mass_passed_kg": None, "pending_kg": None,
+                "wall_s": None, "origin": "ran"}
 
 
 class PackageRunner:
@@ -480,15 +541,15 @@ class PackageRunner:
                  log: Callable[[str], None] = print):
         self.runs_dir, self.jobs, self.threads, self.settings, self.log = Path(runs_dir), jobs, threads, run_settings, log
 
-    def key(self, values: Mapping[str, float], feed: str) -> str:
-        return hm_run_key(point_for(feed), self.settings, values)
+    def key(self, values: Mapping[str, float], feed: str, max_contacts: int | None = None) -> str:
+        return hm_run_key(point_for(feed), self.settings, values, max_contacts=max_contacts)
 
-    def run(self, values_list: list[dict], feed: str) -> list[dict]:
+    def run(self, values_list: list[dict], feed: str, max_contacts: int | None = None) -> list[dict]:
         point = point_for(feed)
         out: list[dict | None] = [None] * len(values_list)
         todo = []
         for i, v in enumerate(values_list):
-            raw = R.load_raw(self.runs_dir, point, self.key(v, feed), P.PRODUCT_CASE)
+            raw = R.load_raw(self.runs_dir, point, self.key(v, feed, max_contacts), P.PRODUCT_CASE)
             if raw is None:
                 todo.append(i)
             else:
@@ -497,7 +558,7 @@ class PackageRunner:
             sdict = dataclasses.asdict(self.settings)
             ctx = multiprocessing.get_context("spawn")
             with concurrent.futures.ProcessPoolExecutor(max_workers=max(1, min(self.jobs, len(todo))), mp_context=ctx) as pool:
-                futures = {pool.submit(_worker, values_list[i], feed, str(self.runs_dir), self.threads, sdict): i for i in todo}
+                futures = {pool.submit(_worker, values_list[i], feed, str(self.runs_dir), self.threads, sdict, max_contacts): i for i in todo}
                 for fut in concurrent.futures.as_completed(futures):
                     i = futures[fut]
                     out[i] = fut.result()
@@ -540,12 +601,24 @@ class Region:
         return implausibility(mean, var, self.v_obs[j], V_DISC[j])
 
 
-def training_set(waves: Sequence[dict], space: Space) -> tuple[list[str], np.ndarray, dict[str, np.ndarray]]:
-    """The runs of the calibration waves an emulator may see: those with both outputs (a run that did not complete has none)."""
+def enters(run: Mapping[str, Any], rule: str = FAILED_RUN_RULE) -> bool:
+    """Whether a run of a wave file is a value of the emulator under ``rule``: it has both outputs and it completed or, under the rule of
+    2026-12-12, it entered as drained or choked (a file written before that rule has no entry, and only its completed runs enter)."""
+    if rule not in FAILED_RUN_RULES:
+        raise ValueError(f"the failed-run rule {rule!r} is outside {FAILED_RUN_RULES}")
+    if run.get("outputs") is None:
+        return False
+    if run["status"] == "complete":
+        return True
+    return rule != "2026-12-08" and run.get("emulator_entry") in ("drained", "choked")
+
+
+def training_set(waves: Sequence[dict], space: Space, rule: str = FAILED_RUN_RULE) -> tuple[list[str], np.ndarray, dict[str, np.ndarray]]:
+    """The runs of the calibration waves an emulator may see under the failed-run ``rule`` (``enters``)."""
     ids, xs, zs = [], [], {j: [] for j in OUTPUTS}
     for doc in waves:
         for r in doc["runs"]:
-            if r.get("outputs") is not None and r["status"] == "complete":
+            if enters(r, rule):
                 ids.append(r["id"])
                 xs.append(space.to_unit(r["values"]))
                 for j in OUTPUTS:
@@ -553,14 +626,14 @@ def training_set(waves: Sequence[dict], space: Space) -> tuple[list[str], np.nda
     return ids, (np.array(xs) if xs else np.zeros((0, space.dimension))), {j: np.array(v) for j, v in zs.items()}
 
 
-def analyse(waves: Sequence[dict], space: Space, wave: int) -> Region:
-    """Fit an emulator per output to the completed runs of ``waves`` (calibration waves up to ``wave``, each with its ``runs``) and find
-    the non-implausible points of ``N_CANDIDATES`` uniform candidates (a seed fixed by the wave). The measurement is the one the waves'
-    files state."""
-    ids, x, z = training_set(waves, space)
+def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_RUN_RULE) -> Region:
+    """Fit an emulator per output to the runs of ``waves`` (calibration waves up to ``wave``, each with its ``runs``) that enter under the
+    failed-run ``rule`` and find the non-implausible points of ``N_CANDIDATES`` uniform candidates (a seed fixed by the wave). The
+    measurement is the one the waves' files state."""
+    ids, x, z = training_set(waves, space, rule)
     region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids)
     if len(ids) < MIN_COMPLETED:
-        region.reason = f"fewer than {MIN_COMPLETED} completed runs ({len(ids)}): no emulator is fitted"
+        region.reason = f"fewer than {MIN_COMPLETED} completed or admitted runs ({len(ids)}): no emulator is fitted"
         return region
     meas = waves[0]["measured"]
     region.v_obs = observation_variances(SimpleNamespace(**meas))
@@ -695,7 +768,17 @@ def validate_wave(doc: dict, space: Space) -> None:
                 raise ValueError(f"the run {r['id']} has {f} = {v!r}, which is not finite")
             if v is None and r["status"] == "complete":
                 raise ValueError(f"the run {r['id']} completed and has no {f}")
+        entry = r.get("emulator_entry")
+        if entry is not None and entry not in ENTRIES:
+            raise ValueError(f"the run {r['id']} has the emulator entry {entry!r}, outside {ENTRIES}")
+        if (entry == "choked") != bool(r.get("throughput_upper_bound", False)):
+            raise ValueError(f"the run {r['id']} is choked exactly when its throughput is marked an upper bound")
+        share = r.get("passed_share")
+        if share is not None and (not isinstance(share, (int, float)) or not 0.0 <= share <= 1.0 + 1e-9):
+            raise ValueError(f"the run {r['id']} has passed_share = {share!r}, outside 0 to 1")
         _finite(r, f"run {r['id']}")
+    if doc.get("failed_run_rule", FAILED_RUN_RULES[0]) not in FAILED_RUN_RULES:
+        raise ValueError(f"failed_run_rule {doc.get('failed_run_rule')!r} is outside {FAILED_RUN_RULES}")
     for f in doc["failed"]:
         if f["id"] not in ids:
             raise ValueError(f"the failed run {f['id']} is not a run of the wave")
@@ -770,38 +853,70 @@ def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measur
     return out
 
 
-def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space, measured, log: Callable[[str], None] = print) -> dict:
+def _overflowed(oc: Mapping[str, Any]) -> bool:
+    return oc["status"] == "worker_error" and OVERFLOW_ERROR in (oc.get("error") or "")
+
+
+def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space, measured, log: Callable[[str], None] = print,
+             rule: str = FAILED_RUN_RULE) -> dict:
     """Run a wave: its design (from its file, or designed now), its runs through ``runner`` (``key(values, feed)`` and
-    ``run(values_list, feed)`` giving each run's status, whole-run throughput and net power), the outputs of each, and, at the calibration
-    feed, the emulators of the waves so far and the region; at a held-out feed, each run's ratios to the measurement. The wave file is
-    written and its JSON form returned."""
+    ``run(values_list, feed)`` giving each run's status, whole-run throughput and net power and the masses of its batch), the outputs of
+    each run that enters under the failed-run ``rule`` (DM-042; under the rule of 2026-12-12 a contact overflow is run again once through
+    ``run(values_list, feed, max_contacts=64)``), and, at the calibration feed, the emulators of the waves so far and the region, with the
+    region under each rule; at a held-out feed, each run's ratios to the measurement. The wave file is written and its JSON form returned."""
+    if rule not in FAILED_RUN_RULES:
+        raise ValueError(f"the failed-run rule {rule!r} is outside {FAILED_RUN_RULES}")
     runs_dir = Path(runs_dir)
     doc = design_wave(runs_dir, wave, feed, space, measured, log)
     points_ = doc["design"]["points"]
     meas = _measured_block(measured)
     outcomes = runner.run([pt["values"] for pt in points_], feed)
+    keys = [runner.key(pt["values"], feed) for pt in points_]
+    reruns: dict[int, dict] = {}
+    if rule != "2026-12-08":
+        for i, oc in enumerate(outcomes):
+            if _overflowed(oc):
+                again = runner.run([points_[i]["values"]], feed, max_contacts=RERUN_MAX_CONTACTS)[0]
+                reruns[i] = {"max_contacts": RERUN_MAX_CONTACTS, "first_status": oc["status"], "first_error": oc.get("error"),
+                             "first_key": keys[i]}
+                outcomes[i] = again
+                keys[i] = runner.key(points_[i]["values"], feed, max_contacts=RERUN_MAX_CONTACTS)
+                log(f"history-match: {points_[i]['id']} overflowed its contacts and ran again with max_contacts {RERUN_MAX_CONTACTS}: "
+                    f"{again['status']}")
     runs_out, failed = [], []
     v = meas["v_obs"]
-    for pt, oc in zip(points_, outcomes):
+    for i, (pt, oc) in enumerate(zip(points_, outcomes)):
         q, p = oc.get("throughput_whole_run_kg_h"), oc.get("net_power_whole_run_kw")
-        z = outputs_of(q, p, measured) if oc["status"] == "complete" else None
-        rec = {"id": pt["id"], "values": pt["values"], "key": runner.key(pt["values"], feed), "origin": oc.get("origin"), "status": oc["status"],
-               "error": oc.get("error"), "throughput_whole_run_kg_h": q, "net_power_whole_run_kw": p, "wall_s": oc.get("wall_s"), "outputs": z,
-               "used_by_emulator": z is not None and kind_of(feed) == "calibration",
+        share = passed_share(oc)
+        entry = emulator_entry(oc["status"], share, rule)
+        z = outputs_of(q, p, measured) if entry is not None else None
+        entry = entry if z is not None else None
+        rec = {"id": pt["id"], "values": pt["values"], "key": keys[i], "origin": oc.get("origin"), "status": oc["status"],
+               "error": oc.get("error"), "throughput_whole_run_kg_h": q, "net_power_whole_run_kw": p, "wall_s": oc.get("wall_s"),
+               "passed_share": share, "emulator_entry": entry, "throughput_upper_bound": entry == "choked", "rerun": reruns.get(i),
+               "outputs": z, "used_by_emulator": z is not None and kind_of(feed) == "calibration",
                "observed_implausibility": None if z is None else max(abs(z[j]) / math.sqrt(v[j] + V_DISC[j]) for j in OUTPUTS)}
         if kind_of(feed) == "held_out":
             rec["ratios"] = None if z is None else {"throughput": q / measured.throughput_kg_h, "net_power": p / measured.net_power_kw,
                                                     "energy": (p / q) / (measured.net_power_kw / measured.throughput_kg_h)}
         if z is None:
+            admitted = emulator_entry(oc["status"], share, rule) is not None
             failed.append({"id": pt["id"], "status": oc["status"], "error": oc.get("error"),
-                           "reason": oc["status"] if oc["status"] != "complete" else "an output is absent or not positive"})
+                           "reason": "an output is absent or not positive" if admitted else oc["status"]})
         runs_out.append(rec)
-    doc = {**doc, "measured": meas, "status": "analysed", "runs": runs_out, "failed": failed, "crushdem": installed_crushdem_version()}
+    doc = {**doc, "measured": meas, "status": "analysed", "runs": runs_out, "failed": failed, "crushdem": installed_crushdem_version(),
+           "failed_run_rule": rule, "regions_by_rule": None}
     if kind_of(feed) == "calibration":
         waves = _calibration_history(runs_dir, wave - 1) if wave > 1 else []
-        region = analyse([*waves, doc], space, wave)
+        region = analyse([*waves, doc], space, wave, rule)
         doc["emulator"] = emulator_block(region)
         doc["region"] = region_block(region, space, runs_out)
+        doc["regions_by_rule"] = {}
+        for other in FAILED_RUN_RULES:
+            r_other = region if other == rule else analyse([*waves, doc], space, wave, other)
+            doc["regions_by_rule"][other] = {"n_train": len(r_other.training_ids), "training_runs": r_other.training_ids,
+                                             "candidates": r_other.candidates, "non_implausible": r_other.non_implausible,
+                                             "share": r_other.share, "reason": r_other.reason}
         if region.reason is not None:
             doc["next_wave"] = {"possible": False, "reason": region.reason}
         elif not region.non_implausible:
