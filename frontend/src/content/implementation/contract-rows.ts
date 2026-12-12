@@ -67,6 +67,13 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     missing: ['Missing: the gap callout of the comparison and the story’s certainty sentence say not available yet with the reason; the rest of the comparison reads hp500-loo.', 'Ausente: la anotación de brecha de la comparación y la frase de certeza del recorrido dicen aún no disponible con la razón; el resto de la comparación lee hp500-loo.'],
   },
   {
+    id: 'hp500-subspace',
+    version: '1.0.0',
+    schema: 'chancadem.hp500.subspace/v1',
+    governs: ['Three held-out predictors of the HP500 throughput and power against the setting-only line: the stiff-subspace engine, the multi-fidelity engine and the nested stack, each with its ten predictions, its paired gap to the line with its 95 percent bootstrap interval, the choices of every fold and the verdict of the accept and kill rules written before the run.', 'Tres predictores reservados del caudal y la potencia del HP500 frente a la recta de solo ajuste: el motor de subespacio rígido, el motor multifidelidad y el apilamiento anidado, cada uno con sus diez predicciones, su brecha pareada con la recta y su intervalo bootstrap de 95 por ciento, las elecciones de cada pliegue y el veredicto de las reglas de aceptación y descarte escritas antes de la corrida.'],
+    missing: ['Missing: no view shows a stiff-subspace, multi-fidelity or stacked number; the rest reads the other HP500 documents.', 'Ausente: ninguna vista muestra un número del subespacio rígido, de la multifidelidad o del apilamiento; el resto lee los otros documentos HP500.'],
+  },
+  {
     id: 'surrogate-model',
     version: '1.0.1',
     schema: 'chancadem.surrogate/v1',
