@@ -180,7 +180,7 @@ def test_a_stale_subspace_document_is_stale_in_readiness(tmp_path) -> None:
     (derived / "hp500").mkdir(parents=True)
     shutil.copyfile(COMMITTED / "subspace.json", derived / "hp500" / "subspace.json")
     doc = json.loads((derived / "hp500" / "subspace.json").read_text(encoding="utf-8"))
-    doc["engine_version"] = "0.01.000"
+    doc["engine_version"] = VERSION.rsplit(".", 1)[0] + (".002" if VERSION.endswith(".001") else ".001")   # a version that is not VERSION
     (derived / "hp500" / "subspace.json").write_text(json.dumps(doc), encoding="utf-8")
     ready = readiness.compute(repo_root=cs.ROOT, derived_root=derived, models_dir=tmp_path / "models")
     assert next(r for r in ready["contracts"] if r["id"] == "hp500-subspace")["state"] == "stale"
