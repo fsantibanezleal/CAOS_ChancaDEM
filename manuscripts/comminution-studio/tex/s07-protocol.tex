@@ -130,9 +130,41 @@ Drift projection & both engines return the same setting on $45$ rows to $10^{-6}
 Discrete element method & the step is below the Rayleigh limit; the contact law is Hertzian with the restitution reproduced and the tangential history kept; every overlapping pair is found; the power of a plate matches the work; the breakage curve reproduces $P(E)$, mass and injected energy stay within their bounds; a fixed seed gives identical runs; the two bounds of the replacement do what they state and the defaults reproduce release 0.06.000 of the package (bit for bit on the platform of its reference); the document validates, states the model of each case as the package returns it, and a run that does not complete is recorded as such \\
 Laboratory-jaw evaluation & the nine rows of Sastri's Table 2 are reproduced (eight within $0.2$ percent, one within $3$ percent, stated); the capacity is continuous at the critical speed; the population-balance block of the document equals the module at the point; no function reads a measured value \\
 CrusherBayes & the adoption rule applied as written; folds refit without the held-out survey; a short chain recorded as not converged; the document byte-identical \\
+Engine reparameterisations & the prediction of a fold ignores the targets of its held-out survey; the choice of $k$, $\lambda$ and the stack weights is made inside the fold; ties are resolved as stated; the accept rule and the stack rule are applied as written, each clause able to kill alone; the exploratory variants carry no verdict; the document is byte-identical \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{The three reparameterisations: paired design and the decision rule fixed beforehand}\label{sec:protocol-gap-a}
+
+The three methods of Section~\ref{sec:m-gap-a} are judged against one reference, the setting-only line of Section~\ref{sec:results-bench}, whose held-out error is
+$\gaLineT\%$ on throughput and $\gaLineP\%$ on power, under the strict leave-one-survey-out of the same $\gaN$ surveys: in fold $i$ every fitted quantity, including the
+choice of $k$, $\lambda$ and the stack weights, sees the other nine surveys only. The comparison is paired. For method $m$ and target $t$ the difference at survey $i$
+is
+\begin{equation}
+d_i=\mathrm{APE}_i(m,t)-\mathrm{APE}_i(\text{line},t),\qquad \bar d=\frac{1}{\gaN}\sum_{i=1}^{\gaN}d_i,
+\label{eq:ga-d}
+\end{equation}
+in percentage points, negative when the method is better. The $95\%$ interval of $\bar d$ is the $\gaQlo$th to the $\gaQhi$th percentile of $\gaB$ resamples of the
+survey indices with replacement, drawn as \texttt{numpy.random.default\_rng($\gaSeed$).integers(0, $\gaN$, size=($\gaB$, $\gaN$))}: the function of the paired comparison of
+Section~\ref{sec:data-comparison} is called, not reimplemented, so the interval of a method here and a method there are the same computation. The count of wins in
+the document is the number of surveys on which the \emph{line} has the lower error, so a method with a favourable mean and a count of wins below five has its mean carried by
+a minority of surveys.
+
+\emph{The accept rule.} A stiff-subspace or multi-fidelity method is accepted only if all three clauses hold: (i) $\bar d\le-\gaAccDiff$ points on the target the
+method is tested on (the stiff subspace on each of the two targets in turn, the multi-fidelity engine on throughput), (ii) the upper end of its $95\%$ interval on that target is below zero, and (iii) $\bar d\le+\gaAccOther$ point on the other target. The first clause is
+a margin, not a sign; the second says that the ten surveys leave no doubt about the sign; the third prevents a gain on one target bought with a loss on the other. A
+failed clause kills the method, and a method killed is reported with its numbers and not tuned again. For the multi-fidelity method power is exploratory and
+carries no clause; its power numbers are reported and read as such.
+
+\emph{The stack rule.} The nested stack is accepted only if it is at least $\gaStackMargin$ points below the lowest error among its own members on the target, and the weight vectors of any two folds are at most
+$\gaStackL$ apart in the $L_1$ norm, $\max_{i,i'}\lVert\hat{\mathbf w}^{(i)}-\hat{\mathbf w}^{(i')}\rVert_1$. The second clause is a stability requirement: weights that jump between folds
+are an artefact of the survey left out and not a property of the members. A variant that includes CrusherBayes as a member is reported but receives no verdict,
+because the document of that method holds one posterior per survey and so cannot be refit inside a fold without the held-out survey in its sample.
+
+\emph{Fixed beforehand.} The grids, the step $\gaStep$ of the central differences, the number $\gaIters$ of Gauss--Newton steps, the thresholds $\gaAccDiff$, $\gaAccOther$,
+$\gaStackMargin$ and $\gaStackL$ were written into the code and the plan before the first run, and no result was used to choose any of them. A method that the rule kills is a result. The
+resamples are $\gaB$ here, the figure of the paired comparison of this report, which supersedes the $10{,}000$ of the research dossier; the design document records the change.
 
 \subsection{The laboratory jaw: three cases of the particle simulation, the population balance and the measurement}\label{sec:protocol-dem}
 

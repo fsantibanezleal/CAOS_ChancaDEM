@@ -327,3 +327,87 @@ that scale. Nominal values are those of the source calibration and the itabirite
 \footnotesize
 \input{tables/tab-priors}
 \end{table}
+
+\subsection{Three reparameterisations of the engine tested against the setting-only line}\label{sec:m-gap-a}
+
+The calibrated engine of Section~\ref{sec:m-hp500} has eight scalars that a survey set can in principle move, and the leave-one-survey-out study of
+Section~\ref{sec:results-bench} shows that the line on the setting alone is as accurate on throughput as anything fitted. Three ways of letting the surveys
+speak to the engine without handing it eight free numbers were written down, with their accept and kill rules, before any of them was run
+(Section~\ref{sec:protocol-gap-a}): the engine restricted to the few parameter combinations the inputs can identify, the engine as the cheap member of a
+two-level model with a linear correction, and a weighted stack of the line, the engine refit and a line on the setting and the feed size. All three read the
+survey table of the \texttt{hp500-backbone} document, are refit inside each of the $\gaN$ folds from the nine training surveys only, and are written to the
+\texttt{hp500-subspace} document (Section~\ref{sec:data-subspace}).
+
+\emph{The stiff-subspace engine.} Write $\mathbf u\in\mathbb R^{\gaScalars}$ for the eight scalars in the coordinates of the CrusherBayes priors
+(Table~\ref{tab:priors}): $\mathbf u=\mathbf 0$ is the shipped calibration, one unit of $u_j$ is one prior standard deviation of scalar $j$ (its natural
+logarithm for the scalars that are logarithms). Inside a fold, on the inputs of the nine training surveys alone (the setting and the feed size, never a
+measured target and never the held-out survey), the Jacobian of the engine's log output $g_t(\mathbf u)=\log f_t(\mathbf u)$ of each target $t$ is taken at
+$\mathbf u=\mathbf 0$ by central differences of step $\gaStep$,
+\begin{equation}
+\mathrm J_t\in\mathbb R^{9\times\gaScalars},\quad [\mathrm J_t]_{ij}=\frac{g_t(\mathbf x_i;\,\gaStep\,\mathbf e_j)-g_t(\mathbf x_i;\,-\gaStep\,\mathbf e_j)}{2\cdot\gaStep},\qquad
+\mathrm J_t=\mathrm U\,\mathrm S\,\mathrm V^{\top},\quad \mathrm S=\mathrm{diag}(s_1\ge s_2\ge\dots).
+\label{eq:ga-jac}
+\end{equation}
+The right singular vectors with a singular value above $10^{-6}s_1$ are the numerical rank, and the first $k$ of them are the stiff directions: the
+combinations of scalars to which the nine inputs make the engine's output respond. Only the coefficients $\mathbf z\in\mathbb R^{k}$ are free, with
+$\mathbf u=\mathrm V_k\mathbf z$ and a ridge toward the shipped calibration,
+\begin{equation}
+\hat{\mathbf z}=\arg\min_{\mathbf z}\ \sum_{i\in\mathcal T}\big(\log y_i-g_t(\mathbf x_i;\ \mathrm V_k\mathbf z)\big)^2+\lambda\,\lVert\mathbf z\rVert^2,
+\label{eq:ga-fit}
+\end{equation}
+solved by $\gaIters$ Gauss--Newton steps with the Jacobian frozen at the shipped calibration, so that each step is a ridge regression on $\mathrm J_t\mathrm V_k$
+(the Jacobian never sees a target; only the residual does). The held-out survey is predicted by the engine itself at $\mathbf u=\mathrm V_k\hat{\mathbf z}$, not
+by the linearisation. The two hyperparameters are chosen inside the fold by an inner leave-one-out over the nine training surveys: $k\in\{1,\dots,\gaKmax\}$
+(at most the numerical rank) and $\lambda$ on the grid of $\gaLamN$ decades from $\gaLamLo$ to $\gaLamHi$, scoring the inner mean absolute percentage error of
+the engine at the $\mathbf u$ fitted on the other eight; a tie goes to the smaller $k$ and then to the larger penalty, and every tie is recorded in the
+document. That a model has a few stiff and many sloppy combinations of parameters is the concept of Transtrum et al.~\cite{transtrum2015}; fixing the free
+combinations from input-only sensitivities inside each held-out fold, so that the choice cannot see the survey it is judged on, is this product's use of it.
+
+\emph{The multi-fidelity engine.} Take the engine at its shipped constants, $\eta(\mathbf x)$, as the cheap code and regress the measurement on it with a
+location and a slope in the setting, in the autoregressive form of Kennedy and O'Hagan~\cite{kennedy2000},
+\begin{equation}
+y(\mathbf x)=\rho\,\eta(\mathbf x)+a+b\,c,\qquad (\hat\rho,\hat a,\hat b)=\arg\min\ \sum_{i\in\mathcal T}\big(y_i-\rho\,\eta_i-a-b\,c_i\big)^2+\lambda\,\Big((\rho-1)^2+\big(\tfrac{a}{\bar y}\big)^2+\big(\tfrac{b\,s_c}{\bar y}\big)^2\Big),
+\label{eq:ga-mf}
+\end{equation}
+with $c$ the setting, $\bar y$ the mean of the training targets and $s_c$ the standard deviation of the training settings, so that the three penalised
+quantities are dimensionless and the ridge pulls toward the engine as it is ($\rho=1$, $a=b=0$). No scalar of the engine is calibrated, so the engine
+term is the same for every fold; the penalty $\lambda$ is chosen on the same grid by the inner leave-one-out, with ties to the larger. It is tested on
+throughput; power is computed and is labelled exploratory, because the plan names throughput as the target of this method.
+
+\emph{The nested stack.} Three members, each refit on the training rows of the fold, are combined: the setting-only line, a line on the setting and the feed size,
+and the engine refit of Section~\ref{sec:m-hp500}. In each outer fold the weights on the simplex maximise the log score of the mixture of the members'
+predictive densities over the nine training surveys, in the form of the stacking of Yao et al.~\cite{yao2018},
+\begin{equation}
+\hat{\mathbf w}=\arg\max_{\mathbf w\in\Delta^{2}}\ \sum_{j\in\mathcal T}\log\sum_{m}w_m\,N\!\big(y_j;\ p_{mj},\ s_m^2\big),
+\label{eq:ga-stack}
+\end{equation}
+where $p_{mj}$ is the prediction of member $m$ for survey $j$ fitted on the other eight training surveys (the inner leave-one-out, so that no member scores a
+survey it has seen) and $s_m^2$ is the member's mean squared inner residual. The objective is concave in $\mathbf w$ and is maximised by the
+expectation-maximisation update of mixture weights, $w_m\leftarrow\frac{1}{9}\sum_j r_{mj}$ with $r_{mj}$ the responsibility of member $m$ for survey $j$. The
+stack predicts the weighted mean of the members refit on all nine training surveys. A fourth member, CrusherBayes, enters only an exploratory variant: its
+document holds one posterior per survey, so its prediction of a training survey of a fold was fitted with the held-out survey inside the sample, and the
+variant is therefore labelled as not free of leakage and carries no verdict.
+
+\begin{algorithm}[!t]
+\caption{One fold of the three reparameterisations (\texttt{hp500/\allowbreak{}subspace.py}: \texttt{subspace\_fold}, \texttt{multifidelity\_fold}, \texttt{stack\_fold}).}
+\label{alg:ga}
+\begin{algorithmic}[1]
+\Require nine training surveys, the held-out survey $h$ (inputs only are read for $h$), the grids $\{1,2,3\}$ and $\lambda\in[\gaLamLo,\gaLamHi]$
+\State compute $\mathrm J_t$ of Equation~\eqref{eq:ga-jac} on the nine training inputs and its singular value decomposition; set the numerical rank
+\For{each pair $(k,\lambda)$ of the grid with $k\le$ rank}
+  \For{each training survey $j$ left out inside the fold}
+    \State fit $\hat{\mathbf z}$ of Equation~\eqref{eq:ga-fit} on the other eight; score the engine at $\mathrm V_k\hat{\mathbf z}$ on survey $j$
+  \EndFor
+  \State inner error $\gets$ mean absolute percentage error over the nine
+\EndFor
+\State choose the pair with the lowest inner error (ties: smaller $k$, then larger $\lambda$); refit on the nine; predict $h$ with the engine
+\State fit Equation~\eqref{eq:ga-mf} for each $\lambda$ on the grid by the same inner leave-one-out; choose $\lambda$; predict $h$
+\State collect the inner predictions of the three members; solve Equation~\eqref{eq:ga-stack} by the weight update; predict $h$ with the weighted mean of the members refit on nine
+\State \Return the three predictions of survey $h$, the chosen $k$ and $\lambda$, the singular values and the weights
+\end{algorithmic}
+\end{algorithm}
+
+\emph{Implementation and tests.} \texttt{hp500/\allowbreak{}subspace.py} (\texttt{stiff\_jacobian}, \texttt{subspace\_fold}, \texttt{multifidelity\_fit},
+\texttt{multifidelity\_fold}, \texttt{stack\_weights}, \texttt{stack\_fold}, \texttt{choose}, \texttt{accept\_conditions}, \texttt{stack\_conditions}), reading the
+paired bootstrap of \texttt{hp500/\allowbreak{}comparison.py} and the line of \texttt{hp500/\allowbreak{}blin.py}. The tests check that the prediction of each method ignores the
+targets of its held-out survey and that a change in a training survey does move the choice, that the folds are deterministic, that the subspace uses at most three directions and a penalty of the grid, that a tie goes to the smaller $k$ and the larger penalty, that the multi-fidelity penalty pulls toward the engine, that the stack weights are on the simplex and favour the member that fits, that the largest $L_1$ distance between folds is computed as stated, that each clause of the accept and of the stack rule kills alone, that an exploratory target carries no part of the verdict, and that the paired interval equals that of the comparison module for the same predictions.
