@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.9.1`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.10.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
@@ -77,6 +77,33 @@ the generation and is never rebuilt inside the stage. In order: `python data-pip
 `scripts/precompute.ps1` is the same on Windows. Both call `data-pipeline/run.py` in `.venv-pipeline`. A bake without
 `--output` writes the committed evidence in `data/derived/`: do it only as a deliberate release operation, then review
 the diff. Stages and what each command does: [architecture 05](../architecture/05_precompute-pipeline.md).
+
+### History matching of the particle simulation (a study, hours)
+
+`python data-pipeline/run.py history-match` is the tool of the study that asks which values of seven parameters of `crushdem` 0.10.0
+(the fracture energy scale, the damage coefficient, the two coefficients of restitution, the rolling friction scale, the throw and the
+nip angle, in the ranges of `pipeline/dem/history_match.py`) the measured throughput and net power of the laboratory jaw do not rule out
+(requirements DM-035 to DM-041). It is not part of the bake and no release depends on it. A wave is nine runs of the product's case with
+the seven values replaced, run through the product's own run path; after each wave a Gaussian-process emulator of the logarithm of the
+whole-run throughput and of the whole-run net power over their measured values is fitted to every completed run, and the next wave is
+drawn from the points that are not implausible (an implausibility of at most 3, with the variances stated in the module).
+
+```bash
+python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 63/52 --design-only   # writes wave-01.json, runs nothing
+python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 63/52 --jobs 9 --threads 1
+python data-pipeline/run.py history-match --wave 2 --runs <training root>/chancadem-hm --feed 63/52 --jobs 9 --threads 1
+python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 31.5/26.5   # a held-out feed: points of wave 1's region
+python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 16/13.2 --threads 16
+```
+
+The runs folder holds the raw records (named by the key of the seven values, so a run that exists is loaded and never run twice) and one
+JSON file per wave: `wave-NN.json` at the calibration feed (63/52 mm), `wave-NN-<feed>.json` at a held-out feed (31.5/26.5 and 16/13.2
+mm; the 16/13.2 mm runs need `--threads 16`). Wave 1 is a maximin Latin hypercube; a later wave takes its design from the file of the wave
+before it, a held-out wave from the region of the wave of its number. A wave file states the design, every run with its status and
+outputs, the failed runs (a run that does not complete is recorded, never repaired and never a value of the emulator), the emulator's
+hyperparameters and leave-one-out diagnostics, and the share of the candidates that are not implausible. A wave drawn from an empty region
+is not designed: the command says so and exits with 3, which is the study's kill condition, not an error. The command refuses a `crushdem`
+below 0.10.0 and prints the install line. One run of the 63/52 mm feed is about an hour; nine at a time use nine cores.
 
 ## Check
 

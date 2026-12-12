@@ -53,7 +53,7 @@ def _sources() -> dict[str, str]:
     return {f.relative_to(ROOT).as_posix(): f.read_text(encoding="utf-8") for f in files}
 
 
-ENGINE_PIECE = re.compile(r"\bwhile\b|def\s+(contact|breakage|stroke|step|run_cycles|integrate|neighbour)\w*|hertz|restitution|"
+ENGINE_PIECE = re.compile(r"\bwhile\b|def\s+(contact|breakage|stroke|step|run_cycles|integrate|neighbour)\w*|hertz|restitution(?!_ore_)|"
                           r"from\s+crushdem\.breakage\.tavares|\btavares_\w+\(", re.I)
 RUNS_SRC, DOCUMENT_SRC = "data-pipeline/pipeline/dem/runs.py", "data-pipeline/pipeline/dem/document.py"
 
