@@ -25,6 +25,14 @@ open industrial data.
   from 0.39 to 4.0 and the region grew wave by wave); a least-squares Gaussian-process classifier on labels +1 (complete or drained) and
   -1 (choked) rules out the candidates it predicts below 0. Each calibration wave file states the region under the three rules.
 
+- The history-matching document (#156; requirements DM-044 to DM-047, contract `dem-history-match` 1.0.0): `python data-pipeline/run.py
+  history-match --document --runs <folder> [--output <root>]` builds `data/derived/dem/history-match.json` from the wave files, reading
+  them only (no run, no design, nothing written into the folder; the same bytes for the same files). It states the parameters, the
+  measurement of each feed, every calibration and held-out wave and the verdict against the rules written before the runs, clause by
+  clause with its evidence (`in_box` 2,572 of 26,157 survivors; the held-out condition met at 31.5/26.5 mm by p2 and at 16/13.2 mm by
+  p1, p7 and p8, so by no point at both; no kill fired; the result is `neither`). A missing wave file makes the result `pending`; no wave
+  file at all makes the command refuse with exit code 3. Guide: `docs/guides/01_precompute-pipeline.md`.
+
 - Gap A of the HP500 lane, held to the setting-only line (#134): the stiff-subspace engine, the multi-fidelity engine and the
   nested stack, run under the strict leave-one-survey-out and the comparison's paired bootstrap (seed 42, 20,000 resamples) with
   the accept and kill rules of the plan written before the run. The contract `hp500-subspace` 1.0.0

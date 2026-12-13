@@ -113,6 +113,26 @@ stored runs; only the run again after a contact overflow is new. A wave drawn fr
 is not designed: the command says so and exits with 3, which is the study's kill condition, not an error. The command refuses a `crushdem`
 below 0.10.0 and prints the install line. One run of the 63/52 mm feed is about an hour; nine at a time use nine cores.
 
+The document of the study (requirements DM-044 to DM-047, catalog row `dem-history-match`) is built from the wave files once the study
+has read its verdict:
+
+```bash
+python data-pipeline/run.py history-match --document --runs <training root>/chancadem-hm            # writes data/derived/dem/history-match.json
+python data-pipeline/run.py history-match --document --runs <training root>/chancadem-hm --output <root>   # <root>/dem/history-match.json
+```
+
+The command only reads the wave files: it runs and designs nothing, writes nothing into the runs folder, names the files by file name
+and gives the same bytes for the same files (about five seconds: wave 4's region is rebuilt under the primary rule, with its fixed
+seeds). The document states the parameters, the measurement of each feed, every calibration wave (each run with its ratios to the
+measurement, the region under each failed-run rule, the choke screen, the predicted ratios, the closest run), every held-out point
+with its ratios and whether it meets the held-out condition (a choked run never does) and, against the rules written before the runs,
+clause 1 (the region reaches a throughput ratio of 0.8 to 1.25 and a power ratio of 0.7 to 1.3: its survivors, `in_box` and the share of
+the region), clause 2 (at both held-out feeds a throughput ratio of at most 1.5 and an energy ratio of at least 0.5, read per parameter
+set), the three kills with their evidence and the result: `killed`, `accepted`, `neither` or `pending`. When a wave file from 1 to 4 or a
+held-out file is absent the document is built from the others, the result is `pending` with the files named and the clauses that need
+them are null; when none exists the command prints why, exits with 3 and writes nothing. Re-run it after any wave file changes and
+after each release (a document of an older version reads `stale`).
+
 ## Check
 
 ```bash
