@@ -1272,9 +1272,6 @@
 .cdem-ga-chart {
   position: relative;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  height: 22rem;
 }
 
 .cdem-ga-exploratory {
@@ -1297,9 +1294,6 @@
 }
 
 @media (max-width: 899px) {
-  .cdem-ga-chart {
-    height: 20rem;
-  }
   .cdem-ga-table .caos-table th.cdem-ga-point {
     font-weight: 700;
     padding: 0.2rem 0;

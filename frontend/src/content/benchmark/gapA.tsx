@@ -142,7 +142,7 @@ function DiffChart({ model, target }: { model: GaModel; target: GaTarget }) {
       <div className="cdem-ga-chart" data-ga-chart={target}>
         <UPlotChart
           title={title}
-          height="fill"
+          height={260}
           x={{
             values: ms.map((_, i) => i + 1),
             label: { en: 'Method', es: 'Método' },
@@ -161,8 +161,7 @@ function DiffChart({ model, target }: { model: GaModel; target: GaTarget }) {
           hint={READ_HINT}
           readout={(i) => {
             const c = cells[i];
-            const wins = c.blinWins === null ? DASH : `${c.blinWins} ${t('of', 'de')} ${c.n}`;
-            return `${pick(methodName(ms[i].id).short, lang)}: ${t('difference', 'diferencia')} ${signed(c.diffPts)} ${t('points', 'puntos')} (${t('95 percent interval', 'intervalo de 95 por ciento')} ${interval(c, signed, t('to', 'a'))}); ${t('the setting-only line better on', 'la recta solo de la abertura mejor en')} ${wins} ${t('surveys', 'muestreos')}`;
+            return `${pick(methodName(ms[i].id).short, lang)}: ${signed(c.diffPts)} ${t('points', 'puntos')} (${interval(c, signed, t('to', 'a'))})`;
           }}
         />
       </div>

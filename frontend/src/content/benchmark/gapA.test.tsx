@@ -132,6 +132,7 @@ describe('the Gap A section on the committed document', () => {
       expect(new Set(x.ticks.map((t) => t.label.en)).size).toBe(3);
       const series = props.series as { id: string; values: number[] }[];
       expect(series.map((s) => s.id)).toEqual(['diff', 'lo', 'hi']);
+      expect(typeof props.height).toBe('number'); // a fixed height: a filling chart resized under its readout and lost the crosshair (G20)
       const readout = props.readout as (i: number) => string;
       for (const v of first[k]) expect(readout(0)).toContain(v);
     }
@@ -211,6 +212,6 @@ describe('the Gap A section on planted documents and absent ones', () => {
     expect(html).toMatch(/class="cdem-vt cdem-ga-table"/);
     expect(html).toContain('class="cdem-tablewrap"');
     expect(css).toMatch(/@media \(max-width: 899px\)\s*\{[^@]*\.cdem-vt \.cdem-tablewrap\s*\{\s*overflow-x: visible/);
-    expect(css).toMatch(/\.cdem-ga-chart\s*\{[^}]*height: \d+rem/);
+    expect(css).toMatch(/\.cdem-ga-chart\s*\{/);
   });
 });
