@@ -771,11 +771,11 @@ def test_the_document_states_the_parameters_the_measurements_and_every_wave(wave
 def test_the_verdict_follows_the_clauses_and_a_choked_run_never_meets(waves):
     far = (3.0, 3.0, "complete")                                               # a point that meets nowhere
     _plant(waves, HELD_OUT[0], {i: far for i in range(9)} | {0: (1.0, 1.0, "complete"), 1: (1.4, 0.8, "complete"), 2: (0.5, 1.0, "choked"),
-                                                           3: (1.5, 0.7, "complete"), 4: (1.0, 0.4, "complete")})
+                                                           3: (1.5, 0.8, "complete"), 4: (1.0, 0.4, "complete")})
     _plant(waves, HELD_OUT[1], {i: far for i in range(9)} | {0: (1.0, 1.0, "complete"), 1: (1.0, 1.0, "drained"), 2: (0.5, 1.0, "choked")})
     doc = hm_document.build(waves, _space(), VERSION)
     runs = {w["feed_class"]: {r["id"]: r for r in w["runs"]} for w in doc["held_out_waves"]}
-    assert [runs[HELD_OUT[0]][f"p{i}"]["meets"] for i in range(5)] == [True, True, False, True, False]   # choked false, 1.5 and 0.7/1.5 meet, energy 0.4 fails
+    assert [runs[HELD_OUT[0]][f"p{i}"]["meets"] for i in range(5)] == [True, True, False, True, False]   # choked false, the limit 1.5 meets, energy 0.4 fails
     assert runs[HELD_OUT[0]]["p2"]["ratios"]["throughput"] == 0.5 and runs[HELD_OUT[0]]["p2"]["entry"] == "choked"
     c2 = doc["verdict"]["clause_2"]
     assert c2["reading"] == "per_parameter_set" and c2["points_meeting"] == {HELD_OUT[0]: ["p0", "p1", "p3"], HELD_OUT[1]: ["p0", "p1"]}

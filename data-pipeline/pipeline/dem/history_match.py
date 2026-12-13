@@ -1005,21 +1005,50 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
 
 # --- the command ----------------------------------------------------------------------------------------------------------------------
 
+def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
+    """Build and write the history-matching document (DM-044 to DM-047): 3 and nothing written when the folder holds no wave file or a
+    file is invalid; the runs folder is only read."""
+    from .. import __version__
+    from . import hm_document
+
+    root = output if output is not None else Path(__file__).resolve().parents[3] / "data" / "derived"
+    try:
+        doc = hm_document.build(runs_dir, space, __version__)
+    except (hm_document.NoWaveFiles, ValueError) as exc:
+        print(f"history-match: {exc}", file=sys.stderr)
+        return 3
+    path = hm_document.write(doc, root)
+    v = doc["verdict"]
+    print(f"history-match: document {v['result']}" + ("" if v["pending_reason"] is None else f" ({v['pending_reason']})") + f" -> {path}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measured=None, runner=None) -> int:
-    """``run.py history-match --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``. Returns 0; 3 when the wave
-    cannot be designed (an empty region, or no wave before it). ``space``, ``measured`` and ``runner`` replace the package's, for tests."""
+    """``run.py history-match --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``, or
+    ``run.py history-match --document --runs <folder> [--output <root>]`` (DM-044: the document of the wave files, nothing run or written
+    into the folder). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
+    wave file to be made of. ``space``, ``measured`` and ``runner`` replace the package's, for tests."""
     ap = argparse.ArgumentParser(prog="run.py history-match", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--wave", type=int, required=True, help="the wave to design and run (1 is the Latin hypercube)")
+    ap.add_argument("--wave", type=int, help="the wave to design and run (1 is the Latin hypercube)")
     ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
     ap.add_argument("--feed", default=CALIBRATION_FEED, help=f"the feed class (default {CALIBRATION_FEED}, the calibration; the others are held out)")
     ap.add_argument("--jobs", type=int, default=WAVE_SIZE, help=f"the runs in parallel, one process each (default {WAVE_SIZE})")
     ap.add_argument("--threads", type=int, default=1, help="the threads each run may use (default 1; they change only the wall time, and more than one pays only on an otherwise idle machine: on a loaded one the threaded kernels stall, so run one process per run with 1 thread)")
     ap.add_argument("--design-only", action="store_true", help="write the design of the wave from the earlier wave files and run nothing")
+    ap.add_argument("--document", action="store_true", help="build the history-matching document dem/history-match.json from the wave files "
+                    "of the folder (reading them only: no run, no design, no wave written) instead of a wave")
+    ap.add_argument("--output", type=Path, help="--document: the root the document is written under (default data/derived of the repository)")
     args = ap.parse_args(argv)
+    if args.document and (args.wave is not None or args.design_only):
+        ap.error("--document builds the document of the wave files; it takes neither --wave nor --design-only")
+    if not args.document and (args.wave is None or args.output is not None):
+        ap.error("a wave needs --wave N (and takes no --output); the document needs --document")
     try:
         require_crushdem()
     except PackageTooOld as exc:
         raise SystemExit(f"history-match: {exc}") from exc
+    if args.document:
+        return _document_command(args.runs, args.output, space or parameter_space())
     if args.wave < 1:
         raise SystemExit("history-match: the wave starts at 1")
     try:
