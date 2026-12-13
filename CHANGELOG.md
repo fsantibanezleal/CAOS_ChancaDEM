@@ -32,6 +32,12 @@ open industrial data.
   clause with its evidence (`in_box` 2,572 of 26,157 survivors; the held-out condition met at 31.5/26.5 mm by p2 and at 16/13.2 mm by
   p1, p7 and p8, so by no point at both; no kill fired; the result is `neither`). A missing wave file makes the result `pending`; no wave
   file at all makes the command refuse with exit code 3. Guide: `docs/guides/01_precompute-pipeline.md`.
+  The teaching and the report of the history matching (#156): the notebook pair `09-discrete-element/04-history-matching-held-out` (level 3,
+  English and Spanish, 28 notebooks per language) teaches the emulators, the implausibility, the choke screen, the three failed-run rules and the
+  held-out test on the committed document without running a particle simulation, and states the negative result (`neither`) without calling the
+  model calibrated; the technical report gains the method (`sec:m-hm`), the protocol, the results with the data of
+  `figures/make_history_match.py`, a discussion subsection (a size law of the fracture energy is named as planned only, not run) and the
+  `dem-history-match` contract in its data section and appendix; `product.json` lists the notebook's pipeline functions as method entry points.
 
 - Gap A of the HP500 lane, held to the setting-only line (#134): the stiff-subspace engine, the multi-fidelity engine and the
   nested stack, run under the strict leave-one-survey-out and the comparison's paired bootstrap (seed 42, 20,000 resamples) with
