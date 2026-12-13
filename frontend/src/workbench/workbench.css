@@ -1194,3 +1194,117 @@
     padding: 0.2rem 0;
   }
 }
+
+/* The Gap A section of the Benchmark (content/benchmark/gapA.tsx, GA-009): the verdict card's rows, the two charts in sized containers and the
+   tables. The tables sit in the verdict table's restacking card (.cdem-vt), so on a phone each row is a block and nothing scrolls sideways. */
+.cdem-ga {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cdem-ga-methods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cdem-ga-method {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem var(--space-3);
+  padding: 0.35rem 0.6rem;
+  border-left: 3px solid var(--color-warn);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+.cdem-ga-method[data-ga-verdict-value='accepted'],
+.cdem-ga-method[data-ga-verdict-value='retained'] {
+  border-left-color: var(--color-accent);
+}
+
+.cdem-ga-method-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cdem-ga-method-verdict {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cdem-ga-failed {
+  grid-column: 1 / -1;
+  color: var(--color-fg-subtle);
+  overflow-wrap: anywhere;
+}
+
+.cdem-ga-lead {
+  grid-column: 1 / -1;
+  margin: 0.25rem 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-fg-subtle);
+}
+
+.cdem-ga-quote {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0.2rem 0.6rem;
+  border-left: 2px solid var(--color-border);
+  font-size: var(--text-xs);
+  color: var(--color-fg-subtle);
+  overflow-wrap: anywhere;
+}
+
+.cdem-ga-note {
+  margin: 0.5rem 0 0;
+  font-size: var(--text-xs);
+  color: var(--color-fg-subtle);
+  overflow-wrap: anywhere;
+}
+
+.cdem-ga-chart {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 22rem;
+}
+
+.cdem-ga-exploratory {
+  min-width: 0;
+}
+
+.cdem-ga-table .caos-table th.cdem-ga-point {
+  text-align: left;
+  white-space: normal;
+}
+
+@media (min-width: 900px) {
+  .cdem-ga-table .caos-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+  .cdem-ga-table .caos-table td {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 899px) {
+  .cdem-ga-chart {
+    height: 20rem;
+  }
+  .cdem-ga-table .caos-table th.cdem-ga-point {
+    font-weight: 700;
+    padding: 0.2rem 0;
+  }
+  .cdem-ga-table .caos-table td {
+    overflow-wrap: anywhere;
+  }
+}

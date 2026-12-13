@@ -65,6 +65,15 @@ open industrial data.
   from the document by `figures/make_subspace.py`; the outputs of `01-getting-started/02-case-matrix-and-replay` (both languages) are
   re-executed and count the catalog's contracts again. `product.json` lists the new entry points for the notebook gate.
 
+- The held-out test of the three reparameterisations of the engine on the Benchmark page (#157; requirement GA-009, catalog row
+  `hp500-subspace`): a section after the comparison shows, in English and Spanish and from `data/derived/hp500/subspace.json` alone,
+  the sentence of the verdict (none of the three beats the setting-only line B-lin by the rule written before the run), each method with
+  its verdict, the conditions it failed and the document's own basis, two charts of the paired difference with its 95 percent interval
+  against the zero line and the -3.0 point threshold, the error of each method beside B-lin's, the written rule condition by condition,
+  the stack's members and weights, and the stack with CrusherBayes apart, labelled as not judged and with no verdict. A document that is
+  absent shows the readiness state of its row and nothing else. The figures come from pure functions of
+  `frontend/src/content/benchmark/gapAModel.ts`, tested on the committed document and on planted ones.
+
 ### Changed
 
 - The `crushdem` pin moves from 0.9.1 to 0.10.0 in `requirements-precompute.txt`, the SDD technology table,

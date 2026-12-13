@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CaseIndex, DemRun, Readiness, ReadinessEntry } from '../lib/contract.types';
 import { resetReadiness } from '../readiness/readiness';
-import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadHp500Loo, loadModelMetrics, loadSurrogate } from './artifacts';
+import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadHp500Loo, loadHp500Subspace, loadModelMetrics, loadSurrogate } from './artifacts';
 
 // the product version, read from VERSION like the build does, never written here
 const VERSION = readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim();
@@ -85,6 +85,25 @@ describe('the documents the index declares', () => {
   it('a document the index declares and the readiness does not mark is read', async () => {
     host({ 'readiness.json': readiness(row('hp500-loo', 'provider')), 'hp500/loo.json': { schema: 'chancadem.hp500.loo/v1' } });
     await expect(loadHp500Loo(index(['hp500/loo.json']))).resolves.toMatchObject({ schema: 'chancadem.hp500.loo/v1' });
+  });
+});
+
+describe('the Gap A document', () => {
+  it('adversarial: hp500/subspace.json is never asked for when the index does not declare it or the readiness marks it missing, and carries the reason', async () => {
+    const asked = host({ 'readiness.json': readiness(row('hp500-subspace', 'provider')), 'hp500/subspace.json': { schema: 'chancadem.hp500.subspace/v1' } });
+    const undeclared = await loadHp500Subspace(index([])).catch((x: unknown) => x);
+    expect(undeclared).toBeInstanceOf(ArtifactUnavailable);
+    expect((undeclared as ArtifactUnavailable).reason.en).toMatch(/hp500\/subspace\.json is not available yet/);
+    expect(asked.some((u) => u.includes('hp500/subspace.json'))).toBe(false);
+    const askedMissing = host({ 'readiness.json': readiness(row('hp500-subspace', 'missing', { en: 'no survey table', es: 'sin tabla de muestreos' })), 'hp500/subspace.json': { schema: 'x' } });
+    const missing = await loadHp500Subspace(index(['hp500/subspace.json'])).catch((x: unknown) => x);
+    expect((missing as ArtifactUnavailable).reason.en).toContain('no survey table');
+    expect((missing as ArtifactUnavailable).reason.es).toContain('sin tabla de muestreos');
+    expect(askedMissing.some((u) => u.includes('hp500/subspace.json'))).toBe(false);
+  });
+  it('reads the document the index declares', async () => {
+    host({ 'readiness.json': readiness(row('hp500-subspace', 'provider')), 'hp500/subspace.json': { schema: 'chancadem.hp500.subspace/v1' } });
+    await expect(loadHp500Subspace(index(['hp500/subspace.json']))).resolves.toMatchObject({ schema: 'chancadem.hp500.subspace/v1' });
   });
 });
 
