@@ -1013,7 +1013,7 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
     ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
     ap.add_argument("--feed", default=CALIBRATION_FEED, help=f"the feed class (default {CALIBRATION_FEED}, the calibration; the others are held out)")
     ap.add_argument("--jobs", type=int, default=WAVE_SIZE, help=f"the runs in parallel, one process each (default {WAVE_SIZE})")
-    ap.add_argument("--threads", type=int, default=1, help="the threads each run may use (default 1; the 16/13.2 mm runs need 16)")
+    ap.add_argument("--threads", type=int, default=1, help="the threads each run may use (default 1; they change only the wall time, and more than one pays only on an otherwise idle machine: on a loaded one the threaded kernels stall, so run one process per run with 1 thread)")
     ap.add_argument("--design-only", action="store_true", help="write the design of the wave from the earlier wave files and run nothing")
     args = ap.parse_args(argv)
     try:

@@ -55,6 +55,9 @@ open industrial data.
 
 - Running a history-matching wave again (#148) goes straight to the stored rerun of a point that overflowed its contacts; before, the
   point was simulated from the start until it overflowed again, because a run that ends in a worker error is not stored.
+- The thread guidance of the 16/13.2 mm runs (#152): the guide and the `--threads` help said those runs need 16 threads; they say now
+  that threads change only the wall time and pay only on an otherwise idle machine, with the measurement on a loaded one (two runs of
+  16 threads stalled at a 10-hour timeout; nine runs of 1 thread reach stroke 5 in 233 to 273 s).
 
 ## [0.18.000] · 2026-12-08
 
