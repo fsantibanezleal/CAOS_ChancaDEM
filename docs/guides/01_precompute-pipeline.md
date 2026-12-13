@@ -93,12 +93,12 @@ python data-pipeline/run.py history-match --wave 1 --runs <training root>/chanca
 python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 63/52 --jobs 9 --threads 1
 python data-pipeline/run.py history-match --wave 2 --runs <training root>/chancadem-hm --feed 63/52 --jobs 9 --threads 1
 python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 31.5/26.5   # a held-out feed: points of wave 1's region
-python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 16/13.2 --threads 16
+python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 16/13.2 --jobs 9 --threads 1
 ```
 
 The runs folder holds the raw records (named by the key of the seven values, so a run that exists is loaded and never run twice) and one
 JSON file per wave: `wave-NN.json` at the calibration feed (63/52 mm), `wave-NN-<feed>.json` at a held-out feed (31.5/26.5 and 16/13.2
-mm; the 16/13.2 mm runs need `--threads 16`). Wave 1 is a maximin Latin hypercube; a later wave takes its design from the file of the wave
+mm). `--threads` changes only the wall time (the threaded kernels equal the serial ones bit for bit), and more than one thread pays only on an otherwise idle machine; on a loaded one the threaded kernels, which synchronise every step, stall whenever the operating system deschedules one of their threads. Measured on 2026-12-13 (wave 4 held out at 16/13.2 mm, `crushdem` 0.10.0, 32 logical processors, other processes using about 9 cores), the wall time to stroke 5 of the same points was 247 s with two runs of 16 threads (which then slowed from 64 s to 3600 s per stroke and ended at a 10-hour timeout with no run finished), 1288 s with four runs of 4 threads, 820 s with two runs of 8 threads and 233 to 273 s with nine runs of 1 thread; on a shared machine the 16/13.2 mm runs go with `--jobs 9 --threads 1` (CAOS_ChancaDEM#152). Wave 1 is a maximin Latin hypercube; a later wave takes its design from the file of the wave
 before it, a held-out wave from the region of the wave of its number. A wave file states the design, every run with its status and
 outputs, the share of its batch that passed and how it entered the emulator, the failed runs (recorded, never repaired), the emulator's
 hyperparameters and leave-one-out diagnostics, and the share of the candidates that are not implausible under each failed-run rule (and, under the screen, the candidates the classifier rules out). Under
