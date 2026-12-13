@@ -69,6 +69,11 @@
     "schema": "docs/contracts/schemas/dem-run.schema.json",
     "sha256": "548d2b5d50e88f9e10ea531e59071b3943992804b06dc10e87194d482c49d3c0"
   },
+  "dem-history-match": {
+    "version": "1.0.0",
+    "schema": "docs/contracts/schemas/dem-history-match.schema.json",
+    "sha256": "01c90b536d2dfa31fa7ca86e036e45ac1716a7c9ec1517a00c9b4101d8eada83"
+  },
   "readiness": {
     "version": "1.0.1",
     "schema": "docs/contracts/schemas/readiness.schema.json",

@@ -24,7 +24,7 @@ OLDER = VERSION.rsplit(".", 1)[0] + (".002" if VERSION.endswith(".001") else ".0
 NO_NUMPY = ("import sys, runpy; sys.modules['numpy'] = None; path = sys.argv[1]; sys.argv = sys.argv[1:]; "
             "runpy.run_path(path, run_name='__main__')")
 DERIVED_DOCS = ("hp500/backbone.json", "hp500/loo.json", "hp500/crusherbayes.json", "hp500/comparison.json", "hp500/subspace.json",
-                "model-metrics.json", "dem/jaw-lab.json")   # the last is present only once the particle simulation has been baked
+                "model-metrics.json", "dem/jaw-lab.json", "dem/history-match.json")   # the last two are present only once the particle simulation has been baked and the wave files read
 
 
 def _table(section: str) -> list[list[str]]:
@@ -97,7 +97,7 @@ def test_catalog_rows_in_order_without_readiness():
     rows = readiness.parse_catalog(CATALOG.read_text(encoding="utf-8"))
     assert [r["id"] for r in rows] == ["params-record", "hp500-survey", "case-index", "case-manifest", "trace", "hp500-backbone",
                                         "hp500-loo", "hp500-crusherbayes", "hp500-comparison", "hp500-subspace", "surrogate-model", "anomaly-model", "model-metrics",
-                                        "dem-run", "readiness", "api"]
+                                        "dem-run", "dem-history-match", "readiness", "api"]
     assert {"id", "version", "status", "provider"} <= set(rows[0])
     doc = readiness.compute(repo_root=ROOT, derived_root=ROOT / "data" / "derived", models_dir=ROOT / "data" / "derived" / "models")
     assert [e["id"] for e in doc["contracts"]] == [r["id"] for r in rows if r["id"] != "readiness"]
@@ -175,7 +175,8 @@ def test_adversarial_state_stale(repo):
 
 @pytest.mark.parametrize("row,rel", [("hp500-backbone", "hp500/backbone.json"), ("hp500-loo", "hp500/loo.json"),
                                      ("hp500-crusherbayes", "hp500/crusherbayes.json"), ("hp500-comparison", "hp500/comparison.json"),
-                                     ("hp500-subspace", "hp500/subspace.json"), ("model-metrics", "model-metrics.json")])
+                                     ("hp500-subspace", "hp500/subspace.json"), ("model-metrics", "model-metrics.json"),
+                                     ("dem-history-match", "dem/history-match.json")])
 def test_adversarial_state_stale_documents(repo, row, rel):
     path = derived(repo, rel)
     doc = json.loads(path.read_text(encoding="utf-8"))
@@ -283,6 +284,18 @@ def test_state_missing_model_metrics(repo):
     e = entry(run(repo), "model-metrics")
     assert (e["state"], e["provenance"]) == ("missing", None)
     assert e["reason"] == ({"en": "The models were not evaluated in this build.", "es": "Los modelos no se evaluaron en esta versión."})
+
+
+def test_state_missing_history_match_document(repo):
+    """DM-044: the document of the wave files is absent, or cannot be read: missing, with the catalog's reason."""
+    path = derived(repo, "dem/history-match.json")
+    path.unlink()
+    e = entry(run(repo), "dem-history-match")
+    assert (e["state"], e["provenance"], e["missing"]) == ("missing", None, [])
+    assert e["reason"] == fill(template("`data/derived/dem/history-match.json` is absent"))
+    assert e["reason"] == {"en": "The history-matching document was not built in this build.", "es": "El documento del emparejamiento histórico no se generó en esta versión."}
+    path.write_text("not json", encoding="utf-8")
+    assert entry(run(repo), "dem-history-match")["state"] == "missing"       # a document that cannot be read is no document
 
 
 def test_adversarial_state_dem_run(repo):
@@ -395,6 +408,7 @@ def test_run_all_writes_a_valid_readiness(tmp_path):
         assert entry(doc, row)["state"] == "available", row
     assert entry(doc, "model-metrics")["state"] == "missing"       # run.py models writes it; the bake never trains
     assert entry(doc, "dem-run")["state"] == "missing"             # run.py dem writes it; run_all never simulates
+    assert entry(doc, "dem-history-match")["state"] == "missing"   # run.py history-match --document writes it from the wave files; run_all never reads them
 
 
 def _as_product(root: Path) -> None:

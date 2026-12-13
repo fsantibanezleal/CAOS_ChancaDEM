@@ -1,0 +1,1393 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dem-history-match.schema.json",
+  "title": "DemHistoryMatch",
+  "description": "Catalog row dem-history-match 1.0.0: the history matching of the laboratory-jaw particle simulation (crushdem 0.10.0) against the measured throughput and net power, read from the wave files of the study (chancadem.hm.wave/v1) and judged against the accept and kill rules written before the runs (decision 2 of the coordination plan of the study). Written by data-pipeline/pipeline/dem/hm_document.py (python data-pipeline/run.py history-match --document --runs <folder>) to data/derived/dem/history-match.json; the command reads the wave files only: it runs, designs and writes no wave, and names files by file name, never by path. Rules the schema cannot state, checked by the contract test: a held-out point meets exactly when it has ratios, entered as complete or drained and keeps the throughput ratio at most thresholds.held_out.throughput_max and the energy ratio at least thresholds.held_out.energy_min; clause_2's lists are the points' own meets and its intersection and met follow them; in_box is at most survivors and its share is their quotient; each kill's fired follows its evidence; the result follows the clauses and kills as written in verdict.result; no string is a local path; the document is byte-identical for the same files.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "engine_version",
+    "crushdem",
+    "primary_rule",
+    "failed_run_rules",
+    "thresholds",
+    "files",
+    "parameters",
+    "measured",
+    "calibration_waves",
+    "held_out_waves",
+    "verdict"
+  ],
+  "properties": {
+    "schema": {
+      "const": "chancadem.dem.history-match/v1",
+      "description": "The document schema identifier, chancadem.dem.history-match/v1."
+    },
+    "engine_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d{2}\\.\\d{3}$",
+      "description": "The product version that wrote the document (format X.XX.XXX); a version other than VERSION makes the row stale."
+    },
+    "crushdem": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The version of the crushdem package that ran the waves, as the wave files state it (comma-separated when they differ). Null when no file states it."
+    },
+    "primary_rule": {
+      "enum": [
+        "2026-12-12-choke-screen"
+      ],
+      "description": "The failed-run rule the emulators and the region of every verdict are read under: 2026-12-12-choke-screen."
+    },
+    "failed_run_rules": {
+      "type": "array",
+      "description": "The failed-run rules the wave files state their region under, oldest first.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "2026-12-08",
+          "2026-12-12",
+          "2026-12-12-choke-screen"
+        ]
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The rules' thresholds, stated here and never only in code.",
+      "required": [
+        "implausibility_cutoff",
+        "calibration_box",
+        "held_out",
+        "kill_throughput"
+      ],
+      "properties": {
+        "implausibility_cutoff": {
+          "type": "number",
+          "description": "A candidate is not implausible when its largest implausibility is at most this [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "calibration_box": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Clause 1's box: the ratios the region must reach at once.",
+          "required": [
+            "throughput",
+            "net_power"
+          ],
+          "properties": {
+            "throughput": {
+              "type": "array",
+              "description": "The throughput ratio range [low, high], limits included [dimensionless].",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "net_power": {
+              "type": "array",
+              "description": "The net power ratio range [low, high], limits included [dimensionless].",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "held_out": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Clause 2's limits at each held-out feed.",
+          "required": [
+            "throughput_max",
+            "energy_min"
+          ],
+          "properties": {
+            "throughput_max": {
+              "type": "number",
+              "description": "The largest throughput ratio a point may have [dimensionless].",
+              "exclusiveMinimum": 0
+            },
+            "energy_min": {
+              "type": "number",
+              "description": "The smallest energy ratio a point may have [dimensionless].",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "kill_throughput": {
+          "type": "number",
+          "description": "Kill 2's throughput ratio above which a held-out run counts against the region [dimensionless].",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The wave files the document was made of, by file name.",
+      "required": [
+        "calibration",
+        "held_out",
+        "missing"
+      ],
+      "properties": {
+        "calibration": {
+          "type": "array",
+          "description": "The analysed calibration wave files read, in wave order.",
+          "items": {
+            "type": "string",
+            "pattern": "^wave-\\d{2}(-[0-9.]+-[0-9.]+)?\\.json$"
+          }
+        },
+        "held_out": {
+          "type": "array",
+          "description": "The analysed held-out wave files read, in feed order.",
+          "items": {
+            "type": "string",
+            "pattern": "^wave-\\d{2}(-[0-9.]+-[0-9.]+)?\\.json$"
+          }
+        },
+        "missing": {
+          "type": "array",
+          "description": "The expected wave files that are absent or not analysed, calibration then held-out.",
+          "items": {
+            "type": "string",
+            "pattern": "^wave-\\d{2}(-[0-9.]+-[0-9.]+)?\\.json$"
+          }
+        }
+      }
+    },
+    "parameters": {
+      "type": "array",
+      "description": "The seven parameters of the study in the order of the design.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One parameter of the space.",
+        "required": [
+          "name",
+          "low",
+          "high",
+          "log",
+          "released"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The parameter's name.",
+            "minLength": 1
+          },
+          "low": {
+            "type": "number",
+            "description": "The lower bound, in the parameter's own unit."
+          },
+          "high": {
+            "type": "number",
+            "description": "The upper bound, in the parameter's own unit."
+          },
+          "log": {
+            "type": "boolean",
+            "description": "Whether the design is uniform on the parameter's logarithm."
+          },
+          "released": {
+            "type": "number",
+            "description": "The value the released package takes, in the parameter's own unit."
+          }
+        }
+      },
+      "minItems": 7,
+      "maxItems": 7
+    },
+    "measured": {
+      "type": "array",
+      "description": "The measurement of each feed present, the calibration feed first.",
+      "items": {
+        "$ref": "#/$defs/measurement"
+      },
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "calibration_waves": {
+      "type": "array",
+      "description": "The analysed calibration waves in wave order.",
+      "items": {
+        "$ref": "#/$defs/calibration_wave"
+      }
+    },
+    "held_out_waves": {
+      "type": "array",
+      "description": "The analysed held-out waves in feed order (31.5/26.5, then 16/13.2).",
+      "items": {
+        "$ref": "#/$defs/held_out_wave"
+      },
+      "maxItems": 2
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The verdict against the rules written before the runs (decision 2 of the coordination plan of the study).",
+      "required": [
+        "result",
+        "pending_reason",
+        "clause_1",
+        "clause_2",
+        "kills"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "accepted",
+            "killed",
+            "neither",
+            "pending"
+          ],
+          "description": "killed when any kill fired, else accepted when both clauses hold, else neither; pending when a wave file is missing or not analysed (pending_reason names them)."
+        },
+        "pending_reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Which wave files are missing or not analysed, in words. Null unless the result is pending."
+        },
+        "clause_1": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Clause 1 of the accept rule: the non-implausible region at the calibration feed reaches a throughput ratio of thresholds.calibration_box.throughput and a net power ratio of thresholds.calibration_box.net_power at once. Wave 4's region is rebuilt under the primary failed-run rule; null fields when a calibration wave from 1 to 4 is absent.",
+          "required": [
+            "met",
+            "wave",
+            "candidates",
+            "survivors",
+            "in_box",
+            "in_box_share_of_region",
+            "agrees_with_wave_file",
+            "runs_in_box",
+            "closest_run"
+          ],
+          "properties": {
+            "met": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True when at least one survivor's emulated mean ratios are inside the box (in_box above zero); null when it cannot be evaluated."
+            },
+            "wave": {
+              "type": "integer",
+              "description": "The wave whose region is read [4].",
+              "minimum": 1
+            },
+            "candidates": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The uniform candidates the region was drawn from [points]."
+            },
+            "survivors": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The candidates not implausible and not screened out [points]."
+            },
+            "in_box": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The survivors whose emulated throughput and net power ratios are both inside the box, limits included [points]; at most survivors."
+            },
+            "in_box_share_of_region": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "in_box over survivors [dimensionless, 0 to 1]; null when there are no survivors."
+            },
+            "agrees_with_wave_file": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whether the rebuilt survivors equal the region count of the wave 4 file. Null when it cannot be evaluated."
+            },
+            "runs_in_box": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The observed calibration runs (complete or drained, from any wave) whose throughput and net power ratios are inside the box."
+            },
+            "closest_run": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/closest"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The observed calibration run (complete or drained, from any wave) with the smallest implausibility; null when no run qualifies."
+            }
+          }
+        },
+        "clause_2": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Clause 2 of the accept rule: at both held-out feeds a point has a throughput ratio of at most thresholds.held_out.throughput_max and an energy ratio of at least thresholds.held_out.energy_min, read per parameter set: it holds when at least one point meets the condition at every held-out feed.",
+          "required": [
+            "met",
+            "reading",
+            "feeds",
+            "points_meeting",
+            "points_meeting_at_every_feed"
+          ],
+          "properties": {
+            "met": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True when at least one point meets the condition at every feed; null when a held-out wave file is absent."
+            },
+            "reading": {
+              "const": "per_parameter_set",
+              "description": "How the clause is read: per parameter set (the same point at both feeds), never with different points passing at different feeds."
+            },
+            "feeds": {
+              "type": "array",
+              "description": "The held-out feeds, in order.",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "31.5/26.5",
+                  "16/13.2"
+                ]
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "points_meeting": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "31.5/26.5",
+                    "16/13.2"
+                  ],
+                  "properties": {
+                    "31.5/26.5": {
+                      "type": "array",
+                      "description": "The ids of the points that meet the condition at 31.5/26.5 mm.",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^p\\d+$"
+                      }
+                    },
+                    "16/13.2": {
+                      "type": "array",
+                      "description": "The ids of the points that meet the condition at 16/13.2 mm.",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^p\\d+$"
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Per feed, the ids of the points that meet the condition there. Null when a held-out wave file is absent."
+            },
+            "points_meeting_at_every_feed": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^p\\d+$"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ids of the points that meet the condition at every feed (the intersection of the lists). Null when a held-out wave file is absent."
+            }
+          }
+        },
+        "kills": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The three kill rules, each with whether it fired and its evidence.",
+          "required": [
+            "region_empty",
+            "held_out_throughput",
+            "parameter_outside_range"
+          ],
+          "properties": {
+            "region_empty": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Kill 1: the region is empty after four waves.",
+              "required": [
+                "fired",
+                "wave",
+                "candidates",
+                "survivors"
+              ],
+              "properties": {
+                "fired": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "True when wave 4's region has no survivor; null when a calibration wave from 1 to 4 is absent."
+                },
+                "wave": {
+                  "type": "integer",
+                  "description": "The wave read [4].",
+                  "minimum": 1
+                },
+                "candidates": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The candidates drawn [points]."
+                },
+                "survivors": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The survivors [points]."
+                }
+              }
+            },
+            "held_out_throughput": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Kill 2: the held-out throughput ratio is above the limit at either held-out feed for every point tested there; a choked run's throughput is an upper bound and never counts as above.",
+              "required": [
+                "fired",
+                "limit",
+                "feeds"
+              ],
+              "properties": {
+                "fired": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "True when it fires at either feed; null when a held-out wave file is absent."
+                },
+                "limit": {
+                  "type": "number",
+                  "description": "The throughput ratio above which a run counts against the region [dimensionless].",
+                  "exclusiveMinimum": 0
+                },
+                "feeds": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "The evidence at each held-out feed present.",
+                  "required": [],
+                  "properties": {
+                    "31.5/26.5": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The evidence of kill 2 at one held-out feed.",
+                      "required": [
+                        "runs_with_ratios",
+                        "above_limit",
+                        "min_throughput_ratio",
+                        "fired"
+                      ],
+                      "properties": {
+                        "runs_with_ratios": {
+                          "type": "integer",
+                          "description": "The points of the feed whose run has ratios [points].",
+                          "minimum": 0
+                        },
+                        "above_limit": {
+                          "type": "integer",
+                          "description": "Those that did not choke and whose throughput ratio is above the limit [points]; at most runs_with_ratios.",
+                          "minimum": 0
+                        },
+                        "min_throughput_ratio": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The smallest throughput ratio among the runs with ratios [dimensionless]. Null when no run has ratios."
+                        },
+                        "fired": {
+                          "type": "boolean",
+                          "description": "True when the feed has runs with ratios and every one of them is above the limit and not choked."
+                        }
+                      }
+                    },
+                    "16/13.2": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "The evidence of kill 2 at one held-out feed.",
+                      "required": [
+                        "runs_with_ratios",
+                        "above_limit",
+                        "min_throughput_ratio",
+                        "fired"
+                      ],
+                      "properties": {
+                        "runs_with_ratios": {
+                          "type": "integer",
+                          "description": "The points of the feed whose run has ratios [points].",
+                          "minimum": 0
+                        },
+                        "above_limit": {
+                          "type": "integer",
+                          "description": "Those that did not choke and whose throughput ratio is above the limit [points]; at most runs_with_ratios.",
+                          "minimum": 0
+                        },
+                        "min_throughput_ratio": {
+                          "anyOf": [
+                            {
+                              "type": "number",
+                              "exclusiveMinimum": 0
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The smallest throughput ratio among the runs with ratios [dimensionless]. Null when no run has ratios."
+                        },
+                        "fired": {
+                          "type": "boolean",
+                          "description": "True when the feed has runs with ratios and every one of them is above the limit and not choked."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "parameter_outside_range": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Kill 3: the region needs a parameter outside its physical range, read as survivors that leave the parameter's range.",
+              "required": [
+                "fired",
+                "wave",
+                "parameters"
+              ],
+              "properties": {
+                "fired": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "True when a parameter's survivors leave its range; null when the region is empty or a calibration wave from 1 to 4 is absent."
+                },
+                "wave": {
+                  "type": "integer",
+                  "description": "The wave read [4].",
+                  "minimum": 1
+                },
+                "parameters": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "#/$defs/param_evidence"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Per parameter, the survivors' range against the parameter's range. Null when there is no region to read."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ratios": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The three ratios of a run's whole-run values to the measurement at its feed, all dimensionless and positive: throughput is the whole-run throughput over the measured one, net_power the whole-run net power over the measured one, energy the net power per tonne over the measured one (the power ratio over the throughput ratio). A calibration run's ratios are the exponentials of the natural logarithms its emulators are fitted on; a held-out run carries its own.",
+      "required": [
+        "throughput",
+        "net_power",
+        "energy"
+      ],
+      "properties": {
+        "throughput": {
+          "type": "number",
+          "description": "The whole-run throughput over the measured throughput at the feed [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "net_power": {
+          "type": "number",
+          "description": "The whole-run net power over the measured net power at the feed [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "energy": {
+          "type": "number",
+          "description": "The energy ratio, (net power over throughput) over (measured net power over measured throughput) [dimensionless]; equals net_power over throughput.",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "values": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The seven parameters' values of a run, each in the parameter's own unit (the value of ``parameters`` of the same name).",
+      "required": [
+        "fracture_energy_scale",
+        "damage_gamma",
+        "restitution_ore_ore",
+        "restitution_ore_steel",
+        "rolling_friction_scale",
+        "throw_m",
+        "nip_angle_deg"
+      ],
+      "properties": {
+        "fracture_energy_scale": {
+          "type": "number",
+          "description": "The scale of the fracture energy per kilogram [dimensionless, times the released value]; 0.5 to 8.",
+          "exclusiveMinimum": 0
+        },
+        "damage_gamma": {
+          "type": "number",
+          "description": "The damage exponent gamma [dimensionless]; 0.25 to 4 times its released value.",
+          "exclusiveMinimum": 0
+        },
+        "restitution_ore_ore": {
+          "type": "number",
+          "description": "The coefficient of restitution between two ore spheres [dimensionless]; 0.10 to 0.60.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "restitution_ore_steel": {
+          "type": "number",
+          "description": "The coefficient of restitution between an ore sphere and the steel [dimensionless]; 0.10 to 0.60.",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rolling_friction_scale": {
+          "type": "number",
+          "description": "The scale of the rolling friction [dimensionless, times the released value]; 0 to 4.",
+          "minimum": 0
+        },
+        "throw_m": {
+          "type": "number",
+          "description": "The throw of the movable jaw [m]; 0.006 to 0.012.",
+          "exclusiveMinimum": 0
+        },
+        "nip_angle_deg": {
+          "type": "number",
+          "description": "The nip angle between the jaws [degrees]; 15 to 25.",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "calibration_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One run of a calibration wave at the calibration feed (63/52).",
+      "required": [
+        "id",
+        "values",
+        "status",
+        "entry",
+        "passed_share",
+        "ratios"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The run's id in the study, w<wave>-p<index>.",
+          "pattern": "^w\\d{2}-p\\d+$"
+        },
+        "values": {
+          "$ref": "#/$defs/values"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "stalled",
+            "max_strokes",
+            "max_wall_time",
+            "overlap_error",
+            "worker_error"
+          ],
+          "description": "How the run ended: complete, stalled, max_strokes (the stroke limit), max_wall_time, overlap_error or worker_error."
+        },
+        "entry": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "complete",
+                "drained",
+                "choked"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the run enters an emulator under the failed-run rule of 2026-12-12 (DM-042): complete, drained (a stopped run whose batch passed at least 99 percent of its mass) or choked (a stopped run below it; its throughput is an upper bound); null when the run stays out."
+        },
+        "passed_share": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1.000000001
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The share of its batch the run passed: the mass passed over the mass fed plus the mass still to feed [dimensionless, 0 to 1 up to rounding: a wave file allows 1e-9 above one]; null when a mass is absent."
+        },
+        "ratios": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ratios"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The run's ratios to the measurement; null when it has no outputs (a failed run)."
+        }
+      }
+    },
+    "held_out_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One point of a held-out wave: the same parameter set as the point of the same id at the other held-out feed.",
+      "required": [
+        "id",
+        "values",
+        "status",
+        "entry",
+        "passed_share",
+        "ratios",
+        "meets"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The point's id, p<index>; the same id at both held-out feeds is the same parameter set.",
+          "pattern": "^p\\d+$"
+        },
+        "values": {
+          "$ref": "#/$defs/values"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "complete",
+            "stalled",
+            "max_strokes",
+            "max_wall_time",
+            "overlap_error",
+            "worker_error"
+          ],
+          "description": "How the run ended: complete, stalled, max_strokes (the stroke limit), max_wall_time, overlap_error or worker_error."
+        },
+        "entry": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "complete",
+                "drained",
+                "choked"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the run enters an emulator under the failed-run rule of 2026-12-12 (DM-042): complete, drained (a stopped run whose batch passed at least 99 percent of its mass) or choked (a stopped run below it; its throughput is an upper bound); null when the run stays out."
+        },
+        "passed_share": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1.000000001
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The share of its batch the run passed: the mass passed over the mass fed plus the mass still to feed [dimensionless, 0 to 1 up to rounding: a wave file allows 1e-9 above one]; null when a mass is absent."
+        },
+        "ratios": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ratios"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The run's ratios to the measurement at this feed; null when it has none (a failed run)."
+        },
+        "meets": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Whether the point meets the held-out condition at this feed: true when it has ratios, entered as complete or drained (never choked), and keeps the throughput ratio at most thresholds.held_out.throughput_max and the energy ratio at least thresholds.held_out.energy_min; false when it has ratios and fails any part (a choked run is false); null when it has no ratios, counted in neither direction."
+        }
+      }
+    },
+    "quantiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The minimum, median and maximum of an emulated ratio over the region's survivors [dimensionless].",
+      "required": [
+        "min",
+        "median",
+        "max"
+      ],
+      "properties": {
+        "min": {
+          "type": "number",
+          "description": "The smallest emulated mean ratio among the survivors [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "median": {
+          "type": "number",
+          "description": "The median emulated mean ratio among the survivors [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "max": {
+          "type": "number",
+          "description": "The largest emulated mean ratio among the survivors [dimensionless].",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "rule_region": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The region of non-implausible candidates of one calibration wave under one failed-run rule.",
+      "required": [
+        "n_train",
+        "training_runs",
+        "candidates",
+        "non_implausible",
+        "share",
+        "reason",
+        "screened_out"
+      ],
+      "properties": {
+        "n_train": {
+          "type": "integer",
+          "description": "The runs the emulators were fitted on under the rule [runs].",
+          "minimum": 0
+        },
+        "training_runs": {
+          "type": "array",
+          "description": "The ids of those runs.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidates": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The candidates drawn [points]; null when no emulator was fitted."
+        },
+        "non_implausible": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The candidates whose largest implausibility is at most the cutoff (and, under the screen rule, that the classifier keeps) [points]; null when no emulator was fitted."
+        },
+        "share": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The survivors over the candidates [dimensionless, 0 to 1]; null when no emulator was fitted."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why no emulator was fitted, in words. Null when one was."
+        },
+        "screened_out": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The candidates the choke screen ruled out beyond the implausibility cutoff [points]; null under a rule without a screen, or without a screen fitted."
+        }
+      }
+    },
+    "calibration_wave": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One calibration wave (nine runs at the calibration feed) as its wave file states it.",
+      "required": [
+        "wave",
+        "file",
+        "feed_class",
+        "failed_run_rule",
+        "runs",
+        "regions_by_rule",
+        "choke_screen",
+        "predicted_ratio",
+        "closest_run"
+      ],
+      "properties": {
+        "wave": {
+          "type": "integer",
+          "description": "The wave number [1 to 4].",
+          "minimum": 1
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^wave-\\d{2}(-[0-9.]+-[0-9.]+)?\\.json$",
+          "description": "The wave file's name in the runs folder (a file name, never a path)."
+        },
+        "feed_class": {
+          "const": "63/52",
+          "description": "The calibration feed class, 63/52 mm."
+        },
+        "failed_run_rule": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "2026-12-08",
+                "2026-12-12",
+                "2026-12-12-choke-screen"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The failed-run rule the wave was run under. Null when the file does not state one."
+        },
+        "runs": {
+          "type": "array",
+          "description": "The wave's runs in design order.",
+          "items": {
+            "$ref": "#/$defs/calibration_run"
+          },
+          "minItems": 1
+        },
+        "regions_by_rule": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "2026-12-08",
+                "2026-12-12",
+                "2026-12-12-choke-screen"
+              ],
+              "properties": {
+                "2026-12-08": {
+                  "$ref": "#/$defs/rule_region"
+                },
+                "2026-12-12": {
+                  "$ref": "#/$defs/rule_region"
+                },
+                "2026-12-12-choke-screen": {
+                  "$ref": "#/$defs/rule_region"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The wave's region under each failed-run rule, keyed by the rule."
+        },
+        "choke_screen": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "n",
+                "n_choked",
+                "ruled_out"
+              ],
+              "properties": {
+                "n": {
+                  "type": "integer",
+                  "description": "The runs the classifier was fitted on [runs].",
+                  "minimum": 0
+                },
+                "n_choked": {
+                  "type": "integer",
+                  "description": "Those labelled choked [runs].",
+                  "minimum": 0
+                },
+                "ruled_out": {
+                  "type": "integer",
+                  "description": "The candidates the classifier ruled out beyond the implausibility cutoff [points].",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The choke screen of the primary rule. Null when no classifier was fitted."
+        },
+        "predicted_ratio": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "throughput",
+                "net_power"
+              ],
+              "properties": {
+                "throughput": {
+                  "$ref": "#/$defs/quantiles",
+                  "description": "The emulated throughput ratio over the survivors."
+                },
+                "net_power": {
+                  "$ref": "#/$defs/quantiles",
+                  "description": "The emulated net power ratio over the survivors."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The emulated ratios to the measurement over the region's survivors (min, median, max). Null when the region is empty or no emulator was fitted."
+        },
+        "closest_run": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "observed_implausibility"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The id of the wave's run closest to the measurement."
+                },
+                "observed_implausibility": {
+                  "type": "number",
+                  "description": "That run's largest implausibility from its own outputs [dimensionless].",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The wave's run with the smallest observed implausibility. Null when no run has outputs."
+        }
+      }
+    },
+    "held_out_wave": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One held-out wave: the nine points of wave 4's region run at a feed not used in the calibration.",
+      "required": [
+        "wave",
+        "file",
+        "feed_class",
+        "runs"
+      ],
+      "properties": {
+        "wave": {
+          "type": "integer",
+          "description": "The wave number whose region the points were drawn from [4].",
+          "minimum": 1
+        },
+        "file": {
+          "type": "string",
+          "pattern": "^wave-\\d{2}(-[0-9.]+-[0-9.]+)?\\.json$",
+          "description": "The wave file's name in the runs folder (a file name, never a path)."
+        },
+        "feed_class": {
+          "enum": [
+            "31.5/26.5",
+            "16/13.2"
+          ],
+          "description": "The held-out feed class."
+        },
+        "runs": {
+          "type": "array",
+          "description": "The points in id order.",
+          "items": {
+            "$ref": "#/$defs/held_out_run"
+          },
+          "minItems": 1
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The measurement of one feed class that the ratios are taken against.",
+      "required": [
+        "feed_class",
+        "throughput_kg_h",
+        "throughput_noise_kg_h",
+        "net_power_kw",
+        "net_power_noise_kw",
+        "net_power_source"
+      ],
+      "properties": {
+        "feed_class": {
+          "type": "string",
+          "enum": [
+            "63/52",
+            "31.5/26.5",
+            "16/13.2"
+          ],
+          "description": "The feed class."
+        },
+        "throughput_kg_h": {
+          "type": "number",
+          "description": "The measured throughput [kg/h].",
+          "exclusiveMinimum": 0
+        },
+        "throughput_noise_kg_h": {
+          "type": "number",
+          "description": "The digitisation noise of the measured throughput [kg/h].",
+          "minimum": 0
+        },
+        "net_power_kw": {
+          "type": "number",
+          "description": "The measured net power [kW].",
+          "exclusiveMinimum": 0
+        },
+        "net_power_noise_kw": {
+          "type": "number",
+          "description": "The digitisation noise of the measured net power [kW].",
+          "minimum": 0
+        },
+        "net_power_source": {
+          "type": "string",
+          "description": "Where the measured net power is stated in the source paper.",
+          "minLength": 1
+        }
+      }
+    },
+    "closest": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The calibration run closest to the measurement.",
+      "required": [
+        "id",
+        "observed_implausibility"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The run's id."
+        },
+        "observed_implausibility": {
+          "type": "number",
+          "description": "Its largest implausibility from its own outputs [dimensionless].",
+          "minimum": 0
+        }
+      }
+    },
+    "param_evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One parameter's survivors against its range.",
+      "required": [
+        "low",
+        "high",
+        "min",
+        "max",
+        "outside",
+        "share_at_lower_edge",
+        "share_at_upper_edge"
+      ],
+      "properties": {
+        "low": {
+          "type": "number",
+          "description": "The parameter's lower bound in its own unit."
+        },
+        "high": {
+          "type": "number",
+          "description": "The parameter's upper bound in its own unit."
+        },
+        "min": {
+          "type": "number",
+          "description": "The smallest value among the survivors, in the parameter's own unit."
+        },
+        "max": {
+          "type": "number",
+          "description": "The largest value among the survivors, in the parameter's own unit."
+        },
+        "outside": {
+          "type": "boolean",
+          "description": "True when the survivors leave [low, high] by more than the relative tolerance 1e-9."
+        },
+        "share_at_lower_edge": {
+          "type": "number",
+          "description": "The share of survivors within 0.02 of the lower end of the unit range [dimensionless, 0 to 1].",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "share_at_upper_edge": {
+          "type": "number",
+          "description": "The share of survivors within 0.02 of the upper end of the unit range [dimensionless, 0 to 1].",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}

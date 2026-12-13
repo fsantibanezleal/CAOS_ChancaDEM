@@ -660,7 +660,7 @@ def test_a_short_real_run_goes_through_the_runner_and_is_found_again(tmp_path):
 # and edits the copy.
 
 HELD_OUT = ("31.5/26.5", "16/13.2")
-VERSION = "0.18.000"
+VERSION = pipeline_version
 
 
 def _measured_for(feed: str) -> SimpleNamespace:
@@ -730,19 +730,30 @@ class _NoRun:
         raise AssertionError("the document command ran a simulation")
 
 
-def test_the_document_command_builds_from_wave_files_and_runs_nothing(waves, tmp_path, package_010, monkeypatch):
-    monkeypatch.setattr(hm, "PackageRunner", lambda *a, **k: _NoRun())
-    before = _snapshot(waves)
+def test_the_document_command_builds_from_wave_files_and_runs_nothing(waves, tmp_path, package_010):
     out = tmp_path / "out"
-    assert hm.main(["--document", "--runs", str(waves), "--output", str(out)], space=_space(), runner=_NoRun()) == 0
+    assert hm.main(["--document", "--runs", str(waves), "--output", str(out)], space=_space()) == 0
     first = (out / "dem" / "history-match.json").read_bytes()
-    assert _snapshot(waves) == before                                           # no wave written, none changed, nothing added
     doc = json.loads(first)
     assert doc["schema"] == "chancadem.dem.history-match/v1" and doc["engine_version"] == pipeline_version
     out2 = tmp_path / "out2"
     assert hm.main(["--document", "--runs", str(waves), "--output", str(out2)], space=_space()) == 0
     assert (out2 / "dem" / "history-match.json").read_bytes() == first          # two builds, the same bytes
     assert hm_document.build(waves, _space(), VERSION) == hm_document.build(waves, _space(), VERSION)
+
+
+def test_adversarial_the_document_command_never_runs_designs_or_writes_a_wave(waves, tmp_path, package_010, monkeypatch):
+    monkeypatch.setattr(hm, "PackageRunner", lambda *a, **k: _NoRun())
+    monkeypatch.setattr(hm, "run_wave", lambda *a, **k: pytest.fail("the document command ran a wave"))
+    monkeypatch.setattr(hm, "design_wave", lambda *a, **k: pytest.fail("the document command designed a wave"))
+    before = _snapshot(waves)
+    assert hm.main(["--document", "--runs", str(waves), "--output", str(tmp_path / "out")], space=_space(), runner=_NoRun()) == 0
+    assert _snapshot(waves) == before                                           # no wave written, none changed, nothing added
+    with pytest.raises(SystemExit):                                             # a wave and the document are two commands
+        hm.main(["--document", "--wave", "1", "--runs", str(waves)], space=_space())
+    with pytest.raises(SystemExit):
+        hm.main(["--wave", "1", "--runs", str(waves), "--output", str(tmp_path)], space=_space())
+    assert _snapshot(waves) == before
 
 
 def test_the_document_states_the_parameters_the_measurements_and_every_wave(waves):
@@ -780,24 +791,48 @@ def test_the_verdict_follows_the_clauses_and_a_choked_run_never_meets(waves):
     c2 = doc["verdict"]["clause_2"]
     assert c2["reading"] == "per_parameter_set" and c2["points_meeting"] == {HELD_OUT[0]: ["p0", "p1", "p3"], HELD_OUT[1]: ["p0", "p1"]}
     assert c2["points_meeting_at_every_feed"] == ["p0", "p1"] and c2["met"] is True
-    # a choked run at the other feed removes p0 from the intersection, whatever its ratios are
-    _plant(waves, HELD_OUT[1], {0: (1.0, 1.0, "choked"), 1: (3.0, 3.0, "complete")})
-    c2 = hm_document.build(waves, _space(), VERSION)["verdict"]["clause_2"]
-    assert c2["points_meeting"][HELD_OUT[1]] == [] and c2["points_meeting_at_every_feed"] == [] and c2["met"] is False
-    # a throughput ratio above 2.0 at every point of one feed fires that kill, and the result follows
-    _plant(waves, HELD_OUT[1], {i: (2.5, 1.0, "complete") for i in range(9)})
-    v = hm_document.build(waves, _space(), VERSION)["verdict"]
-    assert v["kills"]["held_out_throughput"]["fired"] is True and v["result"] == "killed"
-    assert v["kills"]["held_out_throughput"]["feeds"][HELD_OUT[1]]["fired"] is True and v["kills"]["held_out_throughput"]["feeds"][HELD_OUT[0]]["fired"] is False
     # the result is a function of the clauses
     decide = hm_document.decide
     assert decide(True, True, [False, False, False], None) == "accepted" and decide(True, False, [False, False, False], None) == "neither"
     assert decide(False, True, [False, False, False], None) == "neither" and decide(True, True, [False, True, False], None) == "killed"
     assert decide(True, True, [False, False, False], "wave-04.json is absent") == "pending"
-    # the region kill and the range kill read the region of wave 4
-    c1 = hm_document.build(waves, _space(), VERSION)["verdict"]["clause_1"]
+    assert doc["verdict"]["result"] == decide(doc["verdict"]["clause_1"]["met"], True, [k["fired"] for k in doc["verdict"]["kills"].values()], None)
+    c1 = doc["verdict"]["clause_1"]
     assert 0 <= c1["in_box"] <= c1["survivors"] and c1["candidates"] == 4000 and c1["met"] == (c1["in_box"] > 0)
-    assert c1["in_box_share_of_region"] == (c1["in_box"] / c1["survivors"] if c1["survivors"] else None)
+    assert c1["in_box_share_of_region"] == (c1["in_box"] / c1["survivors"] if c1["survivors"] else None) and c1["agrees_with_wave_file"] is True
+    assert doc["verdict"]["kills"]["region_empty"] == {"fired": c1["survivors"] == 0, "wave": 4, "candidates": 4000, "survivors": c1["survivors"]}
+
+
+def test_adversarial_a_choked_run_meets_nothing_and_never_counts_against_the_region(waves):
+    far = (3.0, 3.0, "complete")
+    _plant(waves, HELD_OUT[0], {i: far for i in range(9)} | {0: (1.0, 1.0, "complete")})
+    _plant(waves, HELD_OUT[1], {i: far for i in range(9)} | {0: (1.0, 1.0, "choked")})      # its ratios are inside the limits, its throughput an upper bound
+    v = hm_document.build(waves, _space(), VERSION)["verdict"]
+    assert v["clause_2"]["points_meeting"] == {HELD_OUT[0]: ["p0"], HELD_OUT[1]: []}
+    assert v["clause_2"]["points_meeting_at_every_feed"] == [] and v["clause_2"]["met"] is False
+    # a throughput ratio above 2.0 at every point of a feed fires that kill; a choked run above it is no evidence, so it does not
+    _plant(waves, HELD_OUT[1], {i: (2.5, 1.0, "complete") for i in range(9)})
+    v = hm_document.build(waves, _space(), VERSION)["verdict"]
+    assert v["kills"]["held_out_throughput"]["fired"] is True and v["result"] == "killed"
+    assert v["kills"]["held_out_throughput"]["feeds"][HELD_OUT[1]]["fired"] is True and v["kills"]["held_out_throughput"]["feeds"][HELD_OUT[0]]["fired"] is False
+    _plant(waves, HELD_OUT[1], {0: (2.5, 1.0, "choked")})
+    k = hm_document.build(waves, _space(), VERSION)["verdict"]["kills"]["held_out_throughput"]
+    assert k["feeds"][HELD_OUT[1]] == {"runs_with_ratios": 9, "above_limit": 8, "min_throughput_ratio": 2.5, "fired": False} and k["fired"] is False
+
+
+def test_adversarial_a_local_path_or_an_invalid_wave_file_never_reaches_the_document(waves, tmp_path, package_010):
+    with pytest.raises(ValueError, match="local path"):
+        hm_document.check_no_local_path({"files": {"calibration": ["D:/_Training/chancadem-hm/wave-01.json"]}})
+    with pytest.raises(ValueError, match="local path"):
+        hm_document.check_no_local_path({"note": "C:\\Users\\someone"})
+    other = tmp_path / "other"
+    shutil.copytree(waves, other)
+    _edit(waves, HELD_OUT[0], lambda d: d["measured"].update(net_power_source="read from D:\\_Training\\chancadem-hm\\paper.pdf"))
+    out = tmp_path / "out"
+    assert hm.main(["--document", "--runs", str(waves), "--output", str(out)], space=_space()) == 3
+    assert not out.exists()
+    _edit(other, FEED, lambda d: d.pop("runs"))                                    # a wave file that lost a field is refused, naming it
+    assert hm.main(["--document", "--runs", str(other), "--output", str(out)], space=_space()) == 3 and not out.exists()
 
 
 def test_adversarial_missing_wave_files_leave_the_verdict_pending_and_no_file_refuses(waves, tmp_path, package_010):
