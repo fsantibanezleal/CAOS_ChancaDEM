@@ -32,6 +32,12 @@ open industrial data.
   clause with its evidence (`in_box` 2,572 of 26,157 survivors; the held-out condition met at 31.5/26.5 mm by p2 and at 16/13.2 mm by
   p1, p7 and p8, so by no point at both; no kill fired; the result is `neither`). A missing wave file makes the result `pending`; no wave
   file at all makes the command refuse with exit code 3. Guide: `docs/guides/01_precompute-pipeline.md`.
+  The view "Particle simulation" shows it below its own content (requirement DM-048): the verdict said plainly, neither accepted nor killed, with each clause
+  and each kill and its evidence; the share of the candidates that are not implausible by calibration wave under the three failed-run rules; the
+  calibration runs and the held-out points in the plane of the throughput ratio and the net power ratio (logarithmic axes) with the acceptance
+  box, the held-out limits and a mark per entry (complete, drained, choked); and the table of the nine held-out points at both feeds with the
+  condition met or not, in English and Spanish, every number read from the document (`frontend/src/views/demHistoryMatch.tsx`,
+  `demHistoryMatchModel.ts`; layout rule H1 in `dem.rules.mjs`, measured by `dem.browser.mjs`).
   The teaching and the report of the history matching (#156): the notebook pair `09-discrete-element/04-history-matching-held-out` (level 3,
   English and Spanish, 28 notebooks per language) teaches the emulators, the implausibility, the choke screen, the three failed-run rules and the
   held-out test on the committed document without running a particle simulation, and states the negative result (`neither`) without calling the

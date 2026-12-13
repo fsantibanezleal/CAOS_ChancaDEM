@@ -563,6 +563,7 @@ export const MODEL_METRICS = {
 export type ModelMetrics = Of<{ readonly object: typeof MODEL_METRICS }>;
 
 const NULLABLE_NUMBER = { nullable: 'number' } as const;
+const NULLABLE_INTEGER = { nullable: 'integer' } as const;
 const SIEVE_CURVE = { object: { sieves_mm: { array: 'number' }, passing_pct: { array: NULLABLE_NUMBER } } } as const;
 const DEM_VALUE_SOURCE = { object: { value: 'number', digitisation_noise: 'number', source: 'string' } } as const;
 const DEM_PAPER_VALUE = { object: { value: 'number', source: 'string' } } as const;
@@ -897,6 +898,158 @@ export const DEM_RUN = {
   },
 } as const satisfies Record<string, Kind>;
 export type DemRun = Of<{ readonly object: typeof DEM_RUN }>;
+
+const HM_FEEDS = { enum: ['31.5/26.5', '16/13.2'] } as const;
+const HM_RATIOS = { object: { throughput: 'number', net_power: 'number', energy: 'number' } } as const;
+const HM_VALUES = {
+  object: {
+    fracture_energy_scale: 'number',
+    damage_gamma: 'number',
+    restitution_ore_ore: 'number',
+    restitution_ore_steel: 'number',
+    rolling_friction_scale: 'number',
+    throw_m: 'number',
+    nip_angle_deg: 'number',
+  },
+} as const;
+const HM_STATUS = { enum: ['complete', 'stalled', 'max_strokes', 'max_wall_time', 'overlap_error', 'worker_error'] } as const;
+const HM_ENTRY = { nullable: { enum: ['complete', 'drained', 'choked'] } } as const;
+const HM_RULES = ['2026-12-08', '2026-12-12', '2026-12-12-choke-screen'] as const;
+const HM_RULE_REGION = {
+  object: {
+    n_train: 'integer',
+    training_runs: { array: 'string' },
+    candidates: NULLABLE_INTEGER,
+    non_implausible: NULLABLE_INTEGER,
+    share: NULLABLE_NUMBER,
+    reason: { nullable: 'string' },
+    screened_out: NULLABLE_INTEGER,
+  },
+} as const;
+const HM_QUANTILES = { object: { min: 'number', median: 'number', max: 'number' } } as const;
+const HM_CLOSEST = { object: { id: 'string', observed_implausibility: 'number' } } as const;
+const HM_KILL_FEED = { object: { runs_with_ratios: 'integer', above_limit: 'integer', min_throughput_ratio: NULLABLE_NUMBER, fired: 'boolean' } } as const;
+const HM_PARAM_EVIDENCE = { object: { low: 'number', high: 'number', min: 'number', max: 'number', outside: 'boolean', share_at_lower_edge: 'number', share_at_upper_edge: 'number' } } as const;
+/** The history-matching document (catalog row dem-history-match), written by data-pipeline/pipeline/dem/hm_document.py: the descriptor of docs/contracts/schemas/dem-history-match.schema.json. */
+export const DEM_HISTORY_MATCH = {
+  schema: { enum: ['chancadem.dem.history-match/v1'] },
+  engine_version: 'string',
+  crushdem: { nullable: 'string' },
+  primary_rule: { enum: ['2026-12-12-choke-screen'] },
+  failed_run_rules: { array: { enum: HM_RULES } },
+  thresholds: {
+    object: {
+      implausibility_cutoff: 'number',
+      calibration_box: { object: { throughput: { tuple: ['number', 'number'] }, net_power: { tuple: ['number', 'number'] } } },
+      held_out: { object: { throughput_max: 'number', energy_min: 'number' } },
+      kill_throughput: 'number',
+    },
+  },
+  files: { object: { calibration: { array: 'string' }, held_out: { array: 'string' }, missing: { array: 'string' } } },
+  parameters: { array: { object: { name: 'string', low: 'number', high: 'number', log: 'boolean', released: 'number' } } },
+  measured: {
+    array: {
+      object: {
+        feed_class: { enum: ['63/52', '31.5/26.5', '16/13.2'] },
+        throughput_kg_h: 'number',
+        throughput_noise_kg_h: 'number',
+        net_power_kw: 'number',
+        net_power_noise_kw: 'number',
+        net_power_source: 'string',
+      },
+    },
+  },
+  calibration_waves: {
+    array: {
+      object: {
+        wave: 'integer',
+        file: 'string',
+        feed_class: { enum: ['63/52'] },
+        failed_run_rule: { nullable: { enum: HM_RULES } },
+        runs: {
+          array: {
+            object: {
+              id: 'string',
+              values: HM_VALUES,
+              status: HM_STATUS,
+              entry: HM_ENTRY,
+              passed_share: NULLABLE_NUMBER,
+              ratios: { nullable: HM_RATIOS },
+            },
+          },
+        },
+        regions_by_rule: { nullable: { object: { '2026-12-08': HM_RULE_REGION, '2026-12-12': HM_RULE_REGION, '2026-12-12-choke-screen': HM_RULE_REGION } } },
+        choke_screen: { nullable: { object: { n: 'integer', n_choked: 'integer', ruled_out: 'integer' } } },
+        predicted_ratio: { nullable: { object: { throughput: HM_QUANTILES, net_power: HM_QUANTILES } } },
+        closest_run: { nullable: HM_CLOSEST },
+      },
+    },
+  },
+  held_out_waves: {
+    array: {
+      object: {
+        wave: 'integer',
+        file: 'string',
+        feed_class: HM_FEEDS,
+        runs: {
+          array: {
+            object: {
+              id: 'string',
+              values: HM_VALUES,
+              status: HM_STATUS,
+              entry: HM_ENTRY,
+              passed_share: NULLABLE_NUMBER,
+              ratios: { nullable: HM_RATIOS },
+              meets: { nullable: 'boolean' },
+            },
+          },
+        },
+      },
+    },
+  },
+  verdict: {
+    object: {
+      result: { enum: ['accepted', 'killed', 'neither', 'pending'] },
+      pending_reason: { nullable: 'string' },
+      clause_1: {
+        object: {
+          met: { nullable: 'boolean' },
+          wave: 'integer',
+          candidates: NULLABLE_INTEGER,
+          survivors: NULLABLE_INTEGER,
+          in_box: NULLABLE_INTEGER,
+          in_box_share_of_region: NULLABLE_NUMBER,
+          agrees_with_wave_file: { nullable: 'boolean' },
+          runs_in_box: { nullable: { array: 'string' } },
+          closest_run: { nullable: HM_CLOSEST },
+        },
+      },
+      clause_2: {
+        object: {
+          met: { nullable: 'boolean' },
+          reading: { enum: ['per_parameter_set'] },
+          feeds: { tuple: [{ enum: ['31.5/26.5'] }, { enum: ['16/13.2'] }] },
+          points_meeting: { nullable: { object: { '31.5/26.5': { array: 'string' }, '16/13.2': { array: 'string' } } } },
+          points_meeting_at_every_feed: { nullable: { array: 'string' } },
+        },
+      },
+      kills: {
+        object: {
+          region_empty: { object: { fired: { nullable: 'boolean' }, wave: 'integer', candidates: NULLABLE_INTEGER, survivors: NULLABLE_INTEGER } },
+          held_out_throughput: {
+            object: {
+              fired: { nullable: 'boolean' },
+              limit: 'number',
+              feeds: { object: { '31.5/26.5': { optional: HM_KILL_FEED }, '16/13.2': { optional: HM_KILL_FEED } } },
+            },
+          },
+          parameter_outside_range: { object: { fired: { nullable: 'boolean' }, wave: 'integer', parameters: { nullable: { map: HM_PARAM_EVIDENCE } } } },
+        },
+      },
+    },
+  },
+} as const satisfies Record<string, Kind>;
+export type DemHistoryMatch = Of<{ readonly object: typeof DEM_HISTORY_MATCH }>;
 
 /** Every way `value` departs from `kind`, with its path; empty when it conforms. Booleans are not numbers. */
 export function conform(value: unknown, kind: Kind, path = '$'): string[] {

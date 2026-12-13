@@ -11,7 +11,7 @@ import { LinkedViewProvider, PlotCard, prefersReducedMotion, runStagedTransition
 import { UPlotChart, type ChartSeries } from '@fasl-work/caos-app-shell/chart';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadDemFrames, loadDemRun, useArtifact, type Loaded } from '../api/artifacts';
-import type { DemRun, Readiness, Text } from '../lib/contract.types';
+import type { DemHistoryMatch, DemRun, Readiness, Text } from '../lib/contract.types';
 import { NoteLine } from '../readiness/ReadinessNote';
 import { viewState } from '../readiness/readiness';
 import { useReadiness } from '../readiness/useReadiness';
@@ -104,6 +104,7 @@ import {
   type Num,
   type QuantitySeries,
 } from './demModel';
+import { HistoryMatch } from './demHistoryMatch';
 import { FramesState, REDUCED_NOTE, ReplayControls, ReplayStage, StageCard } from './demReplay';
 import { useNum, useT, useView } from './shared';
 
@@ -1410,6 +1411,8 @@ export interface DemBodyProps {
   readiness: Readiness | null | undefined;
   /** A test's decoded frames of a point (by its id); without it the view fetches the chosen point's file when it is shown. */
   frames?: Loaded<DemFrames>;
+  /** A test's loaded history-matching document; without it the section fetches the document when it is shown. */
+  history?: Loaded<DemHistoryMatch>;
   initialPoint?: string;
   initialCursor?: number | null;
   reducedMotion?: boolean;
@@ -1418,7 +1421,7 @@ export interface DemBodyProps {
 }
 
 /** The loaded document: the stage with the operating point choice, the per-stroke series, the comparison, the distribution, the verdicts and the sources. */
-export function DemBody({ run, readiness, frames, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
+export function DemBody({ run, readiness, frames, history, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
   const { index } = useView();
   const lang = useShellLang();
   const [pointId, setPointId] = useState(initialPoint ?? run.points[0].id);
@@ -1486,6 +1489,7 @@ export function DemBody({ run, readiness, frames, initialPoint, initialCursor, r
         <VerdictCard run={run} point={point} />
         <ModelCard run={run} point={point} />
         <Sources run={run} point={point} />
+        <HistoryMatch readiness={readiness} history={history} />
       </div>
     </div>
   );

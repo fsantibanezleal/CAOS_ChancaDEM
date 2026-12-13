@@ -1082,3 +1082,108 @@
     text-align: left;
   }
 }
+
+/* The history-matching section of the particle-simulation view (views/demHistoryMatch.tsx, DM-048): the verdict card's rows, the two charts in
+   sized containers, and the tables. The tables restack on a phone through the verdict table's own rules (.cdem-vt). */
+.cdem-hm-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cdem-hm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.cdem-hm-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cdem-hm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem var(--space-3);
+  padding: 0.35rem 0.6rem;
+  border-left: 3px solid var(--color-border);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+.cdem-hm-row[data-clause-state='met'],
+.cdem-hm-row[data-clause-state='fired'] {
+  border-left-color: var(--color-accent);
+}
+
+.cdem-hm-row[data-clause-state='not met'] {
+  border-left-color: var(--color-warn);
+}
+
+.cdem-hm-row-title {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.cdem-hm-state {
+  font-weight: 600;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cdem-hm-evidence {
+  grid-column: 1 / -1;
+  color: var(--color-fg-subtle);
+  overflow-wrap: anywhere;
+}
+
+.cdem-hm-chart {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.cdem-hm-chart-region {
+  height: 20rem;
+}
+
+.cdem-hm-chart-plane {
+  height: 30rem;
+}
+
+.cdem-hm .caos-table th.cdem-hm-point {
+  text-align: left;
+  white-space: normal;
+}
+
+.cdem-hm .caos-table td.cdem-hm-num {
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .cdem-hm .caos-table thead th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+}
+
+@media (max-width: 899px) {
+  .cdem-hm-chart-region {
+    height: 18rem;
+  }
+  .cdem-hm-chart-plane {
+    height: 28rem;
+  }
+  .cdem-hm .caos-table th.cdem-hm-point {
+    font-weight: 700;
+    padding: 0.2rem 0;
+  }
+}
