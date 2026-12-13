@@ -31,7 +31,9 @@ open industrial data.
   measurement of each feed, every calibration and held-out wave and the verdict against the rules written before the runs, clause by
   clause with its evidence (`in_box` 2,572 of 26,157 survivors; the held-out condition met at 31.5/26.5 mm by p2 and at 16/13.2 mm by
   p1, p7 and p8, so by no point at both; no kill fired; the result is `neither`). A missing wave file makes the result `pending`; no wave
-  file at all makes the command refuse with exit code 3. Guide: `docs/guides/01_precompute-pipeline.md`.
+  file at all makes the command refuse with exit code 3. The command also lists the document in the `files` of the index of its root
+  when that index exists, and the bake's index lists it whenever it is present (requirement DM-049), so the web finds it.
+  Guide: `docs/guides/01_precompute-pipeline.md`.
   The view "Particle simulation" shows it below its own content (requirement DM-048): the verdict said plainly, neither accepted nor killed, with each clause
   and each kill and its evidence; the share of the candidates that are not implausible by calibration wave under the three failed-run rules; the
   calibration runs and the held-out points in the plane of the throughput ratio and the net power ratio (logarithmic axes) with the acceptance

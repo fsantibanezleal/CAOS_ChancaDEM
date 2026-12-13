@@ -121,7 +121,8 @@ python data-pipeline/run.py history-match --document --runs <training root>/chan
 python data-pipeline/run.py history-match --document --runs <training root>/chancadem-hm --output <root>   # <root>/dem/history-match.json
 ```
 
-The command only reads the wave files: it runs and designs nothing, writes nothing into the runs folder, names the files by file name
+It also lists the document in the `files` of the index of the same root when that index exists (`data/derived/manifests/index.json` by default; none is
+written where none exists), so the web finds it without a second bake (DM-049). The command only reads the wave files: it runs and designs nothing, writes nothing into the runs folder, names the files by file name
 and gives the same bytes for the same files (about five seconds: wave 4's region is rebuilt under the primary rule, with its fixed
 seeds). The document states the parameters, the measurement of each feed, every calibration wave (each run with its ratios to the
 measurement, the region under each failed-run rule, the choke screen, the predicted ratios, the closest run), every held-out point

@@ -65,6 +65,7 @@ SUBSPACE_FILE = "hp500/subspace.json"
 HP500_FILES = ("hp500/backbone.json", "hp500/loo.json", CRUSHERBAYES_FILE, COMPARISON_FILE, SUBSPACE_FILE)
 METRICS_FILE = "model-metrics.json"
 DEM_FILE = "dem/jaw-lab.json"   # the particle-simulation document (catalog row dem-run); its replay files sit beside it as *.frames.bin
+HISTORY_MATCH_FILE = "dem/history-match.json"   # the history-matching document (catalog row dem-history-match; DM-049)
 DEM_SEED = 1                    # the seed of every particle run (pipeline.dem.points.SEED): the dem command takes it unless --seed says otherwise
 
 
@@ -222,7 +223,7 @@ def bake_hp500(paths: PipelinePaths, surveys: list[survey_contract.Survey], seed
 def index_files(root: Path) -> list[str]:
     """The further files of ``root`` the index lists: the model contracts and graphs, the HP500 documents, the model metrics and the
     particle-simulation document with the replay files it names (``simulation.replay.file``, in the order of its points; never a glob of
-    the folder, so a stale file is never shipped), each when present."""
+    the folder, so a stale file is never shipped) and the history-matching document (DM-049), each when present."""
     files = [rel for rel in (*MODEL_FILES, *HP500_FILES, METRICS_FILE, DEM_FILE) if (root / rel).is_file()]
     if DEM_FILE in files:
         try:
@@ -231,6 +232,8 @@ def index_files(root: Path) -> list[str]:
         except (OSError, ValueError, AttributeError):
             named = []
         files += [r["file"] for r in named if isinstance(r, dict) and isinstance(r.get("file"), str) and (root / r["file"]).is_file()]
+    if (root / HISTORY_MATCH_FILE).is_file():
+        files.append(HISTORY_MATCH_FILE)
     return files
 
 

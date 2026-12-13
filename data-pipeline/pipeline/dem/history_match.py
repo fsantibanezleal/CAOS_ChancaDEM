@@ -1006,8 +1006,8 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
 # --- the command ----------------------------------------------------------------------------------------------------------------------
 
 def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
-    """Build and write the history-matching document (DM-044 to DM-047): 3 and nothing written when the folder holds no wave file or a
-    file is invalid; the runs folder is only read."""
+    """Build and write the history-matching document (DM-044 to DM-047) and list it in the index of the same root when one exists
+    (DM-049): 3 and nothing written when the folder holds no wave file or a file is invalid; the runs folder is only read."""
     from .. import __version__
     from . import hm_document
 
@@ -1018,6 +1018,9 @@ def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
         print(f"history-match: {exc}", file=sys.stderr)
         return 3
     path = hm_document.write(doc, root)
+    from ..pipeline import PipelinePaths, refresh_files
+
+    refresh_files(PipelinePaths.from_output(output))    # DM-049: an existing index lists the document; without one none is written
     v = doc["verdict"]
     print(f"history-match: document {v['result']}" + ("" if v["pending_reason"] is None else f" ({v['pending_reason']})") + f" -> {path}")
     return 0
