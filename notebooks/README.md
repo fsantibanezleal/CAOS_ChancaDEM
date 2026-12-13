@@ -52,13 +52,13 @@ sobre usarlo con los datos propios del lector, y todo método declara sus ecuaci
 ## Coverage of the tool / Cobertura de la herramienta
 
 [`coverage.json`](coverage.json) maps every part of the product to the notebooks that teach it, by paths relative to a
-language tree (present in both): the eighteen methods of the SDD's method ladder (each at level 2 or above), the fifteen
+language tree (present in both): the nineteen methods of the SDD's method ladder (each at level 2 or above), the seventeen
 contracts of `docs/contracts/catalog.md`, the six stages of `data-pipeline/pipeline/stages/` and the one method package, the
 published `crushdem` of topic 09. The ids are internal and never appear in a notebook; the map is checked
 by CAOS_MANAGE `tools/notebooks/check_notebook_depth.py`.
 
-[`coverage.json`](coverage.json) asigna cada parte del producto a los notebooks que la enseñan: los dieciocho métodos de la
-escala de métodos del SDD, los quince contratos del catálogo, las seis etapas del pipeline y el paquete de métodos, `crushdem`.
+[`coverage.json`](coverage.json) asigna cada parte del producto a los notebooks que la enseñan: los diecinueve métodos de la
+escala de métodos del SDD, los diecisiete contratos del catálogo, las seis etapas del pipeline y el paquete de métodos, `crushdem`.
 
 ## Run them / Correrlos
 

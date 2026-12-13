@@ -62,8 +62,7 @@
     "infer": ["01-getting-started/01-first-run.ipynb"],
     "preprocess": ["01-getting-started/02-case-matrix-and-replay.ipynb"],
     "train": ["07-learned-models/01-the-surrogate-against-the-engine.ipynb"],
-    "dem": ["09-discrete-element/03-three-answers-for-one-jaw.ipynb"],
-    "dem-history-match": ["09-discrete-element/04-history-matching-held-out.ipynb"]
+    "dem": ["09-discrete-element/03-three-answers-for-one-jaw.ipynb"]
   },
   "packages": {
     "crushdem": ["09-discrete-element/01-particles-in-a-laboratory-jaw.ipynb",
