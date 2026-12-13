@@ -28,6 +28,27 @@ export function verdictLayoutProblems(m) {
 }
 
 /**
+ * H1 (DM-048): the history-matching section holds inside its cards. Every column of the held-out table lies between its card's left and right
+ * edges and the table does not scroll sideways (on a phone it is restacked, so no wrapper scrolls and no cell lies outside the card); each of
+ * the two charts, the region share and the ratio plane, lies inside its own card.
+ * @param {{ card: Box, columns: { name: string, left: number, right: number }[], wrapper: { scrollWidth: number, clientWidth: number }, charts: { id: string, card: Box, box: Box }[], stacked: boolean }} m
+ * @returns {string[]}
+ */
+export function historyMatchLayoutProblems(m) {
+  const out = [];
+  if (m.columns.length === 0) out.push('the held-out table has no column to measure');
+  for (const c of m.columns) {
+    if (c.left < m.card.left - TOL || c.right > m.card.right + TOL) out.push(`the column "${c.name}" of the held-out table lies outside its card (${Math.round(c.left)} to ${Math.round(c.right)} px, the card ${Math.round(m.card.left)} to ${Math.round(m.card.right)} px)`);
+  }
+  if (m.wrapper.scrollWidth > m.wrapper.clientWidth + TOL) out.push(`the held-out table scrolls sideways (${m.wrapper.scrollWidth} px of content in ${m.wrapper.clientWidth} px)${m.stacked ? ', and on a phone it must be restacked' : ''}`);
+  if (m.charts.length === 0) out.push('no chart of the history-matching section was measured');
+  for (const c of m.charts) {
+    if (c.box.left < c.card.left - TOL || c.box.right > c.card.right + TOL) out.push(`the chart "${c.id}" lies outside its card (${Math.round(c.box.left)} to ${Math.round(c.box.right)} px, the card ${Math.round(c.card.left)} to ${Math.round(c.card.right)} px)`);
+  }
+  return out;
+}
+
+/**
  * B3: no two labels of one axis overlap (the boxes of the tick labels, in one coordinate system).
  * @param {{ text: string, left: number, right: number, top: number, bottom: number }[]} labels
  * @returns {string[]}

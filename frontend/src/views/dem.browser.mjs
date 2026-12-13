@@ -35,8 +35,11 @@
 //             vertex the view draws is where it was at rest and the published x view is the full range, no key, note or slot has moved, the shell's
 //             readout line has not grown, the view's slot holds its text at its height, and at every index the two readouts together name every side
 //             the chart draws there; every chart that draws over its plot has its zoom off with a reason.
+//   history   (DM-048, H1) the history-matching section: when its document is in the build, every column of the held-out table stands inside its card
+//             (restacked on a phone, no sideways scroll), the region share chart and the ratio plane stand inside their cards, and the acceptance box, the
+//             limits and every mark the plane draws lie inside its plot; when it is not, the section says so and draws no card, no chart and no table;
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, numberBreakProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, numberBreakProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, historyMatchLayoutProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -73,6 +76,45 @@ async function openContext(browser, { size, lang, theme }) {
     [lang, theme],
   );
   return ctx;
+}
+
+/** The history-matching section (DM-048): its state, and when its document is in the build the boxes of its table, its two charts and its overlay, in CSS pixels. */
+async function measureHistory(page) {
+  return page.evaluate(() => {
+    const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    const root = document.querySelector('[data-hm-state]');
+    if (!root) return { state: null };
+    const state = root.getAttribute('data-hm-state');
+    if (state !== 'ready') return { state, cards: document.querySelectorAll('[data-hm-verdict], [data-hm-region], [data-hm-plane], [data-hm-heldout]').length, charts: root.querySelectorAll('.uplot').length, tables: root.querySelectorAll('table').length, text: root.textContent ?? '' };
+    const stacked = window.innerWidth < 900;
+    const table = root.querySelector('[data-hm-table]');
+    const card = table?.closest('figure.caos-plot');
+    const wrapper = table?.closest('.cdem-tablewrap');
+    const cells = stacked ? [...(table?.querySelectorAll('tbody tr:first-child th, tbody tr:first-child td') ?? [])] : [...(table?.querySelectorAll('thead th') ?? [])];
+    const held = table && card && wrapper
+      ? {
+          card: box(card.getBoundingClientRect()),
+          columns: cells.map((c, i) => ({ name: (stacked ? (c.getAttribute('data-label') ?? c.textContent) : c.textContent) ?? String(i), left: c.getBoundingClientRect().left, right: c.getBoundingClientRect().right })),
+          wrapper: { scrollWidth: wrapper.scrollWidth, clientWidth: wrapper.clientWidth },
+          stacked,
+        }
+      : null;
+    const charts = [...root.querySelectorAll('[data-hm-chart]')].map((el) => {
+      const plot = el.querySelector('.u-over');
+      const cardEl = el.closest('figure.caos-plot');
+      const uplot = el.querySelector('.uplot');
+      return { id: el.getAttribute('data-hm-chart') ?? 'chart', card: cardEl ? box(cardEl.getBoundingClientRect()) : null, box: uplot ? box(uplot.getBoundingClientRect()) : null, plot: plot ? box(plot.getBoundingClientRect()) : null };
+    });
+    const overlay = [...root.querySelectorAll('[data-hm-overlay] [data-mark], [data-hm-overlay] [data-hm-box], [data-hm-overlay] [data-hm-limit]')].map((el, i) => ({ id: `${el.getAttribute('data-mark') ?? el.getAttribute('data-hm-limit') ?? 'box'}#${i}`, box: box(el.getBoundingClientRect()) }));
+    const marks = root.querySelectorAll('[data-hm-overlay] [data-mark]').length;
+    // the plane's key against the lowest edge of its chart (the shell's plot, axis title, hint and readout)
+    const keyEl = root.querySelector('[data-hm-key]');
+    const chartEl = root.querySelector('[data-hm-chart="plane"]');
+    const bottoms = chartEl ? [...chartEl.querySelectorAll('.caos-chart-plot, .caos-chart-axis-title, .caos-chart-foot, .caos-chart-readout, canvas')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => r.bottom) : [];
+    const key = keyEl && bottoms.length ? [{ id: 'the key of the ratio plane', keyTop: keyEl.getBoundingClientRect().top, contentBottom: Math.max(...bottoms) }] : [];
+    const rows = root.querySelectorAll('[data-hm-row]').length;
+    return { state, held, charts, overlay, key, marks, rows, hasBox: Boolean(root.querySelector('[data-hm-box]')), limits: root.querySelectorAll('[data-hm-limit]').length };
+  });
 }
 
 /** Everything the rules need, measured on the open page, in CSS pixels. */
@@ -294,7 +336,7 @@ async function measure(page) {
     const nameOf = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className ? `.${el.className.split(' ')[0]}` : ''}${el.hasAttribute('tabindex') ? `[tabindex=${el.getAttribute('tabindex')}]` : ''}`;
     const hidden = [...document.querySelectorAll('.cdem-dem [aria-hidden="true"]')].map((el, i) => ({ id: `${nameOf(el)}#${i}`, focusable: [...(el.matches(FOCUS) ? [el] : []), ...el.querySelectorAll(FOCUS)].map(nameOf) }));
     // the key of each chart against the lowest edge of what the chart above it draws (the shell's plot, axis title, hint and readout)
-    const keyClear = [...document.querySelectorAll('.cdem-dem [data-cdem-key]')].flatMap((key, k) => {
+    const keyClear = [...document.querySelectorAll('.cdem-dem [data-cdem-key]')].filter((key) => !key.closest('[data-hm-state]')).flatMap((key, k) => {
       const chart = key.parentElement?.querySelector('.cdem-axis-chart, .cdem-distribution-chart');
       if (!chart) return [];
       // what a reader sees of the shell's chart: its plot, its axis title and its foot (hint and readout); its data table is for a screen reader and has no place on the screen
@@ -787,6 +829,27 @@ export async function demChecks({ browser, base, ok }) {
             await page.waitForTimeout(900);
             const m = await measure(page);
             combos += 1;
+            if (point === POINTS[0]) {
+              // the history-matching section is the same at every point of the choice: measured once per size, theme and language
+              await page.waitForSelector('[data-hm-state]:not([data-hm-state="loading"])', { timeout: 20000 }).catch(() => undefined);
+              await page.waitForTimeout(600);
+              const h = await measureHistory(page);
+              ok(h.state === 'ready' || h.state === 'unavailable', `${where}: the history-matching section is on the page, ready or saying it is not available (state ${h.state})`);
+              if (h.state === 'unavailable') {
+                ok(h.cards === 0 && h.charts === 0 && h.tables === 0, `${where}: a history-matching document that is not in the build draws no card, no chart and no table (${h.cards} cards, ${h.charts} charts, ${h.tables} tables)`);
+                ok(/history|emparejamiento/i.test(h.text), `${where}: the section names what is not available`);
+              } else if (h.state === 'ready') {
+                ok(h.held !== null, `${where}: the held-out table is on the page`);
+                ok(h.charts.length === 2 && h.charts.every((c) => c.card && c.box), `${where}: the region share and the ratio plane are on the page (${h.charts.length} charts)`);
+                ok(h.rows === 9, `${where}: the held-out table lists nine points (${h.rows})`);
+                if (h.held && h.charts.every((c) => c.card && c.box)) for (const p of historyMatchLayoutProblems({ ...h.held, charts: h.charts.map((c) => ({ id: c.id, card: c.card, box: c.box })) })) ok(false, `${where}: ${p}`);
+                ok(h.hasBox && h.limits === 2 && h.marks > 0, `${where}: the plane draws its acceptance box, its two limits and its marks (${h.marks} marks, ${h.limits} limits)`);
+                ok(h.key.length === 1, `${where}: the key of the ratio plane is measured against its chart`);
+                for (const p of keyClearProblems(h.key)) ok(false, `${where}: ${p}`);
+                const plane = h.charts.find((c) => c.id === 'plane');
+                if (plane?.plot) for (const p of overlayInsideProblems(h.overlay.filter((o) => !/^box#|^throughput#|^energy#/.test(o.id)), plane.plot, 8)) ok(false, `${where}: ${p}`);
+              }
+            }
             ok(m.verdict !== null, `${where}: the verdict table is on the page`);
             if (m.verdict) for (const p of verdictLayoutProblems(m.verdict)) ok(false, `${where}: ${p}`);
             ok(m.second !== null, `${where}: the calibration's group of the verdict table is on the page`);

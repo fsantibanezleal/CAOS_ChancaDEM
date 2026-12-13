@@ -41,7 +41,7 @@ se puede comprobar); cada notebook está escrito entero en el idioma de su árbo
 | `06-crushercal` | leave-one-survey-out validation, the controls and the held-out validation of the calibrated model and three reparameterisations of the engine held out against the line / la validación dejando un muestreo fuera, los controles, la validación con retención del modelo calibrado y tres reparametrizaciones del motor con retención frente a la recta |
 | `07-learned-models` | the surrogate and the autoencoder through onnxruntime, against the engine and against the plant / el sustituto y el autoencoder con onnxruntime, frente al motor y frente a la planta |
 | `08-crusherbayes` | the Bayesian calibration of the engine with a structural discrepancy: priors, the sampler run live on one fold, the held-out evidence with its kill criterion, and the exact risk that says when the engine beats a regression / la calibración bayesiana del motor con una discrepancia estructural: a priori, el muestreador corrido en vivo sobre un pliegue, la evidencia con retención con su criterio de descarte, y el riesgo exacto que dice cuándo el motor supera a una regresión |
-| `09-discrete-element` | the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. (2020), run through the published package `crushdem`: the tests and the idea of the method, the breakage step by step and where it stops working, and three answers for one jaw (the particle simulation of the product's case, the population balance with a jaw capacity model and the measurement, with a calibration of the open side set apart) / el método de elementos discretos con fractura por reemplazo de partículas en el chancador de mandíbulas de laboratorio de Barrios et al. (2020), corrido con el paquete publicado `crushdem`: los ensayos y la idea del método, la fractura paso a paso y dónde deja de funcionar, y tres respuestas para un chancador (la simulación de partículas del caso del producto, el balance poblacional con un modelo de capacidad de mandíbulas y la medición, con una calibración del lado abierto aparte) |
+| `09-discrete-element` | the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. (2020), run through the published package `crushdem`: the tests and the idea of the method, the breakage step by step and where it stops working, and three answers for one jaw (the particle simulation of the product's case, the population balance with a jaw capacity model and the measurement, with a calibration of the open side set apart), and the history match of the particle simulation against the three feeds, held out and negative (neither accepted nor killed) / el método de elementos discretos con fractura por reemplazo de partículas en el chancador de mandíbulas de laboratorio de Barrios et al. (2020), corrido con el paquete publicado `crushdem`: los ensayos y la idea del método, la fractura paso a paso y dónde deja de funcionar, y tres respuestas para un chancador (la simulación de partículas del caso del producto, el balance poblacional con un modelo de capacidad de mandíbulas y la medición, con una calibración del lado abierto aparte), y el ajuste por historia de la simulación de partículas contra las tres alimentaciones, reservado y negativo (ni aceptado ni descartado) |
 
 Every notebook of level 2 and above has a third-level section on where its method changes or breaks and one on using it
 on the reader's own data, and every method states its equations (CAOS_MANAGE `conventions/notebook-content-bar.md`).
@@ -52,13 +52,13 @@ sobre usarlo con los datos propios del lector, y todo método declara sus ecuaci
 ## Coverage of the tool / Cobertura de la herramienta
 
 [`coverage.json`](coverage.json) maps every part of the product to the notebooks that teach it, by paths relative to a
-language tree (present in both): the eighteen methods of the SDD's method ladder (each at level 2 or above), the fifteen
+language tree (present in both): the nineteen methods of the SDD's method ladder (each at level 2 or above), the seventeen
 contracts of `docs/contracts/catalog.md`, the six stages of `data-pipeline/pipeline/stages/` and the one method package, the
 published `crushdem` of topic 09. The ids are internal and never appear in a notebook; the map is checked
 by CAOS_MANAGE `tools/notebooks/check_notebook_depth.py`.
 
-[`coverage.json`](coverage.json) asigna cada parte del producto a los notebooks que la enseñan: los dieciocho métodos de la
-escala de métodos del SDD, los quince contratos del catálogo, las seis etapas del pipeline y el paquete de métodos, `crushdem`.
+[`coverage.json`](coverage.json) asigna cada parte del producto a los notebooks que la enseñan: los diecinueve métodos de la
+escala de métodos del SDD, los diecisiete contratos del catálogo, las seis etapas del pipeline y el paquete de métodos, `crushdem`.
 
 ## Run them / Correrlos
 

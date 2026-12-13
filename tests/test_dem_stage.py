@@ -1031,6 +1031,27 @@ def test_the_command_refreshes_the_index_and_the_readiness(short, tmp_path):
     assert entry["reason"]["en"].startswith("9 of 9 particle runs")                     # over the nine runs of the three cases
 
 
+def test_the_index_lists_the_history_matching_document_when_it_is_present(tmp_path):
+    """DM-049: the web finds the history-matching document through the index, so the index lists it when it exists and never when not."""
+    assert "dem/history-match.json" not in pipeline.index_files(tmp_path)
+    (tmp_path / "dem").mkdir()
+    (tmp_path / "dem" / "history-match.json").write_text("{}", encoding="utf-8")
+    assert pipeline.index_files(tmp_path) == ["dem/history-match.json"]
+
+
+def test_adversarial_an_index_never_keeps_or_invents_a_history_matching_document(tmp_path):
+    """DM-049: an index that still lists the document after it was removed loses it at the next refresh, and a file that only looks like
+    it (a copy beside it, the same name elsewhere) is never listed."""
+    paths = pipeline.PipelinePaths.from_output(tmp_path)
+    paths.manifests.mkdir(parents=True)
+    (paths.manifests / "index.json").write_text(json.dumps({"cases": [], "files": ["dem/history-match.json"]}), encoding="utf-8")
+    (tmp_path / "dem").mkdir()
+    (tmp_path / "dem" / "history-match.json.bak").write_text("{}", encoding="utf-8")
+    (tmp_path / "history-match.json").write_text("{}", encoding="utf-8")
+    pipeline.refresh_files(paths)
+    assert json.loads((paths.manifests / "index.json").read_text(encoding="utf-8"))["files"] == []
+
+
 def test_the_index_lists_a_replay_file_only_when_the_document_names_it_and_it_exists(tmp_path):
     """index_files reads the replay files from the document, never from a glob of the folder."""
     dem = tmp_path / "dem"

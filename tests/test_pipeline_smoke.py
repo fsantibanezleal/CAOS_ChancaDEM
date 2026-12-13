@@ -97,6 +97,8 @@ def test_the_index_lists_the_models_and_the_metrics_when_present(tmp_path: Path)
     if (DERIVED / "dem").is_dir():
         doc = json.loads((DERIVED / "dem" / "jaw-lab.json").read_text(encoding="utf-8"))
         dem = [pipeline.DEM_FILE, *[p["simulation"]["replay"]["file"] for p in doc["points"] if p["simulation"]["replay"]]]
+        if (DERIVED / pipeline.HISTORY_MATCH_FILE).is_file():   # and the history-matching document, listed last (DM-049)
+            dem.append(pipeline.HISTORY_MATCH_FILE)
     assert idx["files"] == [*pipeline.MODEL_FILES, *pipeline.HP500_FILES, "model-metrics.json", *dem]
 
 

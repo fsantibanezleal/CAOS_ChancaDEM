@@ -425,6 +425,94 @@ the toothed profile of the real plates are outside the model.
 the band decisions), and the comparison protocol is \texttt{crushdem.comparison}. The two bounds of the replacement are fields of \texttt{crushdem.breakage.BreakageBounds}, both off by default, and the product names the settings of its two cases and never restates a value of them. The acceptance criteria of the method, as the package's tests check them, are: the step is below the Rayleigh limit and free fall matches its closed form; the normal force is Hertzian, the restitution is reproduced, the tangential history survives and slides at the Coulomb limit and an isolated elastic collision conserves energy;
 every overlapping pair is found for a size ratio of $20$; a sphere on a moving plate follows it and the power of a plate pressing a spring matches the work; the single-particle breakage curve reproduces $P(E)$, damage accumulates below breakage, the progeny follow $t_{10}$, and mass and injected energy stay within their bounds; and a fixed seed gives identical runs on the CPU path, whose threaded kernels equal the serial ones bit for bit (Table~\ref{tab:acceptance}). The two bounds have tests of their own, each written against the behaviour without the rule: a sphere held tighter than its pieces is refused by the released rule and replaced at the service it fails with the retained load, with the pieces holding no more than the parent did (\texttt{test\_adversarial\_with\_the\_retained\_load\_it\_is\_replaced\_and\_the\_pieces\_hold\_no\_more\_than\_the\_parent\_did}); the fraction is a bound, so half of what a placement needs is refused; a piece larger than the gap settles with equal overlaps on both plates; no piece is born across a plate, below the lower edge of the plates that hold the parent or deeper than a sphere may be; a sphere far in the strength tail is compressed to the overlap limit unbroken without the rule and breaks at the failure overlap with it, whatever its draw (\texttt{test\_adversarial\_at\_the\_failure\_overlap\_the\_sphere\_breaks\_whatever\_its\_draw}); a sphere is decided once per service; and a sphere at the minimum size leaves as fines. That the defaults are unchanged is held by four small breakage runs at the default bounds, which equal what release 0.06.000 of the package computed, bit for bit, on the platform that reference was computed on (the comparison is not made on another, where the mathematical library rounds the last bits differently and a run with collisions and breakage amplifies it) (\texttt{test\_adversarial\_at\_the\_default\_bounds\_a\_run\_is\_the\_run\_of\_0\_06\_000\_exactly}), and that test was shown to fail when the default path is changed.
 
+\subsection{History matching of the particle simulation: emulators, implausibility and a choke screen}\label{sec:m-hm}
+
+\emph{Theory and source.} The particle simulation of Section~\ref{sec:m-dem} runs the product's case of the laboratory jaw at a throughput of $\demCoarseQratio$, $\demMidQratio$ and $\demFineQratio$ times the measured one at the three feeds, and none of its settings was fitted to a measurement of the jaw. Seven settings that set the work per kilogram of the model are not measured by any test of the paper: the scale of the fracture energy, the damage coefficient, the two restitution coefficients, the scale of the rolling friction, the throw of the swing plate and the nip angle (Table~\ref{tab:hm-space}). Searching those seven settings for the point nearest to the measurement answers a question that seven free numbers and three measured feeds cannot support, and it would claim a best value where the data may identify none. History matching~\cite{craig1997,vernon2010} asks the reverse question: which parts of the space of the settings does the measurement rule out, given what the simulation can and cannot do? A wave of runs is made, an emulator of each output is fitted to the usable runs so far, the points that the emulators call implausible are removed, and the next wave is drawn from what remains. What survives several waves is the answer, and it may be most of the space or none of it. It is the rejection half of the calibration of computer models: Kennedy and O'Hagan~\cite{kennedy2001}, whose structural discrepancy the CrusherBayes method of Section~\ref{sec:m-crusherbayes} also takes, fit a posterior on the parameters and a model of the discrepancy, whereas history matching removes what cannot be right and states no best value. The method here is the one of the published history matching with the two choices that a laboratory jaw forces: the emulators work on the logarithm of a ratio to the measurement, and a run whose chamber choked is not allowed to be a value of an emulator (the choke screen below).
+
+\begin{table}[!t]
+\centering
+\caption{The seven parameters of the history matching as the committed document states them: the range searched, fixed before any run, the scale on which the unit cube maps to it and the value the package releases (for the two log-scaled parameters, a factor on the released value of the case). Generated from \texttt{history-match.json}.}
+\label{tab:hm-space}
+\footnotesize
+\input{tables/tab-hm-space}
+\end{table}
+
+\emph{Outputs and implausibility.} Let $\mathbf x\in[0,1]^{\hmNParams}$ be a parameter set in the unit cube, the log-scaled parameters taken on their logarithm and mapped to their own values by the space of Table~\ref{tab:hm-space}. A run at the coarse feed gives two outputs, the logarithms of the ratios of its whole-run throughput $Q$ and net power $W$ to the measurement,
+\begin{equation}
+z_1(\mathbf x)=\ln\frac{Q(\mathbf x)}{Q^{\mathrm m}},\qquad z_2(\mathbf x)=\ln\frac{W(\mathbf x)}{W^{\mathrm m}},\qquad T=e^{z_1},\quad P=e^{z_2},\quad E=\frac{P}{T},
+\label{eq:hm-z}
+\end{equation}
+so the measurement is the point $z_1=z_2=0$, and $T$, $P$ and $E$ are the ratios to the measurement of the throughput, the net power and the energy per kilogram. The measured values are $\hmMeasQCoarse$, $\hmMeasQMid$ and $\hmMeasQFine$~kg/h and $\hmMeasPCoarse$, $\hmMeasPMid$ and $\hmMeasPFine$~kW at the feeds $63/52$, $31.5/26.5$ and $16/13.2$~mm. The implausibility of a point for output $j$ is the distance of the emulated mean from the target in standard deviations of the emulator, the measurement and the model discrepancy together,
+\begin{equation}
+I_j(\mathbf x)=\frac{\lvert\mu_j(\mathbf x)\rvert}{\sqrt{s_j^2(\mathbf x)+v_{\mathrm{obs},j}+v_{\mathrm{disc},j}}},\qquad I(\mathbf x)=\max_{j}I_j(\mathbf x)\le \hmCutoff\ \Longleftrightarrow\ \mathbf x\ \text{is not implausible},
+\label{eq:hm-impl}
+\end{equation}
+where $\mu_j$ and $s_j^2$ are the mean and the variance of the emulator of output $j$ at $\mathbf x$. The observation variance $v_{\mathrm{obs},j}$ is the square of the digitisation noise over the measured value (zero for the net power, which the paper states in its text); the discrepancy variances are $v_{\mathrm{disc}}=0.10^2$ for the throughput and $0.15^2$ for the net power, in logarithm terms, written into the code before any run. The cutoff $\hmCutoff$ is the three-sigma rule~\cite{pukelsheim1994}. Both settings are assumptions of the method and not measurements; Section~\ref{sec:results-hm} varies them.
+
+\emph{The emulator.} A wave of nine runs at the calibration feed is about an hour of wall time on nine cores, as the module's own documentation states, so the $\hmCand$ candidates of a region cannot be run and an emulator stands in for them. It is a Gaussian process~\cite{rasmussen2006} with a squared-exponential kernel with one length scale $\ell_i$ for each of the seven coordinates, a signal variance $\sigma_f^2$ and a nugget $\sigma_n^2$,
+\begin{equation}
+k(\mathbf x,\mathbf x')=\sigma_f^2\exp\Big(-\tfrac12\sum_{i=1}^{\hmNParams}\frac{(x_i-x_i')^2}{\ell_i^2}\Big),\qquad K=k(X,X)+\bigl(\sigma_n^2+\epsilon\bigr)\mathrm I,
+\label{eq:hm-kernel}
+\end{equation}
+with $\epsilon=10^{-8}$ a jitter on the standardized kernel, and a constant mean $\hat m=\mathbf 1^{\top}K^{-1}\mathbf y/\mathbf 1^{\top}K^{-1}\mathbf 1$, the generalised least squares estimate, on outputs standardized to zero mean and unit variance. The posterior mean and variance at $\mathbf x_*$, with $\mathbf k_*=k(X,\mathbf x_*)$, are
+\begin{equation}
+\mu(\mathbf x_*)=\hat m+\mathbf k_*^{\top}K^{-1}(\mathbf y-\hat m\mathbf 1),\qquad s^2(\mathbf x_*)=\sigma_f^2-\mathbf k_*^{\top}K^{-1}\mathbf k_*+\frac{\bigl(1-\mathbf 1^{\top}K^{-1}\mathbf k_*\bigr)^2}{\mathbf 1^{\top}K^{-1}\mathbf 1},
+\label{eq:hm-post}
+\end{equation}
+the last term being the uncertainty of the constant mean itself. The hyperparameters $\boldsymbol\theta=(\ln\ell_1,\ldots,\ln\ell_{\hmNParams},\ln\sigma_f^2,\ln\sigma_n^2)$ maximise the log marginal likelihood of the standardized outputs,
+\begin{equation}
+\ln p(\mathbf y\mid X,\boldsymbol\theta)=-\tfrac12(\mathbf y-\hat m\mathbf 1)^{\top}K^{-1}(\mathbf y-\hat m\mathbf 1)-\tfrac12\ln\lvert K\rvert-\tfrac n2\ln 2\pi,
+\label{eq:hm-lml}
+\end{equation}
+by eight starts of Adam on the analytic gradient, $300$ steps each from a fixed seed, with the best value seen kept; the logarithms are bounded so that a length scale lies between $0.05$ and $50$ on the unit cube, a signal variance between $0.01$ and $100$ and a noise variance between $10^{-6}$ and $1$. A length scale at the upper bound says that the output does not see that parameter in the runs made, and one near the lower bound that a few runs in seven dimensions cannot map the output there. The pipeline environment holds neither scipy nor scikit-learn, so the emulator is numpy only. Its calibration is checked by the leave-one-out standardized errors in closed form at the fitted hyperparameters,
+\begin{equation}
+e_i=\frac{\bigl[K^{-1}(\mathbf y-\hat m\mathbf 1)\bigr]_i}{\sqrt{[K^{-1}]_{ii}}},\qquad \frac1n\sum_{i=1}^{n}e_i^2\approx1\ \text{when the predictive variance is about right.}
+\label{eq:hm-loo}
+\end{equation}
+
+\emph{Which runs an emulator may see: the three failed-run rules.} A run of the jaw can end without passing its batch: the chamber fills and the run stalls, or it reaches the stroke limit. Its whole-run throughput is then not what the chamber passes, but how far the run got before it was stopped. The document states every wave under three rules, in the order they were written. Under the rule of 2026-12-08 only a run that completed is a value of an emulator. Under the rule of 2026-12-12 a run that stalled or reached the stroke limit also enters with its whole-run figures, as \emph{drained} when its batch passed at least $99$ percent of its mass and as \emph{choked} below that; a choked run is a value whose throughput is an upper bound. Under the rule of the choke screen, primary from wave 4, the emulators see the complete and the drained runs only, and a second process learns where the chamber chokes. A worker error never enters under any rule, and a run that does not complete is never repaired or repeated with other settings.
+
+\emph{The choke screen.} A choked run carries one fact: the chamber choked at that parameter set. The screen is a Gaussian process of the same kernel on the labels $y_i=+1$ (the run completed or drained) and $y_i=-1$ (it choked, whether or not its outputs have a logarithm), fitted by the same likelihood as a regression, which is the least-squares classifier of Rasmussen and Williams~\cite{rasmussen2006}, section 6.5,
+\begin{equation}
+f_*(\mathbf x)=\mathbf k_*^{\top}\bigl(K+\sigma_n^2\mathrm I\bigr)^{-1}\mathbf y,\qquad \mathbf x\ \text{is ruled out when}\ f_*(\mathbf x)<0 .
+\label{eq:hm-screen}
+\end{equation}
+A candidate must satisfy Equation~\eqref{eq:hm-impl} and Equation~\eqref{eq:hm-screen} together.
+
+\emph{The region and the wave loop.} The region of a wave is the set of its candidates that are not implausible. The candidates are $\hmCand$ points drawn uniformly in the unit cube with a seed fixed by the wave, so a region is reproduced, and its share of the candidates is the share of the space that the measurement leaves open under the rule,
+\begin{equation}
+\mathcal R_w=\bigl\{\mathbf x\in\mathcal C_w:\ I_w(\mathbf x)\le\hmCutoff\ \wedge\ f_{*,w}(\mathbf x)\ge0\bigr\},\qquad \rho_w=\frac{\lvert\mathcal R_w\rvert}{\lvert\mathcal C_w\rvert}.
+\label{eq:hm-region}
+\end{equation}
+Wave $1$ is a maximin Latin hypercube of nine points, the best of $2000$ random hypercubes by the smallest distance between two points; every later wave is a maximin subset of nine of the survivors of the wave before (Algorithm~\ref{alg:hm-wave}). The held-out waves are not a further calibration: the nine points are the maximin subset of the region of wave 4, run again at the two finer feeds, and nothing is fitted to their results.
+
+\begin{algorithm}[!t]
+\caption{The wave loop of the history matching (\texttt{pipeline.\allowbreak{}dem.\allowbreak{}history\_match}) and the held-out waves, with the parameters of this study. The rules of the verdict are those of Section~\ref{sec:protocol-hm}; the loop runs nothing itself, the waves are run by the command of the module.}
+\label{alg:hm-wave}
+\begin{algorithmic}[1]
+\Require the space of Table~\ref{tab:hm-space}; the measurement of each feed; wave size $9$; cutoff $\hmCutoff$; discrepancy variances $0.10^2$ and $0.15^2$; $\hmCand$ candidates; the failed-run rule
+\State $U_1\gets$ a maximin Latin hypercube of $9$ points (best of $2000$, fixed seed)
+\For{$w=1,\ldots,4$}
+  \State run the $9$ points of $U_w$ at the $63/52$ feed; record each run's status, its share of the batch passed, its entry ($\text{complete}$, $\text{drained}$, $\text{choked}$ or none) and, where the logarithms exist, $z_1$ and $z_2$
+  \State $\mathcal T\gets$ the runs that enter under the rule; fit $\mu_j,s_j^2$ of Equation~\eqref{eq:hm-post} to $\{(\mathbf x_i,z_{j,i})\}_{i\in\mathcal T}$ for $j=1,2$ by Equation~\eqref{eq:hm-lml}
+  \State fit the screen of Equation~\eqref{eq:hm-screen} to every run that has a label, when both labels occur
+  \State $\mathcal C_w\gets\hmCand$ uniform points (seed fixed by $w$); keep those with Equations~\eqref{eq:hm-impl} and~\eqref{eq:hm-screen}; $\mathcal R_w\gets$ the kept
+  \If{$\mathcal R_w=\emptyset$} \State state the empty region, design no wave, \Return \EndIf
+  \If{$w<4$} \State $U_{w+1}\gets$ a greedy maximin subset of $9$ points of $\mathcal R_w$, from a random survivor \EndIf
+\EndFor
+\State $U^{\ast}\gets$ the maximin subset of $\mathcal R_4$; run it at the $31.5/26.5$ and the $16/13.2$ feeds; no emulator is refitted
+\State \Return the region of each wave under each rule, the choke screen, the closest run to the measurement, the ratios of the held-out points and the verdict
+\end{algorithmic}
+\end{algorithm}
+
+\emph{Parameters and provenance.} Table~\ref{tab:hm-space} lists the seven parameters, their ranges and the released values; the ranges were fixed before any run, and the two log-scaled parameters are scales on the released value. Everything else is a constant of the module with its source: the cutoff, the two discrepancy variances, the wave size of nine, the candidates, the drained share of $99$ percent, the hyperparameter bounds and the seeds of the design, the fits and the candidates. The rule of 2026-12-12 is the primary rule from wave 3 and the rule of the choke screen from wave 4, as the module's own record states; the order is a fact of this work, it bounds what the later waves can claim, and the document states every wave under each of the three rules so that it can be read either way (Section~\ref{sec:results-hm}).
+
+\emph{Computational complexity.} A likelihood evaluation costs $O(n^3+n^2d)$ for $n$ runs and $d=\hmNParams$ coordinates, the factorisation of a kernel matrix of at most $36\times36$ here, repeated for $8\times300$ steps per output; a prediction at $m$ candidates costs $O(mn)$ for the kernel vector and $O(mn^2)$ for the variance, done in chunks of $20{,}000$ candidates. The analysis of a wave is therefore small beside the particle runs, which are the cost of the study.
+
+\emph{What the method leaves out.} The emulators see the whole-run throughput and net power of the product's case only, at one feed; the held-out feeds test a prediction and do not enter a fit. The discrepancy is a constant variance per output and not a function of the parameters or the feed, so a structural error that grows with the feed is absorbed into a wider band and not corrected. A squared-exponential kernel with a constant mean smooths over a cliff: the edge of the choked region is a cliff in the throughput, and the screen exists because an emulator fitted across it spends its signal variance there. Twenty-five runs in seven dimensions are sparse, so the region at wave 4 is a statement about what the emulators extrapolate, not about runs that were made; the emulated ratios of its survivors are predictions and are never read as results of the particle simulation.
+
+\emph{Implementation and tests.} The module is \texttt{data-pipeline/\allowbreak{}pipeline/\allowbreak{}dem/\allowbreak{}history\_match.py}, numpy only, with the document built by \texttt{hm\_document.py}; the particle runs use the published package \texttt{crushdem} version \hmPackage{}~\cite{crushdem2026}, below which the command refuses with the install line. Its tests (\texttt{tests/\allowbreak{}test\_history\_match.py}) hold that wave 1 is a maximin Latin hypercube with one point in each stratum, that a later wave is drawn from the non-implausible region, that the emulator interpolates a smooth function of seven inputs and has leave-one-out errors of near unit variance on a draw from its prior, that implausibility is zero where the mean is the target and uses the stated variances, that a failed run is never a value of an emulator and a worker error never enters, that the screen keeps choked runs out of the emulators and needs both labels, that an empty region designs no next wave, and that the document command runs nothing, designs nothing and writes no wave. The contract of the document is tested in \texttt{tests/\allowbreak{}contracts/\allowbreak{}test\_dem\_history\_match.py}.
+
 \subsection{The laboratory-jaw evaluation of the population balance}\label{sec:m-labjaw}
 
 \emph{Theory and source.} The plant jaw of the engine cannot be evaluated at a laboratory machine: its classification constants give a $K_2$ of $20$~mm plus $2.3$ times the setting, above the open side of a laboratory jaw with a $7.5$~mm setting, and the capacity of the engine is the reduced form of a cone-crusher flow model

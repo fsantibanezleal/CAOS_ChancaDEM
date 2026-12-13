@@ -2,7 +2,7 @@
 // ?v=VERSION so a new release never reads an old cached file, and must answer JSON: a static host answering a
 // missing file with its HTML page would otherwise parse as an error far from the cause (failure classes 2, 9).
 import { useEffect, useState } from 'react';
-import type { AnomalyModel, CaseIndex, CaseManifest, DemRun, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
+import type { AnomalyModel, CaseIndex, CaseManifest, DemHistoryMatch, DemRun, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
 import { loadReadiness, modelAnswers, rowUnavailable, unavailableRow } from '../readiness/readiness';
 import { decodeFrames, type DemFrames, type DemReplay } from '../views/demModel';
 
@@ -105,6 +105,7 @@ export const HP500_BACKBONE_PATH = 'hp500/backbone.json';
 export const HP500_COMPARISON_PATH = 'hp500/comparison.json';
 export const METRICS_PATH = 'model-metrics.json';
 export const DEM_RUN_PATH = 'dem/jaw-lab.json';
+export const DEM_HISTORY_MATCH_PATH = 'dem/history-match.json';
 export const SURROGATE_PATH = 'models/surrogate.json';
 export const ANOMALY_PATH = 'models/psd-ae.json';
 
@@ -125,6 +126,13 @@ export const loadModelMetrics = (index: CaseIndex, signal?: AbortSignal) => load
  * shows its reason and draws what the document holds; one that is `missing` rejects with the row's reason.
  */
 export const loadDemRun = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<DemRun>(index, DEM_RUN_PATH, 'dem-run', signal);
+
+/**
+ * The history-matching document (catalog row dem-history-match): the history matching of the laboratory-jaw particle simulation against the
+ * measured throughput and net power, and its verdict against the rules written before the runs. A row the readiness says is `stale` still
+ * loads; one that is `missing`, or a document the case index does not declare, rejects with the reason.
+ */
+export const loadDemHistoryMatch = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<DemHistoryMatch>(index, DEM_HISTORY_MATCH_PATH, 'dem-history-match', signal);
 
 /**
  * The replay file of one operating point, as bytes, decoded to frames. The file is named by the document (`replay.file`, under the

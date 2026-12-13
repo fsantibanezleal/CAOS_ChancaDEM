@@ -734,3 +734,101 @@ Two sensitivities were run at the coarse feed of that study. Over three seeds of
 \emph{The decisions.} Table~\ref{tab:dem-decisions} lists the $\demDecAll$ decisions. Of the $\demDecFirstAll$ of the product's case and the population balance, the particle simulation against the measurement has $\demDecSimMeasMet$ met, $\demDecSimMeasNotMet$ not met and $\demDecSimMeasNotComp$ not compared; the population balance against the measurement $\demDecPbMeasMet$, $\demDecPbMeasNotMet$ and $\demDecPbMeasNotComp$ (it states no net power); and the population balance against the particle simulation $\demDecPbSimMet$, $\demDecPbSimNotMet$ and $\demDecPbSimNotComp$. The one decision met is the net power of the particle simulation at the $31.5/26.5$~mm feed, resolved, and met by the compensation described above. With the tabulated contact $\demTabulatedDecMet$ of the same $\demTabulatedDecAll$ were met (the net power of the particle simulation at the $63/52$ and the $16/13.2$~mm feeds and the reduction ratio of the population balance at the middle feed); none of those three is met with the changes, and the one that is met with them had no result without them. The second case is counted apart: of its $\demDecSecAll$ decisions $\demDecCalMeasMet$ are met (the net power at the middle feed, \demSecMidResP; the throughput at the finest feed, \demSecFineResQ), $\demDecCalMeasNotMet$ are not met and $\demDecCalMeasNotComp$ are not compared; $\demDecSecHeldOut$ of the nine are held out of the calibration, and its three reduction ratios are not. The third case is counted apart again: of its $\demDecThirdAll$ decisions $\demDecThirdImposed$ are imposed (the throughput at the three feeds, set by the rate of the feed, which the chamber kept up with), $\demDecThirdHeldBack$ are held back, $\demDecThirdMet$ are met and $\demDecThirdNotMet$ are not met (the net power and the reduction ratio at the three feeds), $\demDecThirdNotComp$ are not compared, and $\demDecThirdHeldOut$ of the nine are held out of the calibration. A decision that is met says that a value lies inside a band fixed before the runs; it does not say why, and the paragraphs above say what stands behind each.
 
 \input{tables/tab-dem-decisions}
+
+\subsection{History matching the particle simulation: the region reaches the measurement and no parameter set holds out}\label{sec:results-hm}
+
+The history matching of Section~\ref{sec:m-hm} was run with the protocol of Section~\ref{sec:protocol-hm} on the particle simulation of the laboratory jaw (package \texttt{crushdem} version \hmPackage{}, document \texttt{history-match.json}, version \cver{dem-history-match}, written by product version \hmVersion{}). Every number below is read from that document by \texttt{figures/\allowbreak{}make\_history\_match.py}, or computed by the pipeline's own functions on the runs the document holds; the script stops if the region it recomputes for wave 4 differs from the document's. The result of the rule written before the runs is \emph{\hmResult}: the particle model is not accepted as calibrated, and the open parameters are not shown unable to carry the gap.
+
+\emph{The runs.} Table~\ref{tab:hm-runs} gives how the $\hmNCalRuns$ calibration runs ended and how they entered the emulators. Of them $\hmNComplete$ completed, $\hmNDrained$ stalled after passing at least $99$ percent of its batch and entered as drained, $\hmNChoked$ stopped with part of the batch in the chamber and are choked, and $\hmNNoEntry$ stalled having passed nothing, so they have no ratio and no entry; $\hmNTrain$ runs, the complete and the drained, are the values of the emulators under the primary rule. The choke screen learns from all $\hmScreenN$ of them and labels $\hmScreenChoked$ choked: the $\hmNChoked$ choked runs and the $\hmNNoEntry$ that passed nothing.
+
+\begin{table}[!t]
+\centering
+\caption{How the runs of the four calibration waves ended and entered the emulators, as the committed document records them: the runs of the wave, the number that entered as complete, drained, choked or with no entry, the number that stopped at the stroke limit or stalled, and the number the choke screen labels choked. Generated from \texttt{history-match.json}.}
+\label{tab:hm-runs}
+\footnotesize
+\input{tables/tab-hm-runs}
+\end{table}
+
+\emph{The emulators of wave 4.} The emulator of the throughput has $\hmLooTN$ runs in seven dimensions. Its shortest length scale is $\hmTShortest$ on the unit cube, on the \hmTShortestName{}, and its longest is $\hmTLongest$, the upper bound of the search, on the \hmTLongestName{}: over the runs made the throughput depends quickly on the nip angle and not at all on the damage coefficient, and the nip angle is what $\hmNTrain$ runs in seven dimensions can least map. The emulator of the net power has no short length scale (the shortest is $\hmPShortest$, on the \hmPShortestName{}). The leave-one-out mean squares of Equation~\eqref{eq:hm-loo} are $\hmLooTMs$ for the throughput and $\hmLooPMs$ for the net power, close to $1$; the largest standardized errors are $\hmLooTMax$ and $\hmLooPMax$, and $\hmLooTBeyond$ of the throughput errors and $\hmLooPBeyond$ of the power errors lie beyond $2$ in magnitude. The predictive variance of both emulators is therefore about the size of their real errors, which is what the implausibility of Equation~\eqref{eq:hm-impl} needs.
+
+\emph{The region of wave 4.} Of the $\hmCand$ candidates, $\hmPass$ pass the cutoff of $\hmCutoff$ on both outputs and the choke screen rules out $\hmScreened$ of them, $\hmScreenShare$ percent; $\hmSurv$ survive, $\hmSurvShare$ percent of the space. The screen takes the released parameter set to complete (its value there is $\hmScreenReleased$, positive) and predicts a choke at $\hmScreenBelow$ of the candidates, $\hmScreenBelowShare$ percent of the cube. The emulated throughput ratios of the survivors lie between $\hmPredTMin$ and $\hmPredTMax$, with a median of $\hmPredTMed$, and the power ratios between $\hmPredPMin$ and $\hmPredPMax$ with a median of $\hmPredPMed$ (Figure~\ref{fig:hm-region}b draws the throughput range of the survivors at each wave against the box). $\hmInBox$ of the survivors, $\hmInBoxShare$ percent of the region, have emulated ratios inside the box $\hmBoxTLo\le T\le\hmBoxTHi$, $\hmBoxPLo\le P\le\hmBoxPHi$ of clause 1, so clause 1 is $\hmClauseOne$ in prediction. The runs themselves do not reach it: no run that completed or drained lies in the box, and the one run of any entry that does, $\hmBoxAnyId$, \hmBoxAnyEntry{} (Figure~\ref{fig:hm-plane}a), so its throughput is an upper bound and it does not count. The runs that completed lie at throughput ratios of $\hmCompleteTLo$ to $\hmCompleteTHi$, $\hmCompleteRight$ of the $\hmNComplete$ above the box edge of $\hmBoxTHi$; $\hmChokedLeft$ of the $\hmChokedWithRatios$ choked runs that have a ratio lie below the lower edge of $\hmBoxTLo$. The closest run to the measurement by observed implausibility is $\hmClosestId$, at $\hmClosestI$, below the cutoff of $\hmCutoff$ but not near zero: it is just left of the box edge, at a throughput ratio of $\hmClosestT$ and a power ratio of $\hmClosestPow$. The box is predicted and not observed.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-hm-plane.pdf}
+\caption{(a) The $\hmNCalRuns$ calibration runs in the plane of the two ratios to the measurement, by how they entered the emulators, with the box of clause 1 as a rectangle; runs that passed almost nothing lie below the window. (b) The held-out points with ratios at the two finer feeds, in the plane of the throughput and the energy ratios, with the limits of the condition of Equation~\eqref{eq:hm-meets} (dashed) and the throughput ratio of the second kill (dotted); the points that meet the condition are named. Generated from \texttt{history-match.json}.}
+\label{fig:hm-plane}
+\end{figure}
+
+\emph{The three failed-run rules and the lesson of wave 3.} Table~\ref{tab:hm-region} gives the region after each wave under each rule, and Figure~\ref{fig:hm-region}a draws it. Under the rule in which the choked runs are values of the emulator, the region does not shrink with the runs: $\hmShareMidOne$, $\hmShareMidTwo$, $\hmShareMidThree$ and $\hmShareMidFour$ percent of the space survive after waves 1 to 4. Under the primary rule the region goes from $\hmSharePrimTwo$ percent at wave 2 to $\hmSharePrimThree$ at wave 3 and $\hmSharePrimFour$ at wave 4. The rule that keeps only the completed runs gives $\hmShareOldFour$ percent at wave 4; it cannot learn where the chamber chokes, by construction. Table~\ref{tab:hm-signal} gives the signal variance of the throughput emulator under each rule: under the rule that keeps choked runs as values it is $\hmSigMidOne$ at wave 1 and $\hmSigMidThree$ at wave 3, ten times the first value, and $\hmSigMidFour$ at wave 4; under the primary rule it falls from $\hmSigPrimOne$ to $\hmSigPrimFour$. Two runs of wave 3, $\hmNearIds$, passed almost nothing, at throughput ratios of $\hmNearLo$ and $\hmNearHi$. Taken out of the emulator of the rule that keeps choked runs, they cut the region at wave 3 from $\hmNearWith$ to $\hmNearWithout$ percent of the space, so they alone account for its growth there; the signal variance moves only from $\hmNearSigWith$ to $\hmNearSigWithout$, so most of the jump in the variance is not these two runs and this report does not decide what else drives it. What the two runs show is how a single value that is an upper bound and not a throughput can widen a region by a factor of three.
+
+\begin{table}[!t]
+\centering
+\caption{The region of the space left by each calibration wave under the three failed-run rules, as the committed document states it: the runs the emulators see ($n$) and the share of the $\hmCand$ candidates that is not implausible (\%), and for the primary rule the number of candidates the choke screen removes beyond the cutoff. Generated from \texttt{history-match.json}.}
+\label{tab:hm-region}
+\footnotesize
+\input{tables/tab-hm-region}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{The signal variance of the throughput emulator at each wave under the three failed-run rules, from the pipeline's own functions on the runs of the document; the variance is in squared units of the output, the logarithm of a ratio. The region of each cell is that of Table~\ref{tab:hm-region}.}
+\label{tab:hm-signal}
+\footnotesize
+\input{tables/tab-hm-signal}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-hm-region.pdf}
+\caption{(a) The share of the space that is not implausible after each calibration wave under the three failed-run rules. (b) The range of the emulated throughput ratio of the survivors of the primary rule at each wave, with its median, against the box of clause 1. Generated from \texttt{history-match.json}.}
+\label{fig:hm-region}
+\end{figure}
+
+\emph{The held-out feeds.} Table~\ref{tab:hm-held} lists the nine points at the two finer feeds with their ratios and whether each meets the condition of Equation~\eqref{eq:hm-meets}. At the $31.5/26.5$~mm feed one point of nine, $\hmMeetMid$, meets it, with a throughput ratio of $\hmMidPTwoT$ and an energy ratio of $\hmMidPTwoE$; of the other eight, $\hmHeldNoRatiosMid$ produced no ratios (an overlap error) and $\hmHeldChokedMid$ choked. At the $16/13.2$~mm feed $\hmMeetFineN$ points meet it, $\hmMeetFine$, with throughput and energy ratios of $\hmFinePOneT$ and $\hmFinePOneE$ for p1, $\hmFinePSevenT$ and $\hmFinePSevenE$ for p7 and $\hmFinePEightT$ and $\hmFinePEightE$ for p8. No point meets it at both feeds, so clause 2 is $\hmClauseTwo$; the point that meets it at the middle feed, p2, keeps a throughput ratio of $\hmFinePTwoT$ at the fine feed and spends $\hmFinePTwoE$ of the measured energy per kilogram there.
+
+\begin{table}[!t]
+\centering
+\caption{The nine points of the region of wave 4 at the two held-out feeds, as the committed document records them: how the run ended, how it entered, its ratios to the measurement (throughput, net power and energy per kilogram) and whether it meets the condition of Equation~\eqref{eq:hm-meets}; a point with no ratios is counted in neither direction. Generated from \texttt{history-match.json}.}
+\label{tab:hm-held}
+\footnotesize
+\input{tables/tab-hm-held}
+\end{table}
+
+\emph{The kills and the verdict.} Table~\ref{tab:hm-verdict} reads each clause and each kill. The region is not empty. At the middle feed $\hmAboveMid$ of the $\hmRunsRatMid$ points with ratios have a throughput ratio above $\hmKillT$ and at the fine feed $\hmAboveFine$ of $\hmRunsRatFine$, and the lowest throughput ratios are $\hmMinTMid$ and $\hmMinTFine$, so the second kill fires at neither. Table~\ref{tab:hm-edges} gives where the survivors lie in each parameter's range: $\hmNOutside$ parameters leave it, and the largest share of survivors at an edge is $\hmEdgeMaxShare$ percent, at the $\hmEdgeMaxSide$ edge of the \hmEdgeMaxName{}. No kill fires, clause 1 holds and clause 2 does not, so by Equation~\eqref{eq:hm-result} the result is \emph{\hmResult}.
+
+\begin{table}[!t]
+\centering
+\caption{The clauses and the kills of the rule of Table~\ref{tab:hm-rules} with their evidence, as the committed document states them in \texttt{verdict}. The evidence for clause 1 counts survivors with emulated ratios in the box; no observed run counts, because the only run in the box choked. Generated from \texttt{history-match.json}.}
+\label{tab:hm-verdict}
+\footnotesize
+\input{tables/tab-hm-verdict}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{Where the survivors of wave 4 lie in each parameter's range, the evidence of the third kill: the range of the space, the smallest and largest value among the survivors, and the share of the survivors in the extreme tenth of the range at each edge. A parameter is outside when a survivor leaves the range. Generated from \texttt{history-match.json}.}
+\label{tab:hm-edges}
+\footnotesize
+\input{tables/tab-hm-edges}
+\end{table}
+
+\emph{Where the result is fragile.} Three readings qualify it, and none of them changes the result of the rule. First, the region has not localised. For $\hmNNearUniform$ of the seven parameters the survivors are nearly uniform across the range, between $\hmUniformLo$ and $\hmUniformHi$ percent in every tenth of it, so the runs do not identify them; two tilt: for the fracture-energy scale the lowest tenth holds $\hmFracLow$ percent of the survivors and the fullest $\hmFracFullest$, and for the nip angle the lowest tenth holds $\hmNipLow$ and the fullest $\hmNipFullest$. The measurement at the coarse feed rules out the weakest end of the fracture energy and the narrowest nip angle; that is a direction and not a point. Second, the size of the region depends on two settings that the data do not set (Table~\ref{tab:hm-sensitivity}): the share that survives goes from $\hmSensMinShare$ to $\hmSensMaxShare$ percent over the $\hmSensCombos$ combinations of discrepancy variance and cutoff, a factor of $\hmSensFactor$, while the count of survivors inside the box is $\hmSensBoxMax$ for $\hmSensBoxSame$ of the $\hmSensCombos$ combinations and at least $\hmSensBoxMin$ for all; clause 1 is not sensitive to these two assumptions, and the size of the region is. Third, a recomputation of the nine held-out points with the pipeline's own maximin subset of wave 4's survivors reproduces the points of the document to $\hmRedrawGap$ in the unit cube, so the held-out design is the one the rule names.
+
+\begin{table}[!t]
+\centering
+\caption{The region of wave 4 at nine settings of the two assumptions of the method, the discrepancy variance (the scale is a multiple of the written $0.10^2$ and $0.15^2$) and the cutoff, on the same emulators, the same candidates and the same choke screen; the row with the scale $1$ and the cutoff $\hmCutoff$ is the primary region. From the pipeline's own functions on the runs of the document.}
+\label{tab:hm-sensitivity}
+\footnotesize
+\input{tables/tab-hm-sensitivity}
+\end{table}
+
+\emph{The energy of a point at the two feeds.} Table~\ref{tab:hm-energy} sets the energy ratio of each point at the two held-out feeds side by side. The point that meets the condition at the middle feed, p2, has an energy ratio of $\hmMidPTwoE$ there and $\hmFinePTwoE$ at the fine feed; p0 falls from $\hmMidPZeroE$ to $\hmFinePZeroE$. The three points that meet it at the fine feed, p1, p7 and p8, have energy ratios of $\hmFinePOneE$, $\hmFinePSevenE$ and $\hmFinePEightE$ there and $\hmMidPOneE$, $\hmMidPSevenE$ and $\hmMidPEightE$ at the middle feed, and fail the middle feed on throughput ($\hmMidPOneT$, $\hmMidPSevenT$ and $\hmMidPEightT$). The points that suit one finer feed do not suit the other, and the energy per kilogram that the model spends moves between the feeds by factors that depend on the point. That is the pattern a size dependence that the parameters cannot carry would produce, since the fracture energy is scaled by one factor at every particle size; it is a reading and not a proof, because nine points at two feeds cannot separate it from other structure, and Section~\ref{sec:disc-hm} states what follows from it.
+
+\begin{table}[!t]
+\centering
+\caption{The energy ratio to the measurement of each of the nine points at the two held-out feeds, side by side; a dash is a point whose run produced no ratios. Generated from \texttt{history-match.json}.}
+\label{tab:hm-energy}
+\footnotesize
+\input{tables/tab-hm-energy}
+\end{table}
