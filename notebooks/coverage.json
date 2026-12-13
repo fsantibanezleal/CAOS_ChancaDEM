@@ -30,7 +30,7 @@
     "M15": ["09-discrete-element/03-three-answers-for-one-jaw.ipynb"],
     "M16": ["09-discrete-element/02-particle-replacement-breakage-step-by-step.ipynb",
             "09-discrete-element/03-three-answers-for-one-jaw.ipynb"],
-    "dem-history-match": ["09-discrete-element/04-history-matching-held-out.ipynb"]
+    "M17": ["09-discrete-element/04-history-matching-held-out.ipynb"]
   },
   "contracts": {
     "params-record": ["01-getting-started/02-case-matrix-and-replay.ipynb"],
