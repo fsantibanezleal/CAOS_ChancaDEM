@@ -36,7 +36,8 @@ import {
 import { useNum, useT, useView } from './shared';
 
 const pick = (t: { en: string; es: string }, lang: 'en' | 'es'): string => t[lang];
-const DASH = '—';
+/** The mark of a missing value: an en dash (the product bans the em dash, ADR-0067). */
+const DASH = '–';
 
 /** A quotation of the document's own English words. */
 function Q({ children }: { children: ReactNode }) {

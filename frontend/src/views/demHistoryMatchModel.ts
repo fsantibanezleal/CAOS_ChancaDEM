@@ -54,7 +54,8 @@ export interface VerdictSummary {
   kills: VerdictRow[];
 }
 
-const DASH = '—';
+/** The mark of a missing value: an en dash (the product bans the em dash, ADR-0067). */
+const DASH = '–';
 const both = (en: string, es: string): Text => ({ en, es });
 const NOT_EVALUATED_CLAUSE_1 = both('Cannot be evaluated: a calibration wave from 1 to 4 is absent.', 'No se puede evaluar: falta una oleada de calibración de la 1 a la 4.');
 const NOT_EVALUATED_HELD_OUT = both('Cannot be evaluated: a held-out wave file is absent.', 'No se puede evaluar: falta un archivo de oleada reservada.');
@@ -63,14 +64,14 @@ const NOT_EVALUATED_HELD_OUT = both('Cannot be evaluated: a held-out wave file i
 const ids = (list: readonly string[], lang: 'en' | 'es'): string => (list.length === 0 ? (lang === 'es' ? 'ninguno' : 'none') : list.join(', '));
 const range = (r: readonly [number, number], num: Num): string => `${num(r[0], { digits: 3 })} to ${num(r[1], { digits: 3 })}`;
 const rango = (r: readonly [number, number], num: Num): string => `${num(r[0], { digits: 3 })} a ${num(r[1], { digits: 3 })}`;
-const count = (v: number | null, num: Num): string => (v === null ? '—' : num(v, { decimals: 0 }));
+const count = (v: number | null, num: Num): string => (v === null ? DASH : num(v, { decimals: 0 }));
 
 function clause1Row(doc: DemHistoryMatch, num: Num): VerdictRow {
   const c = doc.verdict.clause_1;
   const box = doc.thresholds.calibration_box;
   const title = both('Clause 1: the region reaches the measurement', 'Cláusula 1: la región alcanza la medición');
   if (c.met === null || c.in_box === null || c.survivors === null) return { id: 'clause_1', state: 'not evaluated', title, evidence: NOT_EVALUATED_CLAUSE_1 };
-  const share = c.in_box_share_of_region === null ? '—' : num(c.in_box_share_of_region * 100, { decimals: 1 });
+  const share = c.in_box_share_of_region === null ? DASH : num(c.in_box_share_of_region * 100, { decimals: 1 });
   const observedEn = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Observed runs in the box: ${c.runs_in_box.join(', ')}.` : ' No observed calibration run lies in the box';
   const observedEs = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Corridas observadas en la caja: ${c.runs_in_box.join(', ')}.` : ' Ninguna corrida de calibración observada está en la caja';
   const closestEn = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; the closest, ${c.closest_run.id}, has an implausibility of ${num(c.closest_run.observed_implausibility, { digits: 3 })} against the cutoff of ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
@@ -194,7 +195,7 @@ export function scopeSentence(doc: DemHistoryMatch, num: Num): Text {
   const perWave = doc.calibration_waves[0]?.runs.length ?? 0;
   const heldFeeds = doc.held_out_waves.map((w) => `${feedClassText(w.feed_class, num)}`);
   const heldRuns = doc.held_out_waves[0]?.runs.length ?? 0;
-  const feeds = heldFeeds.length === 0 ? '—' : heldFeeds.join(' / ');
+  const feeds = heldFeeds.length === 0 ? DASH : heldFeeds.join(' / ');
   const cutoff = num(doc.thresholds.implausibility_cutoff, { digits: 3 });
   const calFeed = doc.calibration_waves[0] ? feedClassText(doc.calibration_waves[0].feed_class, num) : DASH;
   return both(
@@ -231,7 +232,7 @@ export function regionShare(doc: DemHistoryMatch, num: Num): RegionShare {
       const share = w.regions_by_rule?.[rule].share ?? null;
       return share === null ? null : share * 100;
     });
-    return { rule, name: HM_RULE_NAME[rule], primary: rule === doc.primary_rule, values, text: values.map((v) => (v === null ? '—' : num(v, { decimals: 1 }))) };
+    return { rule, name: HM_RULE_NAME[rule], primary: rule === doc.primary_rule, values, text: values.map((v) => (v === null ? DASH : num(v, { decimals: 1 }))) };
   });
   return { waves, series };
 }

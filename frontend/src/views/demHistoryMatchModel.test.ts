@@ -230,7 +230,7 @@ describe('the history-matching model (DM-048)', () => {
     const none = copy(doc);
     none.calibration_waves = [];
     expect(ratioPlane(none).calibrationFeed).toBeNull();
-    expect(scopeSentence(none, en).en).toContain('at — mm');
+    expect(scopeSentence(none, en).en).toContain('at – mm');
     expect(scopeSentence(none, en).en).not.toContain('63/52');
   });
 });

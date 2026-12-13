@@ -159,7 +159,7 @@ describe('the history-matching section (DM-048)', () => {
     const nHtml = render(ready(none));
     const p1 = nHtml.match(/<tr[^>]*data-hm-row="p1"[^>]*>(.*?)<\/tr>/)![1];
     expect(p1).toContain('data-met="none"');
-    expect(textOf(p1)).toContain('—');
+    expect(textOf(p1)).toContain('–');
     expect(textOf(p1)).toMatch(/worker error|worker_error/);
   });
 
