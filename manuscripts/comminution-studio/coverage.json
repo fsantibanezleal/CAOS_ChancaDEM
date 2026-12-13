@@ -37,6 +37,7 @@
     "model-metrics": "sec:data-metrics",
     "readiness": "sec:data-readiness",
     "api": "sec:data-api",
-    "dem-run": "sec:data-dem"
+    "dem-run": "sec:data-dem",
+    "dem-history-match": "sec:data-hm"
   }
 }
