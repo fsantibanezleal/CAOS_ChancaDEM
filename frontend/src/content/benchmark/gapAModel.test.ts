@@ -92,7 +92,7 @@ describe('the Gap A model on the committed document', () => {
     expect(en).toContain('None of the three');
     expect(es).toContain('Ninguno de los tres');
     for (const s of [en, es]) {
-      expect(s).not.toMatch(/—|→/);
+      expect(s).not.toMatch(/\u2014|\u2192/);
       expect(s).not.toMatch(/classical|state of the art|beyond|SOTA|BS-\d|clásico|estado del arte/i);
     }
     expect(en).not.toMatch(/\b(outperforms|improves on|better than B-lin)\b/i);

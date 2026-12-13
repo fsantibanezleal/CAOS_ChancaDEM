@@ -145,7 +145,7 @@ describe('the Gap A section on the committed document', () => {
       setLang(lang);
       const text = textOf(render(ready(doc)));
       expect(text).not.toMatch(TIER);
-      expect(text).not.toMatch(/—|→|←/);
+      expect(text).not.toMatch(/\u2014|\u2192|\u2190/);
     }
   });
   it('a value the document lacks is an en dash and never a zero', () => {
