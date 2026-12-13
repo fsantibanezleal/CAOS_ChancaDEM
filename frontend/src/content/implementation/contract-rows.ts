@@ -108,6 +108,19 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     ],
   },
   {
+    id: 'dem-history-match',
+    version: '1.0.0',
+    schema: 'chancadem.dem.history-match/v1',
+    governs: [
+      'The history matching of the laboratory-jaw particle simulation against the measured throughput and net power, read from the wave files of the study: the seven parameters and their ranges, the measurement of each feed, every calibration wave (each run with its ratios to the measurement, the region under each failed-run rule, the choke screen) and every held-out wave (each point with its ratios and whether it meets the held-out condition), and the verdict against the rules written before the runs: the box the region must reach, the held-out condition read per parameter set, the three kills with their evidence, and the result.',
+      'El emparejamiento histórico de la simulación de partículas de la mandíbula de laboratorio con la capacidad y la potencia neta medidas, leído de los archivos de oleada del estudio: los siete parámetros y sus rangos, la medición de cada alimentación, cada oleada de calibración (cada corrida con sus razones a la medición, la región bajo cada regla de corridas fallidas, el filtro de atascos) y cada oleada reservada (cada punto con sus razones y si cumple la condición reservada), y el veredicto contra las reglas fijadas antes de las corridas: la caja que la región debe alcanzar, la condición reservada leída por conjunto de parámetros, las tres condiciones de descarte con su evidencia y el resultado.',
+    ],
+    missing: [
+      'Missing: no view shows a history-matching number, never one from an older build. Pending: a wave file is absent, so the result says pending with the files and the clauses that need them are empty.',
+      'Ausente: ninguna vista muestra un número del emparejamiento histórico, nunca uno de una versión anterior. Pendiente: falta un archivo de oleada, así que el resultado dice pendiente con los archivos y las cláusulas que los necesitan quedan vacías.',
+    ],
+  },
+  {
     id: 'readiness',
     version: '1.0.1',
     schema: 'chancadem.readiness/v1',

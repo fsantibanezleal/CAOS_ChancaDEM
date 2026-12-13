@@ -13,6 +13,14 @@ export interface VerdictMeasure {
   stacked: boolean;
 }
 export function verdictLayoutProblems(m: VerdictMeasure): string[];
+export interface HistoryMatchMeasure {
+  card: Box;
+  columns: { name: string; left: number; right: number }[];
+  wrapper: { scrollWidth: number; clientWidth: number };
+  charts: { id: string; card: Box; box: Box }[];
+  stacked: boolean;
+}
+export function historyMatchLayoutProblems(m: HistoryMatchMeasure): string[];
 export function labelOverlapProblems(labels: { text: string; left: number; right: number; top: number; bottom: number }[]): string[];
 export function nullMarkProblems(marks: { id: string; box: Box }[], plot: Box): string[];
 export function stageShareProblems(stage: { width: number; height: number }, viewport: { width: number; height: number }, min?: number): string[];

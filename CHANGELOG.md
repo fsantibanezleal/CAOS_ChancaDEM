@@ -25,6 +25,28 @@ open industrial data.
   from 0.39 to 4.0 and the region grew wave by wave); a least-squares Gaussian-process classifier on labels +1 (complete or drained) and
   -1 (choked) rules out the candidates it predicts below 0. Each calibration wave file states the region under the three rules.
 
+- The history-matching document (#156; requirements DM-044 to DM-047, contract `dem-history-match` 1.0.0): `python data-pipeline/run.py
+  history-match --document --runs <folder> [--output <root>]` builds `data/derived/dem/history-match.json` from the wave files, reading
+  them only (no run, no design, nothing written into the folder; the same bytes for the same files). It states the parameters, the
+  measurement of each feed, every calibration and held-out wave and the verdict against the rules written before the runs, clause by
+  clause with its evidence (`in_box` 2,572 of 26,157 survivors; the held-out condition met at 31.5/26.5 mm by p2 and at 16/13.2 mm by
+  p1, p7 and p8, so by no point at both; no kill fired; the result is `neither`). A missing wave file makes the result `pending`; no wave
+  file at all makes the command refuse with exit code 3. The command also lists the document in the `files` of the index of its root
+  when that index exists, and the bake's index lists it whenever it is present (requirement DM-049), so the web finds it.
+  Guide: `docs/guides/01_precompute-pipeline.md`.
+  The view "Particle simulation" shows it below its own content (requirement DM-048): the verdict said plainly, neither accepted nor killed, with each clause
+  and each kill and its evidence; the share of the candidates that are not implausible by calibration wave under the three failed-run rules; the
+  calibration runs and the held-out points in the plane of the throughput ratio and the net power ratio (logarithmic axes) with the acceptance
+  box, the held-out limits and a mark per entry (complete, drained, choked); and the table of the nine held-out points at both feeds with the
+  condition met or not, in English and Spanish, every number read from the document (`frontend/src/views/demHistoryMatch.tsx`,
+  `demHistoryMatchModel.ts`; layout rule H1 in `dem.rules.mjs`, measured by `dem.browser.mjs`).
+  The teaching and the report of the history matching (#156): the notebook pair `09-discrete-element/04-history-matching-held-out` (level 3,
+  English and Spanish, 28 notebooks per language) teaches the emulators, the implausibility, the choke screen, the three failed-run rules and the
+  held-out test on the committed document without running a particle simulation, and states the negative result (`neither`) without calling the
+  model calibrated; the technical report gains the method (`sec:m-hm`), the protocol, the results with the data of
+  `figures/make_history_match.py`, a discussion subsection (a size law of the fracture energy is named as planned only, not run) and the
+  `dem-history-match` contract in its data section and appendix; `product.json` lists the notebook's pipeline functions as method entry points.
+
 - Gap A of the HP500 lane, held to the setting-only line (#134): the stiff-subspace engine, the multi-fidelity engine and the
   nested stack, run under the strict leave-one-survey-out and the comparison's paired bootstrap (seed 42, 20,000 resamples) with
   the accept and kill rules of the plan written before the run. The contract `hp500-subspace` 1.0.0

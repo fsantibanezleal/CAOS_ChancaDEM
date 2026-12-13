@@ -29,7 +29,8 @@
              "08-crusherbayes/04-when-the-engine-beats-a-regression.ipynb"],
     "M15": ["09-discrete-element/03-three-answers-for-one-jaw.ipynb"],
     "M16": ["09-discrete-element/02-particle-replacement-breakage-step-by-step.ipynb",
-            "09-discrete-element/03-three-answers-for-one-jaw.ipynb"]
+            "09-discrete-element/03-three-answers-for-one-jaw.ipynb"],
+    "M17": ["09-discrete-element/04-history-matching-held-out.ipynb"]
   },
   "contracts": {
     "params-record": ["01-getting-started/02-case-matrix-and-replay.ipynb"],
@@ -52,7 +53,8 @@
     "api": ["01-getting-started/02-case-matrix-and-replay.ipynb"],
     "dem-run": ["09-discrete-element/01-particles-in-a-laboratory-jaw.ipynb",
                 "09-discrete-element/02-particle-replacement-breakage-step-by-step.ipynb",
-                "09-discrete-element/03-three-answers-for-one-jaw.ipynb"]
+                "09-discrete-element/03-three-answers-for-one-jaw.ipynb"],
+    "dem-history-match": ["09-discrete-element/04-history-matching-held-out.ipynb"]
   },
   "stages": {
     "evaluate": ["07-learned-models/02-held-out-draw-and-the-anomaly-guard.ipynb"],
