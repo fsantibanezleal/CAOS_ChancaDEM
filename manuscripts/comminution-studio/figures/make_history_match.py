@@ -466,7 +466,7 @@ def tab_edges(doc: dict) -> None:
     for name, p in doc["verdict"]["kills"]["parameter_outside_range"]["parameters"].items():
         rows.append([PARAM_NAME[name], f"${p['low']:g}$", f"${p['high']:g}$", f"${p['min']:.4g}$", f"${p['max']:.4g}$",
                      f"${100 * p['share_at_lower_edge']:.1f}$", f"${100 * p['share_at_upper_edge']:.1f}$", "no" if not p["outside"] else "yes"])
-    head = ["Parameter", "Low", "High", "Survivors' min", "Survivors' max", "At lower edge (\\%)", "At upper edge (\\%)", "Outside"]
+    head = ["Parameter", "Low", "High", "Min", "Max", "Lower tenth (\\%)", "Upper tenth (\\%)", "Outside"]   # narrow: the caption names them
     mt.write("tab-hm-edges", mt.tabular("@{}l r r r r r r l@{}", head, rows))
 
 
