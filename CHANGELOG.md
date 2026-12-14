@@ -88,7 +88,9 @@ open industrial data.
   `dem/history-match.json`, so the release bake of 0.19.000 was refused after 1,400 s at `Partial stage: data/derived/dem/history-match.json`.
   The six analysed wave files the document reads are committed in `data/examples/history-match/` (about 134 kB; the raw run records
   stay in the data root) and listed as stage inputs, and the workflow builds the document from them after the particle document. The
-  committed wave files rebuild the committed document byte for byte but for its release stamp.
+  committed wave files rebuild the committed document byte for byte but for its release stamp. The document command also rewrites
+  the readiness record of a tree that has an index, as every other command of the bake does (DM-049); before, the staged readiness
+  still said `missing` for the document and the second release bake was refused at `readiness: stale`.
 - Running a history-matching wave again (#148) goes straight to the stored rerun of a point that overflowed its contacts; before, the
   point was simulated from the start until it overflowed again, because a run that ends in a worker error is not stored.
 - The thread guidance of the 16/13.2 mm runs (#152): the guide and the `--threads` help said those runs need 16 threads; they say now

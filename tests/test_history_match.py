@@ -745,17 +745,19 @@ def test_the_document_command_builds_from_wave_files_and_runs_nothing(waves, tmp
 
 
 def test_the_document_command_lists_the_document_in_an_existing_index_and_writes_no_index_otherwise(waves, tmp_path, package_010):
-    """DM-049: building the document refreshes the index's files, so the web reads it without a second bake; without an index the command
-    writes none (the index is the bake's)."""
+    """DM-049: building the document refreshes the index's files and the readiness record, so the web reads it and a staged release tree
+    admits it without a second bake; without an index the command writes neither (they are the bake's)."""
     out = tmp_path / "out"
     (out / "manifests").mkdir(parents=True)
     (out / "manifests" / "index.json").write_text(json.dumps({"schema": "chancadem.index/v1", "cases": [], "files": []}), encoding="utf-8")
     assert hm.main(["--document", "--runs", str(waves), "--output", str(out)], space=_space()) == 0
     index = json.loads((out / "manifests" / "index.json").read_text(encoding="utf-8"))
     assert "dem/history-match.json" in index["files"] and index["cases"] == []
+    ready = json.loads((out / "readiness.json").read_text(encoding="utf-8"))      # the readiness of the tree is rewritten with it
+    assert next(c for c in ready["contracts"] if c["id"] == "dem-history-match")["state"] == "available"
     bare = tmp_path / "bare"
     assert hm.main(["--document", "--runs", str(waves), "--output", str(bare)], space=_space()) == 0
-    assert not (bare / "manifests").exists()
+    assert not (bare / "manifests").exists() and not (bare / "readiness.json").exists()
 
 
 def test_adversarial_the_document_command_never_runs_designs_or_writes_a_wave(waves, tmp_path, package_010, monkeypatch):
