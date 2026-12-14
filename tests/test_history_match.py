@@ -19,13 +19,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from conftest import ROOT
 from pipeline import __version__ as pipeline_version
 from pipeline.dem import history_match as hm
 from pipeline.dem import hm_document, points, runs
 
 FEED = "63/52"
 POINT = points.by_id("63-52")
+ROOT = Path(__file__).resolve().parents[1]
 RELEASED = {"fracture_energy_scale": 1.0, "damage_gamma": 2.0, "restitution_ore_ore": 0.30, "restitution_ore_steel": 0.25,
             "rolling_friction_scale": 1.0, "throw_m": 0.010, "nip_angle_deg": 20.0}
 MEASURED = SimpleNamespace(feed_class=FEED, throughput_kg_h=800.0, throughput_noise_kg_h=8.0, net_power_kw=0.34, net_power_noise_kw=0.0,
