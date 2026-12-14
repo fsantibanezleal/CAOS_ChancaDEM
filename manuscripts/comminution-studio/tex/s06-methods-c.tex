@@ -386,7 +386,7 @@ survey it has seen) and $s_m^2$ is the member's mean squared inner residual. The
 expectation-maximisation update of mixture weights, $w_m\leftarrow\frac{1}{9}\sum_j r_{mj}$ with $r_{mj}$ the responsibility of member $m$ for survey $j$. The
 stack predicts the weighted mean of the members refit on all nine training surveys. A fourth member, CrusherBayes, enters only an exploratory variant: its
 document holds one posterior per survey, so its prediction of a training survey of a fold was fitted with the held-out survey inside the sample, and the
-variant is therefore labelled as not free of leakage and carries no verdict.
+variant is therefore labelled as not free of leakage and is not judged.
 
 \begin{algorithm}[!t]
 \caption{One fold of the three reparameterisations (\texttt{hp500/\allowbreak{}subspace.py}: \texttt{subspace\_fold}, \texttt{multifidelity\_fold}, \texttt{stack\_fold}).}
@@ -410,4 +410,4 @@ variant is therefore labelled as not free of leakage and carries no verdict.
 \emph{Implementation and tests.} \texttt{hp500/\allowbreak{}subspace.py} (\texttt{stiff\_jacobian}, \texttt{subspace\_fold}, \texttt{multifidelity\_fit},
 \texttt{multifidelity\_fold}, \texttt{stack\_weights}, \texttt{stack\_fold}, \texttt{choose}, \texttt{accept\_conditions}, \texttt{stack\_conditions}), reading the
 paired bootstrap of \texttt{hp500/\allowbreak{}comparison.py} and the line of \texttt{hp500/\allowbreak{}blin.py}. The tests check that the prediction of each method ignores the
-targets of its held-out survey and that a change in a training survey does move the choice, that the folds are deterministic, that the subspace uses at most three directions and a penalty of the grid, that a tie goes to the smaller $k$ and the larger penalty, that the multi-fidelity penalty pulls toward the engine, that the stack weights are on the simplex and favour the member that fits, that the largest $L_1$ distance between folds is computed as stated, that each clause of the accept and of the stack rule kills alone, that an exploratory target carries no part of the verdict, and that the paired interval equals that of the comparison module for the same predictions.
+targets of its held-out survey and that a change in a training survey does move the choice, that the folds are deterministic, that the subspace uses at most three directions and a penalty of the grid, that a tie goes to the smaller $k$ and the larger penalty, that the multi-fidelity penalty pulls toward the engine, that the stack weights are on the simplex and favour the member that fits, that the largest $L_1$ distance between folds is computed as stated, that each clause of the accept and of the stack rule kills alone, that an exploratory target carries no part of the outcome, and that the paired interval equals that of the comparison module for the same predictions.
