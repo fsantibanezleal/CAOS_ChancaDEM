@@ -6,6 +6,13 @@ open industrial data.
 
 ## [Unreleased]
 
+## [0.19.000] · 2026-12-14
+
+Two studies held to rules written before their runs: the three reparameterisations of the engine against the setting-only line
+(#134, #157), all rejected on the ten surveys, and the history matching of seven open parameters of the laboratory-jaw particle
+simulation (#135, #141, #146, #156), whose rule neither accepts nor rejects it. The particle runs move to `crushdem` 0.10.0 and the
+release bake builds the history-matching document (#158).
+
 ### Added
 
 - History matching of the laboratory-jaw particle simulation (#135; requirements DM-035 to DM-041):
