@@ -117,9 +117,14 @@ The document of the study (requirements DM-044 to DM-047, catalog row `dem-histo
 has read its verdict:
 
 ```bash
-python data-pipeline/run.py history-match --document --runs <training root>/chancadem-hm            # writes data/derived/dem/history-match.json
-python data-pipeline/run.py history-match --document --runs <training root>/chancadem-hm --output <root>   # <root>/dem/history-match.json
+python data-pipeline/run.py history-match --document --runs data/examples/history-match            # writes data/derived/dem/history-match.json
+python data-pipeline/run.py history-match --document --runs data/examples/history-match --output <root>   # <root>/dem/history-match.json
 ```
+
+The wave files it reads are committed in `data/examples/history-match/` (DM-050): a study copies its analysed wave files there
+from its runs folder when it reads its result, and the raw run records stay in the data root. The generation workflow builds the
+document from that folder after the particle document, so `scripts/local/02_generate-data.ps1 --release` (or `.sh`) stages it with
+the rest; before 0.19.000 no step built it and the release bake was refused at `Partial stage: data/derived/dem/history-match.json`.
 
 It also lists the document in the `files` of the index of the same root when that index exists (`data/derived/manifests/index.json` by default; none is
 written where none exists), so the web finds it without a second bake (DM-049). The command only reads the wave files: it runs and designs nothing, writes nothing into the runs folder, names the files by file name

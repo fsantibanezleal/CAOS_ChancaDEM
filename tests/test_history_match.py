@@ -13,11 +13,13 @@ import dataclasses
 import json
 import math
 import shutil
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+from conftest import ROOT
 from pipeline import __version__ as pipeline_version
 from pipeline.dem import history_match as hm
 from pipeline.dem import hm_document, points, runs
@@ -880,3 +882,42 @@ def test_adversarial_a_held_out_run_without_ratios_is_listed_and_counts_in_neith
     assert run["ratios"] is None and run["meets"] is None and run["entry"] is None
     ev = doc["verdict"]["kills"]["held_out_throughput"]["feeds"][HELD_OUT[0]]
     assert ev["runs_with_ratios"] == 8 and ev["above_limit"] == 8 and "p3" not in doc["verdict"]["clause_2"]["points_meeting"][HELD_OUT[0]]
+
+
+COMMITTED_WAVES = ROOT / "data" / "examples" / "history-match"
+COMMITTED_DOCUMENT = ROOT / "data" / "derived" / "dem" / "history-match.json"
+WAVE_FILES = ["wave-01.json", "wave-02.json", "wave-03.json", "wave-04.json", "wave-04-31.5-26.5.json", "wave-04-16-13.2.json"]
+
+
+def test_the_release_generation_builds_the_document_from_the_committed_wave_files() -> None:
+    """DM-050: the generation workflow has a step that builds the document from the committed wave files, after the particle
+    document, so a staged release tree holds it; the folder holds the six wave files the document reads."""
+    config = json.loads((ROOT / "scripts" / "local" / "workflow.json").read_text(encoding="utf-8"))
+    steps = config["generation"]
+    args = [s["args"] for s in steps if s["script"] == "data-pipeline/run.py"]
+    want = ["history-match", "--document", "--runs", "data/examples/history-match", "--output", "{derived}"]
+    assert want in args and args.index(want) > args.index(["dem", "--output", "{derived}"])
+    assert sorted(p.name for p in COMMITTED_WAVES.glob("wave-*.json")) == sorted(WAVE_FILES)
+    assert {f"data/examples/history-match/{n}" for n in WAVE_FILES} <= set(config["stage_inputs"])   # in the admitted source identity
+
+
+def _document_from(folder: Path, out: Path) -> dict:
+    assert hm.main(["--document", "--runs", str(folder), "--output", str(out)]) == 0
+    doc = json.loads((out / "dem" / "history-match.json").read_text(encoding="utf-8"))
+    doc.pop("engine_version")                                                   # the release stamp; readiness judges it, not this test
+    return doc
+
+
+@needs_package
+def test_adversarial_the_committed_wave_files_rebuild_the_committed_document_and_a_missing_one_is_caught(tmp_path) -> None:
+    """DM-050: the committed wave files rebuild the committed document (all but its release stamp); with one held-out wave file
+    removed the document built differs (it is pending), so the comparison fails a tree whose inputs are not the document's."""
+    committed = json.loads(COMMITTED_DOCUMENT.read_text(encoding="utf-8"))
+    committed.pop("engine_version")
+    assert _document_from(COMMITTED_WAVES, tmp_path / "a") == committed
+    planted = tmp_path / "planted"
+    shutil.copytree(COMMITTED_WAVES, planted)
+    (planted / "wave-04-16-13.2.json").unlink()
+    rebuilt = _document_from(planted, tmp_path / "b")
+    assert rebuilt != committed and rebuilt["verdict"]["result"] == "pending"
+
