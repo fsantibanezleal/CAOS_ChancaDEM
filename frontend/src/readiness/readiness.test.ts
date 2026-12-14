@@ -30,7 +30,7 @@ const DOCUMENTS: Array<[string, Readiness]> = [['provider tree', fixture], ...(c
 const VIEWS: Record<string, string[]> = {
   ...GROUP_ROWS,
   experiments: ['case-index', 'case-manifest', 'trace', 'hp500-backbone', 'hp500-loo'],
-  benchmark: ['case-index', 'case-manifest', 'trace', 'hp500-loo', 'hp500-crusherbayes', 'surrogate-model', 'anomaly-model', 'model-metrics'],
+  benchmark: ['case-index', 'case-manifest', 'trace', 'hp500-loo', 'hp500-crusherbayes', 'hp500-subspace', 'surrogate-model', 'anomaly-model', 'model-metrics'],
   implementation: fixture.contracts.map((c) => c.id),
 };
 

@@ -1,5 +1,5 @@
 // The web side of the ChancaDEM contracts (docs/contracts/catalog.md): the case documents (case-index, case-manifest, trace),
-// the HP500 documents (hp500-backbone, hp500-loo, hp500-crusherbayes, hp500-comparison), the two model slots (surrogate-model, anomaly-model), the model metrics, the
+// the HP500 documents (hp500-backbone, hp500-loo, hp500-crusherbayes, hp500-comparison, hp500-subspace), the two model slots (surrogate-model, anomaly-model), the model metrics, the
 // particle-simulation document (dem-run) and the readiness document. The types of the first three and of readiness are GENERATED: contract.gen.ts comes from
 // docs/contracts/api.openapi.json, whose components are the schema files of docs/contracts/schemas/ (ADR-0080 decision 2;
 // `npm run contracts:types`, checked by `npm run build`), and the names below are aliases of the generated types. The
@@ -48,6 +48,7 @@ export const SCHEMAS = {
   loo: 'chancadem.hp500.loo/v1',
   crusherbayes: 'chancadem.hp500.crusherbayes/v1',
   comparison: 'chancadem.hp500.comparison/v1',
+  subspace: 'chancadem.hp500.subspace/v1',
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
@@ -61,6 +62,7 @@ export const SCHEMAS = {
   loo: string;
   crusherbayes: string;
   comparison: string;
+  subspace: string;
   surrogate: Schemas['SurrogateModel']['schema'];
   anomaly: string;
   metrics: string;
@@ -465,6 +467,76 @@ export const HP500_COMPARISON = {
   targets: PER_TARGET(CMP_TARGET),
 } as const satisfies Record<string, Kind>;
 export type Hp500Comparison = Of<{ readonly object: typeof HP500_COMPARISON }>;
+
+const SS_PAIRED = { object: { mean_diff_pts: 'number', ci95: { tuple: ['number', 'number'] }, wins: 'integer', p_better: 'number' } } as const;
+const SS_CHECK = {
+  object: {
+    passes: 'boolean',
+    exploratory: 'boolean',
+    numbers: { map: { union: ['number', 'string', { nullable: 'number' }] } },
+    conditions: { map: 'boolean' },
+  },
+} as const;
+// A fold carries the choices its method made from the nine training surveys: the stiff-subspace fold, the multi-fidelity fold and the stack fold.
+const SS_FOLD = {
+  union: [
+    { object: { survey: 'integer', k: 'integer', lambda: 'number', rank: 'integer', singular_values: SERIES, z: SERIES, inner_mape_pct: 'number', tie: 'boolean', fallback: 'boolean' } },
+    { object: { survey: 'integer', lambda: 'number', rho: 'number', a: 'number', b: 'number', inner_mape_pct: 'number', tie: 'boolean' } },
+    { object: { survey: 'integer', members: { array: 'string' }, weights: { map: 'number' }, sigma: { map: 'number' }, member_pred: { map: 'number' } } },
+  ],
+} as const;
+const SS_TARGET = { object: { pred: SERIES, ape_pct: SERIES, mape_pct: 'number', paired: SS_PAIRED, folds: { array: SS_FOLD }, check: SS_CHECK } } as const;
+const SS_STACK_TARGET = {
+  object: {
+    members: { array: 'string' },
+    member_mape_pct: { map: 'number' },
+    best_member: 'string',
+    best_member_mape_pct: 'number',
+    margin_pts: 'number',
+    max_l1_weight_distance: 'number',
+    mean_weights: { map: 'number' },
+  },
+} as const;
+const SS_REF_TARGET = { object: { mape_pct: 'number', ape_pct: SERIES } } as const;
+
+/** hp500-subspace: three held-out predictors of the HP500 throughput and power against the setting-only line, with their paired differences and the verdicts of the written rules. */
+export const HP500_SUBSPACE = {
+  schema: { enum: ['chancadem.hp500.subspace/v1'] },
+  source: SOURCE,
+  engine_version: 'string',
+  n: 'integer',
+  bootstrap: { object: { method: 'string', resamples: 'integer', seed: 'integer', quantiles: { tuple: ['number', 'number'] } } },
+  inputs: { object: { backbone: CMP_INPUT, loo: CMP_INPUT, crusherbayes: { nullable: CMP_INPUT } } },
+  crusherbayes: { object: { included: 'boolean', note: { nullable: 'text' } } },
+  protocol: {
+    object: {
+      folds: 'string',
+      scalars: { array: 'string' },
+      k_grid: { array: 'integer' },
+      lambda_grid: SERIES,
+      jacobian_step: 'number',
+      gauss_newton_iterations: 'integer',
+      rank_tolerance: 'number',
+      rules: { object: { accept_diff_pts: 'number', accept_other_max_pts: 'number', stack_margin_pts: 'number', stack_max_l1: 'number' } },
+    },
+  },
+  measured: PER_TARGET(SERIES),
+  reference: { object: { method: { enum: ['B_lin'] }, targets: PER_TARGET(SS_REF_TARGET) } },
+  methods: {
+    array: {
+      object: {
+        id: { enum: ['A5_subspace', 'A3_multifidelity', 'A4_stack', 'A4_stack_crusherbayes'] },
+        label: 'string',
+        rule: { enum: ['accept_vs_blin', 'kill_stack'] },
+        leakage_free: 'boolean',
+        targets: PER_TARGET(SS_TARGET),
+        stack: { nullable: PER_TARGET(SS_STACK_TARGET) },
+        verdict: { object: { verdict: { enum: ['accepted', 'killed', 'retained', 'not_evaluated'] }, basis: 'string' } },
+      },
+    },
+  },
+} as const satisfies Record<string, Kind>;
+export type Hp500Subspace = Of<{ readonly object: typeof HP500_SUBSPACE }>;
 
 /** The training range of a continuous input, [low, high], and the ranges of every continuous input of every machine (training.input_ranges of both model contracts). */
 const BOUNDS = { tuple: ['number', 'number'] } as const;
