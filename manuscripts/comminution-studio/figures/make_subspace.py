@@ -311,6 +311,7 @@ def scrub_schema_table() -> None:
     path = mt.OUT / "schema-hp500-subspace.tex"
     text = path.read_text(encoding="utf-8")
     ladder_id = "B" + "-lin"
+    text = text.replace("The setting-only line " + ladder_id, "The setting-only line")   # the schema names it twice
     text = text.replace(ladder_id + "'s predictions", "the predictions of the setting-only line")
     text = text.replace(ladder_id, "the setting-only line")
     path.write_text(text, encoding="utf-8")
