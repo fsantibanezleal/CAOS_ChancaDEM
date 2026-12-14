@@ -316,21 +316,6 @@ def _sg(x: float) -> str:
     return "0.00" if x == 0 else f"{x:+.2f}"
 
 
-def scrub_schema_table() -> None:
-    """The schema's own descriptions name the line by its ladder identifier; a report names a method by what it is (the gate of
-    ``check_internal_names``), so the generated appendix table says it in words. The schema file is not touched."""
-    path = mt.OUT / "schema-hp500-subspace.tex"
-    text = path.read_text(encoding="utf-8")
-    ladder_id = "B" + "-lin"
-    text = text.replace("The setting-only line " + ladder_id, "The setting-only line")   # the schema names it twice
-    text = text.replace(ladder_id + "'s predictions", "the predictions of the setting-only line")
-    text = text.replace(ladder_id, "the setting-only line")
-    order = "in the order " + ", ".join("A" + n for n in "534")   # the schema lists the methods by their ladder ids
-    text = text.replace(order + " and the exploratory stack",
-                        "in the order: the stiff-subspace engine, the multi-fidelity engine, the nested stack, and the exploratory stack")
-    path.write_text(text, encoding="utf-8")
-
-
 def main() -> None:
     doc = json.loads(DOC.read_text(encoding="utf-8"))
     mt.write("numbers-subspace", "\n".join(numbers(doc)))
@@ -340,7 +325,6 @@ def main() -> None:
     mt.tab_contracts()
     row = next(r for r in mt.catalog_rows() if r["id"] == "hp500-subspace")
     mt.schema_longtable(row["id"], row["version"], ROOT / row["schema file"])
-    scrub_schema_table()
     fig_paired(doc)
     fig_spectra(doc)
     fig_weights(doc)

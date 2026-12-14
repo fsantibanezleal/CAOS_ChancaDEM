@@ -31,6 +31,18 @@ not monitored. The nine raw records with their wall-time files and the frames of
 21 files in `<data root>/chancadem/dem-runs`. The document they give equals that of 0.18.000 field by field but for
 `package.version`, and the three replay files are byte for byte those of 0.18.000.
 
+The history-matching waves (the six committed wave files in `data/examples/history-match/`, `runs[].wall_s`) ran on the same
+workstation and package with the command's defaults, nine runs in parallel with one thread each:
+
+```
+$ (cwd .) python.exe data-pipeline/run.py history-match --wave N --runs <training root>/chancadem-hm --feed <feed> --jobs 9 --threads 1
+```
+
+The 36 calibration runs took 152,635 s summed (497 to 12,247 s each; the longest run of a wave 5,010, 6,474, 12,247 and 5,596 s)
+and the 18 held-out runs 109,073 s (the longest 14,256 s), 261,708 s in all. The first held-out wave at 16/13.2 mm, run two at a
+time with 16 threads each as the guide then said, ended at its 10-hour timeout and was run again with these defaults
+(CAOS_ChancaDEM#152); its times are not in the files. Their memory was not monitored.
+
 ## Release 0.18.000
 
 Release 0.18.000 changes no stage of the bake; its only change of the pipeline is the particle document on `crushdem` 0.9.1

@@ -587,9 +587,6 @@ def main() -> None:
     mt.tab_contracts()
     row = next(r for r in mt.catalog_rows() if r["id"] == "dem-history-match")
     mt.schema_longtable(row["id"], row["version"], ROOT / row["schema file"])
-    table = mt.OUT / "schema-dem-history-match.tex"   # the schema cites the study's coordination plan, which a reader cannot open
-    text = table.read_text(encoding="utf-8").replace(" (decision 2 of the coordination plan of the study)", "")
-    table.write_text(text, encoding="utf-8", newline="\n")
     fig_region(doc)
     fig_plane(doc)
     print("history-matching tables and figures written to", mt.OUT, "and", HERE)
