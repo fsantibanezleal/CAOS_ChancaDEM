@@ -650,7 +650,7 @@ The four expectations of the study's design (Section~\ref{sec:protocol-dem}) rea
 
 Two sensitivities were run at the coarse feed of that study. Over three seeds of the product's case the window throughput is $\demStudySingleCoarseSeedsQMin$ to $\demStudySingleCoarseSeedsQMax$~kg/h (mean $\demStudySingleCoarseSeedsQMean$, coefficient of variation $\demStudySingleCoarseSeedsQCvPct$ percent) and the net power $\demStudySingleCoarseSeedsPMin$ to $\demStudySingleCoarseSeedsPMax$~kW ($\demStudySingleCoarseSeedsPCvPct$ percent); $\demStudySingleCoarseSeedsComplete$ of the three complete, and the window of the one that stalls closed before it stalled. With a nip angle of $15$ degrees the run completes with $\demStudyNipLowCoarseQ$~kg/h and $\demStudyNipLowCoarseP$~kW: the throughput is further from the measurement than with $20$ degrees and the net power inside its band. With $25$ degrees the run stalls after $\demHeldNipHighCoarsePassed$~kg and is not a result for that angle.
 
-\begin{table}[!t]
+\begin{table}[!tp]
 \centering
 \caption{The runs of the study of crushdem~\demStudyPackageVersion{}, every batch offered at once, read from the copy of its record: the settings (Table~\ref{tab:dem-study-design}), the feed class (mm) and the seed, how the run ended and after how many strokes, the window throughput $Q$, net power $\bar P$ (with the standard error of the window mean) and energy per kilogram $E$, each with its relative error against the measurement and, where the package sets a band, the word of its decision; the product's $P_{80}$ (mm) and its mass above $13.2$~mm. For a run marked $^{\dagger}$ the window is the strokes before its stop and not a steady discharge of the whole batch: the record's decision carries that caveat, and the row describes the run while it ran. Generated from \texttt{crushdem-jaw-study.json}.}
 \label{tab:dem-study-results}
@@ -659,7 +659,7 @@ Two sensitivities were run at the coarse feed of that study. Over three seeds of
 \resizebox{\textwidth}{!}{\input{tables/tab-dem-study-results}}
 \end{table}
 
-\begin{table}[!t]
+\begin{table}[!tp]
 \centering
 \caption{What happened inside each run of the study of crushdem~\demStudyPackageVersion{}: the largest overlap any sphere reached (of its radius), the mass passed per stroke from the first stroke to the last discharge, the largest number of spheres alive, the breakage events, the replacements in which the pieces kept load with the energy kept, the spheres broken at the failure overlap (of them, left as fines), the services in which such a sphere could not be replaced, the placements deferred for want of room, and the energy the replacements injected beside the energy the broken spheres absorbed. Generated from \texttt{crushdem-jaw-study.json}.}
 \label{tab:dem-study-mechanics}
@@ -668,7 +668,7 @@ Two sensitivities were run at the coarse feed of that study. Over three seeds of
 \resizebox{\textwidth}{!}{\input{tables/tab-dem-study-mechanics}}
 \end{table}
 
-\begin{figure}[!t]
+\begin{figure}[!tp]
 \centering
 \includegraphics[width=\textwidth]{fig-dem-study.pdf}
 \caption{The study of crushdem~\demStudyPackageVersion{}, every batch offered at once, by feed class: (a) the mass passed per stroke up to the last discharge, (b) the net power of the window with $\pm$ one standard error and (c) the energy per kilogram of the window, for every run of the record, against the measurement (line) with its band (shaded; the energy per kilogram has none). A hollow mark is a run that did not complete; marks of one feed class are set a little apart, and the seeds of one case further apart. Generated from \texttt{crushdem-jaw-study.json}.}

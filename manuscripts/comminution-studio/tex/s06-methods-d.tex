@@ -459,7 +459,7 @@ with $\epsilon=10^{-8}$ a jitter on the standardized kernel, and a constant mean
 \mu(\mathbf x_*)=\hat m+\mathbf k_*^{\top}K^{-1}(\mathbf y-\hat m\mathbf 1),\qquad s^2(\mathbf x_*)=\sigma_f^2-\mathbf k_*^{\top}K^{-1}\mathbf k_*+\frac{\bigl(1-\mathbf 1^{\top}K^{-1}\mathbf k_*\bigr)^2}{\mathbf 1^{\top}K^{-1}\mathbf 1},
 \label{eq:hm-post}
 \end{equation}
-the last term being the uncertainty of the constant mean itself. The hyperparameters $\boldsymbol\theta=(\ln\ell_1,\ldots,\ln\ell_{\hmNParams},\ln\sigma_f^2,\ln\sigma_n^2)$ maximise the log marginal likelihood of the standardized outputs,
+the last term being the uncertainty of the constant mean itself. The hyperparameters $\boldsymbol\theta$, the logarithms of the $\hmNParams$ length scales $\ell_i$, of the signal variance $\sigma_f^2$ and of the noise variance $\sigma_n^2$, maximise the log marginal likelihood of the standardized outputs,
 \begin{equation}
 \ln p(\mathbf y\mid X,\boldsymbol\theta)=-\tfrac12(\mathbf y-\hat m\mathbf 1)^{\top}K^{-1}(\mathbf y-\hat m\mathbf 1)-\tfrac12\ln\lvert K\rvert-\tfrac n2\ln 2\pi,
 \label{eq:hm-lml}

@@ -22,7 +22,8 @@ output root under a process-tree monitor, and the engine time per case, in \text
 \item \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}make\_figs.py} regenerates the figures as vector PDF (matplotlib, from the
 notebook environment); three of them call the engine code (the chamber functions, the drift response of survey 1 and the
 particle-replacement walk);
-\item \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}make\_subspace.py} and \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}make\_history\_match.py} (the notebook environment, after \texttt{make\_tables.py}) regenerate the tables, macros and figures of the three reparameterisations and of the history matching from \texttt{subspace.json}, \texttt{history-match.json} and the committed wave files;
+\item \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}make\_subspace.py}\newline regenerates the tables, macros and figures of the three reparameterisations from \texttt{subspace.json}, in the notebook environment and after \texttt{make\_tables.py};
+\item \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}make\_history\_\allowbreak{}match.py} regenerates those of the history matching from \texttt{history-\allowbreak{}match.json} and the committed wave files, in the same environment and order;
 \item \texttt{latexmk -pdf main.tex}, run in \texttt{manuscripts/\allowbreak{}comminution-studio/\allowbreak{}tex}, builds the report.
 \end{itemize}
 
