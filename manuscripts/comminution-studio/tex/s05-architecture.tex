@@ -207,13 +207,16 @@ the release, and the document differs from the committed one only in its \texttt
 stage takes seconds to minutes. The built site is $\resSite$~MB, of which $\resWasm$~MB is the ONNX Runtime WebAssembly binary.
 
 \emph{What release \docrelease{} measured again.} The table is the measurement of release 0.17.000, kept because release
-\docrelease{} changes no stage of the bake: its only change of the pipeline is the particle document on \texttt{crushdem}
-\demPackageVersion{}. Its release bake ran through the product's generation script, the model step, the bake and the
-particle document from the stored runs in one staged tree, unthrottled: $1{,}535$~s with a peak of $1{,}617$~MB over the
-processes, with $83$ documents valid and the set promoted, and every artifact it wrote equals that of 0.17.000 but for the version
-stamps, except the particle document and the readiness record, which states the new version of its contract and the digest of the catalog. The nine runs on \texttt{crushdem} \demPackageVersion{} took $33{,}645$~s of wall
-time summed over the runs: the nine started together, eight of them with one thread each, which ended within $5{,}046$~s; the
-second case's run at the fine feed, with sixteen threads, ended in $5{,}478$~s. Their memory was not monitored.
+\docrelease{} changes no stage of the bake: it adds the history-matching document, which the generation builds from the six
+committed wave files, and the particle document on \texttt{crushdem} \demPackageVersion{}. Its release bake ran through the
+product's generation script, the model step, the bake, the particle document and the history-matching document from the stored
+runs in one staged tree: $1{,}401$~s with a peak of $1{,}471$~MB over the processes, beside other work on the workstation, with
+$87$ documents valid and the set promoted. Every artifact it wrote equals that of 0.18.000 but for the version stamps, except
+the particle document, whose only other change is the version of the package, and the index of the contract fixtures, which now
+lists the history-matching document. The nine runs on \texttt{crushdem} \demPackageVersion{} took $60{,}358$~s of wall time
+summed over the runs: the nine started together with one thread each and ended within $14{,}634$~s, the longest being the
+second case's run at the fine feed; the document they give equals that of 0.18.000 but for the version of the package, and its
+replay frames are the same byte for byte. Their memory was not monitored.
 
 \begin{table}[!t]
 \centering
