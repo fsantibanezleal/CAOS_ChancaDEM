@@ -363,7 +363,7 @@ steps, their ratio, acceptance fraction, retained samples and whether the criter
 Table~\ref{tab:subspace} gives, for each of the three methods of Section~\ref{sec:m-gap-a}, the held-out error of the strict leave-one-survey-out on the $\gaN$ surveys, the
 paired mean difference to the setting-only line (Equation~\eqref{eq:ga-d}) with its $95\%$ interval, the number of surveys on which the line has the lower error and the
 clauses of the rule of Section~\ref{sec:protocol-gap-a} that the method meets. The line scores $\gaLineT\%$ on throughput and $\gaLineP\%$ on power. All three methods are killed by the rule as it was
-written before the run, and the reasons differ.
+written before the run, and the reasons differ. Figure~\ref{fig:subspace} draws the paired difference of each method at each survey with its mean and interval: no mean lies below the margin with its interval below zero, the stiff subspace on power lies wholly above zero, and the largest favourable difference of the stiff subspace on throughput and of the multi-fidelity engine on power is at survey 7 ($\gaSubTSeven$ and $\gaMultiPSeven$ points).
 
 \begin{table}[!t]
 \centering
@@ -379,8 +379,8 @@ is lower, and the clauses of the accept rule met. Generated from \texttt{subspac
 and the mean is above the margin the rule asks for ($-\gaAccDiff$ points). The mean is not even a property of most surveys: the line is lower on $\gaSubTWins$ of the $\gaN$, and the
 whole of the gain is one survey. At survey 7 the difference to the line is $\gaSubTSeven$ points (the method better); without that survey the mean is $\gaSubTNoSeven$ points, on the wrong side of zero. The
 mechanism is visible in the decomposition of the fold Jacobian (Figure~\ref{fig:subspace-spectra}, Table~\ref{tab:subspace-folds}). On throughput the Jacobian has numerical rank $\gaSubTRank$ in every fold, with a single
-singular value of $\gaSubTSvOne$ and the other seven at zero: the engine's throughput responds, over the nine training inputs, to the reference capacity \texttt{q\_ref\_tph} alone, so there is one stiff
-direction to fit and $k=\gaSubTKOne$ in all $\gaN$ folds. The ridge sits at the upper edge of its grid in $\gaSubTEdge$ folds, which leaves the engine close to its shipped calibration with at most one rescale of its capacity. On power the rank is $\gaSubPRank$ (singular
+singular value of $\gaSubTSvOne$ and the other seven at zero: the engine's throughput responds, over the nine training inputs, to the reference capacity \texttt{q\_ref\_tph} alone (the single singular value, $\gaSubTSvOne$, is three times the prior standard deviation $0.25$ of the logarithm of the reference capacity, the column of that scalar over nine surveys), so there is one stiff
+direction to fit and $k=1$ in $\gaSubTKOne$ of the $\gaN$ folds. The ridge sits at the upper edge of its grid in $\gaSubTEdge$ folds, which leaves the engine close to its shipped calibration with at most one rescale of its capacity. On power the rank is $\gaSubPRank$ (singular
 values $\gaSubPSvOne$ for the largest and $\gaSubPSvLast$ for the sixth), $k$ is one in $\gaSubPKOne$ folds and three in $\gaSubPKThree$, and the method reaches $\gaSubPMape\%$: the mean difference is $+\gaSubPD$ points
 with the interval $+\gaSubPLo$ to $+\gaSubPHi$, entirely above zero, so the stiff subspace is decidedly \emph{worse} than the line on power. The method is tested on both targets, each in turn with the other as the
 guard: on throughput it fails the three clauses and on power it fails the margin and the sign clauses (the guard clause on power, which reads the throughput difference of $\gaSubTD$ points, holds).
@@ -394,7 +394,7 @@ method on power, exploratory and not judged, reaches $\gaMultiPMape\%$ with a di
 It is not below its best member by $\gaStackMargin$ points on either target: on throughput its best member is the engine refit at $\gaStackTBestMape\%$ and the stack is $\gaStackTMargin$ points above it,
 on power its best member is the setting-only line at $\gaStackPBestMape\%$ and the stack is $\gaStackPMargin$ points above it (Table~\ref{tab:subspace-stack}). The weights are also unstable: the largest
 $L_1$ distance between the weight vectors of two folds is $\gaStackTL$ on throughput and $\gaStackPL$ on power, against the bound of $\gaStackL$ (Figure~\ref{fig:subspace-weights}). A distance of $2$ is the largest an
-$L_1$ distance between two points of the simplex can take: on throughput the weights of at least one pair of folds sit on different members entirely (all of it on the engine refit in one fold, on the setting-only line in another). The variant with CrusherBayes
+$L_1$ distance between two points of the simplex can take: on throughput the weights of at least one pair of folds sit on different members entirely (all of it on the line on the setting and the feed size when survey 3 is held out, all of it on the setting-only line when survey 7 is held out; the engine refit never takes the whole weight). The variant with CrusherBayes
 as a member, exploratory and not free of leakage, reaches $\gaStackCbTMape\%$ and $\gaStackCbPMape\%$; its mean difference on power is $+\gaStackCbPD$ with the interval $+\gaStackCbPLo$ to $+\gaStackCbPHi$, which
 excludes zero on the wrong side, and its outcome is \texttt{\gaStackCbVerdict}.
 
@@ -743,7 +743,7 @@ The history matching of Section~\ref{sec:m-hm} was run with the protocol of Sect
 
 \begin{table}[!t]
 \centering
-\caption{How the runs of the four calibration waves ended and entered the emulators, as the committed document records them: the runs of the wave, the number that entered as complete, drained, choked or with no entry, the number that stopped at the stroke limit or stalled, and the number the choke screen labels choked. Generated from \texttt{history-match.json}.}
+\caption{How the runs of the four calibration waves ended and entered the emulators, as the committed document records them: the runs of the wave, the number that entered as complete, drained, choked or with no entry, the number that stopped at the stroke limit or stalled, and the number the choke screen labels choked (the screen of wave $w$ reads the runs of waves 1 to $w$, so the column is cumulative and its total is that of wave 4). Generated from \texttt{history-match.json}.}
 \label{tab:hm-runs}
 \footnotesize
 \input{tables/tab-hm-runs}
@@ -795,7 +795,7 @@ The history matching of Section~\ref{sec:m-hm} was run with the protocol of Sect
 \input{tables/tab-hm-held}
 \end{table}
 
-\emph{The kills and the outcome.} Table~\ref{tab:hm-outcome} reads each clause and each kill. The region is not empty. At the middle feed $\hmAboveMid$ of the $\hmRunsRatMid$ points with ratios have a throughput ratio above $\hmKillT$ and at the fine feed $\hmAboveFine$ of $\hmRunsRatFine$, and the lowest throughput ratios are $\hmMinTMid$ and $\hmMinTFine$, so the second kill fires at neither. Table~\ref{tab:hm-edges} gives where the survivors lie in each parameter's range: $\hmNOutside$ parameters leave it, and the largest share of survivors at an edge is $\hmEdgeMaxShare$ percent, at the $\hmEdgeMaxSide$ edge of the \hmEdgeMaxName{}. No kill fires, clause 1 holds and clause 2 does not, so by Equation~\eqref{eq:hm-result} the result is \emph{\hmResult}.
+\emph{The kills and the outcome.} Table~\ref{tab:hm-outcome} reads each clause and each kill. The region is not empty. At the middle feed $\hmAboveMid$ of the $\hmRunsRatMid$ points with ratios have a throughput ratio above $\hmKillT$ and at the fine feed $\hmAboveFine$ of $\hmRunsRatFine$, and the lowest throughput ratios are $\hmMinTMid$ and $\hmMinTFine$, so the second kill fires at neither. Table~\ref{tab:hm-edges} gives where the survivors lie in each parameter's range: $\hmNOutside$ parameters leave it, and the largest share of survivors at an edge is $\hmEdgeMaxShare$ percent, at the $\hmEdgeMaxSide$ edge of the \hmEdgeMaxName{} (against $2$ percent for a uniform spread). No kill fires, clause 1 holds and clause 2 does not, so by Equation~\eqref{eq:hm-result} the result is \emph{\hmResult}.
 
 \begin{table}[!t]
 \centering
@@ -807,7 +807,7 @@ The history matching of Section~\ref{sec:m-hm} was run with the protocol of Sect
 
 \begin{table}[!t]
 \centering
-\caption{Where the survivors of wave 4 lie in each parameter's range, the evidence of the third kill: the range of the space (Low, High), the smallest and largest value among the survivors (Min, Max), and the share of the survivors in the extreme tenth of the range at each edge, in percent (Lower tenth, Upper tenth). A parameter is outside when a survivor leaves the range. Generated from \texttt{history-match.json}.}
+\caption{Where the survivors of wave 4 lie in each parameter's range, the evidence of the third kill: the range of the space (Low, High), the smallest and largest value among the survivors (Min, Max), and the share of the survivors within the extreme two percent of the range at each edge (a unit-cube coordinate below $0.02$ or above $0.98$), in percent, against $2$ percent for survivors spread uniformly (Lower 2\%, Upper 2\%). A parameter is outside when a survivor leaves the range. Generated from \texttt{history-match.json}.}
 \label{tab:hm-edges}
 \footnotesize
 \input{tables/tab-hm-edges}

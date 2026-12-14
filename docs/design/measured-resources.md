@@ -5,10 +5,10 @@ and what releases 0.19.000 and 0.18.000 measured again (the next two sections).
 
 ## Release 0.19.000
 
-Release 0.19.000 adds two documents to the bake and changes none of its stages: the history-matching document
-(`dem-history-match`), which the generation now builds from the six committed wave files in `data/examples/history-match/`
-(requirement DM-050), and the particle document on `crushdem` 0.10.0. The reparameterisation document (`hp500-subspace`) is
-built by the HP500 step, as before. Measured on 2026-12-13 with `tools/audit/measure_command.py`, beside other sessions' work on
+Release 0.19.000 adds two documents to the bake: the reparameterisation document (`hp500-subspace`), which the HP500 step
+now writes after the comparison document, and the history-matching document (`dem-history-match`), which the generation builds
+from the six committed wave files in `data/examples/history-match/` (requirement DM-050); its particle document is on `crushdem`
+0.10.0. Measured on 2026-12-13 with `tools/audit/measure_command.py`, beside other sessions' work on
 the workstation, so the time is an upper figure:
 
 ```
@@ -16,7 +16,7 @@ $ (cwd .) bash scripts/local/02_generate-data.sh --release      # models, all, d
 bake: exit 0, 1400.59 s, peak 1471.3 MB over the processes; 87 documents valid, the set promoted
 ```
 
-Every artifact it wrote equals that of 0.18.000 but for the version stamps, except the particle document, whose only other
+Every artifact it wrote that 0.18.000 also wrote equals it but for the version stamps, except the particle document, whose only other
 change is `package.version` (0.9.1 to 0.10.0), and the fixture index, which now lists the history-matching document. Two
 earlier release bakes of this release were refused: the first at "Partial stage: data/derived/dem/history-match.json", because
 the generation had no step that builds that document (fixed by DM-050), and the second at "readiness: stale", after 1,391 s and a
