@@ -80,7 +80,14 @@ open industrial data.
   `notebooks/requirements.txt` and the install cell and metadata of the six particle notebooks, which are executed again on 0.10.0.
   The runs of the settings the product names run as in 0.9.1 (the package's released-path tests), but the stored raw records are
   keyed by the bytes of the installed package, so the stored runs of release 0.18.000 no longer match: the next release bake runs the nine
-  particle runs again (about 7 hours on nine cores), and the document is read from them as before.
+  particle runs again (about 7 hours on nine cores), and the document is read from them as before. The nine runs of this release
+  took 60,358 s summed and 244 minutes of wall clock with `--jobs 9 --threads 1`; their document equals that of 0.18.000 but for
+  the package version, and the replay frames are the same byte for byte (`docs/design/measured-resources.md`).
+- The technical report 0.19.000: the abstract, the contributions and the conclusions state the reparameterisations of the engine
+  and the history matching; its tables, macros and the dataflow figure are regenerated from the release bake (1,400.6 s, peak
+  1,471.3 MB); process vocabulary is removed from its text (the outcome table of the history matching is `tab-hm-outcome`); the
+  edges table of the history matching fits the text width; `make_subspace.py` no longer names the setting-only line twice in the
+  appendix schema table.
 
 ### Fixed
 
