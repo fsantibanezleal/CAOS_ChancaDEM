@@ -14,7 +14,7 @@ and the readiness document; \texttt{python data-pipeline/\allowbreak{}run.py hp5
 \item the study of the package that separates the changes of the model is the package's own command, \texttt{python validation/\allowbreak{}jaw\_study.py} in its development repository~\cite{crushdem2026}, which is not public, whose record \texttt{validation/\allowbreak{}results/\allowbreak{}jaw\_study.json} this report reads from a copy, \texttt{manuscripts/\allowbreak{}comminution-studio/\allowbreak{}data/\allowbreak{}crushdem-jaw-study.json}, with its digest in \texttt{data/\allowbreak{}sha256.txt};
 \item \texttt{python data-pipeline/\allowbreak{}run.py models} draws the sweeps, trains and exports the two learned models and scores them held out (torch on the
 processor);
-\item \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}make\_tables.py} regenerates every table of the report from the committed artifacts, but those of the two studies the next item names,, the
+\item \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}make\_tables.py} regenerates every table of the report but those of the two studies named after \texttt{make\_figs.py}, from the committed artifacts, the
 catalog and the schemas, recomputes the engine parity figure, runs the bootstrap over the surveys and the published throughput model
 (\texttt{heldout\_uq.py}), and writes the digests of \texttt{data/\allowbreak{}sha256.txt};
 \item \texttt{python manuscripts/\allowbreak{}comminution-studio/\allowbreak{}figures/\allowbreak{}measure\_resources.py} records the measured resources of the stages, each run into a sandbox
