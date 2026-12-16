@@ -6,6 +6,13 @@ open industrial data.
 
 ## [Unreleased]
 
+## [0.19.000] · 2026-12-14
+
+Two studies held to rules written before their runs: the three reparameterisations of the engine against the setting-only line
+(#134, #157), all rejected on the ten surveys, and the history matching of seven open parameters of the laboratory-jaw particle
+simulation (#135, #141, #146, #156), whose rule neither accepts nor rejects it. The particle runs move to `crushdem` 0.10.0 and the
+release bake builds the history-matching document (#158).
+
 ### Added
 
 - History matching of the laboratory-jaw particle simulation (#135; requirements DM-035 to DM-041):
@@ -80,10 +87,24 @@ open industrial data.
   `notebooks/requirements.txt` and the install cell and metadata of the six particle notebooks, which are executed again on 0.10.0.
   The runs of the settings the product names run as in 0.9.1 (the package's released-path tests), but the stored raw records are
   keyed by the bytes of the installed package, so the stored runs of release 0.18.000 no longer match: the next release bake runs the nine
-  particle runs again (about 7 hours on nine cores), and the document is read from them as before.
+  particle runs again (about 7 hours on nine cores), and the document is read from them as before. The nine runs of this release
+  took 60,358 s summed and 244 minutes of wall clock with `--jobs 9 --threads 1`; their document equals that of 0.18.000 but for
+  the package version, and the replay frames are the same byte for byte (`docs/design/measured-resources.md`).
+- The technical report 0.19.000: the abstract, the contributions and the conclusions state the reparameterisations of the engine
+  and the history matching; its tables, macros and the dataflow figure are regenerated from the release bake (1,400.6 s, peak
+  1,471.3 MB); process vocabulary is removed from its text (the outcome table of the history matching is `tab-hm-outcome`); the
+  edges table of the history matching fits the text width; `make_subspace.py` no longer names the setting-only line twice in the
+  appendix schema table.
 
 ### Fixed
 
+- The release bake builds the history-matching document (#158; requirement DM-050). No step of the generation workflow built
+  `dem/history-match.json`, so the release bake of 0.19.000 was refused after 1,400 s at `Partial stage: data/derived/dem/history-match.json`.
+  The six analysed wave files the document reads are committed in `data/examples/history-match/` (about 134 kB; the raw run records
+  stay in the data root) and listed as stage inputs, and the workflow builds the document from them after the particle document. The
+  committed wave files rebuild the committed document byte for byte but for its release stamp. The document command also rewrites
+  the readiness record of a tree that has an index, as every other command of the bake does (DM-049); before, the staged readiness
+  still said `missing` for the document and the second release bake was refused at `readiness: stale`.
 - Running a history-matching wave again (#148) goes straight to the stored rerun of a point that overflowed its contacts; before, the
   point was simulated from the start until it overflowed again, because a run that ends in a worker error is not stored.
 - The thread guidance of the 16/13.2 mm runs (#152): the guide and the `--threads` help said those runs need 16 threads; they say now

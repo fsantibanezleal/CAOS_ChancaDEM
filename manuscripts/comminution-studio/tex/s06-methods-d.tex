@@ -449,7 +449,7 @@ I_j(\mathbf x)=\frac{\lvert\mu_j(\mathbf x)\rvert}{\sqrt{s_j^2(\mathbf x)+v_{\ma
 \end{equation}
 where $\mu_j$ and $s_j^2$ are the mean and the variance of the emulator of output $j$ at $\mathbf x$. The observation variance $v_{\mathrm{obs},j}$ is the square of the digitisation noise over the measured value (zero for the net power, which the paper states in its text); the discrepancy variances are $v_{\mathrm{disc}}=0.10^2$ for the throughput and $0.15^2$ for the net power, in logarithm terms, written into the code before any run. The cutoff $\hmCutoff$ is the three-sigma rule~\cite{pukelsheim1994}. Both settings are assumptions of the method and not measurements; Section~\ref{sec:results-hm} varies them.
 
-\emph{The emulator.} A wave of nine runs at the calibration feed is about an hour of wall time on nine cores, as the module's own documentation states, so the $\hmCand$ candidates of a region cannot be run and an emulator stands in for them. It is a Gaussian process~\cite{rasmussen2006} with a squared-exponential kernel with one length scale $\ell_i$ for each of the seven coordinates, a signal variance $\sigma_f^2$ and a nugget $\sigma_n^2$,
+\emph{The emulator.} A run at the calibration feed took between $\hmWallCalRunMin$ and $\hmWallCalRunMax$~s of wall time in the committed waves, and the longest run of a wave, which sets its wall clock when its nine runs start together, at least $\hmWallCalWaveMin$~s, so the $\hmCand$ candidates of a region cannot be run and an emulator stands in for them. It is a Gaussian process~\cite{rasmussen2006} with a squared-exponential kernel with one length scale $\ell_i$ for each of the seven coordinates, a signal variance $\sigma_f^2$ and a nugget $\sigma_n^2$,
 \begin{equation}
 k(\mathbf x,\mathbf x')=\sigma_f^2\exp\Big(-\tfrac12\sum_{i=1}^{\hmNParams}\frac{(x_i-x_i')^2}{\ell_i^2}\Big),\qquad K=k(X,X)+\bigl(\sigma_n^2+\epsilon\bigr)\mathrm I,
 \label{eq:hm-kernel}
@@ -459,7 +459,7 @@ with $\epsilon=10^{-8}$ a jitter on the standardized kernel, and a constant mean
 \mu(\mathbf x_*)=\hat m+\mathbf k_*^{\top}K^{-1}(\mathbf y-\hat m\mathbf 1),\qquad s^2(\mathbf x_*)=\sigma_f^2-\mathbf k_*^{\top}K^{-1}\mathbf k_*+\frac{\bigl(1-\mathbf 1^{\top}K^{-1}\mathbf k_*\bigr)^2}{\mathbf 1^{\top}K^{-1}\mathbf 1},
 \label{eq:hm-post}
 \end{equation}
-the last term being the uncertainty of the constant mean itself. The hyperparameters $\boldsymbol\theta=(\ln\ell_1,\ldots,\ln\ell_{\hmNParams},\ln\sigma_f^2,\ln\sigma_n^2)$ maximise the log marginal likelihood of the standardized outputs,
+the last term being the uncertainty of the constant mean itself. The hyperparameters $\boldsymbol\theta$, the logarithms of the $\hmNParams$ length scales $\ell_i$, of the signal variance $\sigma_f^2$ and of the noise variance $\sigma_n^2$, maximise the log marginal likelihood of the standardized outputs,
 \begin{equation}
 \ln p(\mathbf y\mid X,\boldsymbol\theta)=-\tfrac12(\mathbf y-\hat m\mathbf 1)^{\top}K^{-1}(\mathbf y-\hat m\mathbf 1)-\tfrac12\ln\lvert K\rvert-\tfrac n2\ln 2\pi,
 \label{eq:hm-lml}
@@ -487,7 +487,7 @@ A candidate must satisfy Equation~\eqref{eq:hm-impl} and Equation~\eqref{eq:hm-s
 Wave $1$ is a maximin Latin hypercube of nine points, the best of $2000$ random hypercubes by the smallest distance between two points; every later wave is a maximin subset of nine of the survivors of the wave before (Algorithm~\ref{alg:hm-wave}). The held-out waves are not a further calibration: the nine points are the maximin subset of the region of wave 4, run again at the two finer feeds, and nothing is fitted to their results.
 
 \begin{algorithm}[!t]
-\caption{The wave loop of the history matching (\texttt{pipeline.\allowbreak{}dem.\allowbreak{}history\_match}) and the held-out waves, with the parameters of this study. The rules of the verdict are those of Section~\ref{sec:protocol-hm}; the loop runs nothing itself, the waves are run by the command of the module.}
+\caption{The wave loop of the history matching (\texttt{pipeline.\allowbreak{}dem.\allowbreak{}history\_match}) and the held-out waves, with the parameters of this study. The rules of the outcome are those of Section~\ref{sec:protocol-hm}; the loop runs nothing itself, the waves are run by the command of the module.}
 \label{alg:hm-wave}
 \begin{algorithmic}[1]
 \Require the space of Table~\ref{tab:hm-space}; the measurement of each feed; wave size $9$; cutoff $\hmCutoff$; discrepancy variances $0.10^2$ and $0.15^2$; $\hmCand$ candidates; the failed-run rule
@@ -501,11 +501,11 @@ Wave $1$ is a maximin Latin hypercube of nine points, the best of $2000$ random 
   \If{$w<4$} \State $U_{w+1}\gets$ a greedy maximin subset of $9$ points of $\mathcal R_w$, from a random survivor \EndIf
 \EndFor
 \State $U^{\ast}\gets$ the maximin subset of $\mathcal R_4$; run it at the $31.5/26.5$ and the $16/13.2$ feeds; no emulator is refitted
-\State \Return the region of each wave under each rule, the choke screen, the closest run to the measurement, the ratios of the held-out points and the verdict
+\State \Return the region of each wave under each rule, the choke screen, the closest run to the measurement, the ratios of the held-out points and the outcome
 \end{algorithmic}
 \end{algorithm}
 
-\emph{Parameters and provenance.} Table~\ref{tab:hm-space} lists the seven parameters, their ranges and the released values; the ranges were fixed before any run, and the two log-scaled parameters are scales on the released value. Everything else is a constant of the module with its source: the cutoff, the two discrepancy variances, the wave size of nine, the candidates, the drained share of $99$ percent, the hyperparameter bounds and the seeds of the design, the fits and the candidates. The rule of 2026-12-12 is the primary rule from wave 3 and the rule of the choke screen from wave 4, as the module's own record states; the order is a fact of this work, it bounds what the later waves can claim, and the document states every wave under each of the three rules so that it can be read either way (Section~\ref{sec:results-hm}).
+\emph{Parameters and provenance.} Table~\ref{tab:hm-space} lists the seven parameters, their ranges and the released values; the ranges were fixed before any run, and the two log-scaled parameters are scales on the released value. Everything else is a constant of the module with its source: the cutoff, the two discrepancy variances, the wave size of nine, the candidates, the drained share of $99$ percent, the hyperparameter bounds and the seeds of the design, the fits and the candidates ($20261208$, $20261209$ and $20261210$; the design seed of each later wave is recorded in its wave file). Every parameter set is run once, with the seed $\demSeed$ of the product's runs. The rule of 2026-12-12 is the primary rule from wave 3 and the rule of the choke screen from wave 4, as the module's own record states; the order is a fact of this work, it bounds what the later waves can claim, and the document states every wave under each of the three rules so that it can be read either way (Section~\ref{sec:results-hm}).
 
 \emph{Computational complexity.} A likelihood evaluation costs $O(n^3+n^2d)$ for $n$ runs and $d=\hmNParams$ coordinates, the factorisation of a kernel matrix of at most $36\times36$ here, repeated for $8\times300$ steps per output; a prediction at $m$ candidates costs $O(mn)$ for the kernel vector and $O(mn^2)$ for the variance, done in chunks of $20{,}000$ candidates. The analysis of a wave is therefore small beside the particle runs, which are the cost of the study.
 

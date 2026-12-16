@@ -1,7 +1,47 @@
 # Measured resources of ChancaDEM
 
 The evidence behind the numbers of the [`SDD.md`](SDD.md) sections Resources, Lanes and Deploy driver, for release 0.17.000,
-and what release 0.18.000 measured again (the next section).
+and what releases 0.19.000 and 0.18.000 measured again (the next two sections).
+
+## Release 0.19.000
+
+Release 0.19.000 adds two documents to the bake: the reparameterisation document (`hp500-subspace`), which the HP500 step
+now writes after the comparison document, and the history-matching document (`dem-history-match`), which the generation builds
+from the six committed wave files in `data/examples/history-match/` (requirement DM-050); its particle document is on `crushdem`
+0.10.0. Measured on 2026-12-13 with `tools/audit/measure_command.py`, beside other sessions' work on
+the workstation, so the time is an upper figure:
+
+```
+$ (cwd .) bash scripts/local/02_generate-data.sh --release      # models, all, dem, history-match in one staged tree, then promoted
+bake: exit 0, 1400.59 s, peak 1471.3 MB over the processes; 87 documents valid, the set promoted
+```
+
+Every artifact it wrote that 0.18.000 also wrote equals it but for the version stamps, except the particle document, whose only other
+change is `package.version` (0.9.1 to 0.10.0), and the fixture index, which now lists the history-matching document. Two
+earlier release bakes of this release were refused: the first at "Partial stage: data/derived/dem/history-match.json", because
+the generation had no step that builds that document (fixed by DM-050), and the second at "readiness: stale", after 1,391 s and a
+peak of 1,459.7 MB, because the history-matching command wrote its document without refreshing the readiness record (fixed under
+DM-049: the command refreshes the files and the readiness of a root that holds an index).
+
+The nine runs on `crushdem` 0.10.0 (`.wall.json` beside each raw record): 5451, 3653 and 5517 s for `single_particle` at 63/52,
+31.5/26.5 and 16/13.2 mm; 8349, 5726 and 14634 s for `open_side_from_product`; 6508, 5374 and 5146 s for
+`fed_at_measured_rate`; 60,358 s summed. All nine started together at about 11:43 on 2026-12-13 with `--jobs 9 --threads 1` and
+the last ended at 15:47 (244 minutes of wall clock), beside the history-matching waves and other sessions' work. Their memory was
+not monitored. The nine raw records with their wall-time files and the frames of the product's three runs take 8,059,316 bytes in
+21 files in `<data root>/chancadem/dem-runs`. The document they give equals that of 0.18.000 field by field but for
+`package.version`, and the three replay files are byte for byte those of 0.18.000.
+
+The history-matching waves (the six committed wave files in `data/examples/history-match/`, `runs[].wall_s`) ran on the same
+workstation and package with the command's defaults, nine runs in parallel with one thread each:
+
+```
+$ (cwd .) python.exe data-pipeline/run.py history-match --wave N --runs <training root>/chancadem-hm --feed <feed> --jobs 9 --threads 1
+```
+
+The 36 calibration runs took 152,635 s summed (497 to 12,247 s each; the longest run of a wave 5,010, 6,474, 12,247 and 5,596 s)
+and the 18 held-out runs 109,073 s (the longest 14,256 s), 261,708 s in all. The first held-out wave at 16/13.2 mm, run two at a
+time with 16 threads each as the guide then said, ended at its 10-hour timeout and was run again with these defaults
+(CAOS_ChancaDEM#152); its times are not in the files. Their memory was not monitored.
 
 ## Release 0.18.000
 

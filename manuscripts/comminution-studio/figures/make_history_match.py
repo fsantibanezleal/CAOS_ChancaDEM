@@ -20,7 +20,7 @@ Writes:
   tex/tables/tab-hm-region.tex           the region of every wave under each failed-run rule
   tex/tables/tab-hm-runs.tex             how the runs of the four calibration waves ended and entered the emulators
   tex/tables/tab-hm-held.tex             the nine points at the two held-out feeds: entry, ratios and the condition
-  tex/tables/tab-hm-verdict.tex          the clauses and the kill rules with their evidence
+  tex/tables/tab-hm-outcome.tex          the clauses and the kill rules with their evidence
   tex/tables/tab-hm-edges.tex            where the survivors of wave 4 lie in each parameter's range (the third kill rule)
   tex/tables/tab-hm-energy.tex           the energy ratio of each held-out point at the two feeds, side by side (live)
   tex/tables/tab-hm-signal.tex           the signal variance of the throughput emulator by wave and failed-run rule (live)
@@ -53,6 +53,7 @@ from pipeline.dem import hm_document as hd  # noqa: E402
 from pipeline.dem import history_match as hm  # noqa: E402
 
 DOC = ROOT / "data" / "derived" / "dem" / "history-match.json"
+WAVES = ROOT / "data" / "examples" / "history-match"   # the committed wave files the document names (files.*), the runs' wall times
 INK, GRID = "#1a1a2e", "#d8d8e0"
 BLUE, ORANGE, GREEN, PURPLE, RED, GREY = "#1b6ca8", "#e07a3f", "#3fa34d", "#7b4fa0", "#b23a48", "#8c8c9a"
 plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor": INK, "axes.labelcolor": INK, "text.color": INK,
@@ -105,6 +106,15 @@ def _entry_counts(doc: dict) -> dict:
     return counts
 
 
+def _walls(waves: list[dict]) -> list[list[float]]:
+    """The wall time of each run of each wave, read from the committed wave file the document names (runs[].wall_s)."""
+    return [[float(r["wall_s"]) for r in json.loads((WAVES / w["file"]).read_text(encoding="utf-8"))["runs"]] for w in waves]
+
+
+def _thousands(x: float) -> str:
+    return f"{round(x):,}".replace(",", "{,}")
+
+
 def numbers(doc: dict) -> list[str]:
     """The macros of the document: every one is read from a key named in the comment beside it."""
     m: list[str] = []
@@ -128,6 +138,14 @@ def numbers(doc: dict) -> list[str]:
     _mac(m, "hmRunsPerWave", len(cal[0]["runs"]))                                 # calibration_waves[].runs
     _mac(m, "hmNCalRuns", sum(len(w["runs"]) for w in cal))
     _mac(m, "hmNHeldRuns", sum(len(w["runs"]) for w in held))                     # held_out_waves[].runs
+    wc, wh = _walls(cal), _walls(held)                                            # wave files runs[].wall_s
+    _mac(m, "hmWallCalRunMin", _thousands(min(min(w) for w in wc)))
+    _mac(m, "hmWallCalRunMax", _thousands(max(max(w) for w in wc)))
+    _mac(m, "hmWallCalWaveMin", _thousands(min(max(w) for w in wc)))             # the longest run of a wave, its smallest value
+    _mac(m, "hmWallCalSum", _thousands(sum(sum(w) for w in wc)))
+    _mac(m, "hmWallHeldSum", _thousands(sum(sum(w) for w in wh)))
+    _mac(m, "hmWallHeldMax", _thousands(max(max(w) for w in wh)))
+    _mac(m, "hmWallAllSum", _thousands(sum(sum(w) for w in wc + wh)))
     _mac(m, "hmCand", _thousands(prim["candidates"]))                             # regions_by_rule[].candidates
     _mac(m, "hmNRules", len(doc["failed_run_rules"]))                             # failed_run_rules
     for meas in doc["measured"]:                                                  # measured[]
@@ -186,7 +204,7 @@ def numbers(doc: dict) -> list[str]:
     outside = [(n, p) for n, p in k["parameter_outside_range"]["parameters"].items()]
     _mac(m, "hmNOutside", sum(1 for _, p in outside if p["outside"]))             # kills.parameter_outside_range.parameters
     big = max(outside, key=lambda t: max(t[1]["share_at_lower_edge"], t[1]["share_at_upper_edge"]))
-    _mac(m, "hmEdgeMaxName", PARAM_NAME[big[0]])
+    _mac(m, "hmEdgeMaxName", PARAM_NAME[big[0]].split(" (")[0])   # the name in running text, without its unit
     _mac(m, "hmEdgeMaxShare", _pct(max(big[1]["share_at_lower_edge"], big[1]["share_at_upper_edge"]), 1))
     _mac(m, "hmEdgeMaxSide", "upper" if big[1]["share_at_upper_edge"] >= big[1]["share_at_lower_edge"] else "lower")
     lows = [p["share_at_lower_edge"] for _, p in outside]
@@ -404,7 +422,8 @@ def tab_runs(doc: dict) -> None:
         rows.append([str(w["wave"]), str(len(w["runs"])), str(c.get("complete", 0)), str(c.get("drained", 0)), str(c.get("choked", 0)),
                      str(c.get(None, 0)), str(status.get("max_strokes", 0)), str(status.get("stalled", 0)),
                      str(w["choke_screen"]["n_choked"])])
-    tot = ["all", str(sum(int(r[1]) for r in rows))] + [str(sum(int(r[i]) for r in rows)) for i in range(2, 9)]
+    # the screen of wave w labels the runs of waves 1 to w, so its column is cumulative: the total is the last wave's value
+    tot = ["all", str(sum(int(r[1]) for r in rows))] + [str(sum(int(r[i]) for r in rows)) for i in range(2, 8)] + [rows[-1][8]]
     rows.append(r"\midrule")
     rows.append(tot)
     head = ["Wave", "Runs", "Complete", "Drained", "Choked", "No entry", "Stroke limit", "Stalled", "Screen: choked"]
@@ -458,7 +477,7 @@ def tab_verdict(doc: dict) -> None:
          f"{len(k['parameter_outside_range']['parameters'])} parameters"],
         ["Result", "", mt.tex(v["result"]), "accepted needs both clauses and no kill; killed needs a kill"],
     ]
-    mt.write("tab-hm-verdict", mt.tabular("@{}l L{0.25\\textwidth} l L{0.38\\textwidth}@{}", ["Rule", "Statement", "Value", "Evidence"], rows))
+    mt.write("tab-hm-outcome", mt.tabular("@{}l L{0.25\\textwidth} l L{0.38\\textwidth}@{}", ["Rule", "Statement", "Value", "Evidence"], rows))
 
 
 def tab_edges(doc: dict) -> None:
@@ -466,7 +485,7 @@ def tab_edges(doc: dict) -> None:
     for name, p in doc["verdict"]["kills"]["parameter_outside_range"]["parameters"].items():
         rows.append([PARAM_NAME[name], f"${p['low']:g}$", f"${p['high']:g}$", f"${p['min']:.4g}$", f"${p['max']:.4g}$",
                      f"${100 * p['share_at_lower_edge']:.1f}$", f"${100 * p['share_at_upper_edge']:.1f}$", "no" if not p["outside"] else "yes"])
-    head = ["Parameter", "Low", "High", "Survivors' min", "Survivors' max", "At lower edge (\\%)", "At upper edge (\\%)", "Outside"]
+    head = ["Parameter", "Low", "High", "Min", "Max", "Lower 2\\% (\\%)", "Upper 2\\% (\\%)", "Outside"]   # narrow: the caption names them
     mt.write("tab-hm-edges", mt.tabular("@{}l r r r r r r l@{}", head, rows))
 
 
