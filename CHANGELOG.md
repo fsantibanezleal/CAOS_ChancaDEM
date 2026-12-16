@@ -4,9 +4,7 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
-## [Unreleased]
-
-## [0.19.000] · 2026-12-14
+## [0.19.000] · 2026-12-16
 
 Two studies held to rules written before their runs: the three reparameterisations of the engine against the setting-only line
 (#134, #157), all rejected on the ten surveys, and the history matching of seven open parameters of the laboratory-jaw particle
