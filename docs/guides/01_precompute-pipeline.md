@@ -43,7 +43,10 @@ in parallel and `--threads` (default 1) the threads each run may use (only the 1
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
 product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
-the command left it. The nine runs of the 0.18.000 bake, on `crushdem` 0.9.1 and unthrottled, took 3690, 2295 and 3403 s of
+the command left it. The nine runs of the 0.19.000 bake, on `crushdem` 0.10.0, took 5451, 3653 and 5517 s of wall time for
+`single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 8349, 5726 and 14634 s for `open_side_from_product` and 6508, 5374 and
+5146 s for `fed_at_measured_rate` (60358 s, about 16.8 hours, for the nine; all nine started together with `--jobs 9 --threads 1`
+beside the history-matching waves and other work, and the stage took 244 minutes of wall clock). The nine runs of the 0.18.000 bake, on `crushdem` 0.9.1 and unthrottled, took 3690, 2295 and 3403 s of
 wall time for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 5046, 3606 and 5478 s for `open_side_from_product` and
 3833, 3202 and 3092 s for `fed_at_measured_rate` (read from the `.wall.json` files beside the raw records; 33645 s, about 9.3
 hours, for the nine; the nine started together, eight with `--jobs 8 --threads 1`, which ended within 84 minutes, and the
@@ -117,9 +120,14 @@ The document of the study (requirements DM-044 to DM-047, catalog row `dem-histo
 has read its verdict:
 
 ```bash
-python data-pipeline/run.py history-match --document --runs <training root>/chancadem-hm            # writes data/derived/dem/history-match.json
-python data-pipeline/run.py history-match --document --runs <training root>/chancadem-hm --output <root>   # <root>/dem/history-match.json
+python data-pipeline/run.py history-match --document --runs data/examples/history-match            # writes data/derived/dem/history-match.json
+python data-pipeline/run.py history-match --document --runs data/examples/history-match --output <root>   # <root>/dem/history-match.json
 ```
+
+The wave files it reads are committed in `data/examples/history-match/` (DM-050): a study copies its analysed wave files there
+from its runs folder when it reads its result, and the raw run records stay in the data root. The generation workflow builds the
+document from that folder after the particle document, so `scripts/local/02_generate-data.ps1 --release` (or `.sh`) stages it with
+the rest; before 0.19.000 no step built it and the release bake was refused at `Partial stage: data/derived/dem/history-match.json`.
 
 It also lists the document in the `files` of the index of the same root when that index exists (`data/derived/manifests/index.json` by default; none is
 written where none exists), so the web finds it without a second bake (DM-049). The command only reads the wave files: it runs and designs nothing, writes nothing into the runs folder, names the files by file name

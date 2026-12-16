@@ -13,6 +13,7 @@ import dataclasses
 import json
 import math
 import shutil
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -24,6 +25,7 @@ from pipeline.dem import hm_document, points, runs
 
 FEED = "63/52"
 POINT = points.by_id("63-52")
+ROOT = Path(__file__).resolve().parents[1]
 RELEASED = {"fracture_energy_scale": 1.0, "damage_gamma": 2.0, "restitution_ore_ore": 0.30, "restitution_ore_steel": 0.25,
             "rolling_friction_scale": 1.0, "throw_m": 0.010, "nip_angle_deg": 20.0}
 MEASURED = SimpleNamespace(feed_class=FEED, throughput_kg_h=800.0, throughput_noise_kg_h=8.0, net_power_kw=0.34, net_power_noise_kw=0.0,
@@ -743,17 +745,19 @@ def test_the_document_command_builds_from_wave_files_and_runs_nothing(waves, tmp
 
 
 def test_the_document_command_lists_the_document_in_an_existing_index_and_writes_no_index_otherwise(waves, tmp_path, package_010):
-    """DM-049: building the document refreshes the index's files, so the web reads it without a second bake; without an index the command
-    writes none (the index is the bake's)."""
+    """DM-049: building the document refreshes the index's files and the readiness record, so the web reads it and a staged release tree
+    admits it without a second bake; without an index the command writes neither (they are the bake's)."""
     out = tmp_path / "out"
     (out / "manifests").mkdir(parents=True)
     (out / "manifests" / "index.json").write_text(json.dumps({"schema": "chancadem.index/v1", "cases": [], "files": []}), encoding="utf-8")
     assert hm.main(["--document", "--runs", str(waves), "--output", str(out)], space=_space()) == 0
     index = json.loads((out / "manifests" / "index.json").read_text(encoding="utf-8"))
     assert "dem/history-match.json" in index["files"] and index["cases"] == []
+    ready = json.loads((out / "readiness.json").read_text(encoding="utf-8"))      # the readiness of the tree is rewritten with it
+    assert next(c for c in ready["contracts"] if c["id"] == "dem-history-match")["state"] == "available"
     bare = tmp_path / "bare"
     assert hm.main(["--document", "--runs", str(waves), "--output", str(bare)], space=_space()) == 0
-    assert not (bare / "manifests").exists()
+    assert not (bare / "manifests").exists() and not (bare / "readiness.json").exists()
 
 
 def test_adversarial_the_document_command_never_runs_designs_or_writes_a_wave(waves, tmp_path, package_010, monkeypatch):
@@ -880,3 +884,42 @@ def test_adversarial_a_held_out_run_without_ratios_is_listed_and_counts_in_neith
     assert run["ratios"] is None and run["meets"] is None and run["entry"] is None
     ev = doc["verdict"]["kills"]["held_out_throughput"]["feeds"][HELD_OUT[0]]
     assert ev["runs_with_ratios"] == 8 and ev["above_limit"] == 8 and "p3" not in doc["verdict"]["clause_2"]["points_meeting"][HELD_OUT[0]]
+
+
+COMMITTED_WAVES = ROOT / "data" / "examples" / "history-match"
+COMMITTED_DOCUMENT = ROOT / "data" / "derived" / "dem" / "history-match.json"
+WAVE_FILES = ["wave-01.json", "wave-02.json", "wave-03.json", "wave-04.json", "wave-04-31.5-26.5.json", "wave-04-16-13.2.json"]
+
+
+def test_the_release_generation_builds_the_document_from_the_committed_wave_files() -> None:
+    """DM-050: the generation workflow has a step that builds the document from the committed wave files, after the particle
+    document, so a staged release tree holds it; the folder holds the six wave files the document reads."""
+    config = json.loads((ROOT / "scripts" / "local" / "workflow.json").read_text(encoding="utf-8"))
+    steps = config["generation"]
+    args = [s["args"] for s in steps if s["script"] == "data-pipeline/run.py"]
+    want = ["history-match", "--document", "--runs", "data/examples/history-match", "--output", "{derived}"]
+    assert want in args and args.index(want) > args.index(["dem", "--output", "{derived}"])
+    assert sorted(p.name for p in COMMITTED_WAVES.glob("wave-*.json")) == sorted(WAVE_FILES)
+    assert {f"data/examples/history-match/{n}" for n in WAVE_FILES} <= set(config["stage_inputs"])   # in the admitted source identity
+
+
+def _document_from(folder: Path, out: Path) -> dict:
+    assert hm.main(["--document", "--runs", str(folder), "--output", str(out)]) == 0
+    doc = json.loads((out / "dem" / "history-match.json").read_text(encoding="utf-8"))
+    doc.pop("engine_version")                                                   # the release stamp; readiness judges it, not this test
+    return doc
+
+
+@needs_package
+def test_adversarial_the_committed_wave_files_rebuild_the_committed_document_and_a_missing_one_is_caught(tmp_path) -> None:
+    """DM-050: the committed wave files rebuild the committed document (all but its release stamp); with one held-out wave file
+    removed the document built differs (it is pending), so the comparison fails a tree whose inputs are not the document's."""
+    committed = json.loads(COMMITTED_DOCUMENT.read_text(encoding="utf-8"))
+    committed.pop("engine_version")
+    assert _document_from(COMMITTED_WAVES, tmp_path / "a") == committed
+    planted = tmp_path / "planted"
+    shutil.copytree(COMMITTED_WAVES, planted)
+    (planted / "wave-04-16-13.2.json").unlink()
+    rebuilt = _document_from(planted, tmp_path / "b")
+    assert rebuilt != committed and rebuilt["verdict"]["result"] == "pending"
+

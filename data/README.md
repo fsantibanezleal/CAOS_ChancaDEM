@@ -11,6 +11,7 @@ committed artifacts the web replays.
 | `raw/` | private or large source inputs | git-ignored (never committed) |
 | `examples/params.csv` | the 17 circuit cases as operating points: the table contract 1 validates | committed |
 | `examples/hp500-surveys.csv` | the ten measured HP500 surveys, Table A1 of Rocha et al. 2024 (CC BY 4.0) | committed |
+| `examples/history-match/` | the six analysed wave files of the history matching of the particle simulation (four calibration waves at 63/52 mm, two held-out waves), the only input of `derived/dem/history-match.json` (DM-050); the raw run records they were made from stay in the data root | committed |
 | `derived/manifests/` | per-case `<case>.json` (contract 2) and the flat `index.json` inventory | committed |
 | `derived/<case>/trace.json` | the replay artifact of each of the 27 cases | committed |
 | `derived/hp500/` | `backbone.json` (the calibrated engine on each survey) and `loo.json` (CrusherCal, leave-one-survey-out) | committed |

@@ -1018,9 +1018,12 @@ def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
         print(f"history-match: {exc}", file=sys.stderr)
         return 3
     path = hm_document.write(doc, root)
-    from ..pipeline import PipelinePaths, refresh_files
+    from ..pipeline import PipelinePaths, refresh_files, write_readiness
 
-    refresh_files(PipelinePaths.from_output(output))    # DM-049: an existing index lists the document; without one none is written
+    paths = PipelinePaths.from_output(output)
+    if (paths.manifests / "index.json").is_file():      # DM-049: a derived tree (it has an index) lists the document and states it ready,
+        refresh_files(paths)                            # as every other command of the bake does; a bare root gets neither file
+        write_readiness(paths)
     v = doc["verdict"]
     print(f"history-match: document {v['result']}" + ("" if v["pending_reason"] is None else f" ({v['pending_reason']})") + f" -> {path}")
     return 0

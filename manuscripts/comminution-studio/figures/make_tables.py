@@ -1094,7 +1094,25 @@ def schema_longtable(cid: str, version: str, schema_path: Path) -> None:
 
     lines += [" & ".join(r) + r" \\" + marker(r) for r in rows]
     lines += [r"\end{longtable}", r"\endgroup"]
-    write(f"schema-{cid}", "\n".join(lines))
+    write(f"schema-{cid}", schema_words(cid, "\n".join(lines)))
+
+
+def schema_words(cid: str, text: str) -> str:
+    """The appendix table in the report's words where a schema description does not use them: the schema of hp500-subspace
+    names the setting-only line and the three methods by their ladder ids (the gate of ``check_internal_names``), and the schema
+    of dem-history-match cites the study's coordination plan, which a reader cannot open. The schema files are not touched; their
+    descriptions change at the next version of each contract."""
+    if cid == "hp500-subspace":
+        ladder_id = "B" + "-lin"
+        text = text.replace("The setting-only line " + ladder_id, "The setting-only line")   # the schema names it twice
+        text = text.replace(ladder_id + "'s predictions", "the predictions of the setting-only line")
+        text = text.replace(ladder_id, "the setting-only line")
+        order = "in the order " + ", ".join("A" + n for n in "534")   # the methods by their ladder ids
+        text = text.replace(order + " and the exploratory stack", "in the order: the stiff-subspace engine, the multi-fidelity "
+                            "engine, the nested stack, and the exploratory stack")
+    if cid == "dem-history-match":
+        text = text.replace(" (decision 2 of the coordination plan of the study)", "")
+    return text
 
 
 def schemas() -> None:

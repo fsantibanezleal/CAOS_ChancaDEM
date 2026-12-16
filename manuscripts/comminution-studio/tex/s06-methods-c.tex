@@ -357,7 +357,7 @@ $\mathbf u=\mathrm V_k\mathbf z$ and a ridge toward the shipped calibration,
 \end{equation}
 solved by $\gaIters$ Gauss--Newton steps with the Jacobian frozen at the shipped calibration, so that each step is a ridge regression on $\mathrm J_t\mathrm V_k$
 (the Jacobian never sees a target; only the residual does). The held-out survey is predicted by the engine itself at $\mathbf u=\mathrm V_k\hat{\mathbf z}$, not
-by the linearisation. The two hyperparameters are chosen inside the fold by an inner leave-one-out over the nine training surveys: $k\in\{1,\dots,\gaKmax\}$
+by the linearisation. The two hyperparameters are chosen inside the fold by an inner leave-one-out over the nine training surveys (Algorithm~\ref{alg:ga}): $k\in\{1,\dots,\gaKmax\}$
 (at most the numerical rank) and $\lambda$ on the grid of $\gaLamN$ decades from $\gaLamLo$ to $\gaLamHi$, scoring the inner mean absolute percentage error of
 the engine at the $\mathbf u$ fitted on the other eight; a tie goes to the smaller $k$ and then to the larger penalty, and every tie is recorded in the
 document. That a model has a few stiff and many sloppy combinations of parameters is the concept of Transtrum et al.~\cite{transtrum2015}; fixing the free
@@ -372,7 +372,7 @@ y(\mathbf x)=\rho\,\eta(\mathbf x)+a+b\,c,\qquad (\hat\rho,\hat a,\hat b)=\arg\m
 with $c$ the setting, $\bar y$ the mean of the training targets and $s_c$ the standard deviation of the training settings, so that the three penalised
 quantities are dimensionless and the ridge pulls toward the engine as it is ($\rho=1$, $a=b=0$). No scalar of the engine is calibrated, so the engine
 term is the same for every fold; the penalty $\lambda$ is chosen on the same grid by the inner leave-one-out, with ties to the larger. It is tested on
-throughput; power is computed and is labelled exploratory, because the plan names throughput as the target of this method.
+throughput; power is computed and is labelled exploratory, because the rule written before the run names throughput as the target of this method.
 
 \emph{The nested stack.} Three members, each refit on the training rows of the fold, are combined: the setting-only line, a line on the setting and the feed size,
 and the engine refit of Section~\ref{sec:m-hp500}. In each outer fold the weights on the simplex maximise the log score of the mixture of the members'
@@ -386,10 +386,12 @@ survey it has seen) and $s_m^2$ is the member's mean squared inner residual. The
 expectation-maximisation update of mixture weights, $w_m\leftarrow\frac{1}{9}\sum_j r_{mj}$ with $r_{mj}$ the responsibility of member $m$ for survey $j$. The
 stack predicts the weighted mean of the members refit on all nine training surveys. A fourth member, CrusherBayes, enters only an exploratory variant: its
 document holds one posterior per survey, so its prediction of a training survey of a fold was fitted with the held-out survey inside the sample, and the
-variant is therefore labelled as not free of leakage and carries no verdict.
+variant is therefore labelled as not free of leakage and is not judged.
+
+\emph{Cost.} In each fold and for each target the stiff subspace evaluates the engine $2\cdot\gaScalars$ times at each of the nine training surveys for the central-difference Jacobian and takes one singular value decomposition of a $9\times\gaScalars$ matrix. For each of at most $\gaKmax\times\gaLamN$ pairs $(k,\lambda)$ it makes nine inner fits that reuse the rows of the fold's Jacobian; an inner fit is $\gaIters$ Gauss--Newton steps, each one engine evaluation at each of its eight surveys and a least-squares solve of $8+k$ rows and $k$ columns, followed by one evaluation at the survey left out. That is at most $2\cdot\gaScalars\cdot9+9\,\gaKmax\,\gaLamN\,(8\,\gaIters+1)+9\,\gaIters+1$ engine evaluations per fold and target, each one solve of the population balance of Section~\ref{sec:m-whiten}. The multi-fidelity engine reads the engine at its shipped constants once per survey and then solves a ridge regression of three columns for each penalty of the grid in each inner fold. The stack updates its weights at most $20{,}000$ times by the expectation-maximisation step, each of cost $O(9M)$ for $M=3$ members, after the members' inner predictions.
 
 \begin{algorithm}[!t]
-\caption{One fold of the three reparameterisations (\texttt{hp500/\allowbreak{}subspace.py}: \texttt{subspace\_fold}, \texttt{multifidelity\_fold}, \texttt{stack\_fold}).}
+\caption{One fold of the three reparameterisations: the functions \texttt{subspace\_fold}, \texttt{multifidelity\_fold} and \texttt{stack\_fold} of \texttt{hp500/\allowbreak{}subspace.py}.}
 \label{alg:ga}
 \begin{algorithmic}[1]
 \Require nine training surveys, the held-out survey $h$ (inputs only are read for $h$), the grids $\{1,2,3\}$ and $\lambda\in[\gaLamLo,\gaLamHi]$
@@ -410,4 +412,4 @@ variant is therefore labelled as not free of leakage and carries no verdict.
 \emph{Implementation and tests.} \texttt{hp500/\allowbreak{}subspace.py} (\texttt{stiff\_jacobian}, \texttt{subspace\_fold}, \texttt{multifidelity\_fit},
 \texttt{multifidelity\_fold}, \texttt{stack\_weights}, \texttt{stack\_fold}, \texttt{choose}, \texttt{accept\_conditions}, \texttt{stack\_conditions}), reading the
 paired bootstrap of \texttt{hp500/\allowbreak{}comparison.py} and the line of \texttt{hp500/\allowbreak{}blin.py}. The tests check that the prediction of each method ignores the
-targets of its held-out survey and that a change in a training survey does move the choice, that the folds are deterministic, that the subspace uses at most three directions and a penalty of the grid, that a tie goes to the smaller $k$ and the larger penalty, that the multi-fidelity penalty pulls toward the engine, that the stack weights are on the simplex and favour the member that fits, that the largest $L_1$ distance between folds is computed as stated, that each clause of the accept and of the stack rule kills alone, that an exploratory target carries no part of the verdict, and that the paired interval equals that of the comparison module for the same predictions.
+targets of its held-out survey and that a change in a training survey does move the choice, that the folds are deterministic, that the subspace uses at most three directions and a penalty of the grid, that a tie goes to the smaller $k$ and the larger penalty, that the multi-fidelity penalty pulls toward the engine, that the stack weights are on the simplex and favour the member that fits, that the largest $L_1$ distance between folds is computed as stated, that each clause of the accept and of the stack rule kills alone, that an exploratory target carries no part of the outcome, and that the paired interval equals that of the comparison module for the same predictions.

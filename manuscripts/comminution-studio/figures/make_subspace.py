@@ -117,13 +117,14 @@ def numbers(doc: dict) -> list[str]:
         for t in ("tph", "kW"):
             b, T = meth["targets"][t], TSTEM[t]
             d = np.array(b["ape_pct"]) - line_ape[t]
-            lo, hi = b["paired"]["ci95"]
+            lo, hi = (_z(v) for v in b["paired"]["ci95"])
             _mac(m, f"ga{s}{T}Mape", f"{b['mape_pct']:.2f}")                # methods[].targets.<t>.mape_pct
             _mac(m, f"ga{s}{T}D", f"{b['paired']['mean_diff_pts']:.2f}")    # methods[].targets.<t>.paired.mean_diff_pts
             _mac(m, f"ga{s}{T}Lo", f"{lo:.2f}")                             # ... paired.ci95
             _mac(m, f"ga{s}{T}Hi", f"{hi:.2f}")
             _mac(m, f"ga{s}{T}Wins", b["paired"]["wins"])                   # ... paired.wins (surveys where the line is lower)
-            _mac(m, f"ga{s}{T}Half", f"{(hi - lo) / 2:.2f}")                # half the interval
+            raw = b["paired"]["ci95"]
+            _mac(m, f"ga{s}{T}Half", f"{(raw[1] - raw[0]) / 2:.2f}")        # half the interval, from the unrounded ends
             _mac(m, f"ga{s}{T}Sd", f"{d.std(ddof=1):.2f}")                  # the sd of the ten differences (ape_pct minus the line's)
             _mac(m, f"ga{s}{T}Se", f"{d.std(ddof=1) / np.sqrt(n):.2f}")     # its standard error
             _mac(m, f"ga{s}{T}Seven", f"{d[6]:.2f}")                        # the difference at survey 7
@@ -187,10 +188,10 @@ def tab_result(doc: dict) -> None:
     for meth in doc["methods"]:
         for t in ("tph", "kW"):
             b = meth["targets"][t]
-            lo, hi = b["paired"]["ci95"]
-            cell = f"[${lo:+.2f}$, ${hi:+.2f}$]"
+            lo, hi = (_z(v) for v in b["paired"]["ci95"])
+            cell = f"[${_sg(lo)}$, ${_sg(hi)}$]"
             if lo > 0 or hi < 0:
-                cell = f"[$\\mathbf{{{lo:+.2f}}}$, $\\mathbf{{{hi:+.2f}}}$]"
+                cell = f"[$\\mathbf{{{_sg(lo)}}}$, $\\mathbf{{{_sg(hi)}}}$]"
             cond = b["check"]["conditions"]
             if meth["rule"] == "accept_vs_blin":
                 clauses = ", ".join("yes" if cond[k] else "no" for k in ("diff_at_most", "upper_below_zero", "other_target_within"))
@@ -253,7 +254,7 @@ def fig_paired(doc: dict) -> None:
             b = meth["targets"][t]
             d = np.array(b["ape_pct"]) - ref[t]
             ax.plot(d, place + np.linspace(-0.2, 0.2, d.size), ".", color=col, alpha=0.75, ms=5)
-            lo, hi = b["paired"]["ci95"]
+            lo, hi = b["paired"]["ci95"]   # the figure draws the unrounded interval
             ax.plot([lo, hi], [place, place], "-", color=col, lw=3, solid_capstyle="butt")
             ax.plot(b["paired"]["mean_diff_pts"], place, "s", color=INK, ms=4.5, zorder=5)
             ax.annotate("7", (d[6], place + np.linspace(-0.2, 0.2, d.size)[6]), fontsize=6.5, xytext=(0, 4), textcoords="offset points",
@@ -305,15 +306,14 @@ def fig_weights(doc: dict) -> None:
     _save(fig, "fig-subspace-weights.pdf")
 
 
-def scrub_schema_table() -> None:
-    """The schema's own descriptions name the line by its ladder identifier; a report names a method by what it is (the gate of
-    ``check_internal_names``), so the generated appendix table says it in words. The schema file is not touched."""
-    path = mt.OUT / "schema-hp500-subspace.tex"
-    text = path.read_text(encoding="utf-8")
-    ladder_id = "B" + "-lin"
-    text = text.replace(ladder_id + "'s predictions", "the predictions of the setting-only line")
-    text = text.replace(ladder_id, "the setting-only line")
-    path.write_text(text, encoding="utf-8")
+def _z(x: float) -> float:
+    """x at two decimals with no negative zero, so an interval end of -0.0004 prints 0.00 and not a sign it does not carry."""
+    return round(float(x), 2) + 0.0
+
+
+def _sg(x: float) -> str:
+    """A signed interval end, and a zero with no sign."""
+    return "0.00" if x == 0 else f"{x:+.2f}"
 
 
 def main() -> None:
@@ -325,7 +325,6 @@ def main() -> None:
     mt.tab_contracts()
     row = next(r for r in mt.catalog_rows() if r["id"] == "hp500-subspace")
     mt.schema_longtable(row["id"], row["version"], ROOT / row["schema file"])
-    scrub_schema_table()
     fig_paired(doc)
     fig_spectra(doc)
     fig_weights(doc)

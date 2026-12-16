@@ -2,7 +2,7 @@
 // ?v=VERSION so a new release never reads an old cached file, and must answer JSON: a static host answering a
 // missing file with its HTML page would otherwise parse as an error far from the cause (failure classes 2, 9).
 import { useEffect, useState } from 'react';
-import type { AnomalyModel, CaseIndex, CaseManifest, DemHistoryMatch, DemRun, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
+import type { AnomalyModel, CaseIndex, CaseManifest, DemHistoryMatch, DemRun, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, Hp500Subspace, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
 import { loadReadiness, modelAnswers, rowUnavailable, unavailableRow } from '../readiness/readiness';
 import { decodeFrames, type DemFrames, type DemReplay } from '../views/demModel';
 
@@ -103,6 +103,7 @@ export const HP500_LOO_PATH = 'hp500/loo.json';
 export const HP500_CRUSHERBAYES_PATH = 'hp500/crusherbayes.json';
 export const HP500_BACKBONE_PATH = 'hp500/backbone.json';
 export const HP500_COMPARISON_PATH = 'hp500/comparison.json';
+export const HP500_SUBSPACE_PATH = 'hp500/subspace.json';
 export const METRICS_PATH = 'model-metrics.json';
 export const DEM_RUN_PATH = 'dem/jaw-lab.json';
 export const DEM_HISTORY_MATCH_PATH = 'dem/history-match.json';
@@ -115,6 +116,8 @@ export const loadHp500Loo = (index: CaseIndex, signal?: AbortSignal) => loadDecl
 export const loadHp500CrusherBayes = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<Hp500CrusherBayes>(index, HP500_CRUSHERBAYES_PATH, 'hp500-crusherbayes', signal);
 /** The paired comparison of the held-out methods against the recommended one, with its bootstrap interval (catalog row hp500-comparison). */
 export const loadHp500Comparison = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<Hp500Comparison>(index, HP500_COMPARISON_PATH, 'hp500-comparison', signal);
+/** Three held-out predictors against the setting-only line, with the verdicts of the rules written before the run (catalog row hp500-subspace). */
+export const loadHp500Subspace = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<Hp500Subspace>(index, HP500_SUBSPACE_PATH, 'hp500-subspace', signal);
 /** The calibrated engine on each of the ten HP500 surveys (catalog row hp500-backbone). */
 export const loadHp500Backbone = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<Hp500Backbone>(index, HP500_BACKBONE_PATH, 'hp500-backbone', signal);
 /** The held-out evaluation of the two model slots (catalog row model-metrics). */

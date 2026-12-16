@@ -6,7 +6,13 @@
   "readiness_excludes": ["readiness"],
   "stage_inputs": [
     "data/examples/params.csv",
-    "data/examples/hp500-surveys.csv"
+    "data/examples/hp500-surveys.csv",
+    "data/examples/history-match/wave-01.json",
+    "data/examples/history-match/wave-02.json",
+    "data/examples/history-match/wave-03.json",
+    "data/examples/history-match/wave-04.json",
+    "data/examples/history-match/wave-04-31.5-26.5.json",
+    "data/examples/history-match/wave-04-16-13.2.json"
   ],
   "stage_engine_versions": {},
   "readiness_exceptions": {"api": "missing"},
@@ -104,6 +110,17 @@
       "script": "data-pipeline/run.py",
       "args": [
         "dem",
+        "--output",
+        "{derived}"
+      ]
+    },
+    {
+      "script": "data-pipeline/run.py",
+      "args": [
+        "history-match",
+        "--document",
+        "--runs",
+        "data/examples/history-match",
         "--output",
         "{derived}"
       ]
