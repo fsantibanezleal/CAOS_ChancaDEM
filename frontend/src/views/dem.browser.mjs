@@ -745,18 +745,16 @@ export async function interactionChecks({ browser, base, ok }) {
                 ok(at.state === 'read' && at.index !== null, `${where}, ${id}, arrow walk, key press ${k}: the slot reads an index (state ${at.state}, index ${at.index})`);
                 if (at.index !== null) for (const p of readoutNamesProblems({ id, index: at.index, shell: at.shell, slot: at.slot, cols: at.cols, mode: id === 'distribution' ? 'omit' : 'say', noValue: lang === 'es' ? 'sin valor' : 'no value' })) ok(false, `${where}, ${id}, arrow walk, key press ${k}: ${p}`);
               }
-              // the walk goes forward and reads every position where the measurement has a value, from the first to the last; the other positions of the
-              // distribution (a size that is no measured sieve) are read in the reader table: the shell's crosshair cannot stand on them (known shell defect 75)
-              // forward until the walk first reads the last position with a measurement; past it the shell's crosshair stands on x values where its
-              // one series has no value and reads the nearest measured point in the plane (on a narrow plot an earlier sieve): the shell's rule for a
-              // chart of points (known shell defect 75), and the two readouts are still one reading (checked above at the index the slot declares)
+              // the walk goes forward and reads every position of the chart, one per key press, from the first to the last: since shell
+              // 0.26.6 (SHC-109, CAOS_APP_SHELL#288) the keyboard crosshair keeps the requested observation, so it also stands on a size
+              // that is no measured sieve, where the readout omits the measurement (checked at every key above). On shell 0.26.3 it
+              // snapped to the positions with a value (known shell defect 75 (d)), which this check asserted until 0.19.001 (issue #181).
               const last = measuredAt.length ? Math.max(...measuredAt) : -1;
               const first = visited.indexOf(last);
-              const forward = first < 0 ? visited : visited.slice(0, first + 1);
-              ok(forward.every((v, i) => i === 0 || v >= forward[i - 1]), `${where}, ${id}: the arrow walk goes forward up to the last position with a measurement (${visited.join(', ')})`);
+              ok(visited.every((v, i) => i === 0 || v > visited[i - 1]), `${where}, ${id}: the arrow walk goes forward, one position per key press (${visited.join(', ')})`);
               const reached = [...new Set(visited)];
               ok(measuredAt.length > 0 && measuredAt.every((i) => reached.includes(i)), `${where}, ${id}: the arrow walk reads every position with a measurement (${measuredAt.join(', ')}; read ${reached.join(', ')})`);
-              ok(reached.every((i) => measuredAt.includes(i)), `${where}, ${id}: the arrow walk reads only positions with a measurement (read ${reached.join(', ')}; with a measurement ${measuredAt.join(', ')})`);
+              ok(reached.length === n && reached.every((i) => i >= 0 && i < n), `${where}, ${id}: the arrow walk reads every position of the chart, measured or not (read ${reached.join(', ')}; ${n} rows)`);
               reach.push({ where, id, rows: n, reached: reached.length, back: visited.slice(first + 1).some((v) => v < last) });
               await check(id, 'the arrow walk');
               await page.keyboard.press('Tab');
