@@ -74,6 +74,9 @@ KEY_LIKE = re.compile(r"^[a-z][a-z0-9_]*$")
 TITLE_KEYS = {"title", "heading", "label", "name", "tab", "caption"}
 JS_STRING = re.compile(r"""'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`""")
 JSX_TEXT = re.compile(r">([^<>{}]*[A-Za-z][^<>{}]*)<")
+# a string in the position of an SVG `d` attribute is path geometry ("M2 8H29 ..."), never text a reader sees
+# (template 0.15.019's figures.tsx; CAOS_PRODUCT_TEMPLATE#266)
+SVG_PATH_ATTR = re.compile(r"(?<![\w-])d\s*=\s*\{?\s*$")
 SVG_TEXT = re.compile(r">([^<>]+)<")
 MANUSCRIPT_SUFFIXES = {".tex", ".md", ".txt", ".svg", ".py"}
 
@@ -366,6 +369,8 @@ def source_findings(rel: str, text: str) -> list[str]:
     for n, line in enumerate(lines, 1):
         for m in JS_STRING.finditer(line):
             s = next(g for g in m.groups() if g is not None)
+            if SVG_PATH_ATTR.search(line[:m.start()]):
+                continue
             if not KEY_LIKE.match(s) and not source_key_access(line, m, s):
                 hits.setdefault(n, []).extend(words(s))
     joined = "\n".join(lines)

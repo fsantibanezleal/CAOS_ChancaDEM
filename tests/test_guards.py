@@ -159,7 +159,7 @@ def _instantiate_a_copy(tmp_path: Path, *, ci_edit=None, expected_exit: int = 0)
         ci.write_text(ci_edit(ci.read_text(encoding="utf-8")), encoding="utf-8")
     # the script resolves its root from its own location: run the COPY's script, never this repository's
     res = subprocess.run([sys.executable, str(copy / "scripts" / "instantiate.py"), "--slug", "probe", "--name", "Probe",
-                          "--repo", "CAOS_Probe", "--deploy", "pages", "--visibility", "public", "--tagline-en",
+                          "--repo", "CAOS_Probe", "--deploy", "pages", "--domain", "probe.example.org", "--visibility", "public", "--tagline-en",
                           "A probe.", "--tagline-es", "Una sonda.", "--no-run"], capture_output=True, text=True, cwd=copy)
     assert res.returncode == expected_exit, res.stdout + res.stderr
     return copy, res
@@ -276,7 +276,9 @@ def _template_only_offenders(tests_root: Path) -> list[str]:
                 continue
             body = ast.unparse(node)
             runs_instantiate = "instantiate.py" in body and "subprocess" in body
-            drops_sentinel = ".template-source" in body and ".unlink(" in body
+            # the sentinel itself unlinked, not another file of a test that also names it (template 0.15.019's
+            # test_instantiate_domain unlinks the CNAME and asserts the sentinel is gone)
+            drops_sentinel = re.search(r"""\.template-source['"]\)\.unlink\(""", body) is not None
             marked = any("TEMPLATE_ONLY" in ast.unparse(d) for d in node.decorator_list)
             if (runs_instantiate or drops_sentinel) and not marked:
                 offenders.append(f"{path.relative_to(tests_root).as_posix()}::{node.name}")
