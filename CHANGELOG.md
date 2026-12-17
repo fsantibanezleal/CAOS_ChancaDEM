@@ -4,6 +4,22 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.19.001] · 2026-12-17
+
+The base moves to template 0.15.019 and shell 0.26.7 (#171). No method, data source or result changes. The release bake
+changes only the release stamps, compared with `compare_bake.py`. The technical report stays at 0.19.000.
+
+- CI builds the site once and deploys that build from the same run. The checks job installs, builds, tests and, on main,
+  uploads the Pages artifact. The deploy job calls the Pages workflow, which deploys it and checks the live site.
+- New guards from the template: local CI steps (`scripts/ci_local.py`, with an optional pre-push hook), contract
+  normalization in the type generator, the patched code-generation adapter, typed binary content, named JS gates, the
+  live-domain check and the notebook root manifests (NB-095). The notebook bar refuses placeholders (NB-094).
+- Shell 0.26.7: a keyboard-selected record stays selected when records share a plotted coordinate. Contained story
+  stages stay inside tablet viewports. Callout values and units wrap instead of truncating.
+- The HP500 comparison requirements move from CT-043 and CT-044 to CT-047 and CT-048. The template now uses CT-043 to
+  CT-046.
+- react-router 8.5.5, playwright 1.66.0, the minimatch override at 11.0.10, and Node ^22.22.0 or newer on the 22 line.
+
 ## [0.19.000] · 2026-12-16
 
 Two studies held to rules written before their runs: the three reparameterisations of the engine against the setting-only line

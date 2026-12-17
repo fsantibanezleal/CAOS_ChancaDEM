@@ -155,10 +155,10 @@ versions were read at the package registries on 2026-10-26 (the sizing record li
 | contracts | openapi-spec-validator | 0.9.0 | validates `docs/contracts/api.openapi.json` | none: the maintained validator for OpenAPI 3.1 |
 | API | fastapi | 0.143.0 | the dormant `app/`, run by the API contract tests | flask, rejected: no response models to compare with the OpenAPI document |
 | API | httpx | 0.28.1 | the test client of the dormant `app/` | requests, rejected: FastAPI's test client needs httpx |
-| shell | @fasl-work/caos-app-shell | 0.26.4 | the shared app shell, its workbench, charts, story frame, gate (pinned exactly, ADR-0078) | a hand-rolled shell, forbidden by ADR-0078 |
+| shell | @fasl-work/caos-app-shell | 0.26.7 | the shared app shell, its workbench, charts, story frame, gate (pinned exactly, ADR-0078) | a hand-rolled shell, forbidden by ADR-0078 |
 | web | react | 19.3.0 | the UI | none: the shell requires it |
 | web | react-dom | 19.3.0 | the UI renderer | none: the shell requires it |
-| web | react-router | 8.4.0 | the routes and the forward of the old focus links | none: the shell requires it |
+| web | react-router | 8.5.5 | the routes and the forward of the old focus links; declarative browser routes, supports Node 22.22 or newer | none: the shell requires it; framework SSR and RSC are not used by this static app |
 | web | zustand | 5.0.15 | the store the template's workbench pattern uses | redux, rejected: a store of a few keys |
 | web | katex | 0.19.1 | typeset equations on the pages | MathJax, rejected: heavier and slower to render |
 | web | lucide-react | 1.52.0 | icons | the shell's own set where it has one |
@@ -169,13 +169,13 @@ versions were read at the package registries on 2026-10-26 (the sizing record li
 | build | @vitejs/plugin-react | 6.1.1 | the React transform for vite | none |
 | build | typescript | 5.9.3 | type check of the web and the generated contract types | none |
 | build | openapi-typescript | 7.13.0 | generates `contract.gen.ts` from the OpenAPI document | hand-written types, rejected: they drift (the build checks them) |
-| build | minimatch | 11.0.1 | scoped patched glob dependency of the contract generator (the `overrides` of `frontend/package.json`); the guarded adapter `frontend/scripts/codegen-compatibility.mjs` preserves its legacy consumer, @redocly/openapi-core 1.34.22 | Redocly 2.x override, rejected: incompatible private imports |
+| build | minimatch | 11.0.10 | scoped patched glob dependency of the contract generator (the `overrides` of `frontend/package.json`); the guarded adapter `frontend/scripts/codegen-compatibility.mjs` preserves its legacy consumer, @redocly/openapi-core 1.34.22 | Redocly 2.x override, rejected: incompatible private imports |
 | build | @types/node | 24.19.1 | types of the build scripts and the reference writer | none |
 | build | @types/react | 19.3.0 | types of React | none |
 | build | @types/react-dom | 19.3.0 | types of React DOM | none |
 | build | @types/three | 0.187.0 | types of three.js | none |
 | tests | vitest | 5.0.3 | the web unit tests: contracts both ways, engine reference and parity, the model encodings, the views | jest, rejected: needs a transform for the vite config |
-| gate | playwright | 1.63.0 | the measured UI gate (`npm run gate`), local only | cypress, rejected: heavier install |
+| gate | playwright | 1.66.0 | the measured UI gate (`npm run gate`), local only; the exact validated Chromium toolchain of the shell | cypress, rejected: heavier install |
 
 ## Resources
 
@@ -403,5 +403,5 @@ The target is written in `deploy/TARGET` and checked by `scripts/check_deploy_pl
 | ADR-0071 | the page is the viewport; one tab row; the instrument at least half the App route | the shell's `CaseWorkbench`; the gate (G5, G6) |
 | ADR-0074 | CI runs cheap checks only; training and the bake are local | `.github/workflows/ci.yml`, `scripts/check_ci_budget.py` |
 | ADR-0075 | every requirement names its gate | `docs/design/features/`, `scripts/check_sdd.py` |
-| ADR-0078 | rules live in the base | shell 0.26.4 (pinned exactly) over template 0.15.017 (`.template-version`); no product re-implements them, and on adopting 0.26.0 the product dropped its hold of the callout band (known defect 65 fixed in the shell) |
+| ADR-0078 | rules live in the base | shell 0.26.7 (pinned exactly) over template 0.15.019 (`.template-version`); no product re-implements them, and on adopting 0.26.0 the product dropped its hold of the callout band (known defect 65 fixed in the shell) |
 | ADR-0080 | contract-first parallel delivery | `docs/contracts/`, `tests/contracts/`, `frontend/src/readiness/`, `scripts/check_contracts.py`, `scripts/check_readiness.py` |
