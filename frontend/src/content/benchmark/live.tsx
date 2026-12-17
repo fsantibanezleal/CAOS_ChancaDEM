@@ -57,7 +57,7 @@ function Panel({ manifest, loo }: { manifest: CaseManifest; loo: Hp500Loo }) {
   const refusal = contract && r.rule && !r.rule.applies ? notApplicableText(r.op, contract, r.rule, { en: 'the engine', es: 'el motor' }) : null;
   const bars = (measured: number, held: number, cal: number, gen: number): BarDatum[] => [
     { id: 'measured', label: { en: 'Measured', es: 'Medido' }, value: measured, tone: 'good' },
-    { id: 'held', label: { en: 'Held-out M0', es: 'M0 reservado' }, value: held, tone: 'accent' },
+    { id: 'held', label: { en: 'Held-out backbone', es: 'Esqueleto reservado' }, value: held, tone: 'accent' },
     { id: 'cal', label: { en: 'Calibrated engine', es: 'Motor calibrado' }, value: cal, tone: 'accent' },
     { id: 'gen', label: { en: 'Generic engine', es: 'Motor genérico' }, value: gen, tone: 'neutral' },
   ];
@@ -84,7 +84,7 @@ function Panel({ manifest, loo }: { manifest: CaseManifest; loo: Hp500Loo }) {
             <tr>
               <th className="caos-col-text">{t('Quantity', 'Magnitud')}</th>
               <th>{t('Measured', 'Medido')}</th>
-              <th>{t('Held-out M0', 'M0 reservado')}</th>
+              <th>{t('Held-out backbone', 'Esqueleto reservado')}</th>
               <th>{t('80% band', 'Banda del 80%')}</th>
               <th>{t('Calibrated engine (live)', 'Motor calibrado (en vivo)')}</th>
               <th>{t('Generic engine (live)', 'Motor genérico (en vivo)')}</th>

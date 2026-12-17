@@ -95,7 +95,7 @@ function ScoresTable({ cb }: { cb: Hp500CrusherBayes }) {
           {TARGETS.flatMap((target) => {
             const rows: Array<[string, string, Hp500CrusherBayes['loo']['tph']['scores']]> = [
               ['cb', note ? t('CrusherBayes (not converged)', 'CrusherBayes (sin converger)') : 'CrusherBayes', cb.loo[target].scores],
-              ['m0', t('M0 calibrated backbone (CrusherCal band)', 'M0 esqueleto calibrado (banda de CrusherCal)'), cb.comparators[target].M0],
+              ['m0', t('Calibrated backbone (CrusherCal band)', 'Esqueleto calibrado (banda de CrusherCal)'), cb.comparators[target].M0],
               ['blin', t('Setting-only line', 'Recta solo de la abertura'), cb.comparators[target].B_lin],
               ['m2', t('Free-form fit', 'Ajuste de forma libre'), cb.comparators[target].M2],
             ];
