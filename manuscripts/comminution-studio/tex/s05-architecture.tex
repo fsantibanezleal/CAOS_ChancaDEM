@@ -96,8 +96,8 @@ The App is built around a catalog of six views, each of which answers one questi
 contracts of Section~\ref{sec:data}, and a guided story of five steps that walks a reader through them on the real surveys
 (Table~\ref{tab:views}). The catalog is fixed in the design document of the product, which names for each view its question, the
 contracts it reads, its kind of drawing, its interactions, the views it is linked to and where it is placed; the App and the story
-are built on the shared application shell \texttt{@fasl-work/\allowbreak{}caos-app-shell} $0.26.3$ over the product template
-\texttt{CAOS\_PRODUCT\_TEMPLATE} $0.15.016$, both pinned to the exact release, so that the workbench, the charts, the anchored callouts,
+are built on the shared application shell \texttt{@fasl-work/\allowbreak{}caos-app-shell} $0.26.7$ over the product template
+\texttt{CAOS\_PRODUCT\_TEMPLATE} $0.15.019$, both pinned to the exact release, so that the workbench, the charts, the anchored callouts,
 the linked-view store, the story frame and the measured layout checks come from the shell and are not re-implemented by the product.
 Every number a view or a story step shows is read from the committed artifacts or computed by the live engine from them.
 
@@ -206,8 +206,8 @@ the release, and the document differs from the committed one only in its \texttt
 (Section~\ref{sec:repro} gives that field). Every other
 stage takes seconds to minutes. The built site is $\resSite$~MB, of which $\resWasm$~MB is the ONNX Runtime WebAssembly binary.
 
-\emph{What release \docrelease{} measured again.} The table is the measurement of release 0.17.000, kept because release
-\docrelease{} adds two documents to the bake: the reparameterisation document (\texttt{hp500-subspace}), which the HP500 step now writes
+\emph{What release 0.19.000 measured again.} The table is the measurement of release 0.17.000, kept because release
+0.19.000 adds two documents to the bake: the reparameterisation document (\texttt{hp500-subspace}), which the HP500 step now writes
 after the comparison document, and the history-matching document, which the generation builds from the six committed wave files; its particle document is on \texttt{crushdem} \demPackageVersion{}. Its release bake ran through the
 product's generation script, the model step, the bake, the particle document and the history-matching document from the stored
 runs in one staged tree: $1{,}401$~s with a peak of $1{,}471$~MB over the processes, beside other work on the workstation, with
@@ -217,6 +217,12 @@ lists the history-matching document. The nine runs on \texttt{crushdem} \demPack
 summed over the runs: the nine started together with one thread each and ended within $14{,}634$~s, the longest being the
 second case's run at the fine feed; the document they give equals that of 0.18.000 but for the version of the package, and its
 replay frames are the same byte for byte. Their memory was not monitored.
+
+\emph{What release \docrelease{} changed.} Release \docrelease{} changes the base the site is built on
+(the shell and the template above) and no method, input or result: its release bake ran the same stages from the same stored runs,
+and every committed document of the release equals that of 0.19.000 but for the version stamps: $63$ of them in $53$ documents, $44$ in $39$
+documents of the bake and $19$ in $14$ contract fixtures (seven of them stamped again by the fixtures command after the bake), as a
+key-by-key comparison of the two releases finds.
 
 \begin{table}[!t]
 \centering
