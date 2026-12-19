@@ -20,8 +20,8 @@ function OptimismTables({ loo }: { loo: Hp500Loo }) {
   const f = useFormat();
   const lang = useShellLang();
   const bars = (target: Target): BarDatum[] => [
-    { id: 'm0s', label: { en: 'M0 strict', es: 'M0 estricto' }, value: scoresOf(loo, target, 'strict', 'M0_backbone').mape_pct, tone: 'accent' },
-    { id: 'm0l', label: { en: 'M0 leaky', es: 'M0 con fuga' }, value: scoresOf(loo, target, 'leaky', 'M0_backbone').mape_pct, tone: 'warn' },
+    { id: 'm0s', label: { en: 'Backbone, strict', es: 'Esqueleto, estricto' }, value: scoresOf(loo, target, 'strict', 'M0_backbone').mape_pct, tone: 'accent' },
+    { id: 'm0l', label: { en: 'Backbone, leaky', es: 'Esqueleto, con fuga' }, value: scoresOf(loo, target, 'leaky', 'M0_backbone').mape_pct, tone: 'warn' },
     { id: 'm1s', label: { en: 'Bounded residual, strict', es: 'Residuo acotado, estricto' }, value: scoresOf(loo, target, 'strict', 'M1_residual').mape_pct, tone: 'accent' },
     { id: 'm1l', label: { en: 'Bounded residual, leaky', es: 'Residuo acotado, con fuga' }, value: scoresOf(loo, target, 'leaky', 'M1_residual').mape_pct, tone: 'warn' },
   ];

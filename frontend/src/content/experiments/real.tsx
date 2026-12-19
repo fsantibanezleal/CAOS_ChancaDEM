@@ -193,8 +193,8 @@ function CapacityBody({ loo }: { loo: Hp500Loo }) {
             x={{ values: d.measured, label: { en: 'Measured throughput', es: 'Capacidad medida' }, unit: { en: 't/h', es: 't/h' }, format: { digits: 4 } }}
             y={{ label: { en: 'Predicted throughput', es: 'Capacidad predicha' }, unit: { en: 't/h', es: 't/h' }, format: { digits: 4 } }}
             series={[
-              { label: { en: 'M0, strict fold (held out)', es: 'M0, pliegue estricto (retenido)' }, values: d.strict.pred.M0, color: '--color-accent', mode: 'points', size: 10 },
-              { label: { en: 'M0, leaky fold (fitted on all ten)', es: 'M0, pliegue con fuga (ajustado con los diez)' }, values: d.leaky.pred.M0, color: '--color-warn', mode: 'points', size: 8 },
+              { label: { en: 'Backbone, strict fold (held out)', es: 'Esqueleto, pliegue estricto (retenido)' }, values: d.strict.pred.M0, color: '--color-accent', mode: 'points', size: 10 },
+              { label: { en: 'Backbone, leaky fold (fitted on all ten)', es: 'Esqueleto, pliegue con fuga (ajustado con los diez)' }, values: d.leaky.pred.M0, color: '--color-warn', mode: 'points', size: 8 },
             ]}
           />
         </PlotCard>
@@ -227,7 +227,7 @@ function PowerBody({ loo, surveys }: { loo: Hp500Loo; surveys: ReturnType<typeof
     { name: { en: 'Paper form on the Bond draw, zeta 1.30 and no-load 110 kW', es: 'Forma del artículo sobre el consumo de Bond, zeta 1,30 y vacío 110 kW' }, scored: { en: 'in sample', es: 'dentro de la muestra' }, s: pp.engine_pc_1p30_110 },
     { name: { en: `Paper form refitted on all ten, zeta ${f(pp.refit_pc.zeta, { decimals: 2 })} and no-load ${f(pp.refit_pc.pn, { decimals: 1 })} kW`, es: `Forma del artículo reajustada con los diez, zeta ${f(pp.refit_pc.zeta, { decimals: 2 })} y vacío ${f(pp.refit_pc.pn, { decimals: 1 })} kW` }, scored: { en: 'in sample', es: 'dentro de la muestra' }, s: pp.refit_pc },
     { name: { en: 'Constant mean of the ten', es: 'Media constante de los diez' }, scored: { en: 'in sample', es: 'dentro de la muestra' }, s: pp.constant_mean },
-    { name: { en: 'Paper form refitted without the survey (M0)', es: 'Forma del artículo reajustada sin el muestreo (M0)' }, scored: { en: 'held out', es: 'retenido' }, s: kw.strict.M0_backbone },
+    { name: { en: 'Paper form refitted without the survey (the calibrated backbone)', es: 'Forma del artículo reajustada sin el muestreo (el esqueleto calibrado)' }, scored: { en: 'held out', es: 'retenido' }, s: kw.strict.M0_backbone },
     { name: { en: 'Constant mean of the other nine', es: 'Media constante de los otros nueve' }, scored: { en: 'held out', es: 'retenido' }, s: kw.strict.constant_mean },
   ];
   const [bLo, bHi] = pp.bond_pd_range_kw;

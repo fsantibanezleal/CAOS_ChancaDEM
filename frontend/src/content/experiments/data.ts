@@ -219,7 +219,7 @@ export const MODEL_KEYS = ['M0_backbone', 'M1_residual', 'M2_freeform', 'constan
 export type ModelKey = (typeof MODEL_KEYS)[number];
 
 export const MODEL_LABEL: Record<ModelKey, Text> = {
-  M0_backbone: { en: 'M0, calibrated backbone', es: 'M0, esqueleto calibrado' },
+  M0_backbone: { en: 'Calibrated backbone', es: 'Esqueleto calibrado' },
   M1_residual: { en: 'Backbone plus bounded residual', es: 'Esqueleto más residuo acotado' },
   M2_freeform: { en: 'Free-form fit', es: 'Ajuste libre' },
   constant_mean: { en: 'Constant mean', es: 'Media constante' },

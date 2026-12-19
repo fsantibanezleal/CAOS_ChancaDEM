@@ -243,7 +243,7 @@ export function FoldFigure() {
       <rect x={tx} y={114} width={22} height={12} rx={3} fill="var(--color-warn)" />
       <text x={tx + 30} y={125} fontSize="12" fill="var(--color-fg-subtle)">{t('predict: the survey the fit never saw', 'predecir: el muestreo que el ajuste nunca vio')}</text>
       <text x={tx} y={152} fontSize="12" fill="var(--color-fg-subtle)">{t('controls: constant mean, label shuffle, leaky fold', 'controles: media constante, etiquetas barajadas, fuga')}</text>
-      <text x={tx} y={172} fontSize="12" fill="var(--color-fg-subtle)">{t('interval: M0 plus or minus 1.2816 sigma of the residual', 'intervalo: M0 más o menos 1,2816 sigma del residuo')}</text>
+      <text x={tx} y={172} fontSize="12" fill="var(--color-fg-subtle)">{t('interval: backbone plus or minus 1.2816 sigma of the residual', 'intervalo: esqueleto más o menos 1,2816 sigma del residuo')}</text>
     </svg>
   );
 }

@@ -74,6 +74,10 @@ KEY_LIKE = re.compile(r"^[a-z][a-z0-9_]*$")
 TITLE_KEYS = {"title", "heading", "label", "name", "tab", "caption"}
 JS_STRING = re.compile(r"""'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\])*)`""")
 JSX_TEXT = re.compile(r">([^<>{}]*[A-Za-z][^<>{}]*)<")
+# JSX text beside an expression (CAOS_ChancaDEM#177): the text between a tag's ">" and an expression's "{", and between an
+# expression's "}" and the next tag; "=>" is an arrow, and a "<" before a space is a comparison, never a tag
+JSX_TEXT_BEFORE_EXPR = re.compile(r"(?<![=-])>([^<>{}]*[A-Za-z][^<>{}]*)\{")
+JSX_TEXT_AFTER_EXPR = re.compile(r"\}([^<>{}]*[A-Za-z][^<>{}]*)<(?=[/A-Za-z>])")
 # a string in the position of an SVG `d` attribute is path geometry ("M2 8H29 ..."), never text a reader sees
 # (template 0.15.019's figures.tsx; CAOS_PRODUCT_TEMPLATE#266)
 SVG_PATH_ATTR = re.compile(r"(?<![\w-])d\s*=\s*\{?\s*$")
@@ -374,10 +378,15 @@ def source_findings(rel: str, text: str) -> list[str]:
             if not KEY_LIKE.match(s) and not source_key_access(line, m, s):
                 hits.setdefault(n, []).extend(words(s))
     joined = "\n".join(lines)
-    for m in JSX_TEXT.finditer(joined):
-        for pattern in (PHRASES, LADDER) if LADDER is not None else (PHRASES,):
-            for w in pattern.finditer(m.group(1)):
-                hits.setdefault(joined.count("\n", 0, m.start(1) + w.start()) + 1, []).append(w.group(0))
+    seen: set[tuple[int, str]] = set()
+    for jsx in (JSX_TEXT, JSX_TEXT_BEFORE_EXPR, JSX_TEXT_AFTER_EXPR):
+        for m in jsx.finditer(joined):
+            for pattern in (PHRASES, LADDER) if LADDER is not None else (PHRASES,):
+                for w in pattern.finditer(m.group(1)):
+                    at = m.start(1) + w.start()
+                    if (at, w.group(0)) not in seen:
+                        seen.add((at, w.group(0)))
+                        hits.setdefault(joined.count("\n", 0, at) + 1, []).append(w.group(0))
     return [finding(rel, f"line {n}", found) for n, found in sorted(hits.items())
             if found and not (n <= len(raw) and MARK in raw[n - 1])]
 
