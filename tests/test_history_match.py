@@ -385,24 +385,27 @@ def test_adversarial_a_wave_file_that_loses_a_field_or_gains_a_nan_is_refused(tm
 
 
 def test_an_empty_region_designs_no_next_wave_and_the_file_says_so(tmp_path):
+    # since DM-057 a calibration wave 2 to 4 after an empty region is designed from its fallback: the region that designs nothing is wave 4's
     runner = FakeRunner(_space(), scale=10.0)                    # every output ten times the measured: z = log 10 plus the response
-    doc = _run(tmp_path, 1, runner)
-    assert doc["region"]["non_implausible"] == 0 and doc["region"]["share"] == 0.0
+    for k in (1, 2, 3, 4):
+        doc = _run(tmp_path, k, runner)
+        assert doc["region"]["non_implausible"] == 0 and doc["region"]["share"] == 0.0
     assert doc["next_wave"]["possible"] is False and "empty" in doc["next_wave"]["reason"]
     with pytest.raises(hm.NoNextWave, match="empty"):
-        hm.design_wave(tmp_path, 2, FEED, runner.space, MEASURED)
-    assert not (tmp_path / "wave-02.json").exists()
+        hm.design_wave(tmp_path, 5, FEED, runner.space, MEASURED)
+    assert not (tmp_path / "wave-05.json").exists()
 
 
 def test_adversarial_a_region_that_is_empty_is_never_filled_with_points(tmp_path, package_010):
     runner = FakeRunner(_space(), scale=10.0)
-    _run(tmp_path, 1, runner)
+    for k in (1, 2, 3, 4):
+        _run(tmp_path, k, runner)
     ran = len(runner.ran)
     with pytest.raises(hm.NoNextWave):
-        _run(tmp_path, 2, runner)                                # running the next wave designs it first: it is refused
-    assert len(runner.ran) == ran and not (tmp_path / "wave-02.json").exists()
-    code = hm.main(["--wave", "2", "--runs", str(tmp_path), "--feed", FEED, "--design-only"], space=runner.space, measured=MEASURED)
-    assert code == 3 and not (tmp_path / "wave-02.json").exists()      # the command says so with its own exit code
+        _run(tmp_path, 5, runner)                                # running the next wave designs it first: it is refused
+    assert len(runner.ran) == ran and not (tmp_path / "wave-05.json").exists()
+    code = hm.main(["--wave", "5", "--runs", str(tmp_path), "--feed", FEED, "--design-only"], space=runner.space, measured=MEASURED)
+    assert code == 3 and not (tmp_path / "wave-05.json").exists()      # the command says so with its own exit code
     with pytest.raises(hm.NoNextWave, match="wave 1"):           # a wave with no file before it has no region either
         hm.design_wave(tmp_path / "none", 3, FEED, runner.space, MEASURED)
 
@@ -1282,3 +1285,214 @@ def test_adversarial_the_committed_seven_parameter_document_rebuilds_byte_for_by
     assert "edge" not in doc["verdict"] and "size_law_not_carrying" not in doc["verdict"]["kills"] and len(doc["parameters"]) == 7
     rebuilt = hm_document.build(COMMITTED_WAVES, hm.parameter_space(), doc["engine_version"])
     assert hm_document.write(rebuilt, tmp_path).read_bytes() == committed
+
+
+# --- the design of a calibration wave after an empty region: DM-057 -------------------------------------------------------------------------
+
+def _planted(tmp_path, scale: float, choke: bool, name: str) -> Path:
+    """A folder with the analysed wave 1 of a fake study whose region is empty under the primary rule: ``choke`` adds a choked corner."""
+    folder = tmp_path / name
+    space = _space()
+    runner = ChokeRunner(space, scale=scale) if choke else FakeRunner(space, scale=scale)
+    doc = _run(folder, 1, runner)
+    assert doc["region"]["non_implausible"] == 0
+    return folder
+
+
+def _fallback_of(folder: Path, wave: int = 2) -> dict:
+    return hm.design_wave(folder, wave, FEED, _space(), MEASURED, log=lambda s: None)
+
+
+def _pool_check(folder: Path, doc: dict) -> tuple[np.ndarray, dict]:
+    """The pool recomputed from the wave files, never from the design, and the unit points of the design."""
+    space = _space()
+    history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+    primary = hm.analyse(history, space, 1)
+    pool, fb = hm.fallback_pool(history, space, 1, primary)
+    assert fb == doc["design"]["fallback"]
+    return pool, fb
+
+
+def test_adversarial_every_point_after_a_choke_is_a_row_the_rule_of_2026_12_12_admits_and_the_screen_keeps(tmp_path):
+    folder = _planted(tmp_path, 2.0, True, "screened")
+    doc = _fallback_of(folder)
+    d = doc["design"]
+    fb = d["fallback"]
+    assert d["method"] == "empty_region_fallback" and fb["source"] == "2026-12-12-screened" and fb["pool_max_implausibility"] is None
+    assert d["source_wave"] == 1 and d["seed"] == hm.CANDIDATE_SEED + 1 and d["tries"] is None and d["candidates"] == hm.N_CANDIDATES
+    assert d["non_implausible"] == 0 and d["non_implausible_share"] == 0.0 and len(d["points"]) == 9
+    assert 0 < fb["screen_kept"] <= fb["rule_2026_12_12_non_implausible"] and fb["pool"] == fb["screen_kept"]
+    hm.validate_wave(doc, _space())
+    # every point is a row of the pool: not implausible under the rule of 2026-12-12 and kept by the screen
+    history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+    other = hm.analyse(history, _space(), 1, "2026-12-12")
+    primary = hm.analyse(history, _space(), 1)
+    u = np.array([p["unit"] for p in d["points"]])
+    assert (other.implausibility(u) <= hm.THRESHOLD).all() and (primary.screen.predict(u)[0] >= 0.0).all()
+    pool, _ = _pool_check(folder, doc)
+    assert all((pool == row).all(axis=1).any() for row in u)
+    assert np.array_equal(u, hm.maximin_subset(pool, hm.WAVE_SIZE))                 # the same maximin rule as every later wave
+    assert hm.min_distance(u) > 0.0
+
+
+def test_adversarial_every_point_with_the_screened_set_empty_is_among_the_thousand_least_implausible(tmp_path):
+    for scale, choke, name in ((4.0, True, "rule_empty"), (10.0, False, "no_screen")):
+        folder = _planted(tmp_path, scale, choke, name)
+        doc = _fallback_of(folder)
+        fb = doc["design"]["fallback"]
+        assert doc["design"]["method"] == "empty_region_fallback" and fb["source"] == "least_implausibility" and fb["pool"] == hm.FALLBACK_LEAST
+        assert math.isfinite(fb["pool_max_implausibility"]) and fb["pool_max_implausibility"] > hm.THRESHOLD
+        assert fb["screen_kept"] == (None if not choke else 0)
+        hm.validate_wave(doc, _space())
+        history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+        primary = hm.analyse(history, _space(), 1)
+        u = np.array([p["unit"] for p in doc["design"]["points"]])
+        imp = primary.implausibility(np.random.default_rng(hm.CANDIDATE_SEED + 1).random((hm.N_CANDIDATES, 7)))
+        cut = np.sort(imp)[hm.FALLBACK_LEAST - 1]
+        assert (primary.implausibility(u) <= cut + 1e-12).all()                  # each point is among the 1,000 least implausible
+        assert fb["pool_max_implausibility"] == pytest.approx(cut)
+        pool, _ = _pool_check(folder, doc)
+        assert pool.shape == (hm.FALLBACK_LEAST, 7) and all((pool == row).all(axis=1).any() for row in u)
+    assert _fallback_of(tmp_path / "rule_empty")["design"]["fallback"]["rule_2026_12_12_non_implausible"] == 0
+
+
+class _RulesEverythingOut:
+    """A choke screen that predicts the choked label everywhere."""
+
+    def predict(self, u):
+        return np.full(len(u), -1.0), np.zeros(len(u))
+
+
+def test_adversarial_a_screen_that_keeps_nothing_or_no_screen_at_all_gives_the_counts_the_pool_follows(tmp_path):
+    folder = _planted(tmp_path, 2.0, True, "stubbed")
+    history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+    space = _space()
+    other = hm.analyse(history, space, 1, "2026-12-12")
+    n = other.survivors.shape[0]
+    assert n > 0
+    primary = hm.analyse(history, space, 1)
+    primary.screen = _RulesEverythingOut()                                      # the 2026-12-12 set is not empty and the screen keeps none of it
+    pool, fb = hm.fallback_pool(history, space, 1, primary)
+    assert fb["source"] == "least_implausibility" and fb["rule_2026_12_12_non_implausible"] == n and fb["screen_kept"] == 0 and pool.shape[0] == 1000
+    primary.screen = None                                                       # no screen (one label only): the 2026-12-12 survivors as they are
+    pool, fb = hm.fallback_pool(history, space, 1, primary)
+    assert fb == {"source": "2026-12-12-screened", "pool": n, "rule_2026_12_12_non_implausible": n, "screen_kept": None,
+                  "pool_max_implausibility": None} and np.array_equal(pool, other.survivors)
+    with pytest.raises(ValueError, match="no non-implausible"):                 # a region that is not empty has no fallback
+        hm.fallback_pool(history, space, 1, hm.analyse(history, space, 1, "2026-12-12"))
+
+
+def test_a_pool_of_fewer_than_nine_gives_the_pool(tmp_path):
+    space = _space()
+    pool = np.random.default_rng(1).random((5, space.dimension))
+    assert np.array_equal(np.sort(hm.maximin_subset(pool, hm.WAVE_SIZE), axis=0), np.sort(pool, axis=0))
+
+
+def test_the_design_after_an_empty_region_is_reproduced_byte_for_byte_and_run_wave_runs_it(tmp_path):
+    a, b = _planted(tmp_path, 10.0, False, "a"), _planted(tmp_path, 10.0, False, "b")
+    assert _fallback_of(a)["design"] == _fallback_of(b)["design"]
+    assert (a / "wave-02.json").read_bytes() == (b / "wave-02.json").read_bytes()
+    runner = FakeRunner(_space(), scale=10.0)
+    doc = _run(a, 2, runner)                                                    # the designed file is kept and its runs are made
+    assert doc["status"] == "analysed" and doc["design"]["method"] == "empty_region_fallback" and doc["emulator"]["n_train"] == 18
+    hm.validate_wave(json.loads((a / "wave-02.json").read_text(encoding="utf-8")), _space())
+
+
+def test_a_wave_with_an_empty_region_says_which_pool_the_next_wave_is_drawn_from(tmp_path):
+    for scale, choke, source in ((2.0, True, "2026-12-12-screened"), (10.0, False, "least_implausibility")):
+        space = _space()
+        doc = _run(tmp_path / source, 1, ChokeRunner(space, scale=scale) if choke else FakeRunner(space, scale=scale))
+        nxt = doc["next_wave"]
+        assert set(nxt) == {"possible", "reason"} and nxt["possible"] is True
+        assert "empty under the primary rule" in nxt["reason"] and "wave 2" in nxt["reason"] and source in nxt["reason"]
+        assert f"({_fallback_of(tmp_path / source)['design']['fallback']['pool']} candidates)" in nxt["reason"]
+    assert not (tmp_path / "least_implausibility" / "wave-03.json").exists()    # run_wave designs nothing beyond its own wave
+
+
+def test_adversarial_a_non_empty_region_designs_as_it_did_with_no_fallback_block(tmp_path):
+    runner = FakeRunner(_space())
+    first = _run(tmp_path, 1, runner)
+    assert first["next_wave"] == {"possible": True, "reason": None}
+    second = hm.design_wave(tmp_path, 2, FEED, runner.space, MEASURED, log=lambda s: None)
+    assert second["design"]["method"] == "non_implausible_rejection" and "fallback" not in second["design"]
+    region = hm.analyse([first], runner.space, 1)
+    assert np.allclose(runner.space.to_unit_many([p["values"] for p in second["design"]["points"]]), hm.maximin_subset(region.survivors, 9))
+    assert set(second["design"]) == {"method", "seed", "tries", "candidates", "non_implausible", "non_implausible_share", "source_wave", "points"}
+
+
+def test_adversarial_the_fallback_never_reaches_a_held_out_wave_or_wave_five_or_a_source_with_no_emulator(tmp_path):
+    folder = _planted(tmp_path, 10.0, False, "chain")
+    runner = FakeRunner(_space(), scale=10.0)
+    for k in (2, 3, 4):                                                         # waves 2 to 4 always run
+        doc = _run(folder, k, runner)
+        assert doc["design"]["method"] == "empty_region_fallback" and doc["region"]["non_implausible"] == 0
+        assert doc["next_wave"]["possible"] is (k < 4) and doc["design"]["source_wave"] == k - 1
+    assert "drawn from" not in doc["next_wave"]["reason"] and doc["next_wave"]["reason"].startswith("the non-implausible region is empty")
+    with pytest.raises(hm.NoNextWave, match="empty"):
+        hm.design_wave(folder, 5, FEED, runner.space, MEASURED)                 # wave 5 after an empty wave 4
+    for feed in ("16/13.2", "31.5/26.5"):
+        with pytest.raises(hm.NoNextWave, match="empty"):
+            hm.design_wave(folder, 4, feed, runner.space, MEASURED)             # a held-out feed at a wave number of the fallback
+        assert not (folder / f"wave-04-{feed.replace('/', '-')}.json").exists()
+    assert not (folder / "wave-05.json").exists()
+    # a source with fewer than three admitted runs fits no emulator and has no fallback
+    few = tmp_path / "few"
+    doc = _run(few, 1, FakeRunner(_space(), fail=tuple(range(8))))
+    assert doc["emulator"] is None and doc["next_wave"]["possible"] is False
+    with pytest.raises(hm.NoNextWave, match="fewer than"):
+        hm.design_wave(few, 2, FEED, runner.space, MEASURED)
+
+
+def test_adversarial_a_fallback_design_without_a_valid_block_or_another_method_with_one_is_refused(tmp_path):
+    space = _space()
+    doc = _fallback_of(_planted(tmp_path, 10.0, False, "v"))
+    hm.validate_wave(doc, space)
+    for label, edit in (("no block", lambda d: d.pop("fallback")), ("unknown source", lambda d: d["fallback"].update(source="elsewhere")),
+                        ("pool zero", lambda d: d["fallback"].update(pool=0)), ("pool float", lambda d: d["fallback"].update(pool=1000.0)),
+                        ("pool bool", lambda d: d["fallback"].update(pool=True)), ("count negative", lambda d: d["fallback"].update(screen_kept=-1)),
+                        ("count missing", lambda d: d["fallback"].pop("screen_kept")),
+                        ("max none", lambda d: d["fallback"].update(pool_max_implausibility=None)),
+                        ("max nan", lambda d: d["fallback"].update(pool_max_implausibility=float("nan"))),
+                        ("max inf", lambda d: d["fallback"].update(pool_max_implausibility=float("inf"))),
+                        ("block not a mapping", lambda d: d.update(fallback=[1]))):
+        bad = copy.deepcopy(doc)
+        edit(bad["design"])
+        with pytest.raises(ValueError, match="fallback"):
+            hm.validate_wave(bad, space)
+        assert label
+    screened = copy.deepcopy(doc)                                                # a screened source states no maximum
+    screened["design"]["fallback"].update(source="2026-12-12-screened")
+    with pytest.raises(ValueError, match="pool_max_implausibility"):
+        hm.validate_wave(screened, space)
+    screened["design"]["fallback"]["pool_max_implausibility"] = None
+    hm.validate_wave(screened, space)
+    for method in ("non_implausible_rejection", "maximin_latin_hypercube"):
+        other = copy.deepcopy(doc)
+        other["design"]["method"] = method
+        with pytest.raises(ValueError, match="fallback"):
+            hm.validate_wave(other, space)
+    plain = _run(tmp_path / "plain", 1, FakeRunner(space))
+    plain["design"]["fallback"] = copy.deepcopy(doc["design"]["fallback"])
+    with pytest.raises(ValueError, match="fallback"):
+        hm.validate_wave(plain, space)
+
+
+def test_adversarial_the_command_designs_after_an_empty_region_with_exit_0_and_after_an_empty_wave_four_with_exit_3(tmp_path, package_010):
+    folder = _planted(tmp_path, 10.0, False, "cmd")
+    code = hm.main(["--wave", "2", "--runs", str(folder), "--feed", FEED, "--design-only"], space=_space(), measured=MEASURED)
+    assert code == 0 and json.loads((folder / "wave-02.json").read_text(encoding="utf-8"))["design"]["method"] == "empty_region_fallback"
+    runner = FakeRunner(_space(), scale=10.0)
+    for k in (2, 3, 4):
+        _run(folder, k, runner)
+    before = sorted(p.name for p in folder.iterdir())
+    code = hm.main(["--wave", "5", "--runs", str(folder), "--feed", FEED, "--design-only"], space=_space(), measured=MEASURED)
+    assert code == 3 and sorted(p.name for p in folder.iterdir()) == before
+
+
+def test_the_fallback_applies_to_the_size_law_space_and_its_files_validate(tmp_path):
+    space = _space8()
+    doc = _run(tmp_path, 1, FakeRunner(space, scale=10.0))
+    assert doc["next_wave"]["possible"] is True and "wave 2" in doc["next_wave"]["reason"]
+    second = hm.design_wave(tmp_path, 2, FEED, space, MEASURED, log=lambda s: None)
+    hm.validate_wave(second, space)
+    assert second["design"]["method"] == "empty_region_fallback" and all(1.30 <= p["values"]["size_exponent"] <= 2.30 for p in second["design"]["points"])

@@ -43,6 +43,15 @@ their ranges and scales. Its waves live in a runs folder of their own: a wave fi
 directions, before anything is designed, run or written. The document of each study (``--document``) is built from the wave files of its
 own folder: ``dem/history-match.json`` for the seven parameters, ``dem/history-match-size-law.json`` with ``--space size-law`` (DM-054).
 
+The design of a calibration wave after an empty region (DM-057, the amendment of 2026-12-22 of the methods plan, decision 3). The protocol
+does not say how to design a wave after an empty region before wave 4; it is written here before any further run: "When the region of
+the wave before it is empty under the primary rule, the nine points are drawn by the same maximin rule from the candidates that are not
+implausible under the rule of 2026-12-12 and that the choke screen keeps. If that set is empty as well, the nine points come from the
+1,000 candidates (1 percent) of least implausibility under the primary rule. [...] The wave file states the source: a ``design.method``
+of its own, with the rule and the counts. Waves 1 to 4 then always run. Clause 1, kill 1 and kill 3 are read at wave 4 under the primary
+rule, and the held-out waves are drawn from wave 4's region under that rule, as written. If wave 4's primary region is empty, kill 1 fires
+as written." The method is ``empty_region_fallback`` (``fallback_pool``); it applies to waves 2 to 4 at the calibration feed only.
+
 A wave file (``wave-NN.json`` in the runs folder; ``wave-NN-<feed>.json`` for a held-out feed) holds the design, every run, the failed
 runs, the emulator and the region. Re-running a wave takes its design from its file and its runs from the store: nothing runs twice.
 """
@@ -78,7 +87,10 @@ FEEDS = tuple(p.feed_class for p in P.POINTS)
 OUTPUTS = ("throughput", "net_power")
 STATUSES = ("complete", "stalled", "max_strokes", "max_wall_time", "overlap_error", "worker_error")
 WAVE_STATUSES = ("designed", "analysed")
-DESIGN_METHODS = ("maximin_latin_hypercube", "non_implausible_rejection")
+DESIGN_METHODS = ("maximin_latin_hypercube", "non_implausible_rejection", "empty_region_fallback")
+FALLBACK_WAVES = (2, 3, 4)         # the calibration waves the fallback may design after an empty region (DM-057): never a held-out feed, never wave 5
+FALLBACK_LEAST = 1000              # the candidates of least primary implausibility the last fallback pool holds [points] (1 percent of N_CANDIDATES)
+FALLBACK_SOURCES = ("2026-12-12-screened", "least_implausibility")
 WAVE_SIZE = 9                      # the runs of a wave [runs]
 N_CANDIDATES = 100_000             # the uniform candidate set a later wave is drawn from [points]
 THRESHOLD = 3.0                    # a point is not implausible when its largest implausibility is at most this [dimensionless]
@@ -820,6 +832,27 @@ def _finite(x: Any, where: str) -> None:
             _finite(v, f"{where}[{i}]")
 
 
+def _check_fallback(fb: Any) -> None:
+    """The ``fallback`` block of an ``empty_region_fallback`` design (DM-057): a known source, a pool of at least one candidate, null or
+    non-negative integer counts, and a finite ``pool_max_implausibility`` exactly for the source ``least_implausibility``."""
+    def whole(v: Any) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    if not isinstance(fb, dict) or fb.get("source") not in FALLBACK_SOURCES:
+        raise ValueError(f"the empty_region_fallback design needs a fallback block with a source in {FALLBACK_SOURCES}")
+    if not whole(fb.get("pool")) or fb["pool"] < 1:
+        raise ValueError("the fallback pool is an integer of at least 1")
+    for f in ("rule_2026_12_12_non_implausible", "screen_kept"):
+        if f not in fb or (fb[f] is not None and (not whole(fb[f]) or fb[f] < 0)):
+            raise ValueError(f"the fallback {f} is null or a non-negative integer")
+    m = fb.get("pool_max_implausibility", "absent")
+    if fb["source"] == "least_implausibility":
+        if isinstance(m, bool) or not isinstance(m, (int, float)) or not math.isfinite(m):
+            raise ValueError("the fallback of least_implausibility states a finite pool_max_implausibility")
+    elif m is not None:
+        raise ValueError("the fallback pool_max_implausibility is null unless the source is least_implausibility")
+
+
 def validate_wave(doc: dict, space: Space) -> None:
     """Refuse a wave file that lacks a field, holds a number that is not finite or a status outside the closed set, or whose design leaves
     the parameters' ranges or (wave 1) puts two points in one stratum. The message names the field."""
@@ -842,6 +875,11 @@ def validate_wave(doc: dict, space: Space) -> None:
             v = pt["values"].get(p.name)
             if v is None or not (p.low * (1 - 1e-9) - 1e-12 <= v <= p.high * (1 + 1e-9) + 1e-12):
                 raise ValueError(f"the design point {pt.get('id')} has {p.name} = {v!r} outside {p.low:g} to {p.high:g}")
+    fb = design.get("fallback")
+    if design["method"] == "empty_region_fallback":
+        _check_fallback(fb)
+    elif "fallback" in design:
+        raise ValueError(f"the design method {design['method']!r} carries a fallback block: only empty_region_fallback does")
     if design["method"] == "maximin_latin_hypercube":
         n = len(design["points"])
         counts = strata_counts(space.to_unit_many([pt["values"] for pt in design["points"]]), n)
@@ -940,11 +978,45 @@ def _calibration_history(runs_dir: Path, upto: int, space: Space) -> list[dict]:
     return docs
 
 
+def fallback_pool(waves: Sequence[dict], space: Space, source_wave: int, primary: Region,
+                  rule_2026_12_12: Region | None = None) -> tuple[np.ndarray, dict]:
+    """The candidates the next calibration wave is drawn from when the region of ``source_wave`` is empty under the primary rule
+    (DM-057, ``primary`` its region, with emulators): those not implausible under the rule of 2026-12-12 that the choke screen of the
+    primary region keeps (``"2026-12-12-screened"``, in candidate order; the 2026-12-12 survivors unscreened when the primary region has
+    no screen) or, when there are none or that rule fits no emulator, the ``FALLBACK_LEAST`` candidates of least primary implausibility
+    (``"least_implausibility"``, ties broken by the candidate index, in candidate order). Returns the pool (unit cube) and the
+    ``fallback`` block of the design. ``rule_2026_12_12`` is the region of that rule when the caller has it already."""
+    if primary.emulators is None or primary.non_implausible:
+        raise ValueError("the fallback pool needs a source region with emulators and no non-implausible point")
+    other = rule_2026_12_12 if rule_2026_12_12 is not None else analyse(waves, space, source_wave, rule="2026-12-12")
+    count: int | None = None
+    kept: int | None = None
+    if other.emulators is not None:
+        pool = other.survivors
+        count = int(pool.shape[0])
+        if primary.screen is not None and count:
+            pool = pool[primary.screen.predict(pool)[0] >= 0.0]
+            kept = int(pool.shape[0])
+        if pool.shape[0]:
+            return pool, {"source": FALLBACK_SOURCES[0], "pool": int(pool.shape[0]), "rule_2026_12_12_non_implausible": count,
+                          "screen_kept": kept, "pool_max_implausibility": None}
+        if primary.screen is not None:
+            kept = 0
+    u = np.random.default_rng(CANDIDATE_SEED + source_wave).random((N_CANDIDATES, space.dimension))
+    imp = primary.implausibility(u)
+    chosen = np.sort(np.argsort(imp, kind="stable")[:FALLBACK_LEAST])
+    return u[chosen], {"source": FALLBACK_SOURCES[1], "pool": int(chosen.size), "rule_2026_12_12_non_implausible": count, "screen_kept": kept,
+                       "pool_max_implausibility": float(imp[chosen].max())}
+
+
 def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measured, log: Callable[[str], None] = print) -> dict:
     """The design of a wave, written as a ``designed`` wave file (a wave file that holds a design already keeps it). Wave 1 at the
     calibration feed is a maximin Latin hypercube; any later wave, and a wave at a held-out feed, is drawn from the non-implausible region
     of the emulator of the wave before it (of ``wave`` itself for a held-out feed): ``NoNextWave`` when that region is empty, or the wave
-    before it has no analysed file, and then no file is written."""
+    before it has no analysed file, and then no file is written. When the primary region of the wave before a calibration wave 2 to 4 is
+    empty and its emulators are fitted, the wave is drawn by the same maximin rule from ``fallback_pool`` and its design is
+    ``empty_region_fallback`` (DM-057, the amendment of 2026-12-22 quoted in the module docstring); a held-out wave, a wave after wave 4
+    and a source with no emulator still raise ``NoNextWave``."""
     runs_dir = Path(runs_dir)
     point_for(feed)
     path = wave_path(runs_dir, wave, feed)
@@ -959,15 +1031,24 @@ def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measur
                                   "non_implausible": None, "non_implausible_share": None, "source_wave": None}
     else:
         source = wave - 1 if feed == CALIBRATION_FEED else wave
-        region = analyse(_calibration_history(runs_dir, source, space), space, source)
+        history = _calibration_history(runs_dir, source, space)
+        region = analyse(history, space, source)
         if region.reason is not None:
             raise NoNextWave(f"wave {wave} is not designed: {region.reason}")
-        if not region.non_implausible:
+        if region.non_implausible:
+            u = maximin_subset(region.survivors, WAVE_SIZE)
+            design = {"method": "non_implausible_rejection", "seed": CANDIDATE_SEED + source, "tries": None, "candidates": region.candidates,
+                      "non_implausible": region.non_implausible, "non_implausible_share": region.share, "source_wave": source}
+        elif feed == CALIBRATION_FEED and wave in FALLBACK_WAVES:
+            pool, fallback = fallback_pool(history, space, source, region)
+            u = maximin_subset(pool, WAVE_SIZE)
+            design = {"method": "empty_region_fallback", "seed": CANDIDATE_SEED + source, "tries": None, "candidates": region.candidates,
+                      "non_implausible": 0, "non_implausible_share": 0.0, "source_wave": source, "fallback": fallback}
+            log(f"history-match: the region of wave {source} is empty under the primary rule; wave {wave} is drawn from {fallback['source']} "
+                f"({fallback['pool']} candidates)")
+        else:
             raise NoNextWave(f"wave {wave} is not designed: the non-implausible region of wave {source} is empty "
                              f"(none of {region.candidates} candidates has an implausibility of at most {THRESHOLD:g})")
-        u = maximin_subset(region.survivors, WAVE_SIZE)
-        design = {"method": "non_implausible_rejection", "seed": CANDIDATE_SEED + source, "tries": None, "candidates": region.candidates,
-                  "non_implausible": region.non_implausible, "non_implausible_share": region.share, "source_wave": source}
     values = space.to_values(u)
     design["points"] = [{"id": _wave_id(wave, feed, i), "values": v, "unit": [float(x) for x in u[i]]} for i, v in enumerate(values)]
     doc = {"schema": SCHEMA, "wave": wave, "feed_class": feed, "kind": kind_of(feed), "status": "designed", "crushdem": installed_crushdem_version(),
@@ -1052,16 +1133,23 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
         doc["emulator"] = emulator_block(region)
         doc["region"] = region_block(region, space, runs_out)
         doc["regions_by_rule"] = {}
+        analysed: dict[str, Region] = {}
         for other in FAILED_RUN_RULES:
-            r_other = region if other == rule else analyse([*waves, doc], space, wave, other)
+            r_other = analysed[other] = region if other == rule else analyse([*waves, doc], space, wave, other)
             doc["regions_by_rule"][other] = {"n_train": len(r_other.training_ids), "training_runs": r_other.training_ids,
                                              "candidates": r_other.candidates, "non_implausible": r_other.non_implausible,
                                              "share": r_other.share, "reason": r_other.reason, "screened_out": r_other.screened_out}
         if region.reason is not None:
             doc["next_wave"] = {"possible": False, "reason": region.reason}
         elif not region.non_implausible:
-            doc["next_wave"] = {"possible": False, "reason": f"the non-implausible region is empty: none of {region.candidates} candidates "
-                                                             f"has an implausibility of at most {THRESHOLD:g}; no wave {wave + 1} is designed"}
+            primary = analysed[FAILED_RUN_RULE]
+            if wave + 1 in FALLBACK_WAVES and primary.emulators is not None and not primary.non_implausible:
+                _, fb = fallback_pool([*waves, doc], space, wave, primary, analysed["2026-12-12"])
+                doc["next_wave"] = {"possible": True, "reason": f"the region is empty under the primary rule; wave {wave + 1} is drawn from "
+                                                                f"{fb['source']} ({fb['pool']} candidates)"}
+            else:
+                doc["next_wave"] = {"possible": False, "reason": f"the non-implausible region is empty: none of {region.candidates} candidates "
+                                                                 f"has an implausibility of at most {THRESHOLD:g}; no wave {wave + 1} is designed"}
         else:
             doc["next_wave"] = {"possible": True, "reason": None}
     else:

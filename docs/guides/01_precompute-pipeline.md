@@ -125,8 +125,15 @@ Under the rule `2026-12-12-choke-screen` (the primary one from wave 4) a choked 
 complete and drained runs, and a least-squares Gaussian-process classifier on labels +1 (complete or drained) and -1 (choked) rules out
 the candidates it predicts below 0, so the neighbourhood of a choked chamber leaves the region. Under the rule of 2026-12-08 only
 completed runs enter. Running waves 1 and 2 again rewrites their files under the current rule from the
-stored runs; only the run again after a contact overflow is new. A wave drawn from an empty region
-is not designed: the command says so and exits with 3, which is the study's kill condition, not an error. The command refuses a `crushdem`
+stored runs; only the run again after a contact overflow is new. When the region of a calibration wave (waves 1 to 3)
+is empty under the primary rule and its emulators are fitted, the next calibration wave is still designed (DM-057, the amendment of
+2026-12-22 of the methods plan): the nine points are the maximin subset of the candidates not implausible under the rule of 2026-12-12 that the
+choke screen keeps (`design.method` `empty_region_fallback`, `design.fallback.source` `2026-12-12-screened`) or, when there are none, of the
+1,000 candidates (1 percent) of least implausibility under the primary rule (`least_implausibility`, with the pool's largest implausibility); the
+file states the pool and the counts, and the wave before it states in `next_wave.reason` which pool the next wave is drawn from. Clause 1, kill 1
+and kill 3 are still read at wave 4 under the primary rule, and the held-out waves are drawn from wave 4's region under it. Any other wave drawn from
+an empty region (a held-out wave, a wave after wave 4, a wave after one with no emulator) is not designed: the command says so and exits with 3,
+which is the study's kill condition, not an error. The command refuses a `crushdem`
 below 0.10.0 (below 0.11.0 with `--space size-law`) and prints the install line. One run of the 63/52 mm feed is about an hour; nine at a time use nine cores.
 
 The document of the study (requirements DM-044 to DM-047, catalog row `dem-history-match`) is built from the wave files once the study

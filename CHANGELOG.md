@@ -6,6 +6,10 @@ open industrial data.
 
 ## [Unreleased]
 
+- Added: the design of a calibration wave after an empty region (DM-057, #185): when the region of wave 1 to 3 is empty under the primary
+  rule, the next wave is drawn by the maximin rule from the candidates the rule of 2026-12-12 admits and the choke screen keeps, or from the 1,000 candidates of
+  least primary implausibility, and its design (`empty_region_fallback`) states the source, the pool and the counts; held-out waves, wave 5 and the verdict
+  readings are unchanged and a non-empty region designs as before.
 - Added: the size-law study's document (`run.py history-match --document --space size-law` writes `dem/history-match-size-law.json`):
   the eight parameters, kill 4 `size_law_not_carrying`, the edge reading and the result `at_edge`, under the contract
   `dem-history-match` 1.1.0; the index lists it when it exists and readiness of the row goes `stale` for either document of another
