@@ -7,3 +7,5 @@ openapi-spec-validator==0.9.0
 # fastapi and httpx run the dormant app/ in the API contract tests (tests/contracts/test_api.py); they do not activate the API lane (requirements-api.txt stays comment-only until it is activated)
 fastapi==0.143.0
 httpx==0.28.1
+# the technical report's generators (manuscripts/*/figures/make_*.py) and their tests run in this environment; the same pin as notebooks/requirements.txt
+matplotlib==3.11.2

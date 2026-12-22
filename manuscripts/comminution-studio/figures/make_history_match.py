@@ -30,12 +30,24 @@ Writes:
   figures/fig-hm-region.pdf              the share of the space that survives by wave and rule; the predicted ratios of wave 4
   figures/fig-hm-plane.pdf               the runs of the four waves in the plane of the two ratios; the held-out points
 
+The size-law study (the same history matching with an eighth parameter, ``size_exponent``; document data/derived/dem/history-match-size-law.json, wave
+files data/examples/history-match-size-law/) is written by the same functions under the macro prefix ``hmsl`` and the file stem ``hmsl``, only when its
+document exists and is not pending (otherwise one line says why and nothing of it is written):
+  tex/tables/numbers-history-match-size-law.tex   the macros \\hmsl<Quantity>, among them the design of each wave, kill 4 and the edge reading
+  tex/tables/tab-hmsl-{space,region,runs,held,outcome,edges,signal,sensitivity}.tex   as the tables of the first study, with the eighth parameter,
+                                        a size-exponent column in the held-out table, kill 4 and the edge reading in the outcome table
+  tex/tables/tab-hmsl-design.tex         how each wave was designed (from the wave files: the method, and for a wave drawn after an empty region its source and pool)
+  tex/tables/tab-hm-studies.tex          the two studies side by side (written when both documents are usable)
+  figures/fig-hmsl-region.pdf, figures/fig-hmsl-plane.pdf
+
 Run:  python manuscripts/comminution-studio/figures/make_history_match.py     (any working directory; numpy and matplotlib)
 """
+
 from __future__ import annotations
 
 import json
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib
@@ -54,6 +66,8 @@ from pipeline.dem import history_match as hm  # noqa: E402
 
 DOC = ROOT / "data" / "derived" / "dem" / "history-match.json"
 WAVES = ROOT / "data" / "examples" / "history-match"   # the committed wave files the document names (files.*), the runs' wall times
+DOC_SL = ROOT / "data" / "derived" / "dem" / "history-match-size-law.json"          # the size-law study's document (contract dem-history-match 1.1.0)
+WAVES_SL = ROOT / "data" / "examples" / "history-match-size-law"                     # its wave files: the runs' wall times and the design of each wave
 INK, GRID = "#1a1a2e", "#d8d8e0"
 BLUE, ORANGE, GREEN, PURPLE, RED, GREY = "#1b6ca8", "#e07a3f", "#3fa34d", "#7b4fa0", "#b23a48", "#8c8c9a"
 plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor": INK, "axes.labelcolor": INK, "text.color": INK,
@@ -65,8 +79,33 @@ RULE_NAME = {"2026-12-08": "complete runs only", "2026-12-12": "complete and dra
 FEED_STEM = {"63/52": "Coarse", "31.5/26.5": "Mid", "16/13.2": "Fine"}
 PARAM_NAME = {"fracture_energy_scale": "fracture energy scale", "damage_gamma": "damage coefficient $\\gamma$",
               "restitution_ore_ore": "restitution, ore against ore", "restitution_ore_steel": "restitution, ore against steel",
-              "rolling_friction_scale": "rolling friction scale", "throw_m": "throw (m)", "nip_angle_deg": "nip angle (degrees)"}
+              "rolling_friction_scale": "rolling friction scale", "throw_m": "throw (m)", "nip_angle_deg": "nip angle (degrees)",
+              "size_exponent": "size exponent of the fracture energy"}
 ENTRY_NAME = {"complete": "complete", "drained": "drained", "choked": "choked", None: "none"}
+RESULT_WORDS = {"at_edge": "at the edge"}      # a result key said as words (an underscore is not text in TeX)
+DESIGN_WORDS = {"maximin_latin_hypercube": "maximin Latin hypercube", "non_implausible_rejection": "maximin subset of the region",
+                "empty_region_fallback": "maximin subset of the fallback pool"}
+FALLBACK_WORDS = {"2026-12-12-screened": "candidates admitted by the rule of 2026-12-12 and kept by the choke screen"}
+
+
+@dataclass(frozen=True)
+class Study:
+    """One history-matching study: its document, the folder of the wave files the document names, the macro prefix (letters only, as TeX
+    requires), the file stem of its tables and figures and the name of its macro file."""
+    doc: Path
+    waves: Path
+    prefix: str
+    stem: str
+    numbers: str
+    size_law: bool
+
+
+def seven() -> Study:
+    return Study(DOC, WAVES, "hm", "hm", "numbers-history-match", False)
+
+
+def size_law() -> Study:
+    return Study(DOC_SL, WAVES_SL, "hmsl", "hmsl", "numbers-history-match-size-law", True)
 
 
 def _clean(ax) -> None:
@@ -86,16 +125,32 @@ def _mac(out: list[str], name: str, value: object) -> None:
     out.append(f"\\newcommand{{\\{name}}}{{{value}}}")
 
 
-def _thousands(n: int) -> str:
-    return f"{n:,}".replace(",", "{,}")
-
-
 def _pct(share: float, nd: int = 2) -> str:
     return f"{100 * share:.{nd}f}"
 
 
 def _g(v: float, nd: int = 2) -> str:
     return f"{v:.{nd}f}"
+
+
+def _thousands(x: float) -> str:
+    return f"{round(x):,}".replace(",", "{,}")
+
+
+def _list(items: list[str]) -> str:
+    """Items in running text: ``none``, ``a``, ``a and b``, ``a, b and c``."""
+    if not items:
+        return "none"
+    return ", ".join(items[:-1]) + (" and " if len(items) > 1 else "") + items[-1]
+
+
+def _words(flag: bool | None, yes: str = "yes", no: str = "no") -> str:
+    """A verdict value that may be null (not evaluated)."""
+    return "not evaluated" if flag is None else (yes if flag else no)
+
+
+def _pname(name: str) -> str:
+    return PARAM_NAME.get(name, mt.tex(name))
 
 
 def _entry_counts(doc: dict) -> dict:
@@ -106,147 +161,234 @@ def _entry_counts(doc: dict) -> dict:
     return counts
 
 
-def _walls(waves: list[dict]) -> list[list[float]]:
+def _screen(w: dict, key: str) -> int | None:
+    """A count of the choke screen of a wave, None when the wave has no screen or the screen does not state it (a wave with one label only)."""
+    return (w.get("choke_screen") or {}).get(key)
+
+
+def _wave_file(st: Study, w: dict) -> dict:
+    """The wave file the document names for a wave; absent is an exit with status 1 that names it."""
+    path = st.waves / w["file"]
+    if not path.is_file():
+        print(f"the wave file {path} that the document names is absent", file=sys.stderr)
+        raise SystemExit(1)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _walls(waves: list[dict], st: Study) -> list[list[float]]:
     """The wall time of each run of each wave, read from the committed wave file the document names (runs[].wall_s)."""
-    return [[float(r["wall_s"]) for r in json.loads((WAVES / w["file"]).read_text(encoding="utf-8"))["runs"]] for w in waves]
+    return [[float(r["wall_s"]) for r in _wave_file(st, w)["runs"]] for w in waves]
 
 
-def _thousands(x: float) -> str:
-    return f"{round(x):,}".replace(",", "{,}")
+def design_words(design: dict, held: bool) -> str:
+    """How a wave was designed, in words (design.method; a held-out wave also names the wave whose region it was drawn from)."""
+    method = design.get("method")
+    words = DESIGN_WORDS.get(method, "not stated" if method is None else mt.tex(str(method).replace("_", " ")))
+    if held and method == "non_implausible_rejection" and design.get("source_wave") is not None:
+        words += f" of wave {design['source_wave']}"
+    return words
 
 
-def numbers(doc: dict) -> list[str]:
-    """The macros of the document: every one is read from a key named in the comment beside it."""
+def fallback_words(fb: dict | None) -> str:
+    """The source of a fallback pool in words (design.fallback.source and .pool); ``--`` for a wave that is not a fallback wave."""
+    if not fb:
+        return "--"
+    if fb.get("source") == "least_implausibility":
+        return f"the {_thousands(fb['pool'])} candidates of least primary implausibility"
+    return FALLBACK_WORDS.get(fb.get("source"), mt.tex(str(fb.get("source"))))
+
+
+def design_macros(doc: dict, st: Study) -> list[str]:
+    """The design of each wave, from its wave file: \\<p>Design<Wave>, \\<p>DesignHeld<Feed>, and for each wave drawn after an empty region its
+    source and pool; \\<p>NFallbackWaves counts them."""
+    m: list[str] = []
+    P = st.prefix
+    n_fallback = 0
+    for w in doc["calibration_waves"]:
+        design = _wave_file(st, w).get("design") or {}                              # wave file: design.method
+        wn = WAVE_WORD[w["wave"]]
+        _mac(m, f"{P}Design{wn}", design_words(design, False))
+        if design.get("method") == "empty_region_fallback":                        # design.fallback.source, .pool
+            fb = design.get("fallback") or {}
+            n_fallback += 1
+            _mac(m, f"{P}FallbackPool{wn}", _thousands(fb["pool"]) if fb.get("pool") is not None else "none")
+            _mac(m, f"{P}FallbackSource{wn}", fallback_words(fb))
+    for wv in doc["held_out_waves"]:
+        design = _wave_file(st, wv).get("design") or {}
+        _mac(m, f"{P}DesignHeld{FEED_STEM[wv['feed_class']]}", design_words(design, True))
+    _mac(m, f"{P}NFallbackWaves", n_fallback)
+    return m
+
+
+def numbers(doc: dict, st: Study | None = None) -> list[str]:
+    """The macros of the document: every one is read from a key named in the comment beside it. A list or a block that a document may leave
+    empty or null (a choke screen, a predicted ratio, the points that meet) gives a macro that says so, ``none`` or 0."""
+    st = st or seven()
+    P = st.prefix
     m: list[str] = []
     th, verdict = doc["thresholds"], doc["verdict"]
     cal, held = doc["calibration_waves"], doc["held_out_waves"]
     last = cal[-1]
     prim = last["regions_by_rule"][doc["primary_rule"]]
-    _mac(m, "hmVersion", doc["engine_version"])                                   # engine_version
-    _mac(m, "hmPackage", doc["crushdem"])                                         # crushdem
-    _mac(m, "hmCutoff", f"{th['implausibility_cutoff']:g}")                       # thresholds.implausibility_cutoff
-    _mac(m, "hmBoxTLo", f"{th['calibration_box']['throughput'][0]:g}")            # thresholds.calibration_box
-    _mac(m, "hmBoxTHi", f"{th['calibration_box']['throughput'][1]:g}")
-    _mac(m, "hmBoxPLo", f"{th['calibration_box']['net_power'][0]:g}")
-    _mac(m, "hmBoxPHi", f"{th['calibration_box']['net_power'][1]:g}")
-    _mac(m, "hmHeldT", f"{th['held_out']['throughput_max']:g}")                   # thresholds.held_out
-    _mac(m, "hmHeldE", f"{th['held_out']['energy_min']:g}")
-    _mac(m, "hmKillT", f"{th['kill_throughput']:g}")                              # thresholds.kill_throughput
-    _mac(m, "hmNParams", len(doc["parameters"]))                                  # parameters
-    _mac(m, "hmNCalWaves", len(cal))                                              # calibration_waves
-    _mac(m, "hmNHeldWaves", len(held))                                            # held_out_waves
-    _mac(m, "hmRunsPerWave", len(cal[0]["runs"]))                                 # calibration_waves[].runs
-    _mac(m, "hmNCalRuns", sum(len(w["runs"]) for w in cal))
-    _mac(m, "hmNHeldRuns", sum(len(w["runs"]) for w in held))                     # held_out_waves[].runs
-    wc, wh = _walls(cal), _walls(held)                                            # wave files runs[].wall_s
-    _mac(m, "hmWallCalRunMin", _thousands(min(min(w) for w in wc)))
-    _mac(m, "hmWallCalRunMax", _thousands(max(max(w) for w in wc)))
-    _mac(m, "hmWallCalWaveMin", _thousands(min(max(w) for w in wc)))             # the longest run of a wave, its smallest value
-    _mac(m, "hmWallCalSum", _thousands(sum(sum(w) for w in wc)))
-    _mac(m, "hmWallHeldSum", _thousands(sum(sum(w) for w in wh)))
-    _mac(m, "hmWallHeldMax", _thousands(max(max(w) for w in wh)))
-    _mac(m, "hmWallAllSum", _thousands(sum(sum(w) for w in wc + wh)))
-    _mac(m, "hmCand", _thousands(prim["candidates"]))                             # regions_by_rule[].candidates
-    _mac(m, "hmNRules", len(doc["failed_run_rules"]))                             # failed_run_rules
+    _mac(m, f"{P}Version", doc["engine_version"])                                 # engine_version
+    _mac(m, f"{P}Package", doc["crushdem"])                                       # crushdem
+    _mac(m, f"{P}Cutoff", f"{th['implausibility_cutoff']:g}")                     # thresholds.implausibility_cutoff
+    _mac(m, f"{P}BoxTLo", f"{th['calibration_box']['throughput'][0]:g}")          # thresholds.calibration_box
+    _mac(m, f"{P}BoxTHi", f"{th['calibration_box']['throughput'][1]:g}")
+    _mac(m, f"{P}BoxPLo", f"{th['calibration_box']['net_power'][0]:g}")
+    _mac(m, f"{P}BoxPHi", f"{th['calibration_box']['net_power'][1]:g}")
+    _mac(m, f"{P}HeldT", f"{th['held_out']['throughput_max']:g}")                 # thresholds.held_out
+    _mac(m, f"{P}HeldE", f"{th['held_out']['energy_min']:g}")
+    _mac(m, f"{P}KillT", f"{th['kill_throughput']:g}")                            # thresholds.kill_throughput
+    _mac(m, f"{P}NParams", len(doc["parameters"]))                                # parameters
+    _mac(m, f"{P}NCalWaves", len(cal))                                            # calibration_waves
+    _mac(m, f"{P}NHeldWaves", len(held))                                          # held_out_waves
+    _mac(m, f"{P}RunsPerWave", len(cal[0]["runs"]))                               # calibration_waves[].runs
+    _mac(m, f"{P}NCalRuns", sum(len(w["runs"]) for w in cal))
+    _mac(m, f"{P}NHeldRuns", sum(len(w["runs"]) for w in held))                   # held_out_waves[].runs
+    wc, wh = _walls(cal, st), _walls(held, st)                                    # wave files runs[].wall_s
+    _mac(m, f"{P}WallCalRunMin", _thousands(min(min(w) for w in wc)))
+    _mac(m, f"{P}WallCalRunMax", _thousands(max(max(w) for w in wc)))
+    _mac(m, f"{P}WallCalWaveMin", _thousands(min(max(w) for w in wc)))           # the longest run of a wave, its smallest value
+    _mac(m, f"{P}WallCalSum", _thousands(sum(sum(w) for w in wc)))
+    _mac(m, f"{P}WallHeldSum", _thousands(sum(sum(w) for w in wh)))
+    _mac(m, f"{P}WallHeldMax", _thousands(max(max(w) for w in wh)))
+    _mac(m, f"{P}WallAllSum", _thousands(sum(sum(w) for w in wc + wh)))
+    _mac(m, f"{P}Cand", _thousands(prim["candidates"] or 0))                           # regions_by_rule[].candidates
+    _mac(m, f"{P}NRules", len(doc["failed_run_rules"]))                           # failed_run_rules
     for meas in doc["measured"]:                                                  # measured[]
         s = FEED_STEM[meas["feed_class"]]
-        _mac(m, f"hmMeasQ{s}", _g(meas["throughput_kg_h"]))
-        _mac(m, f"hmMeasP{s}", _g(meas["net_power_kw"], 4))
+        _mac(m, f"{P}MeasQ{s}", _g(meas["throughput_kg_h"]))
+        _mac(m, f"{P}MeasP{s}", _g(meas["net_power_kw"], 4))
     ent = _entry_counts(doc)
-    _mac(m, "hmNComplete", ent.get("complete", 0))                                # calibration_waves[].runs[].entry
-    _mac(m, "hmNDrained", ent.get("drained", 0))
-    _mac(m, "hmNChoked", ent.get("choked", 0))
-    _mac(m, "hmNNoEntry", ent.get(None, 0))
-    _mac(m, "hmNTrain", prim["n_train"])                                          # primary region, n_train
-    _mac(m, "hmSurv", _thousands(prim["non_implausible"]))                        # primary region, non_implausible
-    _mac(m, "hmSurvShare", _pct(prim["share"]))                                   # primary region, share (percent)
-    _mac(m, "hmScreened", _thousands(prim["screened_out"]))                       # primary region, screened_out
-    _mac(m, "hmPass", _thousands(prim["non_implausible"] + prim["screened_out"]))  # survivors plus the screened out
-    _mac(m, "hmScreenShare", _pct(prim["screened_out"] / (prim["non_implausible"] + prim["screened_out"]), 1))
+    _mac(m, f"{P}NComplete", ent.get("complete", 0))                              # calibration_waves[].runs[].entry
+    _mac(m, f"{P}NDrained", ent.get("drained", 0))
+    _mac(m, f"{P}NChoked", ent.get("choked", 0))
+    _mac(m, f"{P}NNoEntry", ent.get(None, 0))
+    scr = prim["screened_out"] or 0                                               # primary region, screened_out (null: no screen)
+    surv = prim["non_implausible"] or 0                                           # ... non_implausible (null: no emulator was fitted)
+    _mac(m, f"{P}NTrain", prim["n_train"])                                        # primary region, n_train
+    _mac(m, f"{P}Surv", _thousands(surv))
+    _mac(m, f"{P}SurvShare", _pct(prim["share"] or 0.0))                          # primary region, share (percent)
+    _mac(m, f"{P}Screened", _thousands(scr))
+    _mac(m, f"{P}Pass", _thousands(surv + scr))                                   # survivors plus the screened out
+    passed = surv + scr
+    _mac(m, f"{P}ScreenShare", _pct(scr / passed if passed else 0.0, 1))
     c1 = verdict["clause_1"]
-    _mac(m, "hmInBox", _thousands(c1["in_box"]))                                  # verdict.clause_1.in_box
-    _mac(m, "hmInBoxShare", _pct(c1["in_box_share_of_region"]))                   # ... in_box_share_of_region (percent)
-    _mac(m, "hmClosestId", c1["closest_run"]["id"])                               # verdict.clause_1.closest_run
-    _mac(m, "hmClosestI", _g(c1["closest_run"]["observed_implausibility"]))
-    pr = last["predicted_ratio"]                                                  # calibration_waves[-1].predicted_ratio
+    cl = c1["closest_run"]                                                        # verdict.clause_1.closest_run (null when no run entered)
+    _mac(m, f"{P}InBox", _thousands(c1["in_box"] or 0))                           # verdict.clause_1.in_box
+    _mac(m, f"{P}InBoxShare", _pct(c1["in_box_share_of_region"] or 0.0))          # ... in_box_share_of_region (percent; null: empty region)
+    _mac(m, f"{P}ClosestId", cl["id"] if cl else "none")
+    _mac(m, f"{P}ClosestI", _g(cl["observed_implausibility"]) if cl else "none")
+    pr = last["predicted_ratio"]                                                  # calibration_waves[-1].predicted_ratio (null: empty region)
     for key, stem in (("throughput", "T"), ("net_power", "P")):
         for stat, name in (("min", "Min"), ("median", "Med"), ("max", "Max")):
-            _mac(m, f"hmPred{stem}{name}", _g(pr[key][stat]))
-    ch = last["choke_screen"]                                                     # calibration_waves[-1].choke_screen
-    _mac(m, "hmScreenN", ch["n"])
-    _mac(m, "hmScreenChoked", ch["n_choked"])
+            _mac(m, f"{P}Pred{stem}{name}", _g(pr[key][stat]) if pr else "none")
+    _mac(m, f"{P}ScreenN", _screen(last, "n") or 0)                               # calibration_waves[-1].choke_screen
+    _mac(m, f"{P}ScreenChoked", _screen(last, "n_choked") or 0)
     for w in cal:
         wn = WAVE_WORD[w["wave"]]
-        _mac(m, f"hmClosest{wn}", _g(w["closest_run"]["observed_implausibility"]))   # calibration_waves[].closest_run
-        _mac(m, f"hmClosestId{wn}", w["closest_run"]["id"])
-        _mac(m, f"hmScreenOut{wn}", _thousands(w["choke_screen"]["ruled_out"]))      # calibration_waves[].choke_screen
-        _mac(m, f"hmScreenChoked{wn}", w["choke_screen"]["n_choked"])
-        _mac(m, f"hmScreenSeen{wn}", w["choke_screen"]["n"])
-        for rule, reg in w["regions_by_rule"].items():                               # calibration_waves[].regions_by_rule
+        wcl = w["closest_run"]                                                    # calibration_waves[].closest_run
+        _mac(m, f"{P}Closest{wn}", _g(wcl["observed_implausibility"]) if wcl else "none")
+        _mac(m, f"{P}ClosestId{wn}", wcl["id"] if wcl else "none")
+        _mac(m, f"{P}ScreenOut{wn}", _thousands(_screen(w, "ruled_out") or 0))    # calibration_waves[].choke_screen
+        _mac(m, f"{P}ScreenChoked{wn}", _screen(w, "n_choked") or 0)
+        _mac(m, f"{P}ScreenSeen{wn}", _screen(w, "n") or 0)
+        for rule, reg in (w["regions_by_rule"] or {}).items():                    # calibration_waves[].regions_by_rule
             stem = RULE_STEM[rule]
-            _mac(m, f"hmShare{stem}{wn}", _pct(reg["share"]))
-            _mac(m, f"hmTrain{stem}{wn}", reg["n_train"])
-            _mac(m, f"hmSurv{stem}{wn}", _thousands(reg["non_implausible"]))
+            _mac(m, f"{P}Share{stem}{wn}", _pct(reg["share"] or 0.0))
+            _mac(m, f"{P}Train{stem}{wn}", reg["n_train"])
+            _mac(m, f"{P}Surv{stem}{wn}", _thousands(reg["non_implausible"] or 0))
     k = verdict["kills"]
-    _mac(m, "hmResult", verdict["result"])                                        # verdict.result
-    _mac(m, "hmClauseOne", "met" if c1["met"] else "not met")                      # verdict.clause_1.met
-    _mac(m, "hmClauseTwo", "met" if verdict["clause_2"]["met"] else "not met")     # verdict.clause_2.met
-    for feed, pts in verdict["clause_2"]["points_meeting"].items():               # verdict.clause_2.points_meeting
+    shown = RESULT_WORDS.get(verdict["result"], verdict["result"])
+    _mac(m, f"{P}Result", shown)                                                  # verdict.result
+    _mac(m, f"{P}ClauseOne", _words(c1["met"], "met", "not met"))                 # verdict.clause_1.met
+    _mac(m, f"{P}ClauseTwo", _words(verdict["clause_2"]["met"], "met", "not met"))   # verdict.clause_2.met
+    for feed, pts in (verdict["clause_2"]["points_meeting"] or {}).items():       # verdict.clause_2.points_meeting
         s = FEED_STEM[feed]
-        _mac(m, f"hmMeet{s}N", len(pts))
-        _mac(m, f"hmMeet{s}", ", ".join(pts[:-1]) + (" and " if len(pts) > 1 else "") + pts[-1])
-    _mac(m, "hmMeetBoth", len(verdict["clause_2"]["points_meeting_at_every_feed"]))   # ... points_meeting_at_every_feed
+        _mac(m, f"{P}Meet{s}N", len(pts))
+        _mac(m, f"{P}Meet{s}", _list(pts))
+    _mac(m, f"{P}MeetBoth", len(verdict["clause_2"]["points_meeting_at_every_feed"] or []))   # ... points_meeting_at_every_feed
     for feed, ev in k["held_out_throughput"]["feeds"].items():                    # verdict.kills.held_out_throughput.feeds
         s = FEED_STEM[feed]
-        _mac(m, f"hmRunsRat{s}", ev["runs_with_ratios"])
-        _mac(m, f"hmAbove{s}", ev["above_limit"])
-        _mac(m, f"hmMinT{s}", _g(ev["min_throughput_ratio"]))
-    outside = [(n, p) for n, p in k["parameter_outside_range"]["parameters"].items()]
-    _mac(m, "hmNOutside", sum(1 for _, p in outside if p["outside"]))             # kills.parameter_outside_range.parameters
-    big = max(outside, key=lambda t: max(t[1]["share_at_lower_edge"], t[1]["share_at_upper_edge"]))
-    _mac(m, "hmEdgeMaxName", PARAM_NAME[big[0]].split(" (")[0])   # the name in running text, without its unit
-    _mac(m, "hmEdgeMaxShare", _pct(max(big[1]["share_at_lower_edge"], big[1]["share_at_upper_edge"]), 1))
-    _mac(m, "hmEdgeMaxSide", "upper" if big[1]["share_at_upper_edge"] >= big[1]["share_at_lower_edge"] else "lower")
-    lows = [p["share_at_lower_edge"] for _, p in outside]
-    highs = [p["share_at_upper_edge"] for _, p in outside]
-    _mac(m, "hmEdgeLowMax", _pct(max(lows), 1))
-    _mac(m, "hmEdgeHighMax", _pct(max(highs), 1))
+        _mac(m, f"{P}RunsRat{s}", ev["runs_with_ratios"])
+        _mac(m, f"{P}Above{s}", ev["above_limit"])
+        _mac(m, f"{P}MinT{s}", _g(ev["min_throughput_ratio"]) if ev["min_throughput_ratio"] is not None else "none")
+    outside = list((k["parameter_outside_range"]["parameters"] or {}).items())    # kills.parameter_outside_range.parameters (null: empty region)
+    _mac(m, f"{P}NOutside", sum(1 for _, p in outside if p["outside"]))
+    if outside:
+        big = max(outside, key=lambda t: max(t[1]["share_at_lower_edge"], t[1]["share_at_upper_edge"]))
+        _mac(m, f"{P}EdgeMaxName", _pname(big[0]).split(" (")[0])   # the name in running text, without its unit
+        _mac(m, f"{P}EdgeMaxShare", _pct(max(big[1]["share_at_lower_edge"], big[1]["share_at_upper_edge"]), 1))
+        _mac(m, f"{P}EdgeMaxSide", "upper" if big[1]["share_at_upper_edge"] >= big[1]["share_at_lower_edge"] else "lower")
+    else:
+        _mac(m, f"{P}EdgeMaxName", "none")
+        _mac(m, f"{P}EdgeMaxShare", _pct(0.0, 1))
+        _mac(m, f"{P}EdgeMaxSide", "none")
+    lows = [p["share_at_lower_edge"] for _, p in outside] or [0.0]
+    highs = [p["share_at_upper_edge"] for _, p in outside] or [0.0]
+    _mac(m, f"{P}EdgeLowMax", _pct(max(lows), 1))
+    _mac(m, f"{P}EdgeHighMax", _pct(max(highs), 1))
     # the held-out runs that are not complete, and the held-out points with ratios
     for wv in held:
         s = FEED_STEM[wv["feed_class"]]
-        _mac(m, f"hmHeldN{s}", len(wv["runs"]))
-        _mac(m, f"hmHeldNoRatios{s}", sum(1 for r in wv["runs"] if r["ratios"] is None))
-        _mac(m, f"hmHeldChoked{s}", sum(1 for r in wv["runs"] if r["entry"] == "choked"))
-        _mac(m, f"hmHeldComplete{s}", sum(1 for r in wv["runs"] if r["entry"] == "complete"))
-        _mac(m, f"hmHeldDrained{s}", sum(1 for r in wv["runs"] if r["entry"] == "drained"))
-    # the ratios of each held-out point at each feed, named for the text: \\hm<Feed>P<Digit>{T,P,E}
+        _mac(m, f"{P}HeldN{s}", len(wv["runs"]))
+        _mac(m, f"{P}HeldNoRatios{s}", sum(1 for r in wv["runs"] if r["ratios"] is None))
+        _mac(m, f"{P}HeldChoked{s}", sum(1 for r in wv["runs"] if r["entry"] == "choked"))
+        _mac(m, f"{P}HeldComplete{s}", sum(1 for r in wv["runs"] if r["entry"] == "complete"))
+        _mac(m, f"{P}HeldDrained{s}", sum(1 for r in wv["runs"] if r["entry"] == "drained"))
+    # the ratios of each held-out point at each feed, named for the text: \\<p><Feed>P<Digit>{T,P,E}
     digit = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]
     for wv in held:
         s = FEED_STEM[wv["feed_class"]]
         for r in wv["runs"]:
-            if r["ratios"] is not None:
+            if r["ratios"] is not None and int(r["id"][1:]) < len(digit):
                 for key, stem in (("throughput", "T"), ("net_power", "P"), ("energy", "E")):
-                    _mac(m, f"hm{s}P{digit[int(r['id'][1:])]}{stem}", _g(r["ratios"][key]))
+                    _mac(m, f"{P}{s}P{digit[int(r['id'][1:])]}{stem}", _g(r["ratios"][key]))
     # the calibration runs of any entry that lie in the box of clause 1
     box = th["calibration_box"]
     inside = [(r["id"], r["entry"]) for w in cal for r in w["runs"] if r["ratios"] is not None
               and box["throughput"][0] <= r["ratios"]["throughput"] <= box["throughput"][1]
               and box["net_power"][0] <= r["ratios"]["net_power"] <= box["net_power"][1]]
-    _mac(m, "hmBoxAnyN", len(inside))
-    _mac(m, "hmBoxAnyId", ", ".join(i for i, _ in inside))
-    _mac(m, "hmBoxAnyEntry", ", ".join(e or "none" for _, e in inside))
-    complete = [r for w in cal for r in w["runs"] if r["entry"] == "complete"]
-    _mac(m, "hmCompleteTLo", _g(min(r["ratios"]["throughput"] for r in complete)))
-    _mac(m, "hmCompleteTHi", _g(max(r["ratios"]["throughput"] for r in complete)))
-    near = [r for r in complete if r["id"] == c1["closest_run"]["id"]]
+    _mac(m, f"{P}BoxAnyN", len(inside))
+    _mac(m, f"{P}BoxAnyId", ", ".join(i for i, _ in inside) or "none")
+    _mac(m, f"{P}BoxAnyEntry", ", ".join(e or "none" for _, e in inside) or "none")
+    complete = [r for w in cal for r in w["runs"] if r["entry"] == "complete" and r["ratios"] is not None]
+    _mac(m, f"{P}CompleteTLo", _g(min(r["ratios"]["throughput"] for r in complete)) if complete else "none")
+    _mac(m, f"{P}CompleteTHi", _g(max(r["ratios"]["throughput"] for r in complete)) if complete else "none")
+    near = [r for r in complete if cl and r["id"] == cl["id"]]
     if near:
-        _mac(m, "hmClosestT", _g(near[0]["ratios"]["throughput"]))
-        _mac(m, "hmClosestPow", _g(near[0]["ratios"]["net_power"]))
-    _mac(m, "hmCompleteRight", sum(1 for r in complete if r["ratios"]["throughput"] > box["throughput"][1]))
+        _mac(m, f"{P}ClosestT", _g(near[0]["ratios"]["throughput"]))
+        _mac(m, f"{P}ClosestPow", _g(near[0]["ratios"]["net_power"]))
+    _mac(m, f"{P}CompleteRight", sum(1 for r in complete if r["ratios"]["throughput"] > box["throughput"][1]))
     choked = [r for w in cal for r in w["runs"] if r["entry"] == "choked" and r["ratios"] is not None]
-    _mac(m, "hmChokedWithRatios", len(choked))
-    _mac(m, "hmChokedLeft", sum(1 for r in choked if r["ratios"]["throughput"] < box["throughput"][0]))
-    _mac(m, "hmLowRuns", sum(1 for w in cal for r in w["runs"] if r["ratios"] is not None and r["ratios"]["throughput"] < 0.02))
+    _mac(m, f"{P}ChokedWithRatios", len(choked))
+    _mac(m, f"{P}ChokedLeft", sum(1 for r in choked if r["ratios"]["throughput"] < box["throughput"][0]))
+    _mac(m, f"{P}LowRuns", sum(1 for w in cal for r in w["runs"] if r["ratios"] is not None and r["ratios"]["throughput"] < 0.02))
+    if st.size_law:
+        m += size_law_macros(doc, st)
+        m += design_macros(doc, st)
+    return m
+
+
+def size_law_macros(doc: dict, st: Study) -> list[str]:
+    """What only the size-law study states: the range of its eighth parameter, kill 4 and the edge reading."""
+    m: list[str] = []
+    P = st.prefix
+    verdict = doc["verdict"]
+    size = next(p for p in doc["parameters"] if p["name"] == hd.EDGE_PARAMETER)   # parameters[size_exponent]
+    _mac(m, f"{P}SizeLo", f"{size['low']:g}")
+    _mac(m, f"{P}SizeHi", f"{size['high']:g}")
+    _mac(m, f"{P}SizeReleased", f"{size['released']:g}")
+    edge = verdict["edge"]                                                        # verdict.edge
+    pts = edge["points"] or []                                                    # verdict.edge.points (null or empty: none meets at both feeds)
+    _mac(m, f"{P}EdgeThreshold", f"{edge['threshold']:g}")
+    _mac(m, f"{P}EdgeUpper", f"{edge['upper']:g}")
+    _mac(m, f"{P}EdgeMargin", f"{edge['margin']:g}")
+    _mac(m, f"{P}EdgeAt", _words(edge["at_edge"]))                                # verdict.edge.at_edge
+    _mac(m, f"{P}EdgeN", len(pts))
+    _mac(m, f"{P}EdgePoints", _list([f"{p['id']} at {p['size_exponent']:.2f}" for p in pts]))
+    _mac(m, f"{P}KillFour", _words(verdict["kills"]["size_law_not_carrying"]["fired"], "fired", "not fired"))   # verdict.kills.size_law_not_carrying.fired
     return m
 
 
@@ -264,123 +406,163 @@ def _waves_of(doc: dict) -> list[dict]:
     return waves
 
 
-def live(doc: dict) -> tuple[list[str], dict]:
+def _space_of(doc: dict) -> hm.Space:
+    return hm.Space(tuple(hm.Parameter(p["name"], p["low"], p["high"], p["log"], p["released"]) for p in doc["parameters"]))
+
+
+def live(doc: dict, st: Study | None = None) -> tuple[list[str], dict]:
     """What the document does not state, from the pipeline's own functions on the document's runs: the signal variance of the emulators
-    by wave and rule, the leave-one-out calibration of the wave-4 emulators, the effect of the two near-empty runs of wave 3, where the
-    survivors sit in each parameter's range, and the region at nine settings of the discrepancy variance and the cutoff."""
+    by wave and rule, the leave-one-out calibration of the wave-4 emulators, where the survivors sit in each parameter's range, and the
+    region at nine settings of the discrepancy variance and the cutoff; for the first study also the effect of the two near-empty runs of
+    wave 3 and the energy ratios of the held-out points side by side. An emulator that is not fitted (fewer than three runs enter) gives
+    ``none`` and a ``--`` cell."""
+    st = st or seven()
+    P = st.prefix
     m: list[str] = []
-    space = hm.Space(tuple(hm.Parameter(p["name"], p["low"], p["high"], p["log"], p["released"]) for p in doc["parameters"]))
+    space = _space_of(doc)
     waves = _waves_of(doc)
-    region = hm.analyse(waves, space, 4)
+    n_waves = len(waves)
+    region = hm.analyse(waves, space, n_waves)
     stated = doc["calibration_waves"][-1]["regions_by_rule"][doc["primary_rule"]]
-    if region.non_implausible != stated["non_implausible"] or region.screened_out != stated["screened_out"]:
-        raise SystemExit("the live region of wave 4 differs from the document's: the pipeline and the document disagree")
-    _mac(m, "hmLiveAgrees", "yes")
+    if (region.non_implausible or 0) != (stated["non_implausible"] or 0) or region.screened_out != stated["screened_out"]:
+        raise SystemExit("the live region of the last wave differs from the document's: the pipeline and the document disagree")
+    _mac(m, f"{P}LiveAgrees", "yes")
     # the signal variance of the throughput emulator by wave and rule
     sig: dict = {}
     for rule in hm.FAILED_RUN_RULES:
-        for k in range(1, 5):
+        for k in range(1, n_waves + 1):
             r = hm.analyse(waves[:k], space, k, rule)
-            sig[rule, k] = r.emulators["throughput"].hyper["signal_variance"]
-            _mac(m, f"hmSig{RULE_STEM[rule]}{WAVE_WORD[k]}", f"{sig[rule, k]:.2f}")
+            sig[rule, k] = None if r.emulators is None else r.emulators["throughput"].hyper["signal_variance"]
+            _mac(m, f"{P}Sig{RULE_STEM[rule]}{WAVE_WORD[k]}", "none" if sig[rule, k] is None else f"{sig[rule, k]:.2f}")
     rows = []
-    for k in range(1, 5):
-        rows.append([str(k)] + [f"${sig[rule, k]:.3f}$" for rule in hm.FAILED_RUN_RULES])
-    mt.write("tab-hm-signal", mt.tabular("@{}r r r r@{}", ["Wave"] + [mt.tex(RULE_NAME[r]) for r in hm.FAILED_RUN_RULES], rows))
-    # the leave-one-out calibration of the emulators of wave 4 and their length scales
+    for k in range(1, n_waves + 1):
+        rows.append([str(k)] + ["--" if sig[rule, k] is None else f"${sig[rule, k]:.3f}$" for rule in hm.FAILED_RUN_RULES])
+    mt.write(f"tab-{st.stem}-signal", mt.tabular("@{}r r r r@{}", ["Wave"] + [mt.tex(RULE_NAME[r]) for r in hm.FAILED_RUN_RULES], rows))
+    # the leave-one-out calibration of the emulators of the last wave and their length scales
     names = list(space.names)
     for j, stem in zip(hm.OUTPUTS, ("T", "P")):
+        if region.emulators is None:
+            for name in (f"Loo{stem}Ms", f"Loo{stem}Max", f"Loo{stem}Beyond", f"Loo{stem}N", f"{stem}Shortest", f"{stem}ShortestName",
+                         f"{stem}Longest", f"{stem}LongestName", f"{stem}AtBound"):
+                _mac(m, P + name, "none")
+            continue
         gp = region.emulators[j]
         loo = gp.loo()
-        _mac(m, f"hmLoo{stem}Ms", f"{loo['mean_square']:.2f}")
-        _mac(m, f"hmLoo{stem}Max", f"{loo['max_abs']:.2f}")
-        _mac(m, f"hmLoo{stem}Beyond", sum(1 for e in loo["standardized_errors"] if abs(e) > 2))
-        _mac(m, f"hmLoo{stem}N", loo["n"])
+        _mac(m, f"{P}Loo{stem}Ms", f"{loo['mean_square']:.2f}")
+        _mac(m, f"{P}Loo{stem}Max", f"{loo['max_abs']:.2f}")
+        _mac(m, f"{P}Loo{stem}Beyond", sum(1 for e in loo["standardized_errors"] if abs(e) > 2))
+        _mac(m, f"{P}Loo{stem}N", loo["n"])
         ell = gp.hyper["length_scale"]
         short = int(np.argmin(ell))
-        _mac(m, f"hm{stem}Shortest", f"{ell[short]:.2f}")
-        _mac(m, f"hm{stem}ShortestName", PARAM_NAME[names[short]])
-        _mac(m, f"hm{stem}Longest", f"{max(ell):.1f}")
-        _mac(m, f"hm{stem}LongestName", PARAM_NAME[names[int(np.argmax(ell))]])
-        _mac(m, f"hm{stem}AtBound", sum(1 for v in ell if v >= 49.99))
-    # the two runs of wave 3 that passed almost nothing, taken out of the emulator of the rule of 2026-12-12
-    near = [r["id"] for r in waves[2]["runs"] if r["outputs"] and r["outputs"]["throughput"] < -4.0]
-    kept = [dict(w, runs=[dict(r, outputs=None) if r["id"] in near else r for r in w["runs"]]) for w in waves[:3]]
-    without = hm.analyse(kept, space, 3, "2026-12-12")
-    with_them = hm.analyse(waves[:3], space, 3, "2026-12-12")
-    _mac(m, "hmNearN", len(near))
-    _mac(m, "hmNearIds", " and ".join(near))
-    _mac(m, "hmNearWith", _pct(with_them.share))
-    _mac(m, "hmNearWithout", _pct(without.share))
-    _mac(m, "hmNearSigWith", f"{with_them.emulators['throughput'].hyper['signal_variance']:.2f}")
-    _mac(m, "hmNearSigWithout", f"{without.emulators['throughput'].hyper['signal_variance']:.2f}")
-    near_ratios = sorted(r["ratios"]["throughput"] for w in doc["calibration_waves"][2:3] for r in w["runs"] if r["id"] in near)
-    _mac(m, "hmNearLo", f"{near_ratios[0]:.4f}")
-    _mac(m, "hmNearHi", f"{near_ratios[-1]:.4f}")
+        _mac(m, f"{P}{stem}Shortest", f"{ell[short]:.2f}")
+        _mac(m, f"{P}{stem}ShortestName", _pname(names[short]))
+        _mac(m, f"{P}{stem}Longest", f"{max(ell):.1f}")
+        _mac(m, f"{P}{stem}LongestName", _pname(names[int(np.argmax(ell))]))
+        _mac(m, f"{P}{stem}AtBound", sum(1 for v in ell if v >= 49.99))
+    if not st.size_law:
+        # the two runs of wave 3 that passed almost nothing, taken out of the emulator of the rule of 2026-12-12
+        near = [r["id"] for r in waves[2]["runs"] if r["outputs"] and r["outputs"]["throughput"] < -4.0]
+        kept = [dict(w, runs=[dict(r, outputs=None) if r["id"] in near else r for r in w["runs"]]) for w in waves[:3]]
+        without = hm.analyse(kept, space, 3, "2026-12-12")
+        with_them = hm.analyse(waves[:3], space, 3, "2026-12-12")
+        _mac(m, f"{P}NearN", len(near))
+        _mac(m, f"{P}NearIds", " and ".join(near))
+        _mac(m, f"{P}NearWith", _pct(with_them.share))
+        _mac(m, f"{P}NearWithout", _pct(without.share))
+        _mac(m, f"{P}NearSigWith", f"{with_them.emulators['throughput'].hyper['signal_variance']:.2f}")
+        _mac(m, f"{P}NearSigWithout", f"{without.emulators['throughput'].hyper['signal_variance']:.2f}")
+        near_ratios = sorted(r["ratios"]["throughput"] for w in doc["calibration_waves"][2:3] for r in w["runs"] if r["id"] in near)
+        _mac(m, f"{P}NearLo", f"{near_ratios[0]:.4f}")
+        _mac(m, f"{P}NearHi", f"{near_ratios[-1]:.4f}")
     # where the survivors sit in each parameter's range
-    tenths = hm.strata_counts(region.survivors, 10) / region.non_implausible
-    flat = [(float(row.min()), float(row.max()), name) for name, row in zip(names, tenths)]
-    near_uniform = [f for f in flat if f[0] >= 0.07 and f[1] <= 0.13]
-    _mac(m, "hmNNearUniform", len(near_uniform))
-    _mac(m, "hmUniformLo", _pct(min(f[0] for f in near_uniform), 1))
-    _mac(m, "hmUniformHi", _pct(max(f[1] for f in near_uniform), 1))
+    if region.non_implausible:
+        tenths = hm.strata_counts(region.survivors, 10) / region.non_implausible
+        flat = [(float(row.min()), float(row.max()), name) for name, row in zip(names, tenths)]
+        near_uniform = [f for f in flat if f[0] >= 0.07 and f[1] <= 0.13]
+        _mac(m, f"{P}NNearUniform", len(near_uniform))
+        _mac(m, f"{P}UniformLo", _pct(min(f[0] for f in near_uniform), 1) if near_uniform else "none")
+        _mac(m, f"{P}UniformHi", _pct(max(f[1] for f in near_uniform), 1) if near_uniform else "none")
+    else:
+        tenths = None
+        _mac(m, f"{P}NNearUniform", 0)
+        _mac(m, f"{P}UniformLo", "none")
+        _mac(m, f"{P}UniformHi", "none")
     for name, stem in (("fracture_energy_scale", "Frac"), ("nip_angle_deg", "Nip")):
+        if tenths is None:
+            for tail in ("Low", "Fullest", "Emptiest"):
+                _mac(m, f"{P}{stem}{tail}", "none")
+            continue
         row = tenths[names.index(name)]
-        _mac(m, f"hm{stem}Low", _pct(float(row[0]), 1))
-        _mac(m, f"hm{stem}Fullest", _pct(float(row.max()), 1))
-        _mac(m, f"hm{stem}Emptiest", _pct(float(row.min()), 1))
+        _mac(m, f"{P}{stem}Low", _pct(float(row[0]), 1))
+        _mac(m, f"{P}{stem}Fullest", _pct(float(row.max()), 1))
+        _mac(m, f"{P}{stem}Emptiest", _pct(float(row.min()), 1))
     # the region at nine settings of the discrepancy variance and the cutoff, on the same emulators and candidates
-    cand = np.random.default_rng(hm.CANDIDATE_SEED + 4).random((hm.N_CANDIDATES, space.dimension))
-    passed = region.screen.predict(cand)[0] >= 0.0
+    cand = np.random.default_rng(hm.CANDIDATE_SEED + n_waves).random((hm.N_CANDIDATES, space.dimension))
+    passed = np.ones(len(cand), dtype=bool) if region.screen is None else region.screen.predict(cand)[0] >= 0.0
     srows, counts, boxes = [], [], []
-    for scale in (0.5, 1.0, 2.0):
-        for cutoff in (2.5, 3.0, 3.5):
-            worst = np.max([hm.implausibility(*region.emulators[j].predict(cand), region.v_obs[j], scale * hm.V_DISC[j])
-                            for j in hm.OUTPUTS], axis=0)
-            keep = (worst <= cutoff) & passed
-            means = [np.exp(region.emulators[j].predict(cand[keep])[0]) for j in hm.OUTPUTS]
-            n_box = int(hd.in_box(*means).sum())
-            counts.append(int(keep.sum()))
-            boxes.append(n_box)
-            srows.append([f"${scale:g}$", f"${cutoff:g}$", f"${int(keep.sum()):,}$".replace(",", "{,}"), f"${100 * keep.mean():.2f}$",
-                          f"${n_box:,}$".replace(",", "{,}")])
-    mt.write("tab-hm-sensitivity", mt.tabular("@{}r r r r r@{}", ["Scale", "Cutoff", "Survivors", "Share (\\%)", "In the box"], srows))
-    _mac(m, "hmSensMinShare", _pct(min(counts) / hm.N_CANDIDATES))
-    _mac(m, "hmSensMaxShare", _pct(max(counts) / hm.N_CANDIDATES))
-    _mac(m, "hmSensFactor", f"{max(counts) / min(counts):.1f}")
-    _mac(m, "hmSensBoxMax", _thousands(max(boxes)))
-    _mac(m, "hmSensBoxMin", _thousands(min(boxes)))
-    _mac(m, "hmSensBoxSame", sum(1 for b in boxes if b == max(boxes)))
-    _mac(m, "hmSensCombos", len(boxes))
+    if region.emulators is not None:
+        for scale in (0.5, 1.0, 2.0):
+            for cutoff in (2.5, 3.0, 3.5):
+                worst = np.max([hm.implausibility(*region.emulators[j].predict(cand), region.v_obs[j], scale * hm.V_DISC[j])
+                                for j in hm.OUTPUTS], axis=0)
+                keep = (worst <= cutoff) & passed
+                if keep.any():
+                    means = [np.exp(region.emulators[j].predict(cand[keep])[0]) for j in hm.OUTPUTS]
+                    n_box = int(hd.in_box(*means).sum())
+                else:
+                    n_box = 0
+                counts.append(int(keep.sum()))
+                boxes.append(n_box)
+                srows.append([f"${scale:g}$", f"${cutoff:g}$", f"${int(keep.sum()):,}$".replace(",", "{,}"), f"${100 * keep.mean():.2f}$",
+                              f"${n_box:,}$".replace(",", "{,}")])
+    else:
+        srows.append(["--"] * 5)
+    mt.write(f"tab-{st.stem}-sensitivity", mt.tabular("@{}r r r r r@{}", ["Scale", "Cutoff", "Survivors", "Share (\\%)", "In the box"], srows))
+    if counts:
+        _mac(m, f"{P}SensMinShare", _pct(min(counts) / hm.N_CANDIDATES))
+        _mac(m, f"{P}SensMaxShare", _pct(max(counts) / hm.N_CANDIDATES))
+        _mac(m, f"{P}SensFactor", f"{max(counts) / min(counts):.1f}" if min(counts) else "none")
+        _mac(m, f"{P}SensBoxMax", _thousands(max(boxes)))
+        _mac(m, f"{P}SensBoxMin", _thousands(min(boxes)))
+        _mac(m, f"{P}SensBoxSame", sum(1 for b in boxes if b == max(boxes)))
+    else:
+        for tail in ("MinShare", "MaxShare"):
+            _mac(m, f"{P}Sens{tail}", _pct(0.0))
+        for tail in ("Factor", "BoxMax", "BoxMin"):
+            _mac(m, f"{P}Sens{tail}", "none")
+        _mac(m, f"{P}SensBoxSame", 0)
+    _mac(m, f"{P}SensCombos", len(boxes))
     # the screen: its value at the released point, the candidates it removes and its length scales
     sc = region.screen
     released = space.to_unit(space.released_values())
-    _mac(m, "hmScreenReleased", f"{float(sc.predict(released[None, :])[0][0]):.2f}")
-    _mac(m, "hmScreenBelow", _thousands(int((~passed).sum())))
-    _mac(m, "hmScreenBelowShare", _pct(float((~passed).mean()), 1))
+    _mac(m, f"{P}ScreenReleased", "none" if sc is None else f"{float(sc.predict(released[None, :])[0][0]):.2f}")
+    _mac(m, f"{P}ScreenBelow", _thousands(int((~passed).sum())))
+    _mac(m, f"{P}ScreenBelowShare", _pct(float((~passed).mean()), 1))
+    if st.size_law:
+        return m, {"gap": None}
     # the held-out points: the energy ratios side by side
     held = {w["feed_class"]: {r["id"]: r for r in w["runs"]} for w in doc["held_out_waves"]}
     ev = hm.maximin_subset(region.survivors, hm.WAVE_SIZE)
     gap = max(float(np.abs(ev[i] - space.to_unit(held["31.5/26.5"][f"p{i}"]["values"])).max()) for i in range(len(ev)))
-    _mac(m, "hmRedrawGap", f"{gap:.0e}".replace("e-", "e{-}"))
+    _mac(m, f"{P}RedrawGap", f"{gap:.0e}".replace("e-", "e{-}"))
     rows = []
     for pid in sorted(held["31.5/26.5"], key=lambda q: int(q[1:])):
         a, b = held["31.5/26.5"][pid]["ratios"], held["16/13.2"][pid]["ratios"]
         rows.append([pid, "--" if a is None else f"${a['energy']:.2f}$", "--" if b is None else f"${b['energy']:.2f}$"])
-    mt.write("tab-hm-energy", mt.tabular("@{}l r r@{}", ["Point", "$E/E_{\\mathrm m}$ at $31.5/26.5$", "$E/E_{\\mathrm m}$ at $16/13.2$"], rows))
+    mt.write(f"tab-{st.stem}-energy", mt.tabular("@{}l r r@{}", ["Point", "$E/E_{\\mathrm m}$ at $31.5/26.5$", "$E/E_{\\mathrm m}$ at $16/13.2$"], rows))
     return m, {"gap": gap}
 
 
-def tab_space(doc: dict) -> None:
+def tab_space(doc: dict, st: Study) -> None:
     rows = []
     for p in doc["parameters"]:
-        rows.append([PARAM_NAME[p["name"]], f"\\texttt{{{mt.tex(p['name'])}}}", f"${p['low']:g}$", f"${p['high']:g}$",
+        rows.append([_pname(p["name"]), f"\\texttt{{{mt.tex(p['name'])}}}", f"${p['low']:g}$", f"${p['high']:g}$",
                      "logarithmic" if p["log"] else "linear", f"${p['released']:g}$"])
     head = ["Parameter", "Name in the document", "Low", "High", "Scale", "Released value"]
-    mt.write("tab-hm-space", mt.tabular("@{}l l r r l r@{}", head, rows))
+    mt.write(f"tab-{st.stem}-space", mt.tabular("@{}l l r r l r@{}", head, rows))
 
 
-def tab_rules(doc: dict) -> None:
+def tab_rules(doc: dict, st: Study) -> None:
     th = doc["thresholds"]
     box = th["calibration_box"]
     rows = [
@@ -391,26 +573,27 @@ def tab_rules(doc: dict) -> None:
         ["Held-out, energy ratio", f"at least ${th['held_out']['energy_min']:g}$", "clause 2, a point meets"],
         ["Kill, throughput ratio", f"above ${th['kill_throughput']:g}$", "every point with ratios at a feed"],
     ]
-    mt.write("tab-hm-rules", mt.tabular("@{}l l l@{}", ["Quantity", "Value", "Used by"], rows))
+    mt.write(f"tab-{st.stem}-rules", mt.tabular("@{}l l l@{}", ["Quantity", "Value", "Used by"], rows))
 
 
-def tab_region(doc: dict) -> None:
+def tab_region(doc: dict, st: Study) -> None:
     rows = []
     rules = doc["failed_run_rules"]
     for w in doc["calibration_waves"]:
         cells = [str(w["wave"]), mt.tex(w["feed_class"])]
         for rule in rules:
             reg = w["regions_by_rule"][rule]
-            cells += [str(reg["n_train"]), f"${100 * reg['share']:.2f}$"]
-        cells.append(str(w["choke_screen"]["ruled_out"]))
+            cells += [str(reg["n_train"]), f"${100 * (reg['share'] or 0.0):.2f}$"]
+        out = _screen(w, "ruled_out")
+        cells.append("--" if out is None else str(out))
         rows.append(cells)
     head = ["Wave", "Feed", "$n$", "\\%", "$n$", "\\%", "$n$", "\\%", "Screened out"]
     groups = (r"& & \multicolumn{2}{c}{Complete runs only} & \multicolumn{2}{c}{Drained added, choked as censored} & "
               r"\multicolumn{2}{c}{Primary: choke screen} & \\" + "\n" + r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}")
-    mt.write("tab-hm-region", mt.tabular("@{}r l r r r r r r r@{}", head, rows, groups=groups))
+    mt.write(f"tab-{st.stem}-region", mt.tabular("@{}r l r r r r r r r@{}", head, rows, groups=groups))
 
 
-def tab_runs(doc: dict) -> None:
+def tab_runs(doc: dict, st: Study) -> None:
     rows = []
     for w in doc["calibration_waves"]:
         c: dict = {}
@@ -419,9 +602,10 @@ def tab_runs(doc: dict) -> None:
         status: dict = {}
         for r in w["runs"]:
             status[r["status"]] = status.get(r["status"], 0) + 1
+        choked = _screen(w, "n_choked")
         rows.append([str(w["wave"]), str(len(w["runs"])), str(c.get("complete", 0)), str(c.get("drained", 0)), str(c.get("choked", 0)),
                      str(c.get(None, 0)), str(status.get("max_strokes", 0)), str(status.get("stalled", 0)),
-                     str(w["choke_screen"]["n_choked"])])
+                     "--" if choked is None else str(choked)])
     # the screen of wave w labels the runs of waves 1 to w, so its column is cumulative: the total is the last wave's value
     tot = ["all", str(sum(int(r[1]) for r in rows))] + [str(sum(int(r[i]) for r in rows)) for i in range(2, 8)] + [rows[-1][8]]
     rows.append(r"\midrule")
@@ -431,37 +615,47 @@ def tab_runs(doc: dict) -> None:
     for r in rows:
         lines.append(r if isinstance(r, str) else " & ".join(r) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
-    mt.write("tab-hm-runs", "\n".join(lines))
+    mt.write(f"tab-{st.stem}-runs", "\n".join(lines))
 
 
-def tab_held(doc: dict) -> None:
+def tab_held(doc: dict, st: Study) -> None:
+    """The points at the held-out feeds; the size-law study adds the size exponent of each point (its values[size_exponent])."""
     rows = []
     for wv in doc["held_out_waves"]:
         feed = wv["feed_class"]
         for r in wv["runs"]:
             rat = r["ratios"]
+            size = [f"${r['values'][hd.EDGE_PARAMETER]:.2f}$"] if st.size_law else []
             if rat is None:
-                cells = [mt.tex(feed), r["id"], mt.tex(r["status"].replace("_", " ")), "none", "--", "--", "--", "--"]
+                cells = [mt.tex(feed), r["id"], *size, mt.tex(r["status"].replace("_", " ")), "none", "--", "--", "--", "--"]
             else:
-                cells = [mt.tex(feed), r["id"], mt.tex(r["status"].replace("_", " ")), ENTRY_NAME[r["entry"]],
+                cells = [mt.tex(feed), r["id"], *size, mt.tex(r["status"].replace("_", " ")), ENTRY_NAME[r["entry"]],
                          f"${rat['throughput']:.2f}$", f"${rat['net_power']:.2f}$", f"${rat['energy']:.2f}$",
                          "yes" if r["meets"] else "no"]
             rows.append(cells)
         rows.append(r"\midrule")
-    rows.pop()
+    if rows:
+        rows.pop()
     head = ["Feed", "Point", "Run ended", "Entry", "$Q/Q_{\\mathrm m}$", "$\\bar P/\\bar P_{\\mathrm m}$", "$E/E_{\\mathrm m}$", "Meets"]
-    lines = [r"\begin{tabular}{@{}l l l l r r r l@{}}", r"\toprule", " & ".join(head) + r" \\", r"\midrule"]
+    spec = "@{}l l l l r r r l@{}"
+    if st.size_law:
+        head.insert(2, "Size exponent")
+        spec = "@{}l l r l l r r r l@{}"
+    lines = [r"\begin{tabular}{" + spec + "}", r"\toprule", " & ".join(head) + r" \\", r"\midrule"]
     for r in rows:
         lines.append(r if isinstance(r, str) else " & ".join(r) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
-    mt.write("tab-hm-held", "\n".join(lines))
+    mt.write(f"tab-{st.stem}-held", "\n".join(lines))
 
 
-def tab_verdict(doc: dict) -> None:
+def tab_verdict(doc: dict, st: Study) -> None:
     v = doc["verdict"]
     k = v["kills"]
     c1, c2 = v["clause_1"], v["clause_2"]
     feeds = k["held_out_throughput"]["feeds"]
+    if st.size_law:
+        tab_outcome_size_law(doc, st)
+        return
     rows = [
         ["Clause 1", "some parameter set reaches the box", "yes" if c1["met"] else "no",
          f"${_thousands(c1['in_box'])}$ of ${_thousands(c1['survivors'])}$ survivors have emulated ratios in the box; no observed run counts"],
@@ -477,25 +671,112 @@ def tab_verdict(doc: dict) -> None:
          f"{len(k['parameter_outside_range']['parameters'])} parameters"],
         ["Result", "", mt.tex(v["result"]), "accepted needs both clauses and no kill; killed needs a kill"],
     ]
-    mt.write("tab-hm-outcome", mt.tabular("@{}l L{0.25\\textwidth} l L{0.38\\textwidth}@{}", ["Rule", "Statement", "Value", "Evidence"], rows))
+    mt.write(f"tab-{st.stem}-outcome", mt.tabular("@{}l L{0.25\\textwidth} l L{0.38\\textwidth}@{}", ["Rule", "Statement", "Value", "Evidence"], rows))
 
 
-def tab_edges(doc: dict) -> None:
+def tab_outcome_size_law(doc: dict, st: Study) -> None:
+    """The clauses, the four kills (kill 4 with its evidence) and the edge reading of the size-law study; each cell is read from the document
+    and a null (not evaluated, an empty list) is said in words."""
+    v = doc["verdict"]
+    k = v["kills"]
+    c1, c2, edge = v["clause_1"], v["clause_2"], v["edge"]
+    feeds = k["held_out_throughput"]["feeds"]
+    kill4 = k["size_law_not_carrying"]
+    params = k["parameter_outside_range"]["parameters"]
+    pts = edge["points"] or []
+
+    def n(x: object) -> str:
+        return "--" if x is None else f"${_thousands(x)}$"                         # a count that may be null (not evaluated)
+
+    meeting = c2["points_meeting"] or {}
+    rows = [
+        ["Clause 1", "some parameter set reaches the box", _words(c1["met"]),
+         f"{n(c1['in_box'])} of {n(c1['survivors'])} survivors have emulated ratios in the box; the {len(c1['runs_in_box'] or [])} observed runs "
+         "in the box do not count"],
+        ["Clause 2", "one parameter set meets at every held-out feed", _words(c2["met"]),
+         "; ".join(f"{mt.tex(f)}: {_list(p)}" for f, p in meeting.items()) + f"; at both: {_list(c2['points_meeting_at_every_feed'] or [])}"],
+        ["Kill 1", "region empty after wave 4", _words(k["region_empty"]["fired"], "fired", "not fired"),
+         f"{n(k['region_empty']['survivors'])} survivors of {n(k['region_empty']['candidates'])} candidates"],
+        ["Kill 2", f"held-out throughput above ${k['held_out_throughput']['limit']:g}$ at every point with ratios of a feed",
+         _words(k["held_out_throughput"]["fired"], "fired", "not fired"),
+         "; ".join(f"{mt.tex(f)}: {e['above_limit']} of {e['runs_with_ratios']}" for f, e in feeds.items())],
+        ["Kill 3", "a survivor outside a parameter's range", _words(k["parameter_outside_range"]["fired"], "fired", "not fired"),
+         "not evaluated" if params is None else
+         f"{sum(1 for p in params.values() if p['outside'])} of {len(params)} parameters"],
+        ["Kill 4", "no point meets the held-out condition at both feeds", _words(kill4["fired"], "fired", "not fired"),
+         f"points meeting at both feeds: {_list(kill4['points_meeting_at_every_feed'] or [])}"],
+        ["Edge: threshold", f"the upper end of the {_pname(edge['parameter'])} less the margin", f"${edge['threshold']:g}$",
+         f"upper end ${edge['upper']:g}$, margin ${edge['margin']:g}$"],
+        ["Edge: points", "each point meeting at both feeds, with its size exponent", str(len(pts)),
+         "none" if not pts else "; ".join(f"{p['id']}: ${p['size_exponent']:.2f}$" for p in pts)],
+        ["Edge: reading", "every such point lies at or above the threshold", _words(edge["at_edge"]),
+         "every such point is at the edge, so the result is not an acceptance" if edge["at_edge"]
+         else ("no point meets at both feeds, or clause 2 is not evaluated" if edge["at_edge"] is None
+               else "at least one such point lies below the threshold")],
+        ["Result", "", mt.tex(RESULT_WORDS.get(v["result"], v["result"])),
+         "accepted needs both clauses and no kill; at the edge needs both clauses, no kill and every point at the edge; killed needs a kill"],
+    ]
+    mt.write(f"tab-{st.stem}-outcome", mt.tabular("@{}l L{0.25\\textwidth} l L{0.38\\textwidth}@{}", ["Rule", "Statement", "Value", "Evidence"], rows))
+
+
+def tab_edges(doc: dict, st: Study) -> None:
     rows = []
-    for name, p in doc["verdict"]["kills"]["parameter_outside_range"]["parameters"].items():
-        rows.append([PARAM_NAME[name], f"${p['low']:g}$", f"${p['high']:g}$", f"${p['min']:.4g}$", f"${p['max']:.4g}$",
+    params = doc["verdict"]["kills"]["parameter_outside_range"]["parameters"] or {}   # null: the region is empty, no survivor to place
+    for name, p in params.items():
+        rows.append([_pname(name), f"${p['low']:g}$", f"${p['high']:g}$", f"${p['min']:.4g}$", f"${p['max']:.4g}$",
                      f"${100 * p['share_at_lower_edge']:.1f}$", f"${100 * p['share_at_upper_edge']:.1f}$", "no" if not p["outside"] else "yes"])
+    if not rows:
+        rows.append(["none"] + ["--"] * 7)
     head = ["Parameter", "Low", "High", "Min", "Max", "Lower 2\\% (\\%)", "Upper 2\\% (\\%)", "Outside"]   # narrow: the caption names them
-    mt.write("tab-hm-edges", mt.tabular("@{}l r r r r r r l@{}", head, rows))
+    mt.write(f"tab-{st.stem}-edges", mt.tabular("@{}l r r r r r r l@{}", head, rows))
 
 
-def fig_region(doc: dict) -> None:
+def tab_design(doc: dict, st: Study) -> None:
+    """One row per wave, the four calibration waves and the held-out waves: how it was designed, from its wave file (design.method and, for a wave
+    drawn after an empty region, design.fallback.source and .pool)."""
+    rows = []
+    for w, held in [(w, False) for w in doc["calibration_waves"]] + [(w, True) for w in doc["held_out_waves"]]:
+        design = _wave_file(st, w).get("design") or {}
+        fb = design.get("fallback") if design.get("method") == "empty_region_fallback" else None
+        pool = "--" if not fb or fb.get("pool") is None else f"${_thousands(fb['pool'])}$"
+        rows.append([str(w["wave"]), mt.tex(w["feed_class"]), "held out" if held else "calibration", design_words(design, held),
+                     fallback_words(fb), pool])
+    mt.write(f"tab-{st.stem}-design", mt.tabular("@{}r l l l L{0.34\\textwidth} r@{}",
+                                                 ["Wave", "Feed", "Kind", "Design", "Source of the fallback pool", "Pool"], rows))
+
+
+def tab_studies(doc7: dict, doc_sl: dict) -> None:
+    """The two studies side by side, one column each."""
+    def region_share(w: dict | None, doc: dict) -> str:
+        return "--" if w is None else f"${_pct(w['regions_by_rule'][doc['primary_rule']]['share'] or 0.0)}$"
+
+    def closest(doc: dict) -> str:
+        c = doc["verdict"]["clause_1"]["closest_run"]
+        return "none" if not c else f"{mt.tex(c['id'])}, $I={c['observed_implausibility']:.2f}$"
+
+    docs = (doc7, doc_sl)
+    rows = [["Package crushdem", *[mt.tex(d["crushdem"]) for d in docs]],
+            ["Parameters", *[str(len(d["parameters"])) for d in docs]]]
+    for i in range(max(len(d["calibration_waves"]) for d in docs)):
+        rows.append([f"Region, primary rule, wave {i + 1} (\\%)",
+                     *[region_share(d["calibration_waves"][i] if i < len(d["calibration_waves"]) else None, d) for d in docs]])
+    rows += [["Closest calibration run", *[closest(d) for d in docs]],
+             ["Clause 1, a parameter set reaches the box", *[_words(d["verdict"]["clause_1"]["met"]) for d in docs]],
+             ["Clause 2, a parameter set meets at every held-out feed", *[_words(d["verdict"]["clause_2"]["met"]) for d in docs]],
+             ["Points meeting the held-out condition at both feeds",
+              *[_list(d["verdict"]["clause_2"]["points_meeting_at_every_feed"] or []) for d in docs]],
+             ["Result", *[mt.tex(RESULT_WORDS.get(d["verdict"]["result"], d["verdict"]["result"])) for d in docs]]]
+    mt.write("tab-hm-studies", mt.tabular("@{}l l l@{}", ["Quantity", "Seven parameters", "Eight parameters, with the size law"], rows))
+
+
+def fig_region(doc: dict, st: Study) -> None:
     cal = doc["calibration_waves"]
+    nan = float("nan")
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.1))
     ax = axes[0]
     waves = [w["wave"] for w in cal]
     for rule, col, mark in zip(doc["failed_run_rules"], (GREY, ORANGE, BLUE), ("s", "^", "o")):
-        ax.plot(waves, [100 * w["regions_by_rule"][rule]["share"] for w in cal], marker=mark, color=col, lw=1.4, ms=5, label=RULE_NAME[rule])
+        ax.plot(waves, [100 * (w["regions_by_rule"][rule]["share"] or 0.0) for w in cal], marker=mark, color=col, lw=1.4, ms=5, label=RULE_NAME[rule])
     ax.set_xticks(waves)
     ax.set_xlabel("calibration wave")
     ax.set_ylabel("space not implausible (percent)")
@@ -503,9 +784,10 @@ def fig_region(doc: dict) -> None:
     ax.legend(fontsize=6.8, frameon=False, loc="upper left")
     _clean(ax)
     ax = axes[1]
-    lo = [w["predicted_ratio"]["throughput"]["min"] for w in cal]
-    med = [w["predicted_ratio"]["throughput"]["median"] for w in cal]
-    hi = [w["predicted_ratio"]["throughput"]["max"] for w in cal]
+    # predicted_ratio is null for a wave whose region is empty: a gap in the band
+    lo = [(w["predicted_ratio"] or {"throughput": {"min": nan}})["throughput"]["min"] for w in cal]
+    med = [(w["predicted_ratio"] or {"throughput": {"median": nan}})["throughput"]["median"] for w in cal]
+    hi = [(w["predicted_ratio"] or {"throughput": {"max": nan}})["throughput"]["max"] for w in cal]
     ax.fill_between(waves, lo, hi, color=BLUE, alpha=0.18, label="range of the survivors")
     ax.plot(waves, med, "o-", color=BLUE, lw=1.4, ms=5, label="median")
     box = doc["thresholds"]["calibration_box"]["throughput"]
@@ -517,10 +799,10 @@ def fig_region(doc: dict) -> None:
     ax.set_title("(b) predicted ratio of the primary rule", fontsize=8.6)
     ax.legend(fontsize=6.8, frameon=False, loc="upper right")
     _clean(ax)
-    _save(fig, "fig-hm-region.pdf")
+    _save(fig, f"fig-{st.stem}-region.pdf")
 
 
-def fig_plane(doc: dict) -> None:
+def fig_plane(doc: dict, st: Study) -> None:
     th = doc["thresholds"]
     box = th["calibration_box"]
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.3))
@@ -569,27 +851,54 @@ def fig_plane(doc: dict) -> None:
     ax.set_title(f"(b) the {n_held} held-out points with ratios", fontsize=8.6)
     ax.legend(fontsize=6.8, frameon=False, loc="upper left")
     _clean(ax)
-    _save(fig, "fig-hm-plane.pdf")
+    _save(fig, f"fig-{st.stem}-plane.pdf")
+
+
+def write_study(doc: dict, st: Study) -> None:
+    """The macros, the tables and the figures of one study."""
+    macros = numbers(doc, st)
+    extra, _ = live(doc, st)
+    mt.write(st.numbers, "\n".join(macros + extra))
+    tab_space(doc, st)
+    if not st.size_law:
+        tab_rules(doc, st)
+    tab_region(doc, st)
+    tab_runs(doc, st)
+    tab_held(doc, st)
+    tab_verdict(doc, st)
+    tab_edges(doc, st)
+    if st.size_law:
+        tab_design(doc, st)
+    fig_region(doc, st)
+    fig_plane(doc, st)
+
+
+def size_law_status(st: Study) -> tuple[dict | None, str]:
+    """The size-law document when it exists and is not pending, else None and the reason the size-law outputs are not written."""
+    if not st.doc.is_file():
+        return None, f"the size-law document {st.doc.name} does not exist"
+    doc = json.loads(st.doc.read_text(encoding="utf-8"))
+    if doc["verdict"]["result"] == "pending":
+        return None, f"the size-law document {st.doc.name} is pending ({doc['verdict']['pending_reason']})"
+    return doc, ""
 
 
 def main() -> None:
-    doc = json.loads(DOC.read_text(encoding="utf-8"))
-    macros = numbers(doc)
-    extra, _ = live(doc)
-    mt.write("numbers-history-match", "\n".join(macros + extra))
-    tab_space(doc)
-    tab_rules(doc)
-    tab_region(doc)
-    tab_runs(doc)
-    tab_held(doc)
-    tab_verdict(doc)
-    tab_edges(doc)
+    st = seven()
+    doc = json.loads(st.doc.read_text(encoding="utf-8"))
+    write_study(doc, st)
     mt.tab_contracts()
     row = next(r for r in mt.catalog_rows() if r["id"] == "dem-history-match")
     mt.schema_longtable(row["id"], row["version"], ROOT / row["schema file"])
-    fig_region(doc)
-    fig_plane(doc)
     print("history-matching tables and figures written to", mt.OUT, "and", HERE)
+    sl = size_law()
+    doc_sl, why = size_law_status(sl)
+    if doc_sl is None:
+        print("the size-law outputs were not written:", why)
+        return
+    write_study(doc_sl, sl)
+    tab_studies(doc, doc_sl)
+    print("size-law tables and figures written to", mt.OUT, "and", HERE)
 
 
 if __name__ == "__main__":
