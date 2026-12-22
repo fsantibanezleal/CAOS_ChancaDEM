@@ -15,6 +15,34 @@ const copy = (v: DemHistoryMatch): Mutable<DemHistoryMatch> => JSON.parse(JSON.s
 const en = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'en', o);
 const es = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'es', o);
 const allRuns = doc.calibration_waves.flatMap((w) => w.runs);
+// dem-history-match 1.1.0: the size-law study's fixture (decision 3), built by the real builder from a planted study (result at_edge)
+const sizeLawFixture = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/history-match-size-law.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+
+describe('the size-law document against the descriptor (dem-history-match 1.1.0, DM-055)', () => {
+  it('the size-law fixture conforms, with its eighth parameter, kill 4, the edge reading and the result at_edge', () => {
+    expect(conform(sizeLawFixture, { object: DEM_HISTORY_MATCH })).toEqual([]);
+    expect(sizeLawFixture.verdict.result).toBe('at_edge');
+    expect(sizeLawFixture.verdict.edge?.threshold).toBeCloseTo(2.25, 12);
+    expect(sizeLawFixture.verdict.kills.size_law_not_carrying?.fired).toBe(false);
+    expect(sizeLawFixture.calibration_waves[0].runs[0].values.size_exponent).toBeTypeOf('number');
+    // the seven-parameter documents carry none of the three
+    for (const d of [doc, fixture]) {
+      expect(d.verdict.edge).toBeUndefined();
+      expect(d.verdict.kills.size_law_not_carrying).toBeUndefined();
+    }
+  });
+  it('adversarial: a size-law document with a malformed edge or kill 4, or an unknown result, does not conform', () => {
+    const badEdge = copy(sizeLawFixture);
+    (badEdge.verdict.edge as unknown as Record<string, unknown>).at_edge = 'yes';
+    expect(conform(badEdge, { object: DEM_HISTORY_MATCH }).join(' ')).toContain('at_edge');
+    const badKill = copy(sizeLawFixture);
+    (badKill.verdict.kills.size_law_not_carrying as unknown as Record<string, unknown>).points_meeting_at_every_feed = 'p1';
+    expect(conform(badKill, { object: DEM_HISTORY_MATCH }).join(' ')).toContain('size_law_not_carrying');
+    const badResult = copy(sizeLawFixture);
+    (badResult.verdict as unknown as Record<string, unknown>).result = 'edge';
+    expect(conform(badResult, { object: DEM_HISTORY_MATCH }).join(' ')).toContain('result');
+  });
+});
 
 describe('the history-matching model (DM-048)', () => {
   it('the committed document conforms to the descriptor and the verdict summary reads its numbers', () => {
