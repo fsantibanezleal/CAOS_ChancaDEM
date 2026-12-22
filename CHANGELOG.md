@@ -6,6 +6,10 @@ open industrial data.
 
 ## [Unreleased]
 
+- Added: the size-law study in the Particle simulation view (DM-058, #185): when the build holds `dem/history-match-size-law.json` the history-matching
+  section offers the two studies by name, the size-law one first, and shows for it kill 4, the edge reading (each point meeting both feeds with its size
+  exponent against the threshold), the result `at_edge` said as not an acceptance, the eighth parameter in its scope sentence, a size-exponent column in the
+  held-out table and a note when a calibration wave drew from an empty region; without the document the section is unchanged.
 - Added: the design of a calibration wave after an empty region (DM-057, #185): when the region of wave 1 to 3 is empty under the primary
   rule, the next wave is drawn by the maximin rule from the candidates the rule of 2026-12-12 admits and the choke screen keeps, or from the 1,000 candidates of
   least primary implausibility, and its design (`empty_region_fallback`) states the source, the pool and the counts; held-out waves, wave 5 and the verdict

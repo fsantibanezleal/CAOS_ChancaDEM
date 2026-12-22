@@ -107,6 +107,7 @@ export const HP500_SUBSPACE_PATH = 'hp500/subspace.json';
 export const METRICS_PATH = 'model-metrics.json';
 export const DEM_RUN_PATH = 'dem/jaw-lab.json';
 export const DEM_HISTORY_MATCH_PATH = 'dem/history-match.json';
+export const DEM_HISTORY_MATCH_SIZE_LAW_PATH = 'dem/history-match-size-law.json';
 export const SURROGATE_PATH = 'models/surrogate.json';
 export const ANOMALY_PATH = 'models/psd-ae.json';
 
@@ -136,6 +137,12 @@ export const loadDemRun = (index: CaseIndex, signal?: AbortSignal) => loadDeclar
  * loads; one that is `missing`, or a document the case index does not declare, rejects with the reason.
  */
 export const loadDemHistoryMatch = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<DemHistoryMatch>(index, DEM_HISTORY_MATCH_PATH, 'dem-history-match', signal);
+
+/**
+ * The size-law study's history-matching document (the same catalog row, contract 1.1.0): the seven parameters and the exponent of the size law of
+ * the fracture energy. The section asks for it only when the case index lists it; it rejects like the first one when it cannot be read.
+ */
+export const loadDemHistoryMatchSizeLaw = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<DemHistoryMatch>(index, DEM_HISTORY_MATCH_SIZE_LAW_PATH, 'dem-history-match', signal);
 
 /**
  * The replay file of one operating point, as bytes, decoded to frames. The file is named by the document (`replay.file`, under the
