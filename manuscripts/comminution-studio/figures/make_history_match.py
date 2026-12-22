@@ -788,7 +788,7 @@ def tab_design(doc: dict, st: Study) -> None:
         pool = "--" if not fb or fb.get("pool") is None else f"${_thousands(fb['pool'])}$"
         rows.append([str(w["wave"]), mt.tex(w["feed_class"]), "held out" if held else "calibration", design_words(design, held),
                      fallback_words(fb), pool])
-    mt.write(f"tab-{st.stem}-design", mt.tabular("@{}r l l l L{0.34\\textwidth} r@{}",
+    mt.write(f"tab-{st.stem}-design", mt.tabular("@{}r l l L{0.22\\textwidth} L{0.28\\textwidth} r@{}",
                                                  ["Wave", "Feed", "Kind", "Design", "Source of the fallback pool", "Pool"], rows))
 
 
