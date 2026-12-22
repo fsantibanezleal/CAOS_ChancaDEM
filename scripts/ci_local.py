@@ -15,6 +15,11 @@ from the workflow itself, so the local list can never drift from the CI list.
 - The GitHub expressions the steps use are filled in for a local run: the workspace is the repository root, the ref
   is the current branch, the event is a manual run (so the contract-version check compares with origin/develop). A
   step that uses any other expression is reported as skipped.
+- A step or a job whose `if:` is a conjunction that starts with `github.ref == 'refs/heads/<branch>'` runs only on that
+  branch, as in CI: on any other it is reported as skipped (the rest of the condition is not evaluated; a disjunction
+  is not read). Before #190 the main-only Pages steps ran on every branch and failed for want of `$GITHUB_ENV`.
+- Every step gets a `$GITHUB_ENV` file, and the `KEY=VALUE` lines a step writes there are variables of the steps after
+  it, as in CI.
 - Every step runs under `bash -eo pipefail`, as in CI. All steps run and every failure is listed at the end.
 - On Windows the steps run in Git for Windows' Bash, found beside `git.exe`, never WSL's `System32/bash.exe`
   (which PATH can reach first from PowerShell and which cannot read a Windows worktree).
@@ -45,6 +50,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "ci.yml"
 VENV = ROOT / ".venv-ci"
 YAML_PIN = "pyyaml==6.0.2"
 EXPRESSION = re.compile(r"\$\{\{\s*([^}]*?)\s*\}\}")
+REF_IF = re.compile(r"^\s*(?:\$\{\{\s*)?github\.ref\s*==\s*'refs/heads/([^']+)'\s*(?:&&|\}\}\s*$|$)")
 STEP_OUTPUT_IF = re.compile(r"^\s*(?:\$\{\{\s*)?steps\.([\w-]+)\.outputs\.([\w-]+)\s*==\s*'([^']*)'\s*(?:\}\})?\s*$")
 
 
@@ -117,19 +123,27 @@ def node_modules_fresh() -> bool:
     return lock.exists() and marker.exists() and marker.stat().st_mtime >= lock.stat().st_mtime
 
 
-def steps(workflow: dict, jobs: list[str]) -> list[tuple[str, str, str, dict, str, str]]:
-    """(job, step name, command, env, step id, step if) for every `run:` step of the selected jobs, in file order."""
+def ref_gate(condition: str, branch: str) -> str | None:
+    """Why a step or job is skipped on ``branch`` when its condition is a conjunction that starts with
+    ``github.ref == 'refs/heads/<b>'`` and ``<b>`` is another branch; None for any other condition (#190)."""
+    m = REF_IF.match(condition)
+    return f"skipped (runs on {m[1]} only)" if m and m[1] != branch else None
+
+
+def steps(workflow: dict, jobs: list[str]) -> list[tuple[str, str, str, dict, str, str, str]]:
+    """(job, step name, command, env, step id, step if, job if) for every `run:` step of the selected jobs, in file order."""
     out = []
     for job, spec in (workflow.get("jobs") or {}).items():
         if jobs and job not in jobs:
             continue
         job_env = {k: str(v) for k, v in (spec.get("env") or {}).items()}
+        job_if = str(spec.get("if") or "")
         for i, step in enumerate(spec.get("steps") or [], 1):
             if "run" not in step:
                 continue
             env = {**job_env, **{k: str(v) for k, v in (step.get("env") or {}).items()}}
             out.append((job, step.get("name") or f"step {i}", str(step["run"]), env,
-                        str(step.get("id") or ""), str(step.get("if") or "")))
+                        str(step.get("id") or ""), str(step.get("if") or ""), job_if))
     return out
 
 
@@ -177,10 +191,16 @@ def main() -> int:
     base_env["GITHUB_EVENT_NAME"] = values["github.event_name"]
     base_env["GITHUB_WORKSPACE"] = str(ROOT)
     outputs_dir = Path(tempfile.mkdtemp(prefix="ci_local-"))
+    env_file = outputs_dir / "github_env"
+    env_file.write_text("", encoding="utf-8")
 
     results: list[tuple[str, str, str, float]] = []
     outputs: dict[tuple[str, str], dict[str, str]] = {}
-    for n, (job, name, command, env, step_id, condition) in enumerate(plan):
+    for n, (job, name, command, env, step_id, condition, job_condition) in enumerate(plan):
+        skip = ref_gate(job_condition, branch) or ref_gate(condition, branch)
+        if skip:
+            results.append((job, name, skip, 0.0))
+            continue
         gate = STEP_OUTPUT_IF.match(condition) if args.fast else None
         if gate and outputs.get((job, gate[1]), {}).get(gate[2]) != gate[3]:
             results.append((job, name, f"skipped ({gate[1]}.{gate[2]} != {gate[3]})", 0.0))
@@ -197,7 +217,7 @@ def main() -> int:
         started = time.monotonic()
         out_file = outputs_dir / f"{n}.out"
         out_file.write_text("", encoding="utf-8")
-        step_env = {**base_env, **env_filled, "GITHUB_OUTPUT": str(out_file)}
+        step_env = {**base_env, **read_outputs(env_file), **env_filled, "GITHUB_OUTPUT": str(out_file), "GITHUB_ENV": str(env_file)}
         code = subprocess.run([bash, "-eo", "pipefail", "-c", cmd], cwd=ROOT, env=step_env).returncode
         if step_id:
             outputs[(job, step_id)] = read_outputs(out_file)

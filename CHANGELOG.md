@@ -6,6 +6,9 @@ open industrial data.
 
 ## [0.20.000] · 2026-12-22
 
+- Fixed: `scripts/ci_local.py` reads the branch conditions of `ci.yml` (#190): a step or job whose `if:` is a conjunction that starts with
+  `github.ref == 'refs/heads/<branch>'` is skipped on any other branch, as in CI (the main-only Pages steps ran on every branch and failed for want of
+  `$GITHUB_ENV`), and the `KEY=VALUE` lines a step writes to `$GITHUB_ENV` reach the steps after it. Tests in `tests/test_ci_local.py`.
 - Changed: contract `dem-history-match` 1.1.1 (patch): the descriptions of the schema and of `verdict` name the two studies by
   their package and parameters, without the coordination plan's wording, which the technical report's field table reproduced;
   the report's contract tables are regenerated (1.1.1). No field, type, bound or enum changes.
