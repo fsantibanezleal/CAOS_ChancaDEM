@@ -6,6 +6,12 @@ open industrial data.
 
 ## [Unreleased]
 
+- Added: `make_history_match.py` writes the size-law study's macros, tables and figures for the technical report (#187): from `dem/history-match-size-law.json`
+  and its wave files, `numbers-history-match-size-law.tex` (macros `\hmsl...`, among them kill 4, the edge reading and the range of the size exponent),
+  `tab-hmsl-{space,region,runs,held,outcome,edges,signal,sensitivity,design}.tex` (the held-out table with a size-exponent column, the outcome table with kill 4
+  and the edge reading, the design table with each wave's method and, after an empty region, its fallback source and pool), `fig-hmsl-region.pdf` and
+  `fig-hmsl-plane.pdf`, and `tab-hm-studies.tex` that sets the two studies side by side; nothing of it is written while the document is absent or pending,
+  and the seven-parameter outputs are byte-identical.
 - Added: the size-law study in the Particle simulation view (DM-058, #185): when the build holds `dem/history-match-size-law.json` the history-matching
   section offers the two studies by name, the size-law one first, and shows for it kill 4, the edge reading (each point meeting both feeds with its size
   exponent against the threshold), the result `at_edge` said as not an acceptance, the eighth parameter in its scope sentence, a size-exponent column in the
