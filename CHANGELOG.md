@@ -6,6 +6,9 @@ open industrial data.
 
 ## [Unreleased]
 
+- Changed: contract `dem-history-match` 1.1.1 (patch): the descriptions of the schema and of `verdict` name the two studies by
+  their package and parameters, without the coordination plan's wording, which the technical report's field table reproduced;
+  the report's contract tables are regenerated (1.1.1). No field, type, bound or enum changes.
 - Added: `make_history_match.py` writes the size-law study's macros, tables and figures for the technical report (#187): from `dem/history-match-size-law.json`
   and its wave files, `numbers-history-match-size-law.tex` (macros `\hmsl...`, among them kill 4, the edge reading and the range of the size exponent),
   `tab-hmsl-{space,region,runs,held,outcome,edges,signal,sensitivity,design}.tex` (the held-out table with a size-exponent column, the outcome table with kill 4

@@ -109,7 +109,7 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
   },
   {
     id: 'dem-history-match',
-    version: '1.1.0',
+    version: '1.1.1',
     schema: 'chancadem.dem.history-match/v1',
     governs: [
       'The history matching of the laboratory-jaw particle simulation against the measured throughput and net power, read from the wave files of the study: the seven parameters and their ranges, the measurement of each feed, every calibration wave (each run with its ratios to the measurement, the region under each failed-run rule, the choke screen) and every held-out wave (each point with its ratios and whether it meets the held-out condition), and the verdict against the rules written before the runs: the box the region must reach, the held-out condition read per parameter set, the three kills with their evidence, and the result. Two documents carry it: the study of the seven parameters, and the study that adds the exponent of the size law of the fracture energy as an eighth, whose verdict adds a fourth kill (no single parameter set meets the held-out condition at both feeds) and the edge reading (the parameter sets that meet it all lie within 0.05 of the top of the exponent’s range, reported as at the edge of the physical range and not as an acceptance).',
