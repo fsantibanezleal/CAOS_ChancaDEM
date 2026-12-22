@@ -104,7 +104,7 @@ E50(d) = E_inf [1 + (d0/d)^phi], on a linear scale over 1.30 to 2.30 with the re
 Tavares 2022 Table 1; below 1.30 the two coarse anchors of the ore are not fitted exactly (the amendment of 2026-12-13). The package refits
 E_inf and d0 through the two coarse single-particle classes at each phi. Its waves go in a runs folder of its own: a wave file of the other
 space in a folder is refused before anything is designed, run or written. The seven-parameter study stays as it is (default `--space seven`,
-its folder, its wave files, its document); the document is built for it only.
+its folder, its wave files, its document); each study's document is built from the wave files of its own folder (below).
 
 ```bash
 python data-pipeline/run.py history-match --space size-law --wave 1 --runs <training root>/chancadem-hm-size-law --design-only
@@ -154,6 +154,22 @@ set), the three kills with their evidence and the result: `killed`, `accepted`, 
 held-out file is absent the document is built from the others, the result is `pending` with the files named and the clauses that need
 them are null; when none exists the command prints why, exits with 3 and writes nothing. Re-run it after any wave file changes and
 after each release (a document of an older version reads `stale`).
+
+The size-law study has a document of its own (requirements DM-054 to DM-056, catalog row `dem-history-match`, contract 1.1.0), built the same way
+from the wave files of its own folder, and never mixed with the seven-parameter one:
+
+```bash
+python data-pipeline/run.py history-match --document --space size-law --runs <size-law wave files> --output <root>   # <root>/dem/history-match-size-law.json
+```
+
+It states the eight parameters, every reading above and, in addition, kill 4 (`verdict.kills.size_law_not_carrying`: no point meets the held-out
+condition at both feeds, so the size law within its physical range does not carry the gap; it fires exactly when clause 2 is evaluated and not
+met) and the edge reading (`verdict.edge`: the points meeting at both held-out feeds with their `size_exponent`, the threshold 2.25 (the upper end
+2.30 less 0.05) and `at_edge`, true when every such point is at or above it). The `result` is `killed` when any of the four kills fired, else
+`at_edge` (both clauses hold and the only points meeting lie at the edge of the physical range: reported as such, not as an acceptance), else
+`accepted`, else `neither`, and `pending` as above. A folder of the other space is refused before anything is built or written. The index lists the
+document only when it exists, and the readiness of the row reads the seven-parameter document and goes `stale` when either document was baked by
+another version.
 
 ## Check
 

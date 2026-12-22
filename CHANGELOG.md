@@ -6,6 +6,10 @@ open industrial data.
 
 ## [Unreleased]
 
+- Added: the size-law study's document (`run.py history-match --document --space size-law` writes `dem/history-match-size-law.json`):
+  the eight parameters, kill 4 `size_law_not_carrying`, the edge reading and the result `at_edge`, under the contract
+  `dem-history-match` 1.1.0; the index lists it when it exists and readiness of the row goes `stale` for either document of another
+  version; the seven-parameter document is byte-identical (DM-054 to DM-056, #185).
 - Added: the size-law space of the history-matching tool (`run.py history-match --space size-law`): the seven parameters and
   `size_exponent`, the exponent of the size law of the fracture energy, over 1.30 to 2.30, in a runs folder of its own
   (DM-051 to DM-053, #185). Changed: `crushdem` 0.11.0 (the release that adds `Settings.size_exponent`, CD-030); the

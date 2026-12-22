@@ -70,6 +70,8 @@ class FakeRunner:
         u = self.space.to_unit(values)
         a = 1.2 * (u[0] - 0.4) + 0.5 * (u[2] - 0.5) + 0.2 * np.sin(3.0 * u[5])
         b = 1.0 * (u[1] - 0.5) - 0.3 * (u[0] - 0.4) + 0.2 * u[6]
+        if len(u) > 7:                                          # the size-law space: the eighth input moves both outputs a little
+            a, b = a + 0.1 * (u[7] - 0.5), b - 0.05 * (u[7] - 0.5)
         return MEASURED.throughput_kg_h * self.scale * math.exp(a), MEASURED.net_power_kw * self.scale * math.exp(b)
 
     def run(self, values_list: list[dict], feed: str) -> list[dict]:
@@ -1096,10 +1098,17 @@ def test_adversarial_any_wave_file_of_the_other_space_in_the_folder_is_refused_b
         hm.check_folder(seven_dir, _space())
 
 
-def test_the_document_is_built_for_the_seven_parameter_study_only(tmp_path, package_011, capsys):
-    with pytest.raises(SystemExit) as exc:
-        hm.main(["--document", "--runs", str(tmp_path), "--space", "size-law"])
-    assert exc.value.code == 2 and "seven-parameter" in capsys.readouterr().err
+def test_the_size_law_document_is_built_to_its_own_path_and_the_seven_parameter_document_is_not_touched(tmp_path, package_011, capsys):
+    """DM-054: ``--document --space size-law`` is no longer refused: it builds ``dem/history-match-size-law.json`` and never the seven one."""
+    runs = tmp_path / "runs"
+    runner = FakeRunner(_space8())
+    _run(runs, 1, runner)
+    out = tmp_path / "out"
+    assert hm.main(["--document", "--runs", str(runs), "--space", "size-law", "--output", str(out)], space=_space8()) == 0
+    assert sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()) == ["dem/history-match-size-law.json"]
+    doc = json.loads((out / "dem" / "history-match-size-law.json").read_text(encoding="utf-8"))
+    assert [p["name"] for p in doc["parameters"]] == list(hm.SIZE_LAW_NAMES) and doc["verdict"]["result"] == "pending"
+    assert "history-match-size-law.json" in capsys.readouterr().out
 
 
 def test_two_size_law_waves_run_end_to_end_with_a_fake_run_function_and_write_valid_wave_files(tmp_path):
@@ -1112,3 +1121,164 @@ def test_two_size_law_waves_run_end_to_end_with_a_fake_run_function_and_write_va
         assert all(len(r["values"]) == 8 and "size_exponent" in r["values"] for r in on_disk["runs"])
         assert all(1.30 <= p["values"]["size_exponent"] <= 2.30 for p in on_disk["design"]["points"])
     assert second["emulator"]["n_train"] == 18 and second["design"]["method"] == "non_implausible_rejection"
+
+
+# --- the size-law study's document: DM-054 to DM-056 ------------------------------------------------------------------------------------
+
+EDGE_UPPER, EDGE_THRESHOLD = 2.30, 2.25
+SIZE_LAW_DOCUMENT = "dem/history-match-size-law.json"
+
+
+@pytest.fixture(scope="module")
+def corpus8(tmp_path_factory):
+    """A complete planted size-law study (waves 1 to 4 and both held-out waves) made with the fake run function over the eight parameters."""
+    folder = tmp_path_factory.mktemp("hm-corpus8")
+    mp = pytest.MonkeyPatch()
+    mp.setattr(hm, "N_CANDIDATES", 4000)
+    try:
+        runner = FakeRunner(_space8())
+        for wave in (1, 2, 3, 4):
+            hm.run_wave(folder, wave, FEED, runner, space=runner.space, measured=MEASURED, log=lambda s: None)
+        for feed in HELD_OUT:
+            hm.run_wave(folder, 4, feed, runner, space=runner.space, measured=_measured_for(feed), log=lambda s: None)
+    finally:
+        mp.undo()
+    return folder
+
+
+@pytest.fixture
+def waves8(corpus8, tmp_path, monkeypatch):
+    monkeypatch.setattr(hm, "N_CANDIDATES", 4000)
+    folder = tmp_path / "hm8"
+    shutil.copytree(corpus8, folder, ignore=shutil.ignore_patterns("single_particle-*"))
+    return folder
+
+
+def _plant_size_law(folder, meeting: dict) -> None:
+    """Plant the held-out waves of a size-law folder: the points named in ``meeting`` (index to ``size_exponent``) meet the condition at
+    both feeds; the others sit far outside it at both. Each file stays valid and the nine points stay the same at the two feeds."""
+    far, ok = (3.0, 3.0, "complete"), (1.0, 1.0, "complete")
+    for feed in HELD_OUT:
+        _plant(folder, feed, {i: far for i in range(9)} | {i: ok for i in meeting})
+
+        def set_exponent(doc):
+            for i, x in meeting.items():
+                doc["runs"][i]["values"]["size_exponent"] = x
+                doc["design"]["points"][i]["values"]["size_exponent"] = x
+        _edit(folder, feed, set_exponent)
+
+
+def _verdict8(folder) -> dict:
+    return hm_document.build(folder, _space8(), VERSION)["verdict"]          # build validates every wave file it reads
+
+
+def test_the_size_law_document_states_the_eight_parameters_kill_4_and_the_edge_reading(waves8):
+    _plant_size_law(waves8, {1: 2.28})
+    doc = hm_document.build(waves8, _space8(), VERSION)
+    assert [p["name"] for p in doc["parameters"]] == list(hm.SIZE_LAW_NAMES) and len(doc["parameters"]) == 8
+    assert all(len(r["values"]) == 8 for w in doc["calibration_waves"] for r in w["runs"])
+    v = doc["verdict"]
+    assert v["clause_1"]["met"] is True and v["clause_2"]["points_meeting_at_every_feed"] == ["p1"]
+    assert v["kills"]["size_law_not_carrying"] == {"fired": False, "points_meeting_at_every_feed": ["p1"]}
+    assert v["edge"] == {"parameter": "size_exponent", "upper": EDGE_UPPER, "margin": 0.05, "threshold": EDGE_THRESHOLD,
+                         "points": [{"id": "p1", "size_exponent": 2.28}], "at_edge": True}
+    assert hm_document.EDGE_MARGIN == 0.05 and hm_document.DOCUMENT_REL_SIZE_LAW == SIZE_LAW_DOCUMENT
+
+
+def test_adversarial_every_meeting_point_at_2_25_or_above_gives_at_edge_and_exactly_2_25_counts(waves8):
+    _plant_size_law(waves8, {0: 2.25, 3: 2.30, 6: 2.27})
+    v = _verdict8(waves8)
+    assert v["clause_2"]["points_meeting_at_every_feed"] == ["p0", "p3", "p6"]                   # the order of the clause's list
+    assert [p["size_exponent"] for p in v["edge"]["points"]] == [2.25, 2.30, 2.27] and v["edge"]["at_edge"] is True
+    assert v["edge"]["threshold"] == EDGE_THRESHOLD and v["result"] == "at_edge"
+    assert all(v["kills"][k]["fired"] is False for k in v["kills"])
+
+
+def test_adversarial_one_meeting_point_below_the_edge_is_an_acceptance_and_never_at_the_edge(waves8):
+    _plant_size_law(waves8, {2: 2.24})                                                       # the only point meets at 2.24: below 2.25
+    v = _verdict8(waves8)
+    assert v["edge"]["at_edge"] is False and v["result"] == "accepted"
+    _plant_size_law(waves8, {2: 2.30, 5: 2.249999})                                          # one of two is below: still no edge
+    v = _verdict8(waves8)
+    assert v["edge"]["at_edge"] is False and v["result"] == "accepted" and len(v["edge"]["points"]) == 2
+    _plant_size_law(waves8, {2: 1.5})
+    assert _verdict8(waves8)["result"] == "accepted"
+
+
+def test_adversarial_no_point_meeting_at_both_feeds_fires_kill_4_and_the_result_is_killed(waves8):
+    _plant_size_law(waves8, {})
+    v = _verdict8(waves8)
+    assert v["clause_2"]["met"] is False and v["kills"]["size_law_not_carrying"] == {"fired": True, "points_meeting_at_every_feed": []}
+    assert v["edge"]["points"] == [] and v["edge"]["at_edge"] is None and v["result"] == "killed"
+    far, ok = (3.0, 3.0, "complete"), (1.0, 1.0, "complete")                                 # a point per feed, never the same one: still kill 4
+    _plant(waves8, HELD_OUT[0], {i: far for i in range(9)} | {0: ok})
+    _plant(waves8, HELD_OUT[1], {i: far for i in range(9)} | {1: ok})
+    v = _verdict8(waves8)
+    assert v["clause_2"]["points_meeting"] == {HELD_OUT[0]: ["p0"], HELD_OUT[1]: ["p1"]} and v["kills"]["size_law_not_carrying"]["fired"] is True
+
+
+def test_adversarial_a_missing_held_out_file_is_pending_with_kill_4_clause_2_and_the_edge_null(waves8):
+    _plant_size_law(waves8, {1: 2.28})
+    hm.wave_path(waves8, 4, HELD_OUT[1]).unlink()
+    v = _verdict8(waves8)
+    assert v["result"] == "pending" and v["pending_reason"] and v["clause_2"]["met"] is None
+    assert v["kills"]["size_law_not_carrying"] == {"fired": None, "points_meeting_at_every_feed": None}
+    assert v["edge"] == {"parameter": "size_exponent", "upper": EDGE_UPPER, "margin": 0.05, "threshold": EDGE_THRESHOLD, "points": None, "at_edge": None}
+
+
+def test_the_result_of_a_size_law_document_follows_the_four_kills_and_the_edge():
+    decide = hm_document.decide
+    quiet = [False, False, False, False]
+    assert decide(True, True, quiet, None, edge=True) == "at_edge" and decide(True, True, quiet, None, edge=False) == "accepted"
+    assert decide(True, True, quiet, None, edge=None) == "accepted" and decide(True, True, [False, False, False, True], None, edge=True) == "killed"
+    assert decide(False, True, quiet, None, edge=True) == "neither" and decide(True, False, quiet, None, edge=None) == "neither"
+    assert decide(True, True, quiet, "a file is absent", edge=True) == "pending"
+    assert decide(True, True, [False, False, False], None) == "accepted"                      # the seven-parameter call is as it was
+
+
+def test_adversarial_kill_4_is_never_fired_while_pending_and_never_missed_while_clause_2_is_false(waves8):
+    for meeting in ({}, {0: 2.0}):
+        _plant_size_law(waves8, meeting)
+        v = _verdict8(waves8)
+        assert v["kills"]["size_law_not_carrying"]["fired"] is (v["clause_2"]["met"] is False)
+    hm.wave_path(waves8, 4, HELD_OUT[0]).unlink()
+    assert _verdict8(waves8)["kills"]["size_law_not_carrying"]["fired"] is None
+
+
+def test_the_size_law_document_is_built_by_the_command_to_its_own_path_with_no_local_path(waves8, tmp_path, package_011):
+    _plant_size_law(waves8, {1: 2.28})
+    out = tmp_path / "out"
+    before = _snapshot(waves8)
+    assert hm.main(["--document", "--space", "size-law", "--runs", str(waves8), "--output", str(out)], space=_space8()) == 0
+    assert _snapshot(waves8) == before                                                       # the folder is only read
+    assert not (out / "dem" / "history-match.json").exists()
+    text = (out / SIZE_LAW_DOCUMENT).read_text(encoding="utf-8")
+    doc = json.loads(text)
+    assert doc["verdict"]["result"] == "at_edge" and str(waves8) not in text
+    assert hm_document.write(hm_document.build(waves8, _space8(), VERSION), tmp_path / "again").read_text(encoding="utf-8") == text
+
+
+def test_adversarial_a_folder_of_the_other_space_is_refused_for_the_document_and_nothing_is_written(waves, waves8, tmp_path, package_011):
+    for folder, args, space in ((waves, ["--space", "size-law"], _space8()), (waves8, [], _space())):
+        out = tmp_path / ("out-" + folder.name)
+        with pytest.raises(SystemExit) as exc:
+            hm.main(["--document", "--runs", str(folder), "--output", str(out), *args], space=space)
+        assert exc.value.code not in (0, 3, None) and "size_exponent" in str(exc.value) and str(exc.value).startswith("history-match:")
+        assert not out.exists()
+
+
+def test_the_document_command_of_the_size_law_study_with_no_wave_file_exits_3_and_writes_nothing(tmp_path, package_011):
+    runs = tmp_path / "empty"
+    runs.mkdir()
+    assert hm.main(["--document", "--space", "size-law", "--runs", str(runs), "--output", str(tmp_path / "out")], space=_space8()) == 3
+    assert not (tmp_path / "out").exists()
+
+
+@needs_package
+def test_adversarial_the_committed_seven_parameter_document_rebuilds_byte_for_byte_and_has_neither_new_field(tmp_path):
+    """DM-055: the seven-parameter document is byte-identical to that of 1.0.0, and has no ``edge`` and no ``size_law_not_carrying``."""
+    committed = COMMITTED_DOCUMENT.read_bytes()
+    doc = json.loads(committed)
+    assert "edge" not in doc["verdict"] and "size_law_not_carrying" not in doc["verdict"]["kills"] and len(doc["parameters"]) == 7
+    rebuilt = hm_document.build(COMMITTED_WAVES, hm.parameter_space(), doc["engine_version"])
+    assert hm_document.write(rebuilt, tmp_path).read_bytes() == committed

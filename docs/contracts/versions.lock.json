@@ -70,9 +70,9 @@
     "sha256": "548d2b5d50e88f9e10ea531e59071b3943992804b06dc10e87194d482c49d3c0"
   },
   "dem-history-match": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "schema": "docs/contracts/schemas/dem-history-match.schema.json",
-    "sha256": "01c90b536d2dfa31fa7ca86e036e45ac1716a7c9ec1517a00c9b4101d8eada83"
+    "sha256": "1a05b9a1cd35d9bb942e39ee147bd610c678ac859c5399046a51d2b4b9aa4ff8"
   },
   "readiness": {
     "version": "1.0.1",

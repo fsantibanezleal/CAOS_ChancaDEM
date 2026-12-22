@@ -174,3 +174,31 @@ def test_adversarial_the_provider_runs_without_numpy():
     done = subprocess.run([sys.executable, "-c", code, str(PROVIDER)], capture_output=True, text=True, cwd=ROOT, check=False)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "readiness: current" in done.stdout
+
+
+# --- the readiness of the row dem-history-match with two documents (DM-056) ----------------------------------------------------------
+
+def _history_match_state(tmp_path: Path, **docs) -> dict:
+    """The readiness entry of the row for a derived root holding the named documents (file stem to its ``engine_version``)."""
+    from pipeline.core import readiness
+
+    derived = tmp_path / "derived"
+    (derived / "dem").mkdir(parents=True, exist_ok=True)
+    for name, version in docs.items():
+        (derived / "dem" / (name.replace("_", "-") + ".json")).write_text(json.dumps({"engine_version": version}), encoding="utf-8")
+    doc = readiness.compute(repo_root=ROOT, derived_root=derived, models_dir=derived / "models")
+    return next(e for e in doc["contracts"] if e["id"] == "dem-history-match")
+
+
+def test_adversarial_the_history_match_row_is_missing_without_the_seven_parameter_document_and_stale_when_either_was_baked_by_another_version(tmp_path):
+    """DM-056: missing when the seven-parameter document is absent (the size-law document alone does not make it available), available
+    when every present document is current, stale when any present one has another ``engine_version``."""
+    current = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    assert _history_match_state(tmp_path / "a")["state"] == "missing"
+    assert _history_match_state(tmp_path / "b", history_match_size_law=current)["state"] == "missing"
+    assert _history_match_state(tmp_path / "c", history_match=current)["state"] == "available"
+    assert _history_match_state(tmp_path / "d", history_match=current, history_match_size_law=current)["state"] == "available"
+    old = _history_match_state(tmp_path / "e", history_match=current, history_match_size_law="0.01.000")
+    assert old["state"] == "stale" and "0.01.000" in old["reason"]["en"]
+    assert _history_match_state(tmp_path / "f", history_match="0.01.000", history_match_size_law=current)["state"] == "stale"
+    assert _history_match_state(tmp_path / "g", history_match="0.01.000")["state"] == "stale"

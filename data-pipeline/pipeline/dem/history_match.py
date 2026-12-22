@@ -40,7 +40,8 @@ fracture energy E50(d) = E_inf [1 + (d0/d)^phi] of the paper ore, linear over 1.
 of Tavares 2022 Table 1 is 2.30; below 1.30 the two coarse anchors of the ore are not fitted exactly, the amendment of 2026-12-13). The
 package release 0.11.0 (CD-030) refits E_inf and d0 through the two coarse single-particle classes at each phi; the seven parameters keep
 their ranges and scales. Its waves live in a runs folder of their own: a wave file of the other space in a folder is refused, in both
-directions, before anything is designed, run or written. The document of the study (``--document``) is built for the seven-parameter space.
+directions, before anything is designed, run or written. The document of each study (``--document``) is built from the wave files of its
+own folder: ``dem/history-match.json`` for the seven parameters, ``dem/history-match-size-law.json`` with ``--space size-law`` (DM-054).
 
 A wave file (``wave-NN.json`` in the runs folder; ``wave-NN-<feed>.json`` for a held-out feed) holds the design, every run, the failed
 runs, the emulator and the region. Re-running a wave takes its design from its file and its runs from the store: nothing runs twice.
@@ -1075,18 +1076,22 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
 # --- the command ----------------------------------------------------------------------------------------------------------------------
 
 def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
-    """Build and write the history-matching document (DM-044 to DM-047) and list it in the index of the same root when one exists
-    (DM-049): 3 and nothing written when the folder holds no wave file or a file is invalid; the runs folder is only read."""
+    """Build and write the history-matching document of the space (DM-044 to DM-047, DM-054) and list it in the index of the same root
+    when one exists (DM-049): 3 and nothing written when the folder holds no wave file or a file is invalid; the runs folder is only read.
+    A folder of the other space is refused (``SpaceMismatch``) before anything is built or written."""
     from .. import __version__
     from . import hm_document
 
     root = output if output is not None else Path(__file__).resolve().parents[3] / "data" / "derived"
     try:
+        check_folder(runs_dir, space)
         doc = hm_document.build(runs_dir, space, __version__)
+    except SpaceMismatch as exc:
+        raise SystemExit(f"history-match: {exc}") from exc
     except (hm_document.NoWaveFiles, ValueError) as exc:
         print(f"history-match: {exc}", file=sys.stderr)
         return 3
-    path = hm_document.write(doc, root)
+    path = hm_document.write(doc, root, hm_document.document_rel(space))
     from ..pipeline import PipelinePaths, refresh_files, write_readiness
 
     paths = PipelinePaths.from_output(output)
@@ -1100,8 +1105,8 @@ def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
 
 def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measured=None, runner=None) -> int:
     """``run.py history-match [--space seven|size-law] --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``, or
-    ``run.py history-match --document --runs <folder> [--output <root>]`` (DM-044: the document of the wave files, nothing run or written
-    into the folder). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
+    ``run.py history-match [--space size-law] --document --runs <folder> [--output <root>]`` (DM-044, DM-054: the document of the wave files,
+    nothing run or written into the folder). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
     wave file to be made of. ``space``, ``measured`` and ``runner`` replace the package's, for tests."""
     ap = argparse.ArgumentParser(prog="run.py history-match", description=__doc__.split("\n\n")[0])
     ap.add_argument("--space", choices=SPACES, default="seven", help="the parameter space: the seven of crushdem 0.10.0 (default), or the "
@@ -1120,14 +1125,12 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
         ap.error("--document builds the document of the wave files; it takes neither --wave nor --design-only")
     if not args.document and (args.wave is None or args.output is not None):
         ap.error("a wave needs --wave N (and takes no --output); the document needs --document")
-    if args.document and args.space == "size-law":
-        ap.error("the document is built for the seven-parameter study only; the size-law study's document comes with its result")
     try:
         require_crushdem(SIZE_LAW_MIN if args.space == "size-law" else SEVEN_MIN)
     except PackageTooOld as exc:
         raise SystemExit(f"history-match: {exc}") from exc
     if args.document:
-        return _document_command(args.runs, args.output, space or parameter_space())
+        return _document_command(args.runs, args.output, space or parameter_space(kind=args.space))
     if args.wave < 1:
         raise SystemExit("history-match: the wave starts at 1")
     try:
