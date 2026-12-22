@@ -976,6 +976,29 @@ def test_wave_one_of_the_size_law_space_has_one_point_in_each_stratum_of_all_eig
     assert doc["design"]["seed"] == hm.DESIGN_SEED
 
 
+def test_adversarial_a_size_law_design_out_of_range_or_with_two_points_in_a_stratum_is_refused(tmp_path, package_011):
+    assert hm.main(["--wave", "1", "--runs", str(tmp_path), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED) == 0
+    doc = json.loads((tmp_path / "wave-01.json").read_text(encoding="utf-8"))
+    hm.validate_wave(doc, _space8())                                             # the unplanted file passes
+
+    def planted(change):
+        d = copy.deepcopy(doc)
+        change(d)
+        return d
+
+    for v in (2.31, 1.29):
+        bad = planted(lambda d: d["design"]["points"][0]["values"].__setitem__("size_exponent", v))
+        with pytest.raises(ValueError, match="size_exponent"):
+            hm.validate_wave(bad, _space8())
+    for name in ("size_exponent", "nip_angle_deg"):                             # move point 1 into point 0's stratum of one column
+        bad = planted(lambda d: d["design"]["points"][1]["values"].__setitem__(name, d["design"]["points"][0]["values"][name]))
+        with pytest.raises(ValueError, match=f"two points in one of the 9 strata of {name}"):
+            hm.validate_wave(bad, _space8())
+    seven_list = planted(lambda d: d.__setitem__("parameters", d["parameters"][:7]))
+    with pytest.raises(ValueError, match="parameters of the file"):
+        hm.validate_wave(seven_list, _space8())
+
+
 def _key_payload_digest(values, package_id=PACKAGE_ID):
     import hashlib
 
@@ -984,7 +1007,7 @@ def _key_payload_digest(values, package_id=PACKAGE_ID):
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
-def test_the_key_of_seven_values_is_the_digest_of_the_original_payload_and_eight_values_differ():
+def test_adversarial_a_seven_value_key_that_gains_a_field_is_caught_and_eight_values_differ():
     seven = _midpoint()
     key = lambda v: hm.hm_run_key(POINT, hm.RUN_SETTINGS, v, package_id=PACKAGE_ID)      # noqa: E731
     assert key(seven) == _key_payload_digest(seven)                                        # a stray key in the payload would fail this
@@ -1015,7 +1038,7 @@ def test_settings_for_carries_the_size_exponent_and_never_runs_the_released_ore_
         hm.settings_for({k: v for k, v in values.items() if k != "throw_m"})
 
 
-def test_the_command_refuses_a_crushdem_below_0_11_0_for_the_size_law_space(tmp_path, monkeypatch):
+def test_adversarial_a_crushdem_below_0_11_0_is_refused_for_the_size_law_space_and_nothing_is_written(tmp_path, monkeypatch):
     monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.10.0")
     with pytest.raises(SystemExit) as exc:
         hm.main(["--wave", "1", "--runs", str(tmp_path / "runs"), "--space", "size-law", "--design-only"])
@@ -1052,6 +1075,25 @@ def test_adversarial_a_wave_file_of_the_other_space_is_refused_in_both_direction
     with pytest.raises(hm.SpaceMismatch):
         hm._calibration_history(eight_dir, 1, _space())
     assert issubclass(hm.SpaceMismatch, ValueError)
+
+
+def test_adversarial_any_wave_file_of_the_other_space_in_the_folder_is_refused_before_wave_one(tmp_path, package_011):
+    """DM-053 reads the whole folder: a held-out or later wave file of the other space refuses even the design of wave 1, which reads
+    no earlier file, and the folder is left as it was."""
+    seven_dir, eight_dir = tmp_path / "seven", tmp_path / "eight"
+    assert hm.main(["--wave", "1", "--runs", str(seven_dir), "--design-only"], space=_space(), measured=MEASURED) == 0
+    assert hm.main(["--wave", "1", "--runs", str(eight_dir), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED) == 0
+    text = {d: (d / "wave-01.json").read_text(encoding="utf-8") for d in (seven_dir, eight_dir)}
+    for src, dst, args, space in ((seven_dir, eight_dir, ["--space", "size-law"], _space8()), (eight_dir, seven_dir, [], _space())):
+        (dst / "wave-01.json").unlink()
+        (dst / "wave-04-16-13.2.json").write_text(text[src], encoding="utf-8")
+        before = _snapshot(dst)
+        with pytest.raises(SystemExit) as exc:
+            hm.main(["--wave", "1", "--runs", str(dst), "--design-only", *args], space=space, measured=MEASURED)
+        assert exc.value.code not in (0, 3, None) and "wave-04-16-13.2.json" in str(exc.value) and "size_exponent" in str(exc.value)
+        assert _snapshot(dst) == before
+    with pytest.raises(hm.SpaceMismatch):
+        hm.check_folder(seven_dir, _space())
 
 
 def test_the_document_is_built_for_the_seven_parameter_study_only(tmp_path, package_011, capsys):

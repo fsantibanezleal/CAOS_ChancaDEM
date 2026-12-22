@@ -916,6 +916,16 @@ def _check_space(doc: Mapping[str, Any], space: Space, path: Path) -> None:
                             f"{', '.join(space.names)}; a runs folder holds one space only: use a folder of its own")
 
 
+def check_folder(runs_dir: str | Path, space: Space) -> None:
+    """``SpaceMismatch`` when any wave file of the runs folder (calibration or held out, of any wave) states other parameters than the
+    space (DM-053): the command reads the whole folder before it designs, runs or writes anything, so a folder never mixes the spaces even
+    at a wave that reads no earlier file."""
+    for path in sorted(Path(runs_dir).glob("wave-*.json")):
+        doc = read_wave(path)
+        if doc is not None:
+            _check_space(doc, space, path)
+
+
 def _calibration_history(runs_dir: Path, upto: int, space: Space) -> list[dict]:
     docs = []
     for k in range(1, upto + 1):
@@ -1127,6 +1137,7 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
     space = space or parameter_space(kind=args.space)
     measured = measured or package_measured(args.feed)
     try:
+        check_folder(args.runs, space)
         if args.design_only:
             doc = design_wave(args.runs, args.wave, args.feed, space, measured)
         else:
