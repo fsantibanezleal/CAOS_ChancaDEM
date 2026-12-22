@@ -438,3 +438,33 @@ def test_no_internal_word_in_a_generated_file(full, empty, seven_run):
             if path.name.startswith(("tab-contracts", "numbers-contracts", "schema-")):
                 continue                                           # the contracts' own tables, not this generator's
             assert not FORBIDDEN.search(path.read_text(encoding="utf-8")), path.name
+
+
+# --- why a calibration wave had an empty region and what the next one was drawn from (the design after an empty region, DM-057) -------
+
+def test_an_empty_region_before_the_last_wave_states_its_reason_and_the_next_waves_pool(empty):
+    """Wave 1 of the empty study has an empty primary region: its least implausibility, the ratio its throughput emulator reverts to, its
+    complete and choked runs, and the counts of the fallback pool of wave 2 (from wave 2's file), each read, never typed."""
+    tables, _, doc = empty
+    m = macros(tables / "numbers-history-match-size-law.tex")
+    assert m["hmslNEmptyWaves"] == "1"
+    wave = doc["calibration_waves"][0]
+    complete = [r["ratios"]["throughput"] for r in wave["runs"] if r["entry"] == "complete" and r["ratios"] is not None]
+    choked = [r["ratios"]["throughput"] for r in wave["runs"] if r["entry"] == "choked" and r["ratios"] is not None]
+    assert m["hmslCompleteNOne"] == str(len(complete)) and m["hmslChokedNOne"] == str(len(choked))
+    assert m["hmslCompleteTLoOne"] == (f"{min(complete):.2f}" if complete else "none")
+    assert m["hmslCompleteTHiOne"] == (f"{max(complete):.2f}" if complete else "none")
+    assert m["hmslChokedTHiOne"] == (f"{max(choked):.2f}" if choked else "none")
+    fb = DESIGNS["wave-02.json"]["fallback"]
+    assert m["hmslFallbackRuleCountTwo"] == f"{fb['rule_2026_12_12_non_implausible']:,}".replace(",", "{,}")
+    assert m["hmslFallbackScreenKeptTwo"] == f"{fb['screen_kept']:,}".replace(",", "{,}")
+    for name in ("hmslLeastIOne", "hmslEmuTOne"):
+        assert m[name] == "none" or float(m[name]) > 0.0, (name, m[name])
+    assert m["hmslEmuSigOne"] == "none" or float(m["hmslEmuSigOne"]) > 0.0
+
+
+def test_no_empty_region_gives_zero_and_no_wave_macro(full):
+    tables, _, _ = full
+    m = macros(tables / "numbers-history-match-size-law.tex")
+    assert m["hmslNEmptyWaves"] == "0"
+    assert not [k for k in m if k.startswith(("hmslLeastI", "hmslEmuT", "hmslFallbackRuleCount"))]

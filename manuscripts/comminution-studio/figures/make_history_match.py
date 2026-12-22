@@ -368,6 +368,53 @@ def numbers(doc: dict, st: Study | None = None) -> list[str]:
     if st.size_law:
         m += size_law_macros(doc, st)
         m += design_macros(doc, st)
+        m += empty_region_macros(doc, st)
+    return m
+
+
+def empty_region_macros(doc: dict, st: Study) -> list[str]:
+    """Why a calibration wave before the last had an empty region, and what the next wave was drawn from (the design after an empty
+    region, DM-057): for each such wave \\<p>LeastI<Wave> (the least primary implausibility over its candidates, live), \\<p>EmuT<Wave>
+    (the throughput ratio its throughput emulator reverts to far from the runs, exp of the constant mean, live), \\<p>EmuSig<Wave> (that
+    emulator's signal variance, live), \\<p>CompleteN<Wave>, \\<p>CompleteTLo<Wave> and \\<p>CompleteTHi<Wave> (its complete runs and their
+    throughput ratios), \\<p>ChokedN<Wave> and \\<p>ChokedTHi<Wave> (its choked runs with ratios and the largest of them), and from the
+    next wave's file \\<p>FallbackRuleCount<Next> and \\<p>FallbackScreenKept<Next> (the candidates the rule of 2026-12-12 admits and those
+    the choke screen keeps); \\<p>NEmptyWaves counts the waves."""
+    m: list[str] = []
+    P = st.prefix
+    cal = doc["calibration_waves"]
+    space, waves = _space_of(doc), _waves_of(doc)
+    n_empty = 0
+    for k, w in enumerate(cal[:-1], start=1):
+        prim = w["regions_by_rule"][doc["primary_rule"]]                             # calibration_waves[].regions_by_rule[primary]
+        if prim["non_implausible"] != 0:
+            continue
+        n_empty += 1
+        wn = WAVE_WORD[w["wave"]]
+        region = hm.analyse(waves[:k], space, k)                                     # the pipeline's own refit of the waves up to k
+        if region.emulators is not None:
+            u = np.random.default_rng(hm.CANDIDATE_SEED + k).random((hm.N_CANDIDATES, space.dimension))   # the wave's own candidates
+            _mac(m, f"{P}LeastI{wn}", _g(float(np.min(region.implausibility(u)))))
+            hyper = region.emulators["throughput"].hyper
+            _mac(m, f"{P}EmuT{wn}", _g(float(np.exp(hyper["mean"]))))                # the constant mean is a log ratio
+            _mac(m, f"{P}EmuSig{wn}", f"{hyper['signal_variance']:.3f}")
+        else:
+            for name in ("LeastI", "EmuT", "EmuSig"):
+                _mac(m, f"{P}{name}{wn}", "none")
+        complete = [r["ratios"]["throughput"] for r in w["runs"] if r["entry"] == "complete" and r["ratios"] is not None]   # runs[].entry
+        choked = [r["ratios"]["throughput"] for r in w["runs"] if r["entry"] == "choked" and r["ratios"] is not None]
+        _mac(m, f"{P}CompleteN{wn}", len(complete))
+        _mac(m, f"{P}CompleteTLo{wn}", _g(min(complete)) if complete else "none")
+        _mac(m, f"{P}CompleteTHi{wn}", _g(max(complete)) if complete else "none")
+        _mac(m, f"{P}ChokedN{wn}", len(choked))
+        _mac(m, f"{P}ChokedTHi{wn}", _g(max(choked)) if choked else "none")
+        nxt = next((v for v in cal if v["wave"] == w["wave"] + 1), None)
+        if nxt is not None:
+            fb = (_wave_file(st, nxt).get("design") or {}).get("fallback") or {}      # the next wave file: design.fallback
+            nn = WAVE_WORD[nxt["wave"]]
+            for key, name in (("rule_2026_12_12_non_implausible", "FallbackRuleCount"), ("screen_kept", "FallbackScreenKept")):
+                _mac(m, f"{P}{name}{nn}", _thousands(fb[key]) if fb.get(key) is not None else "none")
+    _mac(m, f"{P}NEmptyWaves", n_empty)
     return m
 
 
