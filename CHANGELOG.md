@@ -31,6 +31,10 @@ open industrial data.
   `size_exponent`, the exponent of the size law of the fracture energy, over 1.30 to 2.30, in a runs folder of its own
   (DM-051 to DM-053, #185). Changed: `crushdem` 0.11.0 (the release that adds `Settings.size_exponent`, CD-030); the
   seven-parameter space, its run keys and its wave files are unchanged.
+- Added: the technical report's method subsection on the size-law study (`sec:m-hm-sl`, #187): the size law of the fracture energy and its refit through the two
+  coarse classes, the range of the exponent and why it starts where it does, the protocol shared with the seven-parameter study, kill 4 and the edge reading
+  written before the runs, the design of a calibration wave after an empty region and its measured reason, the calibration loop (`alg:hm-sl`) and the check that
+  `crushdem` 0.11.0 reproduces the run w03-p7 at the released exponent; every number is a generated macro.
 
 ## [0.19.001] · 2026-12-17
 
