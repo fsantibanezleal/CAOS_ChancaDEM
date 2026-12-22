@@ -31,6 +31,7 @@ COMPARISON_REL = "hp500/comparison.json"
 SUBSPACE_REL = "hp500/subspace.json"
 DEM_REL = "dem/jaw-lab.json"
 HISTORY_MATCH_REL = "dem/history-match.json"
+HISTORY_MATCH_SIZE_LAW_REL = "dem/history-match-size-law.json"
 METRICS_REL = "model-metrics.json"
 STATUSES = ("real", "active")  # the catalog's status vocabulary (its Contracts section), exactly, lower case
 MODEL_SLOTS = ("surrogate-model", "anomaly-model")
@@ -162,6 +163,7 @@ class _Facts:
         self.metrics = _json(derived_root / METRICS_REL)
         self.dem = _json(derived_root / DEM_REL)
         self.history_match = _json(derived_root / HISTORY_MATCH_REL)
+        self.history_match_size_law = _json(derived_root / HISTORY_MATCH_SIZE_LAW_REL)
         self.slots = released_slots(models_dir)
 
 
@@ -209,8 +211,12 @@ def _rule(row: dict[str, str], f: _Facts) -> dict:
     if rid == "dem-history-match" and not isinstance(f.history_match, dict):
         return _entry(row, "missing", None, _fill(T_NO_HISTORY_MATCH))
     doc = {**hp500, "model-metrics": f.metrics, "dem-run": f.dem, "dem-history-match": f.history_match}.get(rid)
-    if rid in (*hp500, "model-metrics", "dem-run", "dem-history-match") and isinstance(doc, dict) and _engine_version(doc) != f.version:
+    if rid in (*hp500, "model-metrics", "dem-run") and isinstance(doc, dict) and _engine_version(doc) != f.version:
         return _entry(row, "stale", "real", _fill(T_STALE, engine_version=_engine_version(doc), version=f.version))
+    if rid == "dem-history-match":      # DM-056: the row has two documents; any present one baked by another version makes it stale
+        for other in (f.history_match, f.history_match_size_law):
+            if isinstance(other, dict) and _engine_version(other) != f.version:
+                return _entry(row, "stale", "real", _fill(T_STALE, engine_version=_engine_version(other), version=f.version))
     if rid == "dem-run" and f.dem.get("state") == "partial":
         points = f.dem.get("points", [])
         total = sum(1 + ("second_case" in p) + ("third_case" in p) for p in points)   # one run per case per point

@@ -1413,6 +1413,8 @@ export interface DemBodyProps {
   frames?: Loaded<DemFrames>;
   /** A test's loaded history-matching document; without it the section fetches the document when it is shown. */
   history?: Loaded<DemHistoryMatch>;
+  /** A test's loaded size-law history-matching document; without it the section fetches it when the case index lists it. */
+  sizeLaw?: Loaded<DemHistoryMatch>;
   initialPoint?: string;
   initialCursor?: number | null;
   reducedMotion?: boolean;
@@ -1421,7 +1423,7 @@ export interface DemBodyProps {
 }
 
 /** The loaded document: the stage with the operating point choice, the per-stroke series, the comparison, the distribution, the verdicts and the sources. */
-export function DemBody({ run, readiness, frames, history, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
+export function DemBody({ run, readiness, frames, history, sizeLaw, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
   const { index } = useView();
   const lang = useShellLang();
   const [pointId, setPointId] = useState(initialPoint ?? run.points[0].id);
@@ -1489,7 +1491,7 @@ export function DemBody({ run, readiness, frames, history, initialPoint, initial
         <VerdictCard run={run} point={point} />
         <ModelCard run={run} point={point} />
         <Sources run={run} point={point} />
-        <HistoryMatch readiness={readiness} history={history} />
+        <HistoryMatch readiness={readiness} history={history} sizeLaw={sizeLaw} />
       </div>
     </div>
   );

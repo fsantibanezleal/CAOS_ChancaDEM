@@ -113,8 +113,62 @@ async function measureHistory(page) {
     const bottoms = chartEl ? [...chartEl.querySelectorAll('.caos-chart-plot, .caos-chart-axis-title, .caos-chart-foot, .caos-chart-readout, canvas')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => r.bottom) : [];
     const key = keyEl && bottoms.length ? [{ id: 'the key of the ratio plane', keyTop: keyEl.getBoundingClientRect().top, contentBottom: Math.max(...bottoms) }] : [];
     const rows = root.querySelectorAll('[data-hm-row]').length;
-    return { state, held, charts, overlay, key, marks, rows, hasBox: Boolean(root.querySelector('[data-hm-box]')), limits: root.querySelectorAll('[data-hm-limit]').length };
+    // DM-058: the control that chooses the study (both studies in the build), its buttons and the study shown; the size-law study's reading of its own
+    const controlEl = root.querySelector('[data-hm-study]');
+    const control = controlEl ? { box: box(controlEl.getBoundingClientRect()), section: box(root.getBoundingClientRect()) } : null;
+    const studies = [...root.querySelectorAll('[data-hm-study] [data-study]')].map((b) => ({ id: b.getAttribute('data-study'), pressed: b.getAttribute('aria-pressed') === 'true' }));
+    const sizeColumn = Boolean(table?.querySelector('thead th') && [...table.querySelectorAll('thead th')].some((th) => /size exponent|exponente de tamaño/i.test(th.textContent ?? '')));
+    return { state, held, charts, overlay, key, marks, rows, control, studies, shown: root.getAttribute('data-hm-shown'), edge: root.querySelectorAll('[data-hm-edge]').length, sizeColumn, hasBox: Boolean(root.querySelector('[data-hm-box]')), limits: root.querySelectorAll('[data-hm-limit]').length };
   });
+}
+
+/**
+ * The checks of the history-matching section at one place: the state, and for a ready section the layout of the study shown (DM-048); when both
+ * studies are in the build (DM-058) it also measures the other one after pressing its button, with the control inside the section's width, and
+ * the size-law study's edge reading and size-exponent column.
+ */
+async function checkHistory(page, where, ok) {
+  await page.waitForSelector('[data-hm-state]:not([data-hm-state="loading"])', { timeout: 20000 }).catch(() => undefined);
+  await page.waitForTimeout(600);
+  const h = await measureHistory(page);
+  ok(h.state === 'ready' || h.state === 'unavailable', `${where}: the history-matching section is on the page, ready or saying it is not available (state ${h.state})`);
+  if (h.state === 'unavailable') {
+    ok(h.cards === 0 && h.charts === 0 && h.tables === 0, `${where}: a history-matching document that is not in the build draws no card, no chart and no table (${h.cards} cards, ${h.charts} charts, ${h.tables} tables)`);
+    ok(/history|emparejamiento/i.test(h.text), `${where}: the section names what is not available`);
+    return;
+  }
+  if (h.state !== 'ready') return;
+  const study = (r, name) => {
+    ok(r.held !== null, `${name}: the held-out table is on the page`);
+    ok(r.charts.length === 2 && r.charts.every((c) => c.card && c.box), `${name}: the region share and the ratio plane are on the page (${r.charts.length} charts)`);
+    ok(r.rows === 9, `${name}: the held-out table lists nine points (${r.rows})`);
+    if (r.held && r.charts.every((c) => c.card && c.box)) for (const p of historyMatchLayoutProblems({ ...r.held, control: r.control, charts: r.charts.map((c) => ({ id: c.id, card: c.card, box: c.box })) })) ok(false, `${name}: ${p}`);
+    ok(r.hasBox && r.limits === 2 && r.marks > 0, `${name}: the plane draws its acceptance box, its two limits and its marks (${r.marks} marks, ${r.limits} limits)`);
+    ok(r.key.length === 1, `${name}: the key of the ratio plane is measured against its chart`);
+    for (const p of keyClearProblems(r.key)) ok(false, `${name}: ${p}`);
+    const plane = r.charts.find((c) => c.id === 'plane');
+    if (plane?.plot) for (const p of overlayInsideProblems(r.overlay.filter((o) => !/^box#|^throughput#|^energy#/.test(o.id)), plane.plot, 8)) ok(false, `${name}: ${p}`);
+    // the size-law study carries its edge reading and the exponent column; the seven-parameter study neither
+    const sizeLaw = r.shown === 'size-law';
+    ok(sizeLaw ? r.edge === 1 && r.sizeColumn : r.edge === 0 && !r.sizeColumn, `${name}: the edge reading and the size-exponent column are there for the size-law study only (${r.edge} edge rows, column ${r.sizeColumn})`);
+  };
+  study(h, `${where}, ${h.shown ?? 'study'}`);
+  if (h.control) {
+    ok(h.studies.length === 2 && h.studies.filter((s) => s.pressed).length === 1, `${where}: the study control offers two studies and marks one (${JSON.stringify(h.studies)})`);
+    ok(h.studies[0]?.id === 'size-law' && h.studies[0].pressed, `${where}: the size-law study is shown first and by default`);
+    const other = h.studies.find((s) => !s.pressed);
+    if (other) {
+      await page.click(`[data-hm-study] [data-study="${other.id}"]`);
+      await page.waitForSelector(`[data-hm-shown="${other.id}"]`, { timeout: 20000 });
+      await page.waitForTimeout(600);
+      const o = await measureHistory(page);
+      ok(o.state === 'ready' && o.shown === other.id, `${where}: pressing the other study shows it (${o.shown})`);
+      if (o.state === 'ready') study(o, `${where}, ${o.shown}`);
+      // back to the default, so the next combination starts as a reader opens the page
+      await page.click(`[data-hm-study] [data-study="${h.studies[0].id}"]`);
+      await page.waitForSelector(`[data-hm-shown="${h.studies[0].id}"]`, { timeout: 20000 });
+    }
+  }
 }
 
 /** Everything the rules need, measured on the open page, in CSS pixels. */
@@ -828,25 +882,8 @@ export async function demChecks({ browser, base, ok }) {
             const m = await measure(page);
             combos += 1;
             if (point === POINTS[0]) {
-              // the history-matching section is the same at every point of the choice: measured once per size, theme and language
-              await page.waitForSelector('[data-hm-state]:not([data-hm-state="loading"])', { timeout: 20000 }).catch(() => undefined);
-              await page.waitForTimeout(600);
-              const h = await measureHistory(page);
-              ok(h.state === 'ready' || h.state === 'unavailable', `${where}: the history-matching section is on the page, ready or saying it is not available (state ${h.state})`);
-              if (h.state === 'unavailable') {
-                ok(h.cards === 0 && h.charts === 0 && h.tables === 0, `${where}: a history-matching document that is not in the build draws no card, no chart and no table (${h.cards} cards, ${h.charts} charts, ${h.tables} tables)`);
-                ok(/history|emparejamiento/i.test(h.text), `${where}: the section names what is not available`);
-              } else if (h.state === 'ready') {
-                ok(h.held !== null, `${where}: the held-out table is on the page`);
-                ok(h.charts.length === 2 && h.charts.every((c) => c.card && c.box), `${where}: the region share and the ratio plane are on the page (${h.charts.length} charts)`);
-                ok(h.rows === 9, `${where}: the held-out table lists nine points (${h.rows})`);
-                if (h.held && h.charts.every((c) => c.card && c.box)) for (const p of historyMatchLayoutProblems({ ...h.held, charts: h.charts.map((c) => ({ id: c.id, card: c.card, box: c.box })) })) ok(false, `${where}: ${p}`);
-                ok(h.hasBox && h.limits === 2 && h.marks > 0, `${where}: the plane draws its acceptance box, its two limits and its marks (${h.marks} marks, ${h.limits} limits)`);
-                ok(h.key.length === 1, `${where}: the key of the ratio plane is measured against its chart`);
-                for (const p of keyClearProblems(h.key)) ok(false, `${where}: ${p}`);
-                const plane = h.charts.find((c) => c.id === 'plane');
-                if (plane?.plot) for (const p of overlayInsideProblems(h.overlay.filter((o) => !/^box#|^throughput#|^energy#/.test(o.id)), plane.plot, 8)) ok(false, `${where}: ${p}`);
-              }
+              // the history-matching section is the same at every point of the choice: measured once per size, theme and language, for both studies when both are in the build (DM-058)
+              await checkHistory(page, where, ok);
             }
             ok(m.verdict !== null, `${where}: the verdict table is on the page`);
             if (m.verdict) for (const p of verdictLayoutProblems(m.verdict)) ok(false, `${where}: ${p}`);

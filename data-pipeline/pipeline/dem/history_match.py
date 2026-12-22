@@ -35,6 +35,23 @@ measured value, squared (the difference of the two digitisation passes taken as 
 states in its text, as the product's document does); v_disc is 0.10 squared for the throughput and 0.15 squared for the net power. A
 point is not implausible when the largest I_j is at most 3.
 
+The size-law space (``--space size-law``, DM-051 to DM-053) adds an eighth parameter, ``size_exponent``, the exponent phi of the median
+fracture energy E50(d) = E_inf [1 + (d0/d)^phi] of the paper ore, linear over 1.30 to 2.30 with the released value 1.82 (the largest phi
+of Tavares 2022 Table 1 is 2.30; below 1.30 the two coarse anchors of the ore are not fitted exactly, the amendment of 2026-12-13). The
+package release 0.11.0 (CD-030) refits E_inf and d0 through the two coarse single-particle classes at each phi; the seven parameters keep
+their ranges and scales. Its waves live in a runs folder of their own: a wave file of the other space in a folder is refused, in both
+directions, before anything is designed, run or written. The document of each study (``--document``) is built from the wave files of its
+own folder: ``dem/history-match.json`` for the seven parameters, ``dem/history-match-size-law.json`` with ``--space size-law`` (DM-054).
+
+The design of a calibration wave after an empty region (DM-057, the amendment of 2026-12-22 of the methods plan, decision 3). The protocol
+does not say how to design a wave after an empty region before wave 4; it is written here before any further run: "When the region of
+the wave before it is empty under the primary rule, the nine points are drawn by the same maximin rule from the candidates that are not
+implausible under the rule of 2026-12-12 and that the choke screen keeps. If that set is empty as well, the nine points come from the
+1,000 candidates (1 percent) of least implausibility under the primary rule. [...] The wave file states the source: a ``design.method``
+of its own, with the rule and the counts. Waves 1 to 4 then always run. Clause 1, kill 1 and kill 3 are read at wave 4 under the primary
+rule, and the held-out waves are drawn from wave 4's region under that rule, as written. If wave 4's primary region is empty, kill 1 fires
+as written." The method is ``empty_region_fallback`` (``fallback_pool``); it applies to waves 2 to 4 at the calibration feed only.
+
 A wave file (``wave-NN.json`` in the runs folder; ``wave-NN-<feed>.json`` for a held-out feed) holds the design, every run, the failed
 runs, the emulator and the region. Re-running a wave takes its design from its file and its runs from the store: nothing runs twice.
 """
@@ -60,7 +77,9 @@ import numpy as np
 from . import points as P
 from . import runs as R
 
-PIN = "0.10.0"
+PIN = "0.11.0"                     # the pinned release (requirements-precompute.txt): it adds Settings.size_exponent (CD-030)
+SEVEN_MIN = "0.10.0"               # the least release the seven-parameter space runs on (CD-029, DM-041)
+SIZE_LAW_MIN = "0.11.0"            # the least release the size-law space runs on (CD-030, DM-053)
 INSTALL_LINE = f'uv pip install --python .venv-pipeline/Scripts/python.exe "crushdem[jit]=={PIN}"'
 SCHEMA = "chancadem.hm.wave/v1"
 CALIBRATION_FEED = "63/52"
@@ -68,7 +87,10 @@ FEEDS = tuple(p.feed_class for p in P.POINTS)
 OUTPUTS = ("throughput", "net_power")
 STATUSES = ("complete", "stalled", "max_strokes", "max_wall_time", "overlap_error", "worker_error")
 WAVE_STATUSES = ("designed", "analysed")
-DESIGN_METHODS = ("maximin_latin_hypercube", "non_implausible_rejection")
+DESIGN_METHODS = ("maximin_latin_hypercube", "non_implausible_rejection", "empty_region_fallback")
+FALLBACK_WAVES = (2, 3, 4)         # the calibration waves the fallback may design after an empty region (DM-057): never a held-out feed, never wave 5
+FALLBACK_LEAST = 1000              # the candidates of least primary implausibility the last fallback pool holds [points] (1 percent of N_CANDIDATES)
+FALLBACK_SOURCES = ("2026-12-12-screened", "least_implausibility")
 WAVE_SIZE = 9                      # the runs of a wave [runs]
 N_CANDIDATES = 100_000             # the uniform candidate set a later wave is drawn from [points]
 THRESHOLD = 3.0                    # a point is not implausible when its largest implausibility is at most this [dimensionless]
@@ -93,7 +115,11 @@ RERUN_MAX_CONTACTS = 64            # the package's max_contacts of the one run a
 
 
 class PackageTooOld(RuntimeError):
-    """crushdem is absent or below 0.10.0 (the message carries the install line)."""
+    """crushdem is absent or below the release the space needs (the message carries the install line)."""
+
+
+class SpaceMismatch(ValueError):
+    """A wave file states other parameters than the space the command runs (the message names both lists)."""
 
 
 class NoNextWave(RuntimeError):
@@ -116,21 +142,27 @@ def _version_tuple(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
 
 
-def require_crushdem() -> str:
-    """The installed version when it is ``PIN`` or later; otherwise ``PackageTooOld`` with the install line (nothing runs or is written)."""
+def require_crushdem(minimum: str = SEVEN_MIN) -> str:
+    """The installed version when it is ``minimum`` or later; otherwise ``PackageTooOld`` naming the minimum and the install line of the
+    pinned release (nothing runs or is written)."""
     v = installed_crushdem_version()
-    if v is None or _version_tuple(v) < _version_tuple(PIN):
-        raise PackageTooOld(f"history-match needs crushdem {PIN} or later, the release whose Settings carry the seven parameters "
+    if v is None or _version_tuple(v) < _version_tuple(minimum):
+        raise PackageTooOld(f"history-match needs crushdem {minimum} or later, the release whose Settings carry the parameters of the space "
                             f"(installed: {v or 'none'}); install it with `{INSTALL_LINE}`")
     return v
 
 
-def package_released() -> dict[str, float]:
-    """The seven parameters at the values the package's product case takes (``Settings.energy_parameters`` and the throw and nip angle)."""
+def package_released(size_law: bool = False) -> dict[str, float]:
+    """The seven parameters at the values the package's product case takes (``Settings.energy_parameters`` and the throw and nip angle);
+    with ``size_law`` also ``size_exponent``, the phi of the package's jaw ore."""
     st = R.package_settings(P.PRODUCT_CASE)
     ep = st.energy_parameters()
     out = {k: float(ep[k]) for k in PARAMETER_NAMES if k in ep}
     out.update(throw_m=float(st.throw_m), nip_angle_deg=float(st.nip_angle_deg))
+    if size_law:
+        from crushdem.machines.jaw import jaw_ore_barrios2020
+
+        out["size_exponent"] = float(jaw_ore_barrios2020().phi)
     return out
 
 
@@ -153,6 +185,11 @@ def point_for(feed: str) -> P.Point:
 
 PARAMETER_NAMES = ("fracture_energy_scale", "damage_gamma", "restitution_ore_ore", "restitution_ore_steel", "rolling_friction_scale",
                    "throw_m", "nip_angle_deg")
+SIZE_LAW_NAMES = PARAMETER_NAMES + ("size_exponent",)
+SPACES = ("seven", "size-law")
+# The exponent phi of E50(d) = E_inf [1 + (d0/d)^phi] (DM-051): the largest phi of Tavares 2022 Table 1 is 2.30; below 1.30 the two coarse
+# anchors of the ore are not fitted exactly (the amendment of 2026-12-13).
+SIZE_EXPONENT_RANGE = (1.30, 2.30)
 
 
 @dataclass(frozen=True)
@@ -205,18 +242,32 @@ class Space:
         return {p.name: p.released for p in self.parameters}
 
 
-def parameter_space(released: Mapping[str, float] | None = None) -> Space:
-    """The space of the seven parameters. ``released`` (default: the package's product case) sets the released value of each, and the
-    range of ``damage_gamma`` is 0.25 to 4 times its released value."""
-    rel = dict(package_released() if released is None else released)
-    missing = [n for n in PARAMETER_NAMES if n not in rel]
+def space_kind(space: Space) -> str:
+    """``seven`` or ``size-law``, from the parameter names of the space (any other names are a ``ValueError``)."""
+    if space.names == PARAMETER_NAMES:
+        return "seven"
+    if space.names == SIZE_LAW_NAMES:
+        return "size-law"
+    raise ValueError(f"the space has the parameters {', '.join(space.names)}, which are neither the seven nor the size-law eight")
+
+
+def parameter_space(released: Mapping[str, float] | None = None, kind: str = "seven") -> Space:
+    """The space of the seven parameters (``kind="seven"``) or of the eight of the size-law space (``kind="size-law"``, ``size_exponent``
+    last). ``released`` (default: the package's product case) sets the released value of each, and the range of ``damage_gamma`` is 0.25 to
+    4 times its released value."""
+    if kind not in SPACES:
+        raise ValueError(f"unknown space {kind!r}: the spaces are {', '.join(SPACES)}")
+    names = SIZE_LAW_NAMES if kind == "size-law" else PARAMETER_NAMES
+    rel = dict(package_released(size_law=kind == "size-law") if released is None else released)
+    missing = [n for n in names if n not in rel]
     if missing:
         raise ValueError(f"the released values lack {', '.join(missing)}")
     g = float(rel["damage_gamma"])
     spec = {"fracture_energy_scale": (0.5, 8.0, True), "damage_gamma": (0.25 * g, 4.0 * g, True), "restitution_ore_ore": (0.10, 0.60, False),
             "restitution_ore_steel": (0.10, 0.60, False), "rolling_friction_scale": (0.0, 4.0, False), "throw_m": (0.006, 0.012, False),
-            "nip_angle_deg": (15.0, 25.0, False)}
-    return Space(tuple(Parameter(n, *spec[n], float(rel[n])) for n in PARAMETER_NAMES))
+            "nip_angle_deg": (15.0, 25.0, False),
+            "size_exponent": (*SIZE_EXPONENT_RANGE, False)}
+    return Space(tuple(Parameter(n, *spec[n], float(rel[n])) for n in names))
 
 
 # --- the design -----------------------------------------------------------------------------------------------------------------------
@@ -424,25 +475,33 @@ def outputs_of(throughput_kg_h, net_power_kw, measured) -> dict[str, float] | No
 # --- the run of a point ---------------------------------------------------------------------------------------------------------------
 
 def settings_for(values: Mapping[str, float]):
-    """The package's settings of the product's case with the seven parameters replaced (``dataclasses.replace`` on its ``Settings``)."""
-    unknown = sorted(set(values) - set(PARAMETER_NAMES))
-    missing = [n for n in PARAMETER_NAMES if n not in values]
+    """The package's settings of the product's case with the seven parameters, or the eight of the size-law space (``size_exponent``
+    included), replaced (``dataclasses.replace`` on its ``Settings``)."""
+    names = _names_of(values, "the values")
+    return dataclasses.replace(R.package_settings(P.PRODUCT_CASE), **{n: float(values[n]) for n in names})
+
+
+def _names_of(values: Mapping[str, float], what: str) -> tuple[str, ...]:
+    """The eight names when ``size_exponent`` is among the values, else the seven; the values must hold exactly those (``ValueError``)."""
+    names = SIZE_LAW_NAMES if "size_exponent" in values else PARAMETER_NAMES
+    unknown = sorted(set(values) - set(names))
+    missing = [n for n in names if n not in values]
     if missing or unknown:
-        raise ValueError(f"the seven values are {', '.join(PARAMETER_NAMES)}; missing: {', '.join(missing) or 'none'}; unknown: {', '.join(unknown) or 'none'}")
-    return dataclasses.replace(R.package_settings(P.PRODUCT_CASE), **{n: float(values[n]) for n in PARAMETER_NAMES})
+        raise ValueError(f"{what} are the seven {', '.join(PARAMETER_NAMES)} or the eight of the size-law space (with size_exponent); "
+                         f"missing: {', '.join(missing) or 'none'}; unknown: {', '.join(unknown) or 'none'}")
+    return names
 
 
 def hm_run_key(point: P.Point, settings: P.RunSettings, values: Mapping[str, float], package_id: tuple[str, str] | None = None,
                max_contacts: int | None = None) -> str:
-    """The key of a stored run: the sha256 digest of the point, the run settings, the seven values, the package version and the bytes of the
+    """The key of a stored run: the sha256 digest of the point, the run settings, the seven values (the eight when ``size_exponent`` is
+    among them; a payload of seven is the one it always was), the package version and the bytes of the
     installed package (``package_id``, a version and a digest, defaults to the installed one), and the package's ``max_contacts`` when a
     run sets it (a run that does not keeps the key it had). Another value of any of the seven never gives the same key."""
-    missing = [n for n in PARAMETER_NAMES if n not in values]
-    if missing:
-        raise ValueError(f"the key needs the seven values; missing: {', '.join(missing)}")
+    names = _names_of(values, "the key needs the values")
     version, digest = package_id if package_id is not None else (R.package_version(), R.package_digest())
     payload = {"case": P.PRODUCT_CASE, "point": dataclasses.asdict(point), "settings": dataclasses.asdict(settings),
-               "parameters": {n: float(values[n]) for n in sorted(PARAMETER_NAMES)}, "package": version, "files": digest}
+               "parameters": {n: float(values[n]) for n in sorted(names)}, "package": version, "files": digest}
     if max_contacts is not None:
         payload["max_contacts"] = int(max_contacts)
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -773,6 +832,27 @@ def _finite(x: Any, where: str) -> None:
             _finite(v, f"{where}[{i}]")
 
 
+def _check_fallback(fb: Any) -> None:
+    """The ``fallback`` block of an ``empty_region_fallback`` design (DM-057): a known source, a pool of at least one candidate, null or
+    non-negative integer counts, and a finite ``pool_max_implausibility`` exactly for the source ``least_implausibility``."""
+    def whole(v: Any) -> bool:
+        return isinstance(v, int) and not isinstance(v, bool)
+
+    if not isinstance(fb, dict) or fb.get("source") not in FALLBACK_SOURCES:
+        raise ValueError(f"the empty_region_fallback design needs a fallback block with a source in {FALLBACK_SOURCES}")
+    if not whole(fb.get("pool")) or fb["pool"] < 1:
+        raise ValueError("the fallback pool is an integer of at least 1")
+    for f in ("rule_2026_12_12_non_implausible", "screen_kept"):
+        if f not in fb or (fb[f] is not None and (not whole(fb[f]) or fb[f] < 0)):
+            raise ValueError(f"the fallback {f} is null or a non-negative integer")
+    m = fb.get("pool_max_implausibility", "absent")
+    if fb["source"] == "least_implausibility":
+        if isinstance(m, bool) or not isinstance(m, (int, float)) or not math.isfinite(m):
+            raise ValueError("the fallback of least_implausibility states a finite pool_max_implausibility")
+    elif m is not None:
+        raise ValueError("the fallback pool_max_implausibility is null unless the source is least_implausibility")
+
+
 def validate_wave(doc: dict, space: Space) -> None:
     """Refuse a wave file that lacks a field, holds a number that is not finite or a status outside the closed set, or whose design leaves
     the parameters' ranges or (wave 1) puts two points in one stratum. The message names the field."""
@@ -795,6 +875,11 @@ def validate_wave(doc: dict, space: Space) -> None:
             v = pt["values"].get(p.name)
             if v is None or not (p.low * (1 - 1e-9) - 1e-12 <= v <= p.high * (1 + 1e-9) + 1e-12):
                 raise ValueError(f"the design point {pt.get('id')} has {p.name} = {v!r} outside {p.low:g} to {p.high:g}")
+    fb = design.get("fallback")
+    if design["method"] == "empty_region_fallback":
+        _check_fallback(fb)
+    elif "fallback" in design:
+        raise ValueError(f"the design method {design['method']!r} carries a fallback block: only empty_region_fallback does")
     if design["method"] == "maximin_latin_hypercube":
         n = len(design["points"])
         counts = strata_counts(space.to_unit_many([pt["values"] for pt in design["points"]]), n)
@@ -862,25 +947,82 @@ def _wave_id(wave: int, feed: str, i: int) -> str:
     return f"w{wave:02d}" + ("" if feed == CALIBRATION_FEED else "-" + feed.replace("/", "-")) + f"-p{i}"
 
 
-def _calibration_history(runs_dir: Path, upto: int) -> list[dict]:
+def _check_space(doc: Mapping[str, Any], space: Space, path: Path) -> None:
+    """``SpaceMismatch`` naming both lists when the wave file states other parameters than the space (a folder never mixes the spaces)."""
+    names = [p.get("name") for p in doc.get("parameters", [])]
+    if names != list(space.names):
+        raise SpaceMismatch(f"the wave file {path.name} states the parameters {', '.join(map(str, names))}, but the command runs the space of "
+                            f"{', '.join(space.names)}; a runs folder holds one space only: use a folder of its own")
+
+
+def check_folder(runs_dir: str | Path, space: Space) -> None:
+    """``SpaceMismatch`` when any wave file of the runs folder (calibration or held out, of any wave) states other parameters than the
+    space (DM-053): the command reads the whole folder before it designs, runs or writes anything, so a folder never mixes the spaces even
+    at a wave that reads no earlier file."""
+    for path in sorted(Path(runs_dir).glob("wave-*.json")):
+        doc = read_wave(path)
+        if doc is not None:
+            _check_space(doc, space, path)
+
+
+def _calibration_history(runs_dir: Path, upto: int, space: Space) -> list[dict]:
     docs = []
     for k in range(1, upto + 1):
-        doc = read_wave(wave_path(runs_dir, k, CALIBRATION_FEED))
+        path = wave_path(runs_dir, k, CALIBRATION_FEED)
+        doc = read_wave(path)
+        if doc is not None:
+            _check_space(doc, space, path)
         if doc is None or doc.get("status") != "analysed":
             raise NoNextWave(f"wave {k} has no analysed wave file in {runs_dir}: run it before a wave that is drawn from it")
         docs.append(doc)
     return docs
 
 
+def fallback_pool(waves: Sequence[dict], space: Space, source_wave: int, primary: Region,
+                  rule_2026_12_12: Region | None = None) -> tuple[np.ndarray, dict]:
+    """The candidates the next calibration wave is drawn from when the region of ``source_wave`` is empty under the primary rule
+    (DM-057, ``primary`` its region, with emulators): those not implausible under the rule of 2026-12-12 that the choke screen of the
+    primary region keeps (``"2026-12-12-screened"``, in candidate order; the 2026-12-12 survivors unscreened when the primary region has
+    no screen) or, when there are none or that rule fits no emulator, the ``FALLBACK_LEAST`` candidates of least primary implausibility
+    (``"least_implausibility"``, ties broken by the candidate index, in candidate order). Returns the pool (unit cube) and the
+    ``fallback`` block of the design. ``rule_2026_12_12`` is the region of that rule when the caller has it already."""
+    if primary.emulators is None or primary.non_implausible:
+        raise ValueError("the fallback pool needs a source region with emulators and no non-implausible point")
+    other = rule_2026_12_12 if rule_2026_12_12 is not None else analyse(waves, space, source_wave, rule="2026-12-12")
+    count: int | None = None
+    kept: int | None = None
+    if other.emulators is not None:
+        pool = other.survivors
+        count = int(pool.shape[0])
+        if primary.screen is not None and count:
+            pool = pool[primary.screen.predict(pool)[0] >= 0.0]
+            kept = int(pool.shape[0])
+        if pool.shape[0]:
+            return pool, {"source": FALLBACK_SOURCES[0], "pool": int(pool.shape[0]), "rule_2026_12_12_non_implausible": count,
+                          "screen_kept": kept, "pool_max_implausibility": None}
+        if primary.screen is not None:
+            kept = 0
+    u = np.random.default_rng(CANDIDATE_SEED + source_wave).random((N_CANDIDATES, space.dimension))
+    imp = primary.implausibility(u)
+    chosen = np.sort(np.argsort(imp, kind="stable")[:FALLBACK_LEAST])
+    return u[chosen], {"source": FALLBACK_SOURCES[1], "pool": int(chosen.size), "rule_2026_12_12_non_implausible": count, "screen_kept": kept,
+                       "pool_max_implausibility": float(imp[chosen].max())}
+
+
 def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measured, log: Callable[[str], None] = print) -> dict:
     """The design of a wave, written as a ``designed`` wave file (a wave file that holds a design already keeps it). Wave 1 at the
     calibration feed is a maximin Latin hypercube; any later wave, and a wave at a held-out feed, is drawn from the non-implausible region
     of the emulator of the wave before it (of ``wave`` itself for a held-out feed): ``NoNextWave`` when that region is empty, or the wave
-    before it has no analysed file, and then no file is written."""
+    before it has no analysed file, and then no file is written. When the primary region of the wave before a calibration wave 2 to 4 is
+    empty and its emulators are fitted, the wave is drawn by the same maximin rule from ``fallback_pool`` and its design is
+    ``empty_region_fallback`` (DM-057, the amendment of 2026-12-22 quoted in the module docstring); a held-out wave, a wave after wave 4
+    and a source with no emulator still raise ``NoNextWave``."""
     runs_dir = Path(runs_dir)
     point_for(feed)
     path = wave_path(runs_dir, wave, feed)
     existing = read_wave(path)
+    if existing is not None:
+        _check_space(existing, space, path)
     if existing is not None and existing.get("design", {}).get("points"):
         return existing
     if feed == CALIBRATION_FEED and wave == 1:
@@ -889,15 +1031,24 @@ def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measur
                                   "non_implausible": None, "non_implausible_share": None, "source_wave": None}
     else:
         source = wave - 1 if feed == CALIBRATION_FEED else wave
-        region = analyse(_calibration_history(runs_dir, source), space, source)
+        history = _calibration_history(runs_dir, source, space)
+        region = analyse(history, space, source)
         if region.reason is not None:
             raise NoNextWave(f"wave {wave} is not designed: {region.reason}")
-        if not region.non_implausible:
+        if region.non_implausible:
+            u = maximin_subset(region.survivors, WAVE_SIZE)
+            design = {"method": "non_implausible_rejection", "seed": CANDIDATE_SEED + source, "tries": None, "candidates": region.candidates,
+                      "non_implausible": region.non_implausible, "non_implausible_share": region.share, "source_wave": source}
+        elif feed == CALIBRATION_FEED and wave in FALLBACK_WAVES:
+            pool, fallback = fallback_pool(history, space, source, region)
+            u = maximin_subset(pool, WAVE_SIZE)
+            design = {"method": "empty_region_fallback", "seed": CANDIDATE_SEED + source, "tries": None, "candidates": region.candidates,
+                      "non_implausible": 0, "non_implausible_share": 0.0, "source_wave": source, "fallback": fallback}
+            log(f"history-match: the region of wave {source} is empty under the primary rule; wave {wave} is drawn from {fallback['source']} "
+                f"({fallback['pool']} candidates)")
+        else:
             raise NoNextWave(f"wave {wave} is not designed: the non-implausible region of wave {source} is empty "
                              f"(none of {region.candidates} candidates has an implausibility of at most {THRESHOLD:g})")
-        u = maximin_subset(region.survivors, WAVE_SIZE)
-        design = {"method": "non_implausible_rejection", "seed": CANDIDATE_SEED + source, "tries": None, "candidates": region.candidates,
-                  "non_implausible": region.non_implausible, "non_implausible_share": region.share, "source_wave": source}
     values = space.to_values(u)
     design["points"] = [{"id": _wave_id(wave, feed, i), "values": v, "unit": [float(x) for x in u[i]]} for i, v in enumerate(values)]
     doc = {"schema": SCHEMA, "wave": wave, "feed_class": feed, "kind": kind_of(feed), "status": "designed", "crushdem": installed_crushdem_version(),
@@ -977,21 +1128,28 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
     doc = {**doc, "measured": meas, "status": "analysed", "runs": runs_out, "failed": failed, "crushdem": installed_crushdem_version(),
            "failed_run_rule": rule, "regions_by_rule": None}
     if kind_of(feed) == "calibration":
-        waves = _calibration_history(runs_dir, wave - 1) if wave > 1 else []
+        waves = _calibration_history(runs_dir, wave - 1, space) if wave > 1 else []
         region = analyse([*waves, doc], space, wave, rule)
         doc["emulator"] = emulator_block(region)
         doc["region"] = region_block(region, space, runs_out)
         doc["regions_by_rule"] = {}
+        analysed: dict[str, Region] = {}
         for other in FAILED_RUN_RULES:
-            r_other = region if other == rule else analyse([*waves, doc], space, wave, other)
+            r_other = analysed[other] = region if other == rule else analyse([*waves, doc], space, wave, other)
             doc["regions_by_rule"][other] = {"n_train": len(r_other.training_ids), "training_runs": r_other.training_ids,
                                              "candidates": r_other.candidates, "non_implausible": r_other.non_implausible,
                                              "share": r_other.share, "reason": r_other.reason, "screened_out": r_other.screened_out}
         if region.reason is not None:
             doc["next_wave"] = {"possible": False, "reason": region.reason}
         elif not region.non_implausible:
-            doc["next_wave"] = {"possible": False, "reason": f"the non-implausible region is empty: none of {region.candidates} candidates "
-                                                             f"has an implausibility of at most {THRESHOLD:g}; no wave {wave + 1} is designed"}
+            primary = analysed[FAILED_RUN_RULE]
+            if wave + 1 in FALLBACK_WAVES and primary.emulators is not None and not primary.non_implausible:
+                _, fb = fallback_pool([*waves, doc], space, wave, primary, analysed["2026-12-12"])
+                doc["next_wave"] = {"possible": True, "reason": f"the region is empty under the primary rule; wave {wave + 1} is drawn from "
+                                                                f"{fb['source']} ({fb['pool']} candidates)"}
+            else:
+                doc["next_wave"] = {"possible": False, "reason": f"the non-implausible region is empty: none of {region.candidates} candidates "
+                                                                 f"has an implausibility of at most {THRESHOLD:g}; no wave {wave + 1} is designed"}
         else:
             doc["next_wave"] = {"possible": True, "reason": None}
     else:
@@ -1006,18 +1164,22 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
 # --- the command ----------------------------------------------------------------------------------------------------------------------
 
 def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
-    """Build and write the history-matching document (DM-044 to DM-047) and list it in the index of the same root when one exists
-    (DM-049): 3 and nothing written when the folder holds no wave file or a file is invalid; the runs folder is only read."""
+    """Build and write the history-matching document of the space (DM-044 to DM-047, DM-054) and list it in the index of the same root
+    when one exists (DM-049): 3 and nothing written when the folder holds no wave file or a file is invalid; the runs folder is only read.
+    A folder of the other space is refused (``SpaceMismatch``) before anything is built or written."""
     from .. import __version__
     from . import hm_document
 
     root = output if output is not None else Path(__file__).resolve().parents[3] / "data" / "derived"
     try:
+        check_folder(runs_dir, space)
         doc = hm_document.build(runs_dir, space, __version__)
+    except SpaceMismatch as exc:
+        raise SystemExit(f"history-match: {exc}") from exc
     except (hm_document.NoWaveFiles, ValueError) as exc:
         print(f"history-match: {exc}", file=sys.stderr)
         return 3
-    path = hm_document.write(doc, root)
+    path = hm_document.write(doc, root, hm_document.document_rel(space))
     from ..pipeline import PipelinePaths, refresh_files, write_readiness
 
     paths = PipelinePaths.from_output(output)
@@ -1030,11 +1192,13 @@ def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
 
 
 def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measured=None, runner=None) -> int:
-    """``run.py history-match --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``, or
-    ``run.py history-match --document --runs <folder> [--output <root>]`` (DM-044: the document of the wave files, nothing run or written
-    into the folder). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
+    """``run.py history-match [--space seven|size-law] --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``, or
+    ``run.py history-match [--space size-law] --document --runs <folder> [--output <root>]`` (DM-044, DM-054: the document of the wave files,
+    nothing run or written into the folder). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
     wave file to be made of. ``space``, ``measured`` and ``runner`` replace the package's, for tests."""
     ap = argparse.ArgumentParser(prog="run.py history-match", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--space", choices=SPACES, default="seven", help="the parameter space: the seven of crushdem 0.10.0 (default), or the "
+                    "size-law space, the seven and the exponent of the size law of the fracture energy (crushdem 0.11.0; a runs folder of its own)")
     ap.add_argument("--wave", type=int, help="the wave to design and run (1 is the Latin hypercube)")
     ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
     ap.add_argument("--feed", default=CALIBRATION_FEED, help=f"the feed class (default {CALIBRATION_FEED}, the calibration; the others are held out)")
@@ -1050,25 +1214,28 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
     if not args.document and (args.wave is None or args.output is not None):
         ap.error("a wave needs --wave N (and takes no --output); the document needs --document")
     try:
-        require_crushdem()
+        require_crushdem(SIZE_LAW_MIN if args.space == "size-law" else SEVEN_MIN)
     except PackageTooOld as exc:
         raise SystemExit(f"history-match: {exc}") from exc
     if args.document:
-        return _document_command(args.runs, args.output, space or parameter_space())
+        return _document_command(args.runs, args.output, space or parameter_space(kind=args.space))
     if args.wave < 1:
         raise SystemExit("history-match: the wave starts at 1")
     try:
         point_for(args.feed)
     except ValueError as exc:
         raise SystemExit(f"history-match: {exc}") from exc
-    space = space or parameter_space()
+    space = space or parameter_space(kind=args.space)
     measured = measured or package_measured(args.feed)
     try:
+        check_folder(args.runs, space)
         if args.design_only:
             doc = design_wave(args.runs, args.wave, args.feed, space, measured)
         else:
             runner = runner or PackageRunner(args.runs, jobs=args.jobs, threads=args.threads)
             doc = run_wave(args.runs, args.wave, args.feed, runner, space=space, measured=measured)
+    except SpaceMismatch as exc:
+        raise SystemExit(f"history-match: {exc}") from exc
     except NoNextWave as exc:
         print(f"history-match: {exc}", file=sys.stderr)
         return 3

@@ -19,6 +19,8 @@ export interface HistoryMatchMeasure {
   wrapper: { scrollWidth: number; clientWidth: number };
   charts: { id: string; card: Box; box: Box }[];
   stacked: boolean;
+  /** The control that chooses the study and the section it stands in; null or absent when one study is in the build. */
+  control?: { box: Box; section: Box } | null;
 }
 export function historyMatchLayoutProblems(m: HistoryMatchMeasure): string[];
 export function labelOverlapProblems(labels: { text: string; left: number; right: number; top: number; bottom: number }[]): string[];

@@ -1,5 +1,7 @@
-"""The history-matching document (catalog row ``dem-history-match``, DM-044 to DM-047): what the wave files of the study say, in one
-file the product's views, notebooks and report read.
+"""The history-matching document (catalog row ``dem-history-match``, DM-044 to DM-047 and DM-054): what the wave files of the study say, in
+one file the product's views, notebooks and report read. There are two documents: the seven-parameter study's (``dem/history-match.json``,
+decision 2) and the size-law study's (``dem/history-match-size-law.json``, decision 3, the eight parameters), each built from the wave
+files of its own runs folder.
 
 The document is a pure reading of the wave files of a runs folder (``history_match.py``): it runs no simulation, designs and writes no
 wave, and writes nothing into the folder. It states the seven parameters, the measurement of each feed, every calibration wave (each
@@ -33,6 +35,23 @@ are fixed here and stated in the document:
 
 ``result`` is ``killed`` when a kill fired, else ``accepted`` when both clauses hold, else ``neither``; ``pending`` (with the files that
 are missing) when a wave from 1 to 4 or a held-out wave file is absent or not analysed, with the clauses that cannot be evaluated null.
+
+THE SIZE-LAW STUDY (decision 3, CAOS_ChancaDEM#185, written 2026-12-13 before any run). Its rules, verbatim: "Protocol: decision 2's,
+unchanged ... acceptance and kill thresholds as decision 2, clause 2 read per parameter set (a point meeting the held-out condition at
+both feeds). Kill of the hypothesis, in addition to decision 2's: if no point of the region meets the held-out condition at both feeds, the
+size law within its physical range does not carry the gap. If the only points meeting it lie within 0.05 of the upper edge (2.25 to 2.30),
+the result is reported as at the edge of the physical range, not as an acceptance." The readings:
+
+* Kill 4, ``size_law_not_carrying``: it fires exactly when clause 2 is evaluated and not met (no point meets the held-out condition at
+  both feeds); it is null when clause 2 is not evaluated (``pending``). It states the points that meet at every feed.
+* The edge reading, ``edge``: ``upper`` is the high end of ``size_exponent`` in the space (2.30), ``margin`` is 0.05 and ``threshold`` is
+  their difference (2.25). ``points`` are the points meeting at every feed, in the order of clause 2's list, each with its
+  ``size_exponent``; ``at_edge`` is true when that list is not empty and every point in it has ``size_exponent`` at or above the
+  threshold (``>=``, no tolerance beyond the float value), false when one is below, and null when the list is empty or clause 2 is not
+  evaluated.
+* ``result`` of the size-law document: ``pending`` as above; else ``killed`` when any of the four kills fired; else ``at_edge`` when both
+  clauses hold and ``edge.at_edge`` is true; else ``accepted`` when both clauses hold; else ``neither``. The seven-parameter document has
+  neither ``size_law_not_carrying`` nor ``edge``, and its result is as it was.
 """
 from __future__ import annotations
 
@@ -49,6 +68,9 @@ from . import history_match as hm
 
 SCHEMA = "chancadem.dem.history-match/v1"
 DOCUMENT_REL = "dem/history-match.json"
+DOCUMENT_REL_SIZE_LAW = "dem/history-match-size-law.json"
+EDGE_PARAMETER = "size_exponent"
+EDGE_MARGIN = 0.05                                 # decision 3: points within this of the upper end of the exponent's range are at the edge
 CALIBRATION_WAVES = (1, 2, 3, 4)
 HELD_OUT_WAVE = 4                                  # the held-out feeds are run at the points of wave 4's region
 HELD_OUT_FEEDS = ("31.5/26.5", "16/13.2")
@@ -90,14 +112,17 @@ def meets(entry: str | None, ratios: dict | None) -> bool | None:
     return bool(entry in MEETING_ENTRIES and ratios["throughput"] <= HELD_THROUGHPUT_MAX and ratios["energy"] >= HELD_ENERGY_MIN)
 
 
-def decide(clause_1: bool | None, clause_2: bool | None, fired: Sequence[bool | None], pending_reason: str | None) -> str:
+def decide(clause_1: bool | None, clause_2: bool | None, fired: Sequence[bool | None], pending_reason: str | None, edge: bool | None = None) -> str:
     """The result of the verdict from its parts: ``pending`` when files are missing, else ``killed`` when a kill fired, else ``accepted``
-    when both clauses hold, else ``neither``."""
+    when both clauses hold, else ``neither``. ``edge`` (the size-law study's ``at_edge``; None for the seven-parameter study) turns an
+    acceptance into ``at_edge`` when it is true."""
     if pending_reason is not None:
         return "pending"
     if any(f is True for f in fired):
         return "killed"
-    return "accepted" if clause_1 is True and clause_2 is True else "neither"
+    if clause_1 is True and clause_2 is True:
+        return "at_edge" if edge is True else "accepted"
+    return "neither"
 
 
 def in_box(throughput: np.ndarray, power: np.ndarray) -> np.ndarray:
@@ -205,6 +230,25 @@ def _clause_2(held_out: dict[str, dict], complete: bool) -> dict:
     return {**out, "met": bool(every), "points_meeting": meeting, "points_meeting_at_every_feed": every}
 
 
+def _kill_size_law(clause_2: dict) -> dict:
+    """Kill 4: fired exactly when clause 2 is evaluated and not met; null when it is not evaluated."""
+    every = clause_2["points_meeting_at_every_feed"]
+    return {"fired": None if clause_2["met"] is None else not clause_2["met"], "points_meeting_at_every_feed": every}
+
+
+def _edge(space: hm.Space, clause_2: dict, held_out: dict[str, dict]) -> dict:
+    """The edge reading of the size-law study from clause 2's points and their ``size_exponent``."""
+    upper = next(p.high for p in space.parameters if p.name == EDGE_PARAMETER)
+    threshold = upper - EDGE_MARGIN
+    every = clause_2["points_meeting_at_every_feed"]
+    out = {"parameter": EDGE_PARAMETER, "upper": upper, "margin": EDGE_MARGIN, "threshold": threshold, "points": None, "at_edge": None}
+    if every is None:
+        return out
+    first = {r["id"]: r for r in held_out[HELD_OUT_FEEDS[0]]["runs"]}
+    points = [{"id": i, "size_exponent": first[i]["values"][EDGE_PARAMETER]} for i in every]
+    return {**out, "points": points, "at_edge": all(p["size_exponent"] >= threshold for p in points) if points else None}
+
+
 # --- the document -------------------------------------------------------------------------------------------------------------------
 
 def build(runs_dir: str | Path, space: hm.Space, version: str) -> dict:
@@ -239,7 +283,14 @@ def build(runs_dir: str | Path, space: hm.Space, version: str) -> dict:
     c2 = _clause_2(held_out, all_held)
     k2 = _kill_held_out(held_out, all_held)
     kills = {"region_empty": k1, "held_out_throughput": k2, "parameter_outside_range": k3}
-    result = decide(c1["met"], c2["met"], [k1["fired"], k2["fired"], k3["fired"]], pending)
+    fired = [k1["fired"], k2["fired"], k3["fired"]]
+    verdict_extra: dict = {}
+    if hm.space_kind(space) == "size-law":          # decision 3: kill 4 and the edge reading, the result with its fifth value
+        kills["size_law_not_carrying"] = _kill_size_law(c2)
+        verdict_extra["edge"] = _edge(space, c2, held_out)
+        result = decide(c1["met"], c2["met"], [*fired, kills["size_law_not_carrying"]["fired"]], pending, verdict_extra["edge"]["at_edge"])
+    else:
+        result = decide(c1["met"], c2["met"], fired, pending)
     versions = sorted({d["crushdem"] for _, d in present if d.get("crushdem")})
     measured = [_measurement(d) for _, d in present if d["feed_class"] == hm.CALIBRATION_FEED][:1] + [_measurement(held_docs[f][1]) for f in HELD_OUT_FEEDS if f in held_docs]
     doc = {"schema": SCHEMA, "engine_version": version, "crushdem": ", ".join(versions) if versions else None,
@@ -248,16 +299,23 @@ def build(runs_dir: str | Path, space: hm.Space, version: str) -> dict:
                       "missing": missing},
             "parameters": [{"name": p.name, "low": p.low, "high": p.high, "log": p.log, "released": p.released} for p in space.parameters],
             "measured": measured, "calibration_waves": calibration, "held_out_waves": held_list,
-            "verdict": {"result": result, "pending_reason": pending, "clause_1": c1, "clause_2": c2, "kills": kills}}
+            "verdict": {"result": result, "pending_reason": pending, "clause_1": c1, "clause_2": c2, "kills": kills, **verdict_extra}}
     check_no_local_path(doc)
     return doc
 
 
-def write(doc: dict, root: str | Path) -> Path:
-    """Write ``<root>/dem/history-match.json`` (compact JSON, as the product's documents are; a number that is not finite is refused)
-    and return its path."""
+def document_rel(doc_or_space: dict | hm.Space) -> str:
+    """The document's path under the root: the size-law study's when the document (or the space) has the eight parameters."""
+    names = ([p["name"] for p in doc_or_space["parameters"]] if isinstance(doc_or_space, dict) else list(doc_or_space.names))
+    return DOCUMENT_REL_SIZE_LAW if EDGE_PARAMETER in names else DOCUMENT_REL
+
+
+def write(doc: dict, root: str | Path, rel: str | None = None) -> Path:
+    """Write the document under ``root`` (compact JSON, as the product's documents are; a number that is not finite is refused) and return
+    its path: ``rel`` when given, else ``dem/history-match.json`` for the seven parameters and ``dem/history-match-size-law.json`` for the
+    eight, from the document's own parameters."""
     json.dumps(doc, allow_nan=False)
-    path = Path(root) / DOCUMENT_REL
+    path = Path(root) / (rel if rel is not None else document_rel(doc))
     write_json(path, doc)
     return path
 

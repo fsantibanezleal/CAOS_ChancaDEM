@@ -30,8 +30,9 @@ export function verdictLayoutProblems(m) {
 /**
  * H1 (DM-048): the history-matching section holds inside its cards. Every column of the held-out table lies between its card's left and right
  * edges and the table does not scroll sideways (on a phone it is restacked, so no wrapper scrolls and no cell lies outside the card); each of
- * the two charts, the region share and the ratio plane, lies inside its own card.
- * @param {{ card: Box, columns: { name: string, left: number, right: number }[], wrapper: { scrollWidth: number, clientWidth: number }, charts: { id: string, card: Box, box: Box }[], stacked: boolean }} m
+ * the two charts, the region share and the ratio plane, lies inside its own card. DM-058: the table's columns include the size-exponent column of the
+ * size-law study, and the control that chooses the study (present when both studies are in the build, else null) lies inside the section's width.
+ * @param {{ card: Box, columns: { name: string, left: number, right: number }[], wrapper: { scrollWidth: number, clientWidth: number }, charts: { id: string, card: Box, box: Box }[], stacked: boolean, control?: { box: Box, section: Box } | null }} m
  * @returns {string[]}
  */
 export function historyMatchLayoutProblems(m) {
@@ -44,6 +45,10 @@ export function historyMatchLayoutProblems(m) {
   if (m.charts.length === 0) out.push('no chart of the history-matching section was measured');
   for (const c of m.charts) {
     if (c.box.left < c.card.left - TOL || c.box.right > c.card.right + TOL) out.push(`the chart "${c.id}" lies outside its card (${Math.round(c.box.left)} to ${Math.round(c.box.right)} px, the card ${Math.round(c.card.left)} to ${Math.round(c.card.right)} px)`);
+  }
+  if (m.control) {
+    const c = m.control;
+    if (c.box.left < c.section.left - TOL || c.box.right > c.section.right + TOL) out.push(`the study control lies outside the section (${Math.round(c.box.left)} to ${Math.round(c.box.right)} px, the section ${Math.round(c.section.left)} to ${Math.round(c.section.right)} px)`);
   }
   return out;
 }

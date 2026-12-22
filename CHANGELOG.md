@@ -4,6 +4,25 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [Unreleased]
+
+- Added: the size-law study in the Particle simulation view (DM-058, #185): when the build holds `dem/history-match-size-law.json` the history-matching
+  section offers the two studies by name, the size-law one first, and shows for it kill 4, the edge reading (each point meeting both feeds with its size
+  exponent against the threshold), the result `at_edge` said as not an acceptance, the eighth parameter in its scope sentence, a size-exponent column in the
+  held-out table and a note when a calibration wave drew from an empty region; without the document the section is unchanged.
+- Added: the design of a calibration wave after an empty region (DM-057, #185): when the region of wave 1 to 3 is empty under the primary
+  rule, the next wave is drawn by the maximin rule from the candidates the rule of 2026-12-12 admits and the choke screen keeps, or from the 1,000 candidates of
+  least primary implausibility, and its design (`empty_region_fallback`) states the source, the pool and the counts; held-out waves, wave 5 and the verdict
+  readings are unchanged and a non-empty region designs as before.
+- Added: the size-law study's document (`run.py history-match --document --space size-law` writes `dem/history-match-size-law.json`):
+  the eight parameters, kill 4 `size_law_not_carrying`, the edge reading and the result `at_edge`, under the contract
+  `dem-history-match` 1.1.0; the index lists it when it exists and readiness of the row goes `stale` for either document of another
+  version; the seven-parameter document is byte-identical (DM-054 to DM-056, #185).
+- Added: the size-law space of the history-matching tool (`run.py history-match --space size-law`): the seven parameters and
+  `size_exponent`, the exponent of the size law of the fracture energy, over 1.30 to 2.30, in a runs folder of its own
+  (DM-051 to DM-053, #185). Changed: `crushdem` 0.11.0 (the release that adds `Settings.size_exponent`, CD-030); the
+  seven-parameter space, its run keys and its wave files are unchanged.
+
 ## [0.19.001] · 2026-12-17
 
 The base moves to template 0.15.019 and shell 0.26.7 (#171). No method, data source or result changes. The release bake

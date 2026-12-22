@@ -1052,6 +1052,25 @@ def test_adversarial_an_index_never_keeps_or_invents_a_history_matching_document
     assert json.loads((paths.manifests / "index.json").read_text(encoding="utf-8"))["files"] == []
 
 
+def test_adversarial_the_index_lists_the_size_law_document_exactly_when_it_exists(tmp_path):
+    """DM-056: the size-law study's document is listed after the seven-parameter one, only when it exists under the same root; a copy
+    beside it or the same name elsewhere is never listed."""
+    (tmp_path / "dem").mkdir()
+    (tmp_path / "dem" / "history-match-size-law.json.bak").write_text("{}", encoding="utf-8")
+    (tmp_path / "history-match-size-law.json").write_text("{}", encoding="utf-8")
+    assert pipeline.index_files(tmp_path) == []
+    (tmp_path / "dem" / "history-match-size-law.json").write_text("{}", encoding="utf-8")
+    assert pipeline.index_files(tmp_path) == ["dem/history-match-size-law.json"]      # alone: no seven-parameter document is invented
+    (tmp_path / "dem" / "history-match.json").write_text("{}", encoding="utf-8")
+    assert pipeline.index_files(tmp_path) == ["dem/history-match.json", "dem/history-match-size-law.json"]
+    paths = pipeline.PipelinePaths.from_output(tmp_path)
+    paths.manifests.mkdir(parents=True)
+    (paths.manifests / "index.json").write_text(json.dumps({"cases": [], "files": []}), encoding="utf-8")
+    (tmp_path / "dem" / "history-match-size-law.json").unlink()
+    pipeline.refresh_files(paths)
+    assert json.loads((paths.manifests / "index.json").read_text(encoding="utf-8"))["files"] == ["dem/history-match.json"]
+
+
 def test_the_index_lists_a_replay_file_only_when_the_document_names_it_and_it_exists(tmp_path):
     """index_files reads the replay files from the document, never from a glob of the folder."""
     dem = tmp_path / "dem"
