@@ -607,7 +607,7 @@ def test_the_command_refuses_a_crushdem_below_0_10_0_with_the_install_line(tmp_p
     monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.9.1")
     with pytest.raises(SystemExit) as exc:
         hm.main(["--wave", "1", "--runs", str(tmp_path / "runs"), "--feed", FEED, "--design-only"])
-    assert 'crushdem[jit]==0.10.0' in str(exc.value) and "0.9.1" in str(exc.value)
+    assert 'crushdem[jit]==0.11.0' in str(exc.value) and "0.10.0 or later" in str(exc.value) and "0.9.1" in str(exc.value)
     assert not (tmp_path / "runs").exists()
 
 
@@ -616,7 +616,7 @@ def test_adversarial_a_version_below_0_10_0_is_refused_and_0_10_0_is_not(tmp_pat
         monkeypatch.setattr(hm, "installed_crushdem_version", lambda bad=bad: bad)
         with pytest.raises(hm.PackageTooOld) as exc:
             hm.require_crushdem()
-        assert "crushdem[jit]==0.10.0" in str(exc.value)
+        assert "crushdem[jit]==0.11.0" in str(exc.value) and "0.10.0 or later" in str(exc.value)
     for good in ("0.10.0", "0.10.1", "0.11.0", "1.0.0"):
         monkeypatch.setattr(hm, "installed_crushdem_version", lambda good=good: good)
         hm.require_crushdem()                                    # no refusal
@@ -923,3 +923,150 @@ def test_adversarial_the_committed_wave_files_rebuild_the_committed_document_and
     rebuilt = _document_from(planted, tmp_path / "b")
     assert rebuilt != committed and rebuilt["verdict"]["result"] == "pending"
 
+
+
+# --- the size-law space: DM-051 to DM-053 ------------------------------------------------------------------------------------------------
+
+def _at_least_0_11() -> bool:
+    v = _installed()
+    return v is not None and tuple(int(x) for x in v.split(".")[:2]) >= (0, 11)
+
+
+needs_size_exponent = pytest.mark.skipif(not _at_least_0_11(), reason="crushdem 0.11.0 is not installed (requirements-precompute.txt)")
+RELEASED_8 = {**RELEASED, "size_exponent": 1.82}
+
+
+def _space8() -> hm.Space:
+    return hm.parameter_space(released=RELEASED_8, kind="size-law")
+
+
+@pytest.fixture
+def package_011(monkeypatch):
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.11.0")
+
+
+def test_the_size_law_space_has_eight_parameters_and_the_seven_are_unchanged():
+    s8, s7 = _space8(), _space()
+    assert s8.names == hm.PARAMETER_NAMES + ("size_exponent",) == hm.SIZE_LAW_NAMES and s8.dimension == 8
+    last = s8.parameters[-1]
+    assert (last.name, last.low, last.high, last.log, last.released) == ("size_exponent", 1.30, 2.30, False, 1.82)
+    assert hm.SIZE_EXPONENT_RANGE == (1.30, 2.30) and hm.SPACES == ("seven", "size-law")
+    assert s8.parameters[:7] == s7.parameters and s7.dimension == 7 and hm.space_kind(s7) == "seven" and hm.space_kind(s8) == "size-law"
+    with pytest.raises(ValueError, match="seven.*size-law"):
+        hm.parameter_space(released=RELEASED, kind="eight")
+
+
+@needs_size_exponent
+def test_the_size_law_space_takes_its_released_exponent_from_the_package():
+    space = hm.parameter_space(kind="size-law")
+    assert space.released_values()["size_exponent"] == pytest.approx(1.82)
+    assert hm.package_released(size_law=True)["size_exponent"] == pytest.approx(1.82) and "size_exponent" not in hm.package_released()
+
+
+def test_wave_one_of_the_size_law_space_has_one_point_in_each_stratum_of_all_eight_columns(tmp_path, package_011):
+    code = hm.main(["--wave", "1", "--runs", str(tmp_path), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED)
+    doc = json.loads((tmp_path / "wave-01.json").read_text(encoding="utf-8"))
+    assert code == 0 and doc["status"] == "designed" and len(doc["design"]["points"]) == 9
+    assert [p["name"] for p in doc["parameters"]] == list(hm.SIZE_LAW_NAMES)
+    hm.validate_wave(doc, _space8())
+    pts = [p["values"] for p in doc["design"]["points"]]
+    assert all(set(v) == set(hm.SIZE_LAW_NAMES) for v in pts)
+    assert all(1.30 <= v["size_exponent"] <= 2.30 for v in pts)
+    assert (hm.strata_counts(_space8().to_unit_many(pts), 9) == 1).all()
+    assert doc["design"]["seed"] == hm.DESIGN_SEED
+
+
+def _key_payload_digest(values, package_id=PACKAGE_ID):
+    import hashlib
+
+    payload = {"case": points.PRODUCT_CASE, "point": dataclasses.asdict(POINT), "settings": dataclasses.asdict(hm.RUN_SETTINGS),
+               "parameters": {n: float(values[n]) for n in sorted(hm.PARAMETER_NAMES)}, "package": package_id[0], "files": package_id[1]}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def test_the_key_of_seven_values_is_the_digest_of_the_original_payload_and_eight_values_differ():
+    seven = _midpoint()
+    key = lambda v: hm.hm_run_key(POINT, hm.RUN_SETTINGS, v, package_id=PACKAGE_ID)      # noqa: E731
+    assert key(seven) == _key_payload_digest(seven)                                        # a stray key in the payload would fail this
+    eight = {**seven, "size_exponent": 1.82}
+    assert key(eight) != key(seven) and key({**seven, "size_exponent": 1.83}) != key(eight)
+    assert key(eight) == key(dict(eight)) and len(key(eight)) == 64
+    with pytest.raises(ValueError, match="throw_m"):
+        key({k: v for k, v in eight.items() if k != "throw_m"})
+    with pytest.raises(ValueError, match="throw_m"):
+        key({k: v for k, v in seven.items() if k != "throw_m"})
+
+
+@needs_size_exponent
+def test_settings_for_carries_the_size_exponent_and_never_runs_the_released_ore_silently():
+    from crushdem.cases import barrios2020 as case
+
+    product = case.SETTINGS[points.PRODUCT_CASE]
+    values = hm.parameter_space(kind="size-law").released_values()
+    st = hm.settings_for(values)
+    assert st.size_exponent == pytest.approx(1.82)
+    for f in dataclasses.fields(product):
+        if f.name not in hm.SIZE_LAW_NAMES:
+            assert getattr(st, f.name) == getattr(product, f.name), f.name
+    assert hm.settings_for({**values, "size_exponent": 2.1}).size_exponent == 2.1
+    seven = {k: v for k, v in values.items() if k != "size_exponent"}
+    assert hm.settings_for(seven).size_exponent is None
+    with pytest.raises(ValueError, match="size_exponent"):
+        hm.settings_for({k: v for k, v in values.items() if k != "throw_m"})
+
+
+def test_the_command_refuses_a_crushdem_below_0_11_0_for_the_size_law_space(tmp_path, monkeypatch):
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.10.0")
+    with pytest.raises(SystemExit) as exc:
+        hm.main(["--wave", "1", "--runs", str(tmp_path / "runs"), "--space", "size-law", "--design-only"])
+    assert "crushdem[jit]==0.11.0" in str(exc.value) and "0.10.0" in str(exc.value) and "0.11.0 or later" in str(exc.value)
+    assert not (tmp_path / "runs").exists()
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: None)
+    with pytest.raises(SystemExit):
+        hm.main(["--wave", "1", "--runs", str(tmp_path / "runs"), "--space", "size-law", "--design-only"])
+    assert not (tmp_path / "runs").exists()
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.10.0")
+    hm.require_crushdem()                                                       # the seven-parameter space still runs on 0.10.0
+    with pytest.raises(hm.PackageTooOld):
+        hm.require_crushdem(hm.SIZE_LAW_MIN)
+
+
+def _snapshot(folder: Path) -> dict:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def test_adversarial_a_wave_file_of_the_other_space_is_refused_in_both_directions_and_nothing_is_written(tmp_path, package_011):
+    seven_dir, eight_dir = tmp_path / "seven", tmp_path / "eight"
+    assert hm.main(["--wave", "1", "--runs", str(seven_dir), "--design-only"], space=_space(), measured=MEASURED) == 0
+    assert hm.main(["--wave", "1", "--runs", str(eight_dir), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED) == 0
+    for folder, args, space in ((seven_dir, ["--space", "size-law"], _space8()), (eight_dir, [], _space())):
+        before = _snapshot(folder)
+        for wave in ("1", "2"):                                  # wave 1 finds the file; wave 2 reads it as history
+            with pytest.raises(SystemExit) as exc:
+                hm.main(["--wave", wave, "--runs", str(folder), "--design-only", *args], space=space, measured=MEASURED)
+            assert exc.value.code not in (0, 3, None) and "size_exponent" in str(exc.value) and "throw_m" in str(exc.value)
+            assert str(exc.value).startswith("history-match:")
+        assert _snapshot(folder) == before
+    with pytest.raises(hm.SpaceMismatch):
+        hm.design_wave(seven_dir, 1, FEED, _space8(), MEASURED)
+    with pytest.raises(hm.SpaceMismatch):
+        hm._calibration_history(eight_dir, 1, _space())
+    assert issubclass(hm.SpaceMismatch, ValueError)
+
+
+def test_the_document_is_built_for_the_seven_parameter_study_only(tmp_path, package_011, capsys):
+    with pytest.raises(SystemExit) as exc:
+        hm.main(["--document", "--runs", str(tmp_path), "--space", "size-law"])
+    assert exc.value.code == 2 and "seven-parameter" in capsys.readouterr().err
+
+
+def test_two_size_law_waves_run_end_to_end_with_a_fake_run_function_and_write_valid_wave_files(tmp_path):
+    runner = FakeRunner(_space8())
+    first, second = _run(tmp_path, 1, runner), _run(tmp_path, 2, runner)
+    for n, doc in ((1, first), (2, second)):
+        on_disk = json.loads((tmp_path / f"wave-{n:02d}.json").read_text(encoding="utf-8"))
+        hm.validate_wave(on_disk, runner.space)
+        assert [p["name"] for p in on_disk["parameters"]] == list(hm.SIZE_LAW_NAMES) and on_disk["status"] == "analysed"
+        assert all(len(r["values"]) == 8 and "size_exponent" in r["values"] for r in on_disk["runs"])
+        assert all(1.30 <= p["values"]["size_exponent"] <= 2.30 for p in on_disk["design"]["points"])
+    assert second["emulator"]["n_train"] == 18 and second["design"]["method"] == "non_implausible_rejection"

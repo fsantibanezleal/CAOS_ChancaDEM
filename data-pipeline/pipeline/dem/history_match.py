@@ -35,6 +35,13 @@ measured value, squared (the difference of the two digitisation passes taken as 
 states in its text, as the product's document does); v_disc is 0.10 squared for the throughput and 0.15 squared for the net power. A
 point is not implausible when the largest I_j is at most 3.
 
+The size-law space (``--space size-law``, DM-051 to DM-053) adds an eighth parameter, ``size_exponent``, the exponent phi of the median
+fracture energy E50(d) = E_inf [1 + (d0/d)^phi] of the paper ore, linear over 1.30 to 2.30 with the released value 1.82 (the largest phi
+of Tavares 2022 Table 1 is 2.30; below 1.30 the two coarse anchors of the ore are not fitted exactly, the amendment of 2026-12-13). The
+package release 0.11.0 (CD-030) refits E_inf and d0 through the two coarse single-particle classes at each phi; the seven parameters keep
+their ranges and scales. Its waves live in a runs folder of their own: a wave file of the other space in a folder is refused, in both
+directions, before anything is designed, run or written. The document of the study (``--document``) is built for the seven-parameter space.
+
 A wave file (``wave-NN.json`` in the runs folder; ``wave-NN-<feed>.json`` for a held-out feed) holds the design, every run, the failed
 runs, the emulator and the region. Re-running a wave takes its design from its file and its runs from the store: nothing runs twice.
 """
@@ -60,7 +67,9 @@ import numpy as np
 from . import points as P
 from . import runs as R
 
-PIN = "0.10.0"
+PIN = "0.11.0"                     # the pinned release (requirements-precompute.txt): it adds Settings.size_exponent (CD-030)
+SEVEN_MIN = "0.10.0"               # the least release the seven-parameter space runs on (CD-029, DM-041)
+SIZE_LAW_MIN = "0.11.0"            # the least release the size-law space runs on (CD-030, DM-053)
 INSTALL_LINE = f'uv pip install --python .venv-pipeline/Scripts/python.exe "crushdem[jit]=={PIN}"'
 SCHEMA = "chancadem.hm.wave/v1"
 CALIBRATION_FEED = "63/52"
@@ -93,7 +102,11 @@ RERUN_MAX_CONTACTS = 64            # the package's max_contacts of the one run a
 
 
 class PackageTooOld(RuntimeError):
-    """crushdem is absent or below 0.10.0 (the message carries the install line)."""
+    """crushdem is absent or below the release the space needs (the message carries the install line)."""
+
+
+class SpaceMismatch(ValueError):
+    """A wave file states other parameters than the space the command runs (the message names both lists)."""
 
 
 class NoNextWave(RuntimeError):
@@ -116,21 +129,27 @@ def _version_tuple(v: str) -> tuple[int, ...]:
     return tuple(int(x) for x in re.findall(r"\d+", v)[:3])
 
 
-def require_crushdem() -> str:
-    """The installed version when it is ``PIN`` or later; otherwise ``PackageTooOld`` with the install line (nothing runs or is written)."""
+def require_crushdem(minimum: str = SEVEN_MIN) -> str:
+    """The installed version when it is ``minimum`` or later; otherwise ``PackageTooOld`` naming the minimum and the install line of the
+    pinned release (nothing runs or is written)."""
     v = installed_crushdem_version()
-    if v is None or _version_tuple(v) < _version_tuple(PIN):
-        raise PackageTooOld(f"history-match needs crushdem {PIN} or later, the release whose Settings carry the seven parameters "
+    if v is None or _version_tuple(v) < _version_tuple(minimum):
+        raise PackageTooOld(f"history-match needs crushdem {minimum} or later, the release whose Settings carry the parameters of the space "
                             f"(installed: {v or 'none'}); install it with `{INSTALL_LINE}`")
     return v
 
 
-def package_released() -> dict[str, float]:
-    """The seven parameters at the values the package's product case takes (``Settings.energy_parameters`` and the throw and nip angle)."""
+def package_released(size_law: bool = False) -> dict[str, float]:
+    """The seven parameters at the values the package's product case takes (``Settings.energy_parameters`` and the throw and nip angle);
+    with ``size_law`` also ``size_exponent``, the phi of the package's jaw ore."""
     st = R.package_settings(P.PRODUCT_CASE)
     ep = st.energy_parameters()
     out = {k: float(ep[k]) for k in PARAMETER_NAMES if k in ep}
     out.update(throw_m=float(st.throw_m), nip_angle_deg=float(st.nip_angle_deg))
+    if size_law:
+        from crushdem.machines.jaw import jaw_ore_barrios2020
+
+        out["size_exponent"] = float(jaw_ore_barrios2020().phi)
     return out
 
 
@@ -153,6 +172,11 @@ def point_for(feed: str) -> P.Point:
 
 PARAMETER_NAMES = ("fracture_energy_scale", "damage_gamma", "restitution_ore_ore", "restitution_ore_steel", "rolling_friction_scale",
                    "throw_m", "nip_angle_deg")
+SIZE_LAW_NAMES = PARAMETER_NAMES + ("size_exponent",)
+SPACES = ("seven", "size-law")
+# The exponent phi of E50(d) = E_inf [1 + (d0/d)^phi] (DM-051): the largest phi of Tavares 2022 Table 1 is 2.30; below 1.30 the two coarse
+# anchors of the ore are not fitted exactly (the amendment of 2026-12-13).
+SIZE_EXPONENT_RANGE = (1.30, 2.30)
 
 
 @dataclass(frozen=True)
@@ -205,18 +229,32 @@ class Space:
         return {p.name: p.released for p in self.parameters}
 
 
-def parameter_space(released: Mapping[str, float] | None = None) -> Space:
-    """The space of the seven parameters. ``released`` (default: the package's product case) sets the released value of each, and the
-    range of ``damage_gamma`` is 0.25 to 4 times its released value."""
-    rel = dict(package_released() if released is None else released)
-    missing = [n for n in PARAMETER_NAMES if n not in rel]
+def space_kind(space: Space) -> str:
+    """``seven`` or ``size-law``, from the parameter names of the space (any other names are a ``ValueError``)."""
+    if space.names == PARAMETER_NAMES:
+        return "seven"
+    if space.names == SIZE_LAW_NAMES:
+        return "size-law"
+    raise ValueError(f"the space has the parameters {', '.join(space.names)}, which are neither the seven nor the size-law eight")
+
+
+def parameter_space(released: Mapping[str, float] | None = None, kind: str = "seven") -> Space:
+    """The space of the seven parameters (``kind="seven"``) or of the eight of the size-law space (``kind="size-law"``, ``size_exponent``
+    last). ``released`` (default: the package's product case) sets the released value of each, and the range of ``damage_gamma`` is 0.25 to
+    4 times its released value."""
+    if kind not in SPACES:
+        raise ValueError(f"unknown space {kind!r}: the spaces are {', '.join(SPACES)}")
+    names = SIZE_LAW_NAMES if kind == "size-law" else PARAMETER_NAMES
+    rel = dict(package_released(size_law=kind == "size-law") if released is None else released)
+    missing = [n for n in names if n not in rel]
     if missing:
         raise ValueError(f"the released values lack {', '.join(missing)}")
     g = float(rel["damage_gamma"])
     spec = {"fracture_energy_scale": (0.5, 8.0, True), "damage_gamma": (0.25 * g, 4.0 * g, True), "restitution_ore_ore": (0.10, 0.60, False),
             "restitution_ore_steel": (0.10, 0.60, False), "rolling_friction_scale": (0.0, 4.0, False), "throw_m": (0.006, 0.012, False),
-            "nip_angle_deg": (15.0, 25.0, False)}
-    return Space(tuple(Parameter(n, *spec[n], float(rel[n])) for n in PARAMETER_NAMES))
+            "nip_angle_deg": (15.0, 25.0, False),
+            "size_exponent": (*SIZE_EXPONENT_RANGE, False)}
+    return Space(tuple(Parameter(n, *spec[n], float(rel[n])) for n in names))
 
 
 # --- the design -----------------------------------------------------------------------------------------------------------------------
@@ -424,25 +462,33 @@ def outputs_of(throughput_kg_h, net_power_kw, measured) -> dict[str, float] | No
 # --- the run of a point ---------------------------------------------------------------------------------------------------------------
 
 def settings_for(values: Mapping[str, float]):
-    """The package's settings of the product's case with the seven parameters replaced (``dataclasses.replace`` on its ``Settings``)."""
-    unknown = sorted(set(values) - set(PARAMETER_NAMES))
-    missing = [n for n in PARAMETER_NAMES if n not in values]
+    """The package's settings of the product's case with the seven parameters, or the eight of the size-law space (``size_exponent``
+    included), replaced (``dataclasses.replace`` on its ``Settings``)."""
+    names = _names_of(values, "the values")
+    return dataclasses.replace(R.package_settings(P.PRODUCT_CASE), **{n: float(values[n]) for n in names})
+
+
+def _names_of(values: Mapping[str, float], what: str) -> tuple[str, ...]:
+    """The eight names when ``size_exponent`` is among the values, else the seven; the values must hold exactly those (``ValueError``)."""
+    names = SIZE_LAW_NAMES if "size_exponent" in values else PARAMETER_NAMES
+    unknown = sorted(set(values) - set(names))
+    missing = [n for n in names if n not in values]
     if missing or unknown:
-        raise ValueError(f"the seven values are {', '.join(PARAMETER_NAMES)}; missing: {', '.join(missing) or 'none'}; unknown: {', '.join(unknown) or 'none'}")
-    return dataclasses.replace(R.package_settings(P.PRODUCT_CASE), **{n: float(values[n]) for n in PARAMETER_NAMES})
+        raise ValueError(f"{what} are the seven {', '.join(PARAMETER_NAMES)} or the eight of the size-law space (with size_exponent); "
+                         f"missing: {', '.join(missing) or 'none'}; unknown: {', '.join(unknown) or 'none'}")
+    return names
 
 
 def hm_run_key(point: P.Point, settings: P.RunSettings, values: Mapping[str, float], package_id: tuple[str, str] | None = None,
                max_contacts: int | None = None) -> str:
-    """The key of a stored run: the sha256 digest of the point, the run settings, the seven values, the package version and the bytes of the
+    """The key of a stored run: the sha256 digest of the point, the run settings, the seven values (the eight when ``size_exponent`` is
+    among them; a payload of seven is the one it always was), the package version and the bytes of the
     installed package (``package_id``, a version and a digest, defaults to the installed one), and the package's ``max_contacts`` when a
     run sets it (a run that does not keeps the key it had). Another value of any of the seven never gives the same key."""
-    missing = [n for n in PARAMETER_NAMES if n not in values]
-    if missing:
-        raise ValueError(f"the key needs the seven values; missing: {', '.join(missing)}")
+    names = _names_of(values, "the key needs the values")
     version, digest = package_id if package_id is not None else (R.package_version(), R.package_digest())
     payload = {"case": P.PRODUCT_CASE, "point": dataclasses.asdict(point), "settings": dataclasses.asdict(settings),
-               "parameters": {n: float(values[n]) for n in sorted(PARAMETER_NAMES)}, "package": version, "files": digest}
+               "parameters": {n: float(values[n]) for n in sorted(names)}, "package": version, "files": digest}
     if max_contacts is not None:
         payload["max_contacts"] = int(max_contacts)
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
@@ -862,10 +908,21 @@ def _wave_id(wave: int, feed: str, i: int) -> str:
     return f"w{wave:02d}" + ("" if feed == CALIBRATION_FEED else "-" + feed.replace("/", "-")) + f"-p{i}"
 
 
-def _calibration_history(runs_dir: Path, upto: int) -> list[dict]:
+def _check_space(doc: Mapping[str, Any], space: Space, path: Path) -> None:
+    """``SpaceMismatch`` naming both lists when the wave file states other parameters than the space (a folder never mixes the spaces)."""
+    names = [p.get("name") for p in doc.get("parameters", [])]
+    if names != list(space.names):
+        raise SpaceMismatch(f"the wave file {path.name} states the parameters {', '.join(map(str, names))}, but the command runs the space of "
+                            f"{', '.join(space.names)}; a runs folder holds one space only: use a folder of its own")
+
+
+def _calibration_history(runs_dir: Path, upto: int, space: Space) -> list[dict]:
     docs = []
     for k in range(1, upto + 1):
-        doc = read_wave(wave_path(runs_dir, k, CALIBRATION_FEED))
+        path = wave_path(runs_dir, k, CALIBRATION_FEED)
+        doc = read_wave(path)
+        if doc is not None:
+            _check_space(doc, space, path)
         if doc is None or doc.get("status") != "analysed":
             raise NoNextWave(f"wave {k} has no analysed wave file in {runs_dir}: run it before a wave that is drawn from it")
         docs.append(doc)
@@ -881,6 +938,8 @@ def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measur
     point_for(feed)
     path = wave_path(runs_dir, wave, feed)
     existing = read_wave(path)
+    if existing is not None:
+        _check_space(existing, space, path)
     if existing is not None and existing.get("design", {}).get("points"):
         return existing
     if feed == CALIBRATION_FEED and wave == 1:
@@ -889,7 +948,7 @@ def design_wave(runs_dir: str | Path, wave: int, feed: str, space: Space, measur
                                   "non_implausible": None, "non_implausible_share": None, "source_wave": None}
     else:
         source = wave - 1 if feed == CALIBRATION_FEED else wave
-        region = analyse(_calibration_history(runs_dir, source), space, source)
+        region = analyse(_calibration_history(runs_dir, source, space), space, source)
         if region.reason is not None:
             raise NoNextWave(f"wave {wave} is not designed: {region.reason}")
         if not region.non_implausible:
@@ -977,7 +1036,7 @@ def run_wave(runs_dir: str | Path, wave: int, feed: str, runner, *, space: Space
     doc = {**doc, "measured": meas, "status": "analysed", "runs": runs_out, "failed": failed, "crushdem": installed_crushdem_version(),
            "failed_run_rule": rule, "regions_by_rule": None}
     if kind_of(feed) == "calibration":
-        waves = _calibration_history(runs_dir, wave - 1) if wave > 1 else []
+        waves = _calibration_history(runs_dir, wave - 1, space) if wave > 1 else []
         region = analyse([*waves, doc], space, wave, rule)
         doc["emulator"] = emulator_block(region)
         doc["region"] = region_block(region, space, runs_out)
@@ -1030,11 +1089,13 @@ def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
 
 
 def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measured=None, runner=None) -> int:
-    """``run.py history-match --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``, or
+    """``run.py history-match [--space seven|size-law] --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``, or
     ``run.py history-match --document --runs <folder> [--output <root>]`` (DM-044: the document of the wave files, nothing run or written
     into the folder). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
     wave file to be made of. ``space``, ``measured`` and ``runner`` replace the package's, for tests."""
     ap = argparse.ArgumentParser(prog="run.py history-match", description=__doc__.split("\n\n")[0])
+    ap.add_argument("--space", choices=SPACES, default="seven", help="the parameter space: the seven of crushdem 0.10.0 (default), or the "
+                    "size-law space, the seven and the exponent of the size law of the fracture energy (crushdem 0.11.0; a runs folder of its own)")
     ap.add_argument("--wave", type=int, help="the wave to design and run (1 is the Latin hypercube)")
     ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
     ap.add_argument("--feed", default=CALIBRATION_FEED, help=f"the feed class (default {CALIBRATION_FEED}, the calibration; the others are held out)")
@@ -1049,8 +1110,10 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
         ap.error("--document builds the document of the wave files; it takes neither --wave nor --design-only")
     if not args.document and (args.wave is None or args.output is not None):
         ap.error("a wave needs --wave N (and takes no --output); the document needs --document")
+    if args.document and args.space == "size-law":
+        ap.error("the document is built for the seven-parameter study only; the size-law study's document comes with its result")
     try:
-        require_crushdem()
+        require_crushdem(SIZE_LAW_MIN if args.space == "size-law" else SEVEN_MIN)
     except PackageTooOld as exc:
         raise SystemExit(f"history-match: {exc}") from exc
     if args.document:
@@ -1061,7 +1124,7 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
         point_for(args.feed)
     except ValueError as exc:
         raise SystemExit(f"history-match: {exc}") from exc
-    space = space or parameter_space()
+    space = space or parameter_space(kind=args.space)
     measured = measured or package_measured(args.feed)
     try:
         if args.design_only:
@@ -1069,6 +1132,8 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
         else:
             runner = runner or PackageRunner(args.runs, jobs=args.jobs, threads=args.threads)
             doc = run_wave(args.runs, args.wave, args.feed, runner, space=space, measured=measured)
+    except SpaceMismatch as exc:
+        raise SystemExit(f"history-match: {exc}") from exc
     except NoNextWave as exc:
         print(f"history-match: {exc}", file=sys.stderr)
         return 3

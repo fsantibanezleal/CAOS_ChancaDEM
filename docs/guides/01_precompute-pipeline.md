@@ -83,10 +83,10 @@ the diff. Stages and what each command does: [architecture 05](../architecture/0
 
 ### History matching of the particle simulation (a study, hours)
 
-`python data-pipeline/run.py history-match` is the tool of the study that asks which values of seven parameters of `crushdem` 0.10.0
-(the fracture energy scale, the damage coefficient, the two coefficients of restitution, the rolling friction scale, the throw and the
+`python data-pipeline/run.py history-match` is the tool of the study that asks which values of the parameters of the laboratory-jaw simulation
+(`crushdem` 0.10.0 or later: the fracture energy scale, the damage coefficient, the two coefficients of restitution, the rolling friction scale, the throw and the
 nip angle, in the ranges of `pipeline/dem/history_match.py`) the measured throughput and net power of the laboratory jaw do not rule out
-(requirements DM-035 to DM-043). It is not part of the bake and no release depends on it. A wave is nine runs of the product's case with
+(requirements DM-035 to DM-043); `--space size-law` adds an eighth, the size exponent of the fracture energy (below). It is not part of the bake and no release depends on it. A wave is nine runs of the product's case with
 the seven values replaced, run through the product's own run path; after each wave a Gaussian-process emulator of the logarithm of the
 whole-run throughput and of the whole-run net power over their measured values is fitted to the runs the failed-run rule admits, and the next wave is
 drawn from the points that are not implausible (an implausibility of at most 3, with the variances stated in the module).
@@ -97,6 +97,19 @@ python data-pipeline/run.py history-match --wave 1 --runs <training root>/chanca
 python data-pipeline/run.py history-match --wave 2 --runs <training root>/chancadem-hm --feed 63/52 --jobs 9 --threads 1
 python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 31.5/26.5   # a held-out feed: points of wave 1's region
 python data-pipeline/run.py history-match --wave 1 --runs <training root>/chancadem-hm --feed 16/13.2 --jobs 9 --threads 1
+```
+
+The size-law space (requirements DM-051 to DM-053, `crushdem` 0.11.0) adds `size_exponent`, the exponent phi of the median fracture energy
+E50(d) = E_inf [1 + (d0/d)^phi], on a linear scale over 1.30 to 2.30 with the released value 1.82. The upper end is the largest phi of
+Tavares 2022 Table 1; below 1.30 the two coarse anchors of the ore are not fitted exactly (the amendment of 2026-12-13). The package refits
+E_inf and d0 through the two coarse single-particle classes at each phi. Its waves go in a runs folder of its own: a wave file of the other
+space in a folder is refused before anything is designed, run or written. The seven-parameter study stays as it is (default `--space seven`,
+its folder, its wave files, its document); the document is built for it only.
+
+```bash
+python data-pipeline/run.py history-match --space size-law --wave 1 --runs <training root>/chancadem-hm-size-law --design-only
+python data-pipeline/run.py history-match --space size-law --wave 1 --runs <training root>/chancadem-hm-size-law --jobs 9 --threads 1
+python data-pipeline/run.py history-match --space size-law --wave 1 --runs <training root>/chancadem-hm-size-law --feed 31.5/26.5
 ```
 
 The runs folder holds the raw records (named by the key of the seven values, so a run that exists is loaded and never run twice) and one
@@ -114,7 +127,7 @@ the candidates it predicts below 0, so the neighbourhood of a choked chamber lea
 completed runs enter. Running waves 1 and 2 again rewrites their files under the current rule from the
 stored runs; only the run again after a contact overflow is new. A wave drawn from an empty region
 is not designed: the command says so and exits with 3, which is the study's kill condition, not an error. The command refuses a `crushdem`
-below 0.10.0 and prints the install line. One run of the 63/52 mm feed is about an hour; nine at a time use nine cores.
+below 0.10.0 (below 0.11.0 with `--space size-law`) and prints the install line. One run of the 63/52 mm feed is about an hour; nine at a time use nine cores.
 
 The document of the study (requirements DM-044 to DM-047, catalog row `dem-history-match`) is built from the wave files once the study
 has read its verdict:

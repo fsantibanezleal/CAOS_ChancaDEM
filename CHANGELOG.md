@@ -4,6 +4,13 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [Unreleased]
+
+- Added: the size-law space of the history-matching tool (`run.py history-match --space size-law`): the seven parameters and
+  `size_exponent`, the exponent of the size law of the fracture energy, over 1.30 to 2.30, in a runs folder of its own
+  (DM-051 to DM-053, #185). Changed: `crushdem` 0.11.0 (the release that adds `Settings.size_exponent`, CD-030); the
+  seven-parameter space, its run keys and its wave files are unchanged.
+
 ## [0.19.001] · 2026-12-17
 
 The base moves to template 0.15.019 and shell 0.26.7 (#171). No method, data source or result changes. The release bake
