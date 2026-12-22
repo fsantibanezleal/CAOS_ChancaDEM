@@ -4,7 +4,7 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
-## [Unreleased]
+## [0.20.000] · 2026-12-22
 
 - Changed: contract `dem-history-match` 1.1.1 (patch): the descriptions of the schema and of `verdict` name the two studies by
   their package and parameters, without the coordination plan's wording, which the technical report's field table reproduced;
