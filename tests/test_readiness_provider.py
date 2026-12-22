@@ -194,11 +194,14 @@ def test_adversarial_the_history_match_row_is_missing_without_the_seven_paramete
     """DM-056: missing when the seven-parameter document is absent (the size-law document alone does not make it available), available
     when every present document is current, stale when any present one has another ``engine_version``."""
     current = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    # the version of an earlier release, read from VERSION so no version literal sits in code (check_version_coherence.py)
+    major, minor, patch = (int(part) for part in current.split("."))
+    older = f"{major}.{minor - 1:02d}.{patch:03d}" if minor else f"{major - 1}.99.{patch:03d}"
     assert _history_match_state(tmp_path / "a")["state"] == "missing"
     assert _history_match_state(tmp_path / "b", history_match_size_law=current)["state"] == "missing"
     assert _history_match_state(tmp_path / "c", history_match=current)["state"] == "available"
     assert _history_match_state(tmp_path / "d", history_match=current, history_match_size_law=current)["state"] == "available"
-    old = _history_match_state(tmp_path / "e", history_match=current, history_match_size_law="0.01.000")
-    assert old["state"] == "stale" and "0.01.000" in old["reason"]["en"]
-    assert _history_match_state(tmp_path / "f", history_match="0.01.000", history_match_size_law=current)["state"] == "stale"
-    assert _history_match_state(tmp_path / "g", history_match="0.01.000")["state"] == "stale"
+    old = _history_match_state(tmp_path / "e", history_match=current, history_match_size_law=older)
+    assert old["state"] == "stale" and older in old["reason"]["en"]
+    assert _history_match_state(tmp_path / "f", history_match=older, history_match_size_law=current)["state"] == "stale"
+    assert _history_match_state(tmp_path / "g", history_match=older)["state"] == "stale"
