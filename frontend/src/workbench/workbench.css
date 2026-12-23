@@ -1208,6 +1208,32 @@
   }
 }
 
+/* The replicates over seeds (views/demSeedReplicates.tsx, DM-067): the two charts side by side in sized containers, stacked on a narrow screen, and one line per seed in the table. */
+.cdem-seeds-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.cdem-seeds-chart {
+  position: relative;
+  min-width: 0;
+  height: 22rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.cdem-seeds-state {
+  display: block;
+}
+
+@media (max-width: 899px) {
+  .cdem-seeds-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* The Gap A section of the Benchmark (content/benchmark/gapA.tsx, GA-009): the verdict card's rows, the two charts in sized containers and the
    tables. The tables sit in the verdict table's restacking card (.cdem-vt), so on a phone each row is a block and nothing scrolls sideways. */
 .cdem-ga {

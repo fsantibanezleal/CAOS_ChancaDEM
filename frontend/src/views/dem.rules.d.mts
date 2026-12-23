@@ -23,6 +23,8 @@ export interface HistoryMatchMeasure {
   control?: { box: Box; section: Box } | null;
 }
 export function historyMatchLayoutProblems(m: HistoryMatchMeasure): string[];
+export function seedsLayoutProblems(m: { card: Box; charts: { id: string; box: Box }[]; tables: { id: string; columns: { name: string; left: number; right: number }[]; wrapper: { scrollWidth: number; clientWidth: number } }[] }): string[];
+export function seedsChangeProblems(before: { id: string; feed: string; marks: string }[], after: { id: string; feed: string; marks: string }[], pressed: string): string[];
 export function labelOverlapProblems(labels: { text: string; left: number; right: number; top: number; bottom: number }[]): string[];
 export function nullMarkProblems(marks: { id: string; box: Box }[], plot: Box): string[];
 export function stageShareProblems(stage: { width: number; height: number }, viewport: { width: number; height: number }, min?: number): string[];

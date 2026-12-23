@@ -1,0 +1,288 @@
+// The model of the replicates over seeds in the particle-simulation view (catalog row dem-seed-replicates; requirements DM-067 and DM-068):
+// pure functions over the document `dem/seed-replicates.json`, never over a number typed here. The only transformations are the two of the
+// spread: the factor exp(sd) and the interval exp(sqrt(variance_low)) to exp(sqrt(variance_high)). The means, the conditions and the outcome
+// are the document's own; a mean is shown only for a point with at least `thresholds.least_runs` entered runs, and a setting is called accepted
+// only when the document's `accepted` is true on a confirmed result.
+import type { DemSeedReplicates, Text } from '../lib/contract.types';
+import { feedClassText, type Num } from './demModel';
+import { HM_FEEDS, STATUS_NAME, type HmEntry, type HmFeed } from './demHistoryMatchModel';
+
+export type SeedResult = DemSeedReplicates['verdict']['result'];
+export type SeedQuantity = 'throughput' | 'net_power' | 'energy';
+export const SEED_QUANTITIES: SeedQuantity[] = ['throughput', 'net_power', 'energy'];
+type Feed = DemSeedReplicates['feeds'][number];
+type HeldFeed = Extract<Feed, { kind: 'held_out' }>;
+type HeldPoint = HeldFeed['points'][number];
+type HeldRun = HeldPoint['runs'][number];
+type Region = NonNullable<DemSeedReplicates['region']>['as_read'];
+
+const DASH = '–';
+const both = (en: string, es: string): Text => ({ en, es });
+const NOT_EVALUATED = both('not evaluated', 'no evaluado');
+const whole = (v: number, num: Num): string => num(v, { decimals: 0 });
+const join = (list: readonly string[], and: string): string => (list.length < 2 ? (list[0] ?? '') : `${list.slice(0, -1).join(', ')} ${and} ${list[list.length - 1]}`);
+const idNumber = (id: string): number => Number(id.replace(/\D/g, ''));
+
+/** The held-out feeds the document holds, in the order of the study. */
+export function heldFeeds(doc: DemSeedReplicates): HeldFeed[] {
+  const held = doc.feeds.filter((f): f is HeldFeed => f.kind === 'held_out');
+  return HM_FEEDS.flatMap((f) => held.filter((h) => h.feed_class === f));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The result.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export interface SeedVerdict {
+  result: SeedResult;
+  /** True only for a confirmed result whose document says `accepted`. */
+  accepted: boolean;
+  headline: Text;
+  evidence: Text;
+}
+
+/** "parameter set p4 meets" or "parameter sets p4 and p7 meet", with the verb asked for. */
+function sets(ids: readonly string[], verb: { en: [string, string]; es: [string, string] }): Text {
+  const many = ids.length !== 1;
+  return both(`parameter set${many ? 's' : ''} ${join(ids, 'and')} ${verb.en[many ? 1 : 0]}`, `${many ? 'los conjuntos de parámetros' : 'el conjunto de parámetros'} ${join(ids, 'y')} ${verb.es[many ? 1 : 0]}`);
+}
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+function headline(doc: DemSeedReplicates, accepted: boolean): Text {
+  const v = doc.verdict;
+  if (v.result === 'pending') return both('Not evaluated yet: the runs with other seeds are not complete.', 'Aún no evaluado: las corridas con otras semillas no están completas.');
+  if (v.result === 'spread_not_carrying')
+    return both(
+      'No parameter set meets the held-out condition at both feeds on the mean of its seeds, so the random draws of one run do not explain why none met it.',
+      'Ningún conjunto de parámetros cumple la condición reservada en ambas alimentaciones con el promedio de sus semillas, así que los sorteos aleatorios de una corrida no explican por qué ninguno la cumplió.',
+    );
+  if (v.result === 'to_confirm') {
+    const m = sets(v.points_meeting_on_mean ?? [], { en: ['meets', 'meet'], es: ['cumple', 'cumplen'] });
+    return both(
+      `${capital(m.en)} the held-out condition at both feeds on the mean of the seeds. These same runs chose ${(v.points_meeting_on_mean ?? []).length === 1 ? 'it' : 'them'}, so nothing is settled until new seeds confirm the choice.`,
+      `${capital(m.es)} la condición reservada en ambas alimentaciones con el promedio de las semillas. Fueron las mismas corridas las que eligieron, así que nada queda establecido hasta que semillas nuevas confirmen la elección.`,
+    );
+  }
+  if (v.result === 'not_confirmed') {
+    const m = v.points_meeting_on_mean ?? [];
+    return both(
+      `The chosen parameter sets (${join(m, 'and')}) do not meet the held-out condition at both feeds with the new seeds alone, so they are not confirmed.`,
+      `Los conjuntos de parámetros elegidos (${join(m, 'y')}) no cumplen la condición reservada en ambas alimentaciones solo con las semillas nuevas, así que no quedan confirmados.`,
+    );
+  }
+  const m = sets(doc.confirmation?.points_meeting ?? [], { en: ['also meets', 'also meet'], es: ['también cumple', 'también cumplen'] });
+  return accepted
+    ? both(
+        `Accepted: ${m.en} the held-out condition at both feeds with the new seeds alone, and the calibration region read with the spread has a candidate in the acceptance box.`,
+        `Aceptado: ${m.es} la condición reservada en ambas alimentaciones solo con las semillas nuevas, y la región de calibración leída con la dispersión tiene una candidata en la caja de aceptación.`,
+      )
+    : both(
+        `${capital(m.en)} the held-out condition at both feeds with the new seeds alone, but the calibration region read with the spread has no candidate in the acceptance box, so this is not an acceptance.`,
+        `${capital(m.es)} la condición reservada en ambas alimentaciones solo con las semillas nuevas, pero la región de calibración leída con la dispersión no tiene ninguna candidata en la caja de aceptación, así que no es una aceptación.`,
+      );
+}
+
+export function seedVerdict(doc: DemSeedReplicates, num: Num): SeedVerdict {
+  const v = doc.verdict;
+  const accepted = v.result === 'confirmed' && v.accepted === true;
+  const evidence =
+    v.readings === null || v.readings_that_differ === null
+      ? both('Readings on which the seeds disagree: not evaluated.', 'Lecturas en que las semillas no coinciden: no evaluado.')
+      : both(
+          `The seeds disagree on ${whole(v.readings_that_differ, num)} of ${whole(v.readings, num)} held-out readings (a reading is one parameter set at one held-out feed).`,
+          `Las semillas no coinciden en ${whole(v.readings_that_differ, num)} de ${whole(v.readings, num)} lecturas reservadas (una lectura es un conjunto de parámetros en una alimentación reservada).`,
+        );
+  return { result: v.result, accepted, headline: headline(doc, accepted), evidence };
+}
+
+/** What a seed is, and which seeds were read (and which confirmed, when there is a confirmation). */
+export function seedsSentence(doc: DemSeedReplicates, num: Num): Text {
+  const list = (seeds: readonly number[], and: string) => join(seeds.map((s) => whole(s, num)), and);
+  const confirm = doc.confirmation === null ? both('', '') : both(` The confirmation used seeds ${list(doc.confirmation.seeds, 'and')}.`, ` La confirmación usó las semillas ${list(doc.confirmation.seeds, 'y')}.`);
+  const first = whole(doc.seeds.read[0], num);
+  return both(
+    `The seed of a run draws the size and place of every rock fed, the strength of every rock and the fragments of every break; the settings of the point stay the same. The points were read with seeds ${list(doc.seeds.read, 'and')}; seed ${first} is the study’s own run.${confirm.en}`,
+    `La semilla de una corrida sortea el tamaño y el lugar de cada roca alimentada, la resistencia de cada roca y los fragmentos de cada rotura; los parámetros del punto no cambian. Los puntos se leyeron con las semillas ${list(doc.seeds.read, 'y')}; la semilla ${first} es la corrida propia del estudio.${confirm.es}`,
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The spread between seeds.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export interface SpreadRow {
+  feed: string;
+  points: number;
+  runs: number;
+  dof: number;
+  text: Record<SeedQuantity, Text>;
+}
+
+export function spreadRows(doc: DemSeedReplicates, num: Num): SpreadRow[] {
+  const f = (v: number) => num(v, { digits: 3 });
+  return doc.feeds.map((feed) => {
+    const s = feed.spread;
+    const cell = (q: SeedQuantity): Text => {
+      const x = s[q];
+      if (x === null) {
+        const n = whole(doc.thresholds.least_runs, num);
+        return both(`${DASH} (no point with ${n} runs that entered)`, `${DASH} (ningún punto con ${n} corridas admitidas)`);
+      }
+      const factor = f(Math.exp(x.sd));
+      const low = f(Math.exp(Math.sqrt(x.variance_low)));
+      const high = f(Math.exp(Math.sqrt(x.variance_high)));
+      return both(`times ${factor} (${low} to ${high})`, `por ${factor} (${low} a ${high})`);
+    };
+    return { feed: feed.feed_class, points: s.points, runs: s.runs, dof: s.degrees_of_freedom, text: { throughput: cell('throughput'), net_power: cell('net_power'), energy: cell('energy') } };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Every point at every seed.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** The mean of a point, shown only with at least `least` entered runs. */
+const meanOf = (p: HeldPoint, least: number): HeldPoint['mean_ratios'] => (p.entered >= least ? p.mean_ratios : null);
+
+export interface SeedMark {
+  seed: number;
+  ratio: number;
+  entry: HmEntry;
+  status: string;
+  meets: boolean | null;
+}
+
+export interface SeedPlot {
+  feed: HmFeed;
+  quantity: SeedQuantity;
+  points: { id: string; marks: SeedMark[]; mean: number | null }[];
+  /** The limit of the held-out condition for the quantity; none for net power. */
+  limit: number | null;
+  frame: { x: [number, number]; y: [number, number] };
+}
+
+const decade = (v: number): number => 10 ** Math.floor(Math.log10(v));
+const snapDown = (v: number): number => {
+  const m = v / decade(v);
+  return (m >= 5 ? 5 : m >= 2 ? 2 : 1) * decade(v);
+};
+const snapUp = (v: number): number => {
+  const m = v / decade(v);
+  return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * decade(v);
+};
+/** The room left between the outermost value and the edge of the log axis, so a mark is not cut by it. */
+const ROOM = 1.15;
+
+export function seedPlot(doc: DemSeedReplicates, feed: HmFeed, quantity: SeedQuantity): SeedPlot | null {
+  const held = heldFeeds(doc).find((f) => f.feed_class === feed);
+  if (!held) return null;
+  const limit = quantity === 'throughput' ? doc.thresholds.held_out.throughput_max : quantity === 'energy' ? doc.thresholds.held_out.energy_min : null;
+  const points = held.points.map((p) => ({
+    id: p.id,
+    marks: p.runs.flatMap((r): SeedMark[] => (r.ratios === null ? [] : [{ seed: r.seed, ratio: r.ratios[quantity], entry: r.emulator_entry ?? 'none', status: r.status, meets: r.meets }])),
+    mean: meanOf(p, doc.thresholds.least_runs)?.[quantity] ?? null,
+  }));
+  const values = [...points.flatMap((p) => [...p.marks.map((m) => m.ratio), ...(p.mean === null ? [] : [p.mean])]), ...(limit === null ? [] : [limit])];
+  const y: [number, number] = values.length === 0 ? [0.1, 10] : [snapDown(Math.min(...values) / ROOM), snapUp(Math.max(...values) * ROOM)];
+  return { feed, quantity, points, limit, frame: { x: [-0.5, points.length - 0.5], y } };
+}
+
+const BOUND = both('choked (upper bound of throughput)', 'atascada (cota superior de la capacidad)');
+
+export interface SeedState {
+  seed: number;
+  entry: HmEntry;
+  meets: boolean | null;
+  text: Text;
+}
+
+export interface SeedCell {
+  seeds: SeedState[];
+  entered: number;
+  /** The mean ratios of the entered runs; null with fewer than the least runs. */
+  throughput: number | null;
+  energy: number | null;
+  meets: boolean | null;
+  /** Why there is no mean; null when there is one. */
+  why: Text | null;
+}
+
+export interface SeedHeldRow {
+  id: string;
+  /** Null when the document holds no such feed. */
+  feeds: Record<HmFeed, SeedCell | null>;
+  /** Whether the mean meets at both held-out feeds; null when a feed is absent. */
+  atBoth: boolean | null;
+}
+
+function stateOf(r: HeldRun): SeedState {
+  const entry: HmEntry = r.emulator_entry ?? 'none';
+  const status = STATUS_NAME[r.status] ?? both(r.status, r.status);
+  const text = r.ratios === null ? both(`${DASH} (${status.en})`, `${DASH} (${status.es})`) : entry === 'choked' ? BOUND : r.meets ? both('meets', 'cumple') : both('does not meet', 'no cumple');
+  return { seed: r.seed, entry, meets: entry === 'choked' ? false : r.meets, text };
+}
+
+function rowsOf(doc: DemSeedReplicates, feeds: readonly { feed_class: HmFeed; points: HeldPoint[] }[], num: Num): SeedHeldRow[] {
+  const least = doc.thresholds.least_runs;
+  const cellOf = (feed: HmFeed, id: string): SeedCell | null => {
+    const p = feeds.find((f) => f.feed_class === feed)?.points.find((q) => q.id === id);
+    if (!p) return null;
+    const mean = meanOf(p, least);
+    const n = whole(least, num);
+    return {
+      seeds: p.runs.map(stateOf),
+      entered: p.entered,
+      throughput: mean?.throughput ?? null,
+      energy: mean?.energy ?? null,
+      meets: mean === null ? null : p.meets_on_mean,
+      why: mean === null ? both(`fewer than ${n} runs entered`, `menos de ${n} corridas admitidas`) : null,
+    };
+  };
+  const ids = [...new Set(feeds.flatMap((f) => f.points.map((p) => p.id)))].sort((a, b) => idNumber(a) - idNumber(b));
+  return ids.map((id) => {
+    const cells = { '31.5/26.5': cellOf('31.5/26.5', id), '16/13.2': cellOf('16/13.2', id) };
+    const atBoth = HM_FEEDS.some((f) => cells[f] === null) ? null : HM_FEEDS.every((f) => cells[f]!.meets === true);
+    return { id, feeds: cells, atBoth };
+  });
+}
+
+export const heldOutRows = (doc: DemSeedReplicates, num: Num): SeedHeldRow[] => rowsOf(doc, heldFeeds(doc), num);
+
+/** The chosen points with their new seeds; empty without a confirmation. */
+export const confirmationRows = (doc: DemSeedReplicates, num: Num): SeedHeldRow[] => (doc.confirmation === null ? [] : rowsOf(doc, doc.confirmation.feeds, num));
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The calibration region read twice.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+export interface SeedRegionRow {
+  id: 'as_read' | 'with_spread';
+  name: Text;
+  text: Text;
+  /** The document's own English reason for a region that is not there. */
+  quote: string | null;
+}
+
+export function regionRows(doc: DemSeedReplicates, num: Num): SeedRegionRow[] {
+  const row = (id: SeedRegionRow['id'], name: Text, r: Region | null | undefined): SeedRegionRow => {
+    if (r === undefined) return { id, name, text: NOT_EVALUATED, quote: null };
+    if (r === null) return { id, name, text: both(`${DASH} (the calibration feed has no spread)`, `${DASH} (la alimentación de calibración no tiene dispersión)`), quote: null };
+    if (r.non_implausible === null || r.candidates === null) return { id, name, text: both(DASH, DASH), quote: r.reason };
+    return {
+      id,
+      name,
+      text: both(
+        `${whole(r.non_implausible, num)} of ${whole(r.candidates, num)} candidates not implausible, ${whole(r.in_box, num)} of them in the box`,
+        `${whole(r.non_implausible, num)} de ${whole(r.candidates, num)} candidatas no implausibles, ${whole(r.in_box, num)} de ellas en la caja`,
+      ),
+      quote: r.reason,
+    };
+  };
+  return [
+    row('as_read', both('as the study read it', 'como la leyó el estudio'), doc.region?.as_read),
+    row('with_spread', both('with the spread between seeds', 'con la dispersión entre semillas'), doc.region === null ? undefined : doc.region.with_spread),
+  ];
+}
+
+/** The feeds with runs in the document, as text. */
+export const feedsPresent = (doc: DemSeedReplicates, num: Num, lang: 'en' | 'es'): string => join(doc.feeds.map((f) => `${feedClassText(f.feed_class, num)} mm`), lang === 'es' ? 'y' : 'and');

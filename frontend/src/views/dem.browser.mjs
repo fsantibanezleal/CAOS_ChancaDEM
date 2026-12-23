@@ -39,7 +39,7 @@
 //             (restacked on a phone, no sideways scroll), the region share chart and the ratio plane stand inside their cards, and the acceptance box, the
 //             limits and every mark the plane draws lie inside its plot; when it is not, the section says so and draws no card, no chart and no table;
 //   node src/views/dem.browser.mjs <origin>   checks a running build on its own
-import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, numberBreakProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, historyMatchLayoutProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
+import { axisNoteProblems, calibrationMarkProblems, chartOverlapProblems, classContrastProblems, columnAlignmentProblems, columnWidthProblems, decimalProblems, hiddenFocusProblems, keyClearProblems, keyGlyphProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, leaderProductProblems, limitLanguageProblems, limitsLayoutProblems, markCountProblems, numberBreakProblems, markDriftProblems, markShapeProblems, observationRowProblems, overflowProblems, overlayInsideProblems, plotHeightProblems, readerTableProblems, readoutLineProblems, readoutNamesProblems, settingLabelProblems, shellChartProblems, shellDescriptionProblems, slotHoldProblems, stableBoxProblems, stageGeometryProblems, stageShare, stageTimesProblems, historyMatchLayoutProblems, seedsChangeProblems, seedsLayoutProblems, verdictLayoutProblems, viewRangeProblems, zeroLineProblems, zoomOffProblems } from './dem.rules.mjs';
 
 const SIZES = [
   { width: 1280, height: 800 },
@@ -169,6 +169,72 @@ async function checkHistory(page, where, ok) {
       await page.waitForSelector(`[data-hm-shown="${h.studies[0].id}"]`, { timeout: 20000 });
     }
   }
+}
+
+/** The card of the replicates over seeds (DM-067): the boxes of its charts, tables, marks and key, in CSS pixels; null when the build draws none. */
+async function measureSeeds(page) {
+  return page.evaluate(() => {
+    const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+    const root = document.querySelector('[data-seeds]');
+    if (!root) return { card: null, drawn: document.querySelectorAll('[data-seeds-chart], [data-seeds-row], [data-seeds-overlay], [data-seeds-key]').length };
+    const card = box(root.closest('figure.caos-plot').getBoundingClientRect());
+    const stacked = window.innerWidth < 900;
+    const charts = [...root.querySelectorAll('[data-seeds-chart]')].map((el) => {
+      const id = el.getAttribute('data-seeds-chart');
+      const plot = el.querySelector('.u-over');
+      const items = [...el.querySelectorAll('[data-mark], [data-limit]')];
+      return {
+        id,
+        feed: el.getAttribute('data-feed'),
+        box: box(el.getBoundingClientRect()),
+        plot: plot ? box(plot.getBoundingClientRect()) : null,
+        marks: items.map((m) => m.getAttribute('transform') ?? m.getAttribute('y1')).join('|'),
+        items: items.map((m, i) => ({ id: `${id}: ${m.getAttribute('data-mark') ?? 'limit'}#${i}`, box: box(m.getBoundingClientRect()) })),
+      };
+    });
+    const tables = [...root.querySelectorAll('table[data-seeds-table-of]')].map((table) => {
+      const wrapper = table.closest('.cdem-tablewrap');
+      const cells = stacked ? [...table.querySelectorAll('tbody tr:first-child th, tbody tr:first-child td')] : [...table.querySelectorAll('thead th')];
+      return {
+        id: table.getAttribute('data-seeds-table-of'),
+        columns: cells.map((c) => ({ name: (stacked ? (c.getAttribute('data-label') ?? c.textContent) : c.textContent) ?? '', left: c.getBoundingClientRect().left, right: c.getBoundingClientRect().right })),
+        wrapper: { scrollWidth: wrapper.scrollWidth, clientWidth: wrapper.clientWidth },
+      };
+    });
+    const keyEl = root.querySelector('[data-seeds-key]');
+    const bottoms = [...root.querySelectorAll('[data-seeds-chart] .caos-chart-plot, [data-seeds-chart] .caos-chart-axis-title, [data-seeds-chart] .caos-chart-foot, [data-seeds-chart] .caos-chart-readout, [data-seeds-chart] canvas')].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map((r) => r.bottom);
+    const key = [];
+    if (keyEl && bottoms.length) {
+      key.push({ id: 'the key of the replicates', keyTop: keyEl.getBoundingClientRect().top, contentBottom: Math.max(...bottoms) });
+      const below = keyEl.nextElementSibling;
+      if (below) key.push({ id: 'the table under the key', keyTop: below.getBoundingClientRect().top, contentBottom: keyEl.getBoundingClientRect().bottom });
+    }
+    const feeds = [...root.querySelectorAll('button[data-seeds-feed]')].map((b) => ({ id: b.getAttribute('data-seeds-feed'), pressed: b.getAttribute('aria-pressed') === 'true' }));
+    return { card, charts, tables, key, feeds };
+  });
+}
+
+/** The checks of the card of the replicates over seeds at one place, on the document of the build; without a card nothing of it is drawn. */
+async function checkSeeds(page, where, ok) {
+  await page.waitForSelector('[data-seeds-loading]', { state: 'detached', timeout: 20000 }).catch(() => undefined);
+  const s = await measureSeeds(page);
+  if (s.card === null) {
+    ok(s.drawn === 0, `${where}: without the card of the replicates nothing of it is drawn (${s.drawn} elements)`);
+    return;
+  }
+  if (s.feeds.length === 0) return; // a pending document with no held-out feed has no chart
+  ok(s.charts.length === 2 && s.charts.every((c) => c.plot), `${where}: the replicates draw two charts (${s.charts.length})`);
+  for (const p of seedsLayoutProblems(s)) ok(false, `${where}: ${p}`);
+  for (const c of s.charts) if (c.plot) for (const p of overlayInsideProblems(c.items, c.plot, 8)) ok(false, `${where}: ${p}`);
+  for (const p of keyClearProblems(s.key)) ok(false, `${where}: ${p}`);
+  const other = s.feeds.find((f) => !f.pressed);
+  if (!other) return;
+  await page.click(`button[data-seeds-feed="${other.id}"]`);
+  await page.waitForSelector(`[data-seeds-chart][data-feed="${other.id}"] .u-over`, { timeout: 20000 });
+  await page.waitForTimeout(600);
+  const o = await measureSeeds(page);
+  for (const p of seedsChangeProblems(s.charts, o.charts, other.id)) ok(false, `${where}: ${p}`);
+  await page.click(`button[data-seeds-feed="${s.feeds[0].id}"]`);
 }
 
 /** Everything the rules need, measured on the open page, in CSS pixels. */
@@ -884,6 +950,7 @@ export async function demChecks({ browser, base, ok }) {
             if (point === POINTS[0]) {
               // the history-matching section is the same at every point of the choice: measured once per size, theme and language, for both studies when both are in the build (DM-058)
               await checkHistory(page, where, ok);
+              await checkSeeds(page, where, ok);
             }
             ok(m.verdict !== null, `${where}: the verdict table is on the page`);
             if (m.verdict) for (const p of verdictLayoutProblems(m.verdict)) ok(false, `${where}: ${p}`);

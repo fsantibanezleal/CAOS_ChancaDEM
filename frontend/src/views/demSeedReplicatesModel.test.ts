@@ -1,0 +1,187 @@
+// The model of the replicates over seeds (DM-067, DM-068), on the planted document `tests/fixtures/dem/seed-replicates-planted.json` (study
+// seven, result confirmed, one choked run, one run without ratios) and on copies planted from it: each result in both languages, the spread per
+// feed, every point at every seed with its mean, the held-out and confirmation rows and the region read with the spread. Every expected number
+// is read from the document here.
+import { formatNumber } from '@fasl-work/caos-app-shell';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { DemSeedReplicates } from '../lib/contract.types';
+import { confirmationRows, heldOutRows, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows } from './demSeedReplicatesModel';
+
+const doc = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/seed-replicates-planted.json', import.meta.url), 'utf8')) as DemSeedReplicates;
+type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
+const copy = (): Mutable<DemSeedReplicates> => JSON.parse(JSON.stringify(doc)) as Mutable<DemSeedReplicates>;
+const en = (v: number, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'en', o);
+const es = (v: number, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'es', o);
+const held = (d: DemSeedReplicates | Mutable<DemSeedReplicates>, i: number) => d.feeds[i] as Mutable<Extract<DemSeedReplicates['feeds'][number], { kind: 'held_out' }>>;
+/** The word said of a parameter set taken as good, in either language (the acceptance box keeps its name). */
+const ACCEPTED = /\baccepted\b|\bacept(ado|ada|ados|adas)\b/i;
+
+type Result = DemSeedReplicates['verdict']['result'];
+function planted(result: Result, accepted: boolean | null): Mutable<DemSeedReplicates> {
+  const d = copy();
+  d.verdict.result = result;
+  d.verdict.accepted = accepted;
+  if (result === 'pending') {
+    d.verdict.pending_reason = 'the file replicates-wave-04-16-13.2.json is absent';
+    d.verdict.readings = null;
+    d.verdict.readings_that_differ = null;
+    d.verdict.points_meeting_on_mean = null;
+    d.region = null;
+    d.confirmation = null;
+    d.feeds = d.feeds.slice(0, 2);
+  }
+  if (result === 'spread_not_carrying') {
+    d.verdict.points_meeting_on_mean = [];
+    d.confirmation = null;
+  }
+  if (result === 'to_confirm') d.confirmation = null;
+  if (result === 'not_confirmed') d.confirmation!.points_meeting = [];
+  return d;
+}
+
+describe('the verdict of the replicates (DM-068)', () => {
+  it('each result has its own headline in both languages, and the accepted word is said only of an accepted document', () => {
+    const cases: [Result, boolean | null, RegExp, RegExp][] = [
+      ['pending', null, /not evaluated yet/i, /aún no evaluado/i],
+      ['spread_not_carrying', false, /the random draws of one run do not explain why none met it/i, /los sorteos aleatorios de una corrida no explican por qué/i],
+      ['to_confirm', null, /same runs chose/i, /las mismas corridas/i],
+      ['confirmed', true, /^Accepted: parameter set p4/, /^Aceptado: el conjunto de parámetros p4/],
+      ['confirmed', false, /no candidate in the acceptance box, so this is not an acceptance/i, /ninguna candidata en la caja de aceptación, así que no es una aceptación/i],
+      ['not_confirmed', false, /do not meet the held-out condition at both feeds with the new seeds alone/i, /no cumplen la condición reservada/i],
+    ];
+    for (const [result, accepted, enRe, esRe] of cases) {
+      const s = seedVerdict(planted(result, accepted), en);
+      expect(s.headline.en, result).toMatch(enRe);
+      expect(s.headline.es, result).toMatch(esRe);
+      const said = ACCEPTED.test(`${s.headline.en} ${s.evidence.en}`) || ACCEPTED.test(`${s.headline.es} ${s.evidence.es}`);
+      expect(said, `${result} ${accepted}`).toBe(accepted === true);
+    }
+  });
+  it('adversarial: an accepted flag on a result that is not confirmed never gives the word accepted', () => {
+    for (const result of ['to_confirm', 'not_confirmed', 'spread_not_carrying', 'pending'] as const) {
+      const s = seedVerdict(planted(result, true), en);
+      expect(`${s.headline.en} ${s.headline.es}`, result).not.toMatch(ACCEPTED);
+    }
+  });
+  it('the evidence counts the readings on which the seeds disagree, and says not evaluated while pending', () => {
+    expect(seedVerdict(doc, en).evidence.en).toContain(`${en(doc.verdict.readings_that_differ!)} of ${en(doc.verdict.readings!)}`);
+    expect(seedVerdict(doc, es).evidence.es).toContain(`${es(doc.verdict.readings_that_differ!)} de ${es(doc.verdict.readings!)}`);
+    expect(seedVerdict(planted('pending', null), en).evidence.en).toContain('not evaluated');
+  });
+  it('several chosen points are named together', () => {
+    const d = planted('to_confirm', null);
+    d.verdict.points_meeting_on_mean = ['p4', 'p7'];
+    expect(seedVerdict(d, en).headline.en).toContain('Parameter sets p4 and p7 meet');
+    expect(seedVerdict(d, en).headline.es).toContain('Los conjuntos de parámetros p4 y p7 cumplen');
+  });
+  it('a seed is said as the three things it draws, never as the feed alone', () => {
+    const s = seedsSentence(doc, en);
+    for (const re of [/size and place of every rock/, /strength of every rock/, /fragments of every break/]) expect(s.en).toMatch(re);
+    for (const re of [/tamaño y el lugar de cada roca/, /resistencia de cada roca/, /fragmentos de cada rotura/]) expect(s.es).toMatch(re);
+    for (const result of ['pending', 'spread_not_carrying', 'to_confirm', 'confirmed', 'not_confirmed'] as const) {
+      const v = seedVerdict(planted(result, null), en);
+      expect(`${v.headline.en} ${v.headline.es}`, result).not.toMatch(/random feed|alimentaci[oó]n(es)? aleatoria/i);
+    }
+  });
+  it('the seeds read are the document’s', () => {
+    expect(seedsSentence(doc, en).en).toContain('1, 2 and 3');
+    expect(seedsSentence(doc, en).en).toContain('4, 5 and 6');
+    expect(seedsSentence(planted('to_confirm', null), en).en).not.toContain('4, 5 and 6');
+  });
+});
+
+describe('the spread between seeds (DM-067)', () => {
+  it('is the factor exp(sd) with its interval, per feed and quantity', () => {
+    const rows = spreadRows(doc, en);
+    expect(rows.map((r) => r.feed)).toEqual(['63/52', '31.5/26.5', '16/13.2']);
+    const s = doc.feeds[0].spread.throughput!;
+    expect(rows[0].text.throughput.en).toBe(`times ${en(Math.exp(s.sd), { digits: 3 })} (${en(Math.exp(Math.sqrt(s.variance_low)), { digits: 3 })} to ${en(Math.exp(Math.sqrt(s.variance_high)), { digits: 3 })})`);
+    expect(spreadRows(doc, es)[0].text.throughput.es).toContain(`por ${es(Math.exp(s.sd), { digits: 3 })}`);
+    expect([rows[0].points, rows[0].runs, rows[0].dof]).toEqual([9, 27, 18]);
+  });
+  it('adversarial: a null spread is a dash and the reason, from the least runs of the document', () => {
+    const d = copy();
+    d.feeds[1].spread.energy = null;
+    d.thresholds.least_runs = 3;
+    const r = spreadRows(d, en)[1];
+    expect(r.text.energy.en).toBe('– (no point with 3 runs that entered)');
+    expect(r.text.throughput.en).toContain('times');
+  });
+});
+
+describe('every point at every seed (DM-067)', () => {
+  it('the plot holds the marks of the runs with ratios, the mean, the limit of the quantity and a frame around them', () => {
+    const p = seedPlot(doc, '31.5/26.5', 'throughput')!;
+    expect(p.points).toHaveLength(9);
+    expect(p.limit).toBe(doc.thresholds.held_out.throughput_max);
+    expect(seedPlot(doc, '31.5/26.5', 'energy')!.limit).toBe(doc.thresholds.held_out.energy_min);
+    expect(seedPlot(doc, '31.5/26.5', 'net_power')!.limit).toBeNull();
+    const p0 = p.points[0];
+    expect(p0.marks.map((m) => [m.seed, m.entry])).toEqual([[1, 'complete'], [2, 'choked'], [3, 'complete']]);
+    expect(p0.mean).toBe(held(doc, 1).points[0].mean_ratios!.throughput);
+    // the run without ratios has no mark
+    expect(seedPlot(doc, '16/13.2', 'throughput')!.points[1].marks.map((m) => m.seed)).toEqual([1, 2]);
+    for (const q of p.points) for (const m of q.marks) expect(m.ratio > p.frame.y[0] && m.ratio < p.frame.y[1], `${q.id} ${m.seed}`).toBe(true);
+    expect(p.limit! > p.frame.y[0] && p.limit! < p.frame.y[1]).toBe(true);
+  });
+  it('adversarial: a choked run of any value never moves the mean, and a point with fewer than the least entered runs has no mean', () => {
+    const d = copy();
+    held(d, 1).points[0].runs[1].ratios!.throughput = 500;
+    expect(seedPlot(d, '31.5/26.5', 'throughput')!.points[0].mean).toBe(held(doc, 1).points[0].mean_ratios!.throughput);
+    const f = seedPlot(d, '31.5/26.5', 'throughput')!;
+    expect(500 < f.frame.y[1]).toBe(true);
+    // a mean the document states for a point with one entered run is not shown
+    const e = copy();
+    held(e, 1).points[0].entered = 1;
+    expect(seedPlot(e, '31.5/26.5', 'throughput')!.points[0].mean).toBeNull();
+    expect(heldOutRows(e, en)[0].feeds['31.5/26.5']!.throughput).toBeNull();
+    expect(heldOutRows(e, en)[0].feeds['31.5/26.5']!.why!.en).toBe('fewer than 2 runs entered');
+  });
+  it('the held-out rows give the state of each seed, the entered count, the means and whether the point meets at both feeds', () => {
+    const rows = heldOutRows(doc, en);
+    expect(rows.map((r) => r.id)).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
+    const p0 = rows[0].feeds['31.5/26.5']!;
+    expect(p0.seeds.map((s) => s.text.en)).toEqual(['does not meet', 'choked (upper bound of throughput)', 'does not meet']);
+    expect(p0.entered).toBe(2);
+    expect(rows[1].feeds['16/13.2']!.seeds[2].text.en).toBe('– (worker error)');
+    expect(rows[1].feeds['16/13.2']!.seeds[2].text.es).toBe('– (error del proceso)');
+    expect(rows[4].atBoth).toBe(true);
+    expect(rows.filter((r) => r.atBoth)).toHaveLength(1);
+  });
+  it('adversarial: a point meeting on the mean at one feed only does not meet at both; an absent feed leaves it not evaluated', () => {
+    const d = copy();
+    held(d, 2).points[4].meets_on_mean = false;
+    expect(heldOutRows(d, en)[4].atBoth).toBe(false);
+    const one = planted('pending', null);
+    const rows = heldOutRows(one, en);
+    expect(rows[4].feeds['16/13.2']).toBeNull();
+    expect(rows[4].atBoth).toBeNull();
+  });
+  it('the confirmation rows hold the chosen points and their new seeds, and are empty without a confirmation', () => {
+    const rows = confirmationRows(doc, en);
+    expect(rows.map((r) => r.id)).toEqual(['p4']);
+    expect(rows[0].feeds['31.5/26.5']!.seeds.map((s) => s.seed)).toEqual([4, 5, 6]);
+    expect(rows[0].atBoth).toBe(true);
+    expect(confirmationRows(planted('to_confirm', null), en)).toEqual([]);
+  });
+});
+
+describe('the region read with the spread (DM-067)', () => {
+  it('gives the candidates not implausible and in the box, as read and with the spread', () => {
+    const rows = regionRows(doc, en);
+    expect(rows.map((r) => r.id)).toEqual(['as_read', 'with_spread']);
+    expect(rows[0].text.en).toContain(`${en(doc.region!.as_read.non_implausible!, { decimals: 0 })} of ${en(doc.region!.as_read.candidates!, { decimals: 0 })}`);
+    expect(rows[1].text.en).toContain(`${en(doc.region!.with_spread!.in_box, { decimals: 0 })} of them in the box`);
+  });
+  it('adversarial: a pending document, a missing spread reading and a region with a reason are said, never zero', () => {
+    for (const r of regionRows(planted('pending', null), en)) expect(r.text.en).toContain('not evaluated');
+    const d = copy();
+    d.region!.with_spread = null;
+    expect(regionRows(d, en)[1].text.en).toContain('–');
+    const e = copy();
+    e.region!.as_read = { candidates: null, non_implausible: null, screened_out: null, in_box: 0, reason: 'too few runs', noise_variance: null };
+    expect(regionRows(e, en)[0].quote).toBe('too few runs');
+    expect(regionRows(e, en)[0].text.en).not.toContain('0 of');
+  });
+});
