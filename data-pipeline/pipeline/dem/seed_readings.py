@@ -15,7 +15,9 @@ wave's own run) and from the four calibration wave files, and were written befor
   emulators and as a term of the implausibility, beside the region as the study read it.
 
 ``outcome``: ``pending`` while a file is missing; ``spread_not_carrying`` when B does not hold; otherwise ``to_confirm`` with the points that
-meet B. Those points were chosen by their result, so new seeds decide them, never these.
+meet B. Those points were chosen by their result, so new seeds decide them, never these (requirement DM-063): with both files of
+``seed_replicates.run_confirmation`` present the outcome is ``confirmed`` when one point meets reading B's condition at both feeds on the new
+runs alone, else ``not_confirmed``. ``accepted`` is true only when it is confirmed and reading C's region holds a candidate in the acceptance box.
 """
 from __future__ import annotations
 
@@ -139,10 +141,13 @@ def read(runs_dir: str | Path, space: hm.Space) -> dict:
                 missing.append(hm.wave_path(folder, WAVE, f).name)
             else:
                 hm._check_space(d, space, sr.replicates_path(folder, WAVE, f))
+                if d["seeds"] != list(sr.READ_SEEDS):
+                    raise ValueError(f"the replicates at {f} hold the seeds {d['seeds']}, and the readings take {list(sr.READ_SEEDS)}")
                 sr.validate_replicates(d, src)
     out: dict[str, Any] = {"wave": WAVE, "missing": missing, "spread": {f: None if d is None else spread(d) for f, d in reps.items()},
                            "held_out": {f: None if reps[f] is None else held_out(reps[f]) for f in hd.HELD_OUT_FEEDS},
-                           "readings_that_differ": None, "points_meeting_on_mean": None, "region": None, "outcome": "pending"}
+                           "readings_that_differ": None, "points_meeting_on_mean": None, "region": None, "confirmation": None,
+                           "accepted": None, "outcome": "pending"}
     if missing:
         return out
     values = [{r["id"].rsplit("-", 1)[1]: r["values"] for r in reps[f]["runs"]} for f in hd.HELD_OUT_FEEDS]
@@ -154,5 +159,31 @@ def read(runs_dir: str | Path, space: hm.Space) -> dict:
     cal = out["spread"][hm.CALIBRATION_FEED]
     v_sim = None if cal["throughput"] is None else {j: cal[j]["variance"] for j in hm.OUTPUTS}
     out["region"] = {"as_read": _region(waves, space, None), "with_spread": None if v_sim is None else _region(waves, space, v_sim)}
-    out["outcome"] = "to_confirm" if out["points_meeting_on_mean"] else "spread_not_carrying"
+    if not out["points_meeting_on_mean"]:
+        out.update(outcome="spread_not_carrying", accepted=False)
+        return out
+    out["confirmation"] = _confirmation(folder, space, out["points_meeting_on_mean"])
+    if out["confirmation"] is None:
+        out["outcome"] = "to_confirm"
+        return out
+    out["outcome"] = "confirmed" if out["confirmation"]["points_meeting"] else "not_confirmed"
+    with_spread = out["region"]["with_spread"]
+    out["accepted"] = out["outcome"] == "confirmed" and with_spread is not None and with_spread["in_box"] > 0
     return out
+
+
+def _confirmation(folder: Path, space: hm.Space, chosen: Sequence[str]) -> dict | None:
+    """The condition on the mean of the new runs alone for the points chosen, ``None`` until both feeds have their file."""
+    docs = {}
+    for f in hd.HELD_OUT_FEEDS:
+        path = sr.confirmation_path(folder, WAVE, f)
+        doc = hm.read_wave(path)
+        if doc is None:
+            return None
+        hm._check_space(doc, space, path)
+        sr.validate_confirmation(doc, hm.read_wave(hm.wave_path(folder, WAVE, f)))
+        if [i.rsplit("-", 1)[1] for i in doc["points"]] != list(chosen):
+            raise ValueError(f"{path.name} holds the points {doc['points']}, and the readings chose {list(chosen)}")
+        docs[f] = held_out(doc)
+    meeting = [{r["id"] for r in rows if r["meets_on_mean"]} for rows in docs.values()]
+    return {"seeds": list(sr.CONFIRM_SEEDS), "held_out": docs, "points_meeting": sorted(set.intersection(*meeting), key=lambda s: int(s[1:]))}

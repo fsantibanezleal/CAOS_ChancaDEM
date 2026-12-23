@@ -209,7 +209,13 @@ included, with its status, its entry under the wave's failed-run rule and its ra
 `pipeline.dem.seed_readings.read(<folder>, <space>)` reads those files with the four calibration waves (requirement DM-062): the spread between seeds
 at each feed with its interval, how many held-out readings change with the seed, the held-out condition on the geometric mean of each point's runs, and
 the calibration region with that spread as the emulators' noise and as a term of the implausibility. Its outcome is `pending`, `spread_not_carrying` or
-`to_confirm`; it never accepts a point, because the points were chosen by the runs it reads.
+`to_confirm`; these runs never accept a point, because they chose it. The points to confirm run again with seeds nobody read (requirement DM-063):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --confirm --runs <folder>      # the points, both held-out feeds and seeds 4, 5 and 6 come from the rules
+```
+
+It writes `confirmation-wave-04-<feed>.json`, and the outcome becomes `confirmed` or `not_confirmed` on those runs alone.
 
 ## Check
 

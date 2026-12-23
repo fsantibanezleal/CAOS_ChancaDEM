@@ -9,6 +9,10 @@ Every job of the command shares one pool of processes, the longest first (by the
 others back. A contact overflow runs again once with ``max_contacts`` 64, as in a wave.
 
 Nothing here reads a verdict: the wave files are only read, and the readings of the studies stay those of their own single seed.
+
+``--confirm`` runs the last step of the rules (requirement DM-063): the points that meet the held-out condition on the mean of their runs
+(``seed_readings``, reading B) were chosen by those runs, so they run again at both held-out feeds with the seeds of ``CONFIRM_SEEDS`` and
+``confirmation-<wave file name>`` holds the new runs alone. The command takes the points from the readings and never from its caller.
 """
 from __future__ import annotations
 
@@ -25,6 +29,9 @@ from . import points as P
 from . import runs as R
 
 SCHEMA = "chancadem.hm.replicates/v1"
+CONFIRMATION_SCHEMA = "chancadem.hm.confirmation/v1"
+READ_SEEDS = (1, 2, 3)             # the seeds the readings take, the wave's own run first [seed]
+CONFIRM_SEEDS = (4, 5, 6)          # the seeds of the confirmation, none of them read before [seed]
 WAVE_FIELDS = ("status", "error", "throughput_whole_run_kg_h", "net_power_whole_run_kw", "wall_s", "passed_share", "emulator_entry", "rerun")
 
 
@@ -80,6 +87,12 @@ def replicates_path(runs_dir: str | Path, wave: int, feed: str) -> Path:
     return path.with_name("replicates-" + path.name)
 
 
+def confirmation_path(runs_dir: str | Path, wave: int, feed: str) -> Path:
+    """``confirmation-wave-NN-<feed>.json`` for a held-out feed."""
+    path = hm.wave_path(runs_dir, wave, feed)
+    return path.with_name("confirmation-" + path.name)
+
+
 def _ratios(q: float, p: float, measured: Mapping[str, Any]) -> dict[str, float]:
     t, w = q / measured["throughput_kg_h"], p / measured["net_power_kw"]
     return {"throughput": t, "net_power": w, "energy": w / t}
@@ -121,6 +134,21 @@ def _row(point_id: str, values: Mapping[str, float], job: Job, key: str, oc: Map
             "ratios": None if entry is None else _ratios(q, p, hm._measured_block(measured))}
 
 
+def _execute(jobs: Sequence[Job], runner) -> tuple[list[dict], list[str], dict[int, dict]]:
+    """The outcomes of the jobs in their order, their keys, and the run-again record of each job whose contact list overflowed."""
+    keys = [runner.key(j) for j in jobs]
+    outcomes = runner.run(jobs)
+    reruns: dict[int, dict] = {}
+    over = [i for i, oc in enumerate(outcomes) if hm._overflowed(oc)]
+    if over:
+        again = [dataclasses.replace(jobs[i], max_contacts=hm.RERUN_MAX_CONTACTS) for i in over]
+        for i, job, oc in zip(over, again, runner.run(again)):
+            reruns[i] = {"max_contacts": hm.RERUN_MAX_CONTACTS, "first_status": outcomes[i]["status"], "first_error": outcomes[i].get("error"),
+                         "first_key": keys[i]}
+            outcomes[i], keys[i] = oc, runner.key(job)
+    return outcomes, keys, reruns
+
+
 def run_replicates(runs_dir: str | Path, wave: int, feeds: Sequence[str], seeds: Sequence[int], runner, *, space: hm.Space,
                    measured_for: Callable[[str], Any] = hm.package_measured, log: Callable[[str], None] = print) -> list[dict]:
     """Run the points of the wave at each feed class of ``feeds`` with each seed of ``seeds`` through ``runner`` (``key(job)`` and
@@ -132,17 +160,7 @@ def run_replicates(runs_dir: str | Path, wave: int, feeds: Sequence[str], seeds:
     sources = {f: _source(runs_dir, wave, f, space, measured[f]) for f in feeds}
     asked = [(f, r, Job(r["values"], f, s)) for f in feeds for s in seeds for r in sources[f]["runs"]]
     asked.sort(key=lambda a: -(a[1]["wall_s"] or 0.0))                   # the longest first; a stable sort, so the order is reproduced
-    jobs = [a[2] for a in asked]
-    keys = [runner.key(j) for j in jobs]
-    outcomes = runner.run(jobs)
-    reruns: dict[int, dict] = {}
-    over = [i for i, oc in enumerate(outcomes) if hm._overflowed(oc)]
-    if over:
-        again = [dataclasses.replace(jobs[i], max_contacts=hm.RERUN_MAX_CONTACTS) for i in over]
-        for i, job, oc in zip(over, again, runner.run(again)):
-            reruns[i] = {"max_contacts": hm.RERUN_MAX_CONTACTS, "first_status": outcomes[i]["status"], "first_error": outcomes[i].get("error"),
-                         "first_key": keys[i]}
-            outcomes[i], keys[i] = oc, runner.key(job)
+    outcomes, keys, reruns = _execute([a[2] for a in asked], runner)
     docs = []
     for f in feeds:
         src, rows = sources[f], []
@@ -168,13 +186,25 @@ def run_replicates(runs_dir: str | Path, wave: int, feeds: Sequence[str], seeds:
 def validate_replicates(doc: Mapping[str, Any], source: Mapping[str, Any]) -> None:
     """``ValueError`` unless the file holds every point of its wave once at every seed, with the wave's values, one key per run, no number
     that is not finite, ratios exactly for the runs that enter, and the wave's own runs as the wave file states them."""
-    hm._finite(dict(doc), "replicates")
-    want = {(r["id"], s) for r in source["runs"] for s in doc["seeds"]}
+    _validate_runs(doc, source, [r["id"] for r in source["runs"]], "replicates")
+
+
+def validate_confirmation(doc: Mapping[str, Any], source: Mapping[str, Any]) -> None:
+    """``ValueError`` unless the file holds the points it names once at every seed of ``CONFIRM_SEEDS`` and no other run, with the wave's
+    values, one key per run, no number that is not finite and ratios exactly for the runs that enter."""
+    if doc["seeds"] != list(CONFIRM_SEEDS):
+        raise ValueError(f"the confirmation was run with the seeds {doc['seeds']}, not {list(CONFIRM_SEEDS)}")
+    _validate_runs(doc, source, doc["points"], "confirmation")
+
+
+def _validate_runs(doc: Mapping[str, Any], source: Mapping[str, Any], points: Sequence[str], what: str) -> None:
+    hm._finite(dict(doc), what)
+    want = {(i, s) for i in points for s in doc["seeds"]}
     got = [(r["id"], r["seed"]) for r in doc["runs"]]
     if len(got) != len(set(got)) or set(got) != want:
-        raise ValueError("the replicates do not hold every point of the wave once at every seed")
+        raise ValueError(f"the {what} file does not hold every point asked for once at every seed")
     if len({r["key"] for r in doc["runs"]}) != len(doc["runs"]):
-        raise ValueError("two replicates have one key")
+        raise ValueError(f"two runs of the {what} file have one key")
     own = {r["id"]: r for r in source["runs"]}
     for r in doc["runs"]:
         if r["values"] != own[r["id"]]["values"]:
@@ -185,27 +215,73 @@ def validate_replicates(doc: Mapping[str, Any], source: Mapping[str, Any]) -> No
             raise ValueError(f"{r['id']} at seed {P.SEED} is not the wave's own run")
 
 
+def run_confirmation(runs_dir: str | Path, runner, *, space: hm.Space, measured_for: Callable[[str], Any] = hm.package_measured,
+                     log: Callable[[str], None] = print) -> list[dict]:
+    """Run the points that meet the held-out condition on the mean (``seed_readings.read``) again at both held-out feeds with
+    ``CONFIRM_SEEDS`` and write one file per feed. ``ValueError`` when the readings are pending or no point meets."""
+    from . import hm_document as hd
+    from . import seed_readings
+
+    runs_dir = Path(runs_dir)
+    reading = seed_readings.read(runs_dir, space)
+    if reading["outcome"] == "pending":
+        raise ValueError("the readings are pending, there is nothing to confirm yet: missing " + ", ".join(reading["missing"]))
+    chosen = reading["points_meeting_on_mean"]
+    if not chosen:
+        raise ValueError("no point meets the held-out condition on the mean at both feeds: there is nothing to confirm")
+    feeds, wave = hd.HELD_OUT_FEEDS, hd.HELD_OUT_WAVE
+    measured = {f: measured_for(f) for f in feeds}
+    sources = {f: _source(runs_dir, wave, f, space, measured[f]) for f in feeds}
+    asked = [(f, r, Job(r["values"], f, s)) for f in feeds for s in CONFIRM_SEEDS for r in sources[f]["runs"] if r["id"].rsplit("-", 1)[1] in chosen]
+    asked.sort(key=lambda a: -(a[1]["wall_s"] or 0.0))
+    outcomes, keys, reruns = _execute([a[2] for a in asked], runner)
+    docs = []
+    for f in feeds:
+        src = sources[f]
+        order = {r["id"]: n for n, r in enumerate(src["runs"])}
+        rows = [_row(r["id"], r["values"], job, keys[i], outcomes[i], reruns.get(i), measured[f], src["failed_run_rule"])
+                for i, (feed, r, job) in enumerate(asked) if feed == f]
+        rows.sort(key=lambda x: (order[x["id"]], x["seed"]))
+        doc = {"schema": CONFIRMATION_SCHEMA, "wave": wave, "feed_class": f, "source": hm.wave_path(runs_dir, wave, f).name, "crushdem": src["crushdem"],
+               "parameters": src["parameters"], "measured": src["measured"], "failed_run_rule": src["failed_run_rule"], "seeds": list(CONFIRM_SEEDS),
+               "points": [i for i in order if i.rsplit("-", 1)[1] in chosen], "runs": rows}
+        validate_confirmation(doc, src)
+        path = confirmation_path(runs_dir, wave, f)
+        docs.append(hm.write_wave(path, doc))
+        log(f"seed-replicates: {len(chosen)} points of wave {wave} at {f} ran again with seeds {', '.join(map(str, CONFIRM_SEEDS))} -> {path}")
+    return docs
+
+
 def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, measured_for=hm.package_measured, runner=None) -> int:
-    """``run.py seed-replicates [--space seven|size-law] --wave N --seeds 2,3 --runs <folder> [--feed F ...] [--jobs 9] [--threads 1]``."""
+    """``run.py seed-replicates [--space seven|size-law] --wave N --seeds 2,3 --runs <folder> [--feed F ...] [--jobs 9] [--threads 1]``, or
+    ``run.py seed-replicates [--space ...] --confirm --runs <folder> [--jobs 9] [--threads 1]``."""
     ap = argparse.ArgumentParser(prog="run.py seed-replicates", description=__doc__.split("\n\n")[0])
     ap.add_argument("--space", choices=hm.SPACES, default="seven", help="the parameter space of the runs folder")
-    ap.add_argument("--wave", type=int, required=True, help="the analysed wave whose points run again")
-    ap.add_argument("--seeds", required=True, help=f"the seeds, separated by commas (never {P.SEED}, the wave's own)")
+    ap.add_argument("--confirm", action="store_true", help="run the points the readings chose again with seeds never read; takes no wave, seed or feed")
+    ap.add_argument("--wave", type=int, help="the analysed wave whose points run again")
+    ap.add_argument("--seeds", help=f"the seeds, separated by commas (never {P.SEED}, the wave's own)")
     ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
     ap.add_argument("--feed", action="append", choices=hm.FEEDS, help="a feed class; repeat it for several (default: the three)")
     ap.add_argument("--jobs", type=int, default=hm.WAVE_SIZE, help=f"the runs in parallel, one process each (default {hm.WAVE_SIZE})")
     ap.add_argument("--threads", type=int, default=1, help="the threads each run may use (default 1)")
     args = ap.parse_args(argv)
+    if args.confirm and (args.wave is not None or args.seeds or args.feed):
+        ap.error("--confirm takes its wave, points, feeds and seeds from the rules: --wave, --seeds and --feed do not apply")
+    if not args.confirm and (args.wave is None or not args.seeds):
+        ap.error("--wave and --seeds are required")
     try:
-        seeds = [int(s) for s in args.seeds.split(",")]
+        seeds = [] if args.confirm else [int(s) for s in args.seeds.split(",")]
     except ValueError:
         ap.error("--seeds takes integers separated by commas")
     try:
         hm.require_crushdem(hm.SIZE_LAW_MIN if args.space == "size-law" else hm.SEVEN_MIN)
         space = space or hm.parameter_space(kind=args.space)
         hm.check_folder(args.runs, space)
-        run_replicates(args.runs, args.wave, args.feed or list(hm.FEEDS), seeds, runner or SeedRunner(args.runs, args.jobs, args.threads),
-                       space=space, measured_for=measured_for)
+        runner = runner or SeedRunner(args.runs, args.jobs, args.threads)
+        if args.confirm:
+            run_confirmation(args.runs, runner, space=space, measured_for=measured_for)
+        else:
+            run_replicates(args.runs, args.wave, args.feed or list(hm.FEEDS), seeds, runner, space=space, measured_for=measured_for)
     except (hm.PackageTooOld, ValueError) as exc:
         print(f"seed-replicates: {exc}", file=sys.stderr)
         return 1

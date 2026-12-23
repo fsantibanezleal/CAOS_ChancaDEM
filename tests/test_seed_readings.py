@@ -162,3 +162,59 @@ def test_adversarial_held_out_feeds_run_at_different_points_are_refused(study):
         path.write_text(json.dumps(doc), encoding="utf-8")
     with pytest.raises(ValueError, match="same points"):
         rd.read(study, _space())
+
+
+def test_adversarial_new_seeds_alone_decide_the_points_the_readings_chose(study):
+    """p4 and p6 meet on the mean of seeds 1 to 3; the confirmation runs those two, and p4 fails with the new seeds while p6 holds."""
+    table = {(f, i, s): (0.3, 1.0) for f in HELD_OUT for i in (4, 6) for s in (2, 3)}
+    table |= {(f, 4, s): (2.0, 1.0) for f in HELD_OUT for s in (4, 5, 6)} | {(f, 6, s): (1.2, 0.8) for f in HELD_OUT for s in (4, 5, 6)}
+    assert _study(study, table)["accepted"] is None                                            # to confirm is neither accepted nor refused
+    seeds = _Seeds(study, table)
+    docs = sr.run_confirmation(study, seeds, space=_space(), measured_for=_measured_for, log=lambda s: None)
+    assert [sorted({r["id"].rsplit("-", 1)[1] for r in d["runs"]}) for d in docs] == [["p4", "p6"]] * 2
+    assert all({r["seed"] for r in d["runs"]} == {4, 5, 6} and len(d["runs"]) == 6 for d in docs)
+    out = rd.read(study, _space())
+    assert out["outcome"] == "confirmed" and out["confirmation"]["points_meeting"] == ["p6"]
+    assert out["accepted"] is (out["region"]["with_spread"]["in_box"] > 0)
+    for f in HELD_OUT:                                                                          # on the pooled six runs p4 would have passed: it is not read so
+        assert next(r for r in out["confirmation"]["held_out"][f] if r["id"] == "p4")["meets_on_mean"] is False
+
+
+def test_adversarial_a_point_that_fails_with_new_seeds_is_not_confirmed_and_nothing_is_accepted(study):
+    table = {(f, 4, s): (0.3, 1.0) for f in HELD_OUT for s in (2, 3)} | {(HELD_OUT[0], 4, s): (0.3, 1.0) for s in (4, 5, 6)}
+    _study(study, table)
+    sr.run_confirmation(study, _Seeds(study, table), space=_space(), measured_for=_measured_for, log=lambda s: None)     # it meets at one feed only
+    out = rd.read(study, _space())
+    assert out["outcome"] == "not_confirmed" and out["accepted"] is False
+    path = sr.confirmation_path(study, 4, HELD_OUT[1])
+    good = path.read_text(encoding="utf-8")
+    for plant, says in ((lambda d: d.update(points=["w04-16-13.2-p5"], runs=[{**r, "id": "w04-16-13.2-p5"} for r in d["runs"]]), "other values"),
+                        (lambda d: d["runs"].pop(), "every point asked for"), (lambda d: d.update(seeds=[1, 2, 3]), "with the seeds"),
+                        (lambda d: d.update(points=[], runs=[]), "the readings chose")):
+        doc = json.loads(good)
+        plant(doc)
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        with pytest.raises(ValueError, match=says):
+            rd.read(study, _space())
+
+
+def test_adversarial_the_confirmation_command_takes_nothing_from_its_caller_and_runs_nothing_before_the_readings_choose(study, capsys):
+    kw = {"space": _space(), "measured_for": _measured_for}
+
+    class Never:
+        def key(self, job):
+            raise AssertionError("a run was asked for")
+        run = key
+
+    assert sr.main(["--confirm", "--runs", str(study)], runner=Never(), **kw) == 1 and "readings are pending" in capsys.readouterr().err
+    assert _study(study, {})["accepted"] is False
+    assert sr.main(["--confirm", "--runs", str(study)], runner=Never(), **kw) == 1 and "nothing to confirm" in capsys.readouterr().err
+    for extra in (["--seeds", "7"], ["--wave", "4"], ["--feed", HELD_OUT[0]]):
+        with pytest.raises(SystemExit):
+            sr.main(["--confirm", "--runs", str(study), *extra], runner=Never(), **kw)
+
+
+def test_adversarial_replicates_of_other_seeds_are_not_what_the_rules_read(study):
+    sr.run_replicates(study, 4, hm.FEEDS, (2, 5), _Seeds(study, {}), space=_space(), measured_for=_measured_for, log=lambda s: None)
+    with pytest.raises(ValueError, match="readings take"):
+        rd.read(study, _space())
