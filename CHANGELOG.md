@@ -24,8 +24,8 @@ open industrial data.
   stand on the side of the cells under them (WK-005, #194): a rule written for the verdict tables reached every table of their card. `npm run check:story` now
   measures the header alignment of every table of the App and the pages. The history-matching section joins the two held-out feeds with a word, not a slash.
 - Fixed: on a phone the particle view opens on the jaw (#187): under 900 px the stage stands before the choice of the feed, the player and the note, which
-  took 380 px and left no drawing on the first screen. A chip that holds one digit, as in the survey choice of the Benchmark
-  page, is at least 40 px wide.
+  took 380 px and left no drawing on the first screen.
+- Fixed: the survey choice of the Benchmark page names each survey (`HP500-01`), as its tables and the App do (#199). It showed the number alone, on chips 30 px wide.
 - Fixed: in Spanish the last step of the story had a second line under its headline at 1280 px, which left the stage and its panel 77.5 percent of the viewport,
   under the floor of 80 percent (SH-022, #187). The line is shorter, and `npm run check:story` measures the share of every step in both languages.
 - Changed: the tests of the size-law study read a planted study of their own (`tests/fixtures/dem/history-match-size-law-planted.json`), so the released
@@ -37,6 +37,8 @@ open industrial data.
   design document, the notebook topics, how the site is deployed, and two throughputs of the particle card that predate the count of escaped mass (819.5 and
   1221.2 kg/h, not 820.0 and 1221.4). Added: a method card for the history matching, and `tests/test_documentation_facts.py`, which holds these documents to the
   pins, the design document and the committed data (RM-016 to RM-018).
+- Fixed: `scripts/ci_local.py` prints the result of each step as it ends (#199), so a run that is cut before its summary still names what failed. The step of
+  `ci.yml` that compares a push with the commit before it no longer turns a complete clone shallow when it runs locally.
 - Fixed: `scripts/ci_local.py` reads the branch conditions of `ci.yml` (#190): a step or job whose `if:` is a conjunction that starts with
   `github.ref == 'refs/heads/<branch>'` is skipped on any other branch, as in CI (the main-only Pages steps ran on every branch and failed for want of
   `$GITHUB_ENV`), and the `KEY=VALUE` lines a step writes to `$GITHUB_ENV` reach the steps after it. Tests in `tests/test_ci_local.py`.

@@ -1051,13 +1051,6 @@
   }
 }
 
-/* A chip that holds one digit (the survey choice of the Benchmark page) was 30 px wide, a small target whose corners are all curve: it is
-   40 px wide at least, and its text stays centred. */
-.caos-chipgroup .chip {
-  min-inline-size: 2.5rem;
-  justify-content: center;
-}
-
 /* The stage card (views/dem.tsx MainRow): the point choice and the controls on one row, then one line of notes, the drawing, the status. */
 .cdem-stage-bar {
   display: flex;

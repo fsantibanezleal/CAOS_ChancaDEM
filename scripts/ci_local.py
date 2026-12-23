@@ -147,6 +147,11 @@ def steps(workflow: dict, jobs: list[str]) -> list[tuple[str, str, str, dict, st
     return out
 
 
+def result_line(job: str, name: str, status: str, seconds: float) -> str:
+    """One step's result, printed as the step ends and again in the summary: a run cut before its summary still names what failed."""
+    return f"{status:32} {seconds:6.1f}s  {job}: {name}"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--job", action="append", default=[], help="run only this job (repeatable)")
@@ -222,10 +227,11 @@ def main() -> int:
         if step_id:
             outputs[(job, step_id)] = read_outputs(out_file)
         results.append((job, name, "ok" if code == 0 else f"FAILED (exit {code})", time.monotonic() - started))
+        print(result_line(*results[-1]), flush=True)
 
     print("\n--- ci_local summary")
-    for job, name, status, seconds in results:
-        print(f"{status:32} {seconds:6.1f}s  {job}: {name}")
+    for result in results:
+        print(result_line(*result))
     failed = [r for r in results if r[2].startswith("FAILED")]
     shutil.rmtree(outputs_dir, ignore_errors=True)
     print(f"ci_local: {len(failed)} failed, {len(results) - len(failed)} passed or skipped")
