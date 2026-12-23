@@ -457,6 +457,31 @@ def _space_of(doc: dict) -> hm.Space:
     return hm.Space(tuple(hm.Parameter(p["name"], p["low"], p["high"], p["log"], p["released"]) for p in doc["parameters"]))
 
 
+def size_exponent_live(region: hm.Region, space: hm.Space, st: Study) -> list[str]:
+    """Where the survivors of the last wave sit in the size exponent, and where those whose emulated ratios lie in the box of clause 1
+    do (live, on the pipeline's own region): the table tab-<stem>-size by fifths of the exponent's range, and \\<p>SurvSizeMedian,
+    \\<p>SurvSizeBelow (percent of the survivors below the released exponent), \\<p>BoxSizeMedian, \\<p>BoxSizeMax and \\<p>BoxSizeBelow for
+    the survivors in the box. ``none`` when there is no survivor, or none in the box."""
+    P, m = st.prefix, []
+    k = list(space.names).index(hd.EDGE_PARAMETER)
+    par = space.parameters[k]
+    phi = par.low + region.survivors[:, k] * (par.high - par.low) if region.non_implausible else np.zeros(0)   # linear in its range
+    box = hd.in_box(*(np.exp(region.survivor_means[j]) for j in hm.OUTPUTS)) if region.non_implausible else np.zeros(0, dtype=bool)
+    for stem, v in (("Surv", phi), ("Box", phi[box])):
+        _mac(m, f"{P}{stem}SizeMedian", f"{np.median(v):.2f}" if len(v) else "none")
+        _mac(m, f"{P}{stem}SizeBelow", _pct(float((v < par.released).mean()), 1) if len(v) else "none")
+    _mac(m, f"{P}BoxSizeMax", f"{phi[box].max():.2f}" if box.any() else "none")
+    edges = np.linspace(par.low, par.high, 6)
+    rows = []
+    for i in range(5):
+        inside = (phi >= edges[i]) & ((phi < edges[i + 1]) if i < 4 else (phi <= edges[i + 1] + 1e-12))
+        n, b = int(inside.sum()), int((inside & box).sum())
+        rows.append([f"${edges[i]:.2f}$ to ${edges[i + 1]:.2f}$", f"${n:,}$".replace(",", "{,}"), f"${b:,}$".replace(",", "{,}"),
+                     f"${100 * b / n:.1f}$" if n else "--"])
+    mt.write(f"tab-{st.stem}-size", mt.tabular("@{}l r r r@{}", ["Size exponent", "Survivors", "In the box", "Share in the box (\\%)"], rows))
+    return m
+
+
 def live(doc: dict, st: Study | None = None) -> tuple[list[str], dict]:
     """What the document does not state, from the pipeline's own functions on the document's runs: the signal variance of the emulators
     by wave and rule, the leave-one-out calibration of the wave-4 emulators, where the survivors sit in each parameter's range, and the
@@ -586,7 +611,7 @@ def live(doc: dict, st: Study | None = None) -> tuple[list[str], dict]:
     _mac(m, f"{P}ScreenBelow", _thousands(int((~passed).sum())))
     _mac(m, f"{P}ScreenBelowShare", _pct(float((~passed).mean()), 1))
     if st.size_law:
-        return m, {"gap": None}
+        return m + size_exponent_live(region, space, st), {"gap": None}
     # the held-out points: the energy ratios side by side
     held = {w["feed_class"]: {r["id"]: r for r in w["runs"]} for w in doc["held_out_waves"]}
     ev = hm.maximin_subset(region.survivors, hm.WAVE_SIZE)

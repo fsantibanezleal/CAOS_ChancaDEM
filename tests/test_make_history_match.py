@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -31,8 +32,10 @@ sys.path.insert(0, str(FIGURES))
 gen = importlib.import_module("make_history_match")
 mt = gen.mt
 
-SIZE_LAW_TABLES = ("space", "region", "runs", "held", "outcome", "edges", "signal", "sensitivity", "design")
+SIZE_LAW_TABLES = ("space", "region", "runs", "held", "outcome", "edges", "signal", "sensitivity", "design", "size")
 SIZE_LAW_FIGURES = ("region", "plane")
+RELEASED_8 = {"fracture_energy_scale": 1.0, "damage_gamma": 2.0, "restitution_ore_ore": 0.30, "restitution_ore_steel": 0.25,
+            "rolling_friction_scale": 1.0, "throw_m": 0.010, "nip_angle_deg": 20.0, "size_exponent": 1.82}
 CAL_FILES = ("wave-01.json", "wave-02.json", "wave-03.json", "wave-04.json")
 HELD_FILES = ("wave-04-31.5-26.5.json", "wave-04-16-13.2.json")
 # the design each planted wave file carries: every method of history_match.DESIGN_METHODS, a fallback of each source
@@ -468,3 +471,31 @@ def test_no_empty_region_gives_zero_and_no_wave_macro(full):
     m = macros(tables / "numbers-history-match-size-law.tex")
     assert m["hmslNEmptyWaves"] == "0"
     assert not [k for k in m if k.startswith(("hmslLeastI", "hmslEmuT", "hmslFallbackRuleCount"))]
+
+
+def test_the_size_exponent_of_the_survivors_and_of_those_in_the_box_is_counted_by_fifths(tmp_path, monkeypatch):
+    """Five survivors by hand: exponents 1.30, 1.40, 1.60, 1.90 and 2.30; the first three have emulated ratios in the box."""
+    monkeypatch.setattr(mt, "OUT", tmp_path)
+    space = gen.hm.parameter_space(released=RELEASED_8, kind="size-law")
+    names = list(space.names)
+    u = gen.np.full((5, 8), 0.5)
+    u[:, names.index("size_exponent")] = [0.0, 0.1, 0.3, 0.6, 1.0]
+    region = SimpleNamespace(survivors=u, non_implausible=5, survivor_means={
+        "throughput": gen.np.log([1.0, 0.9, 1.2, 1.5, 1.6]), "net_power": gen.np.log([1.0, 0.8, 1.2, 1.0, 1.0])})
+    macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.size_exponent_live(region, space, gen.size_law()))))
+    assert macros == {"hmslSurvSizeMedian": "1.60", "hmslSurvSizeBelow": "60.0", "hmslBoxSizeMedian": "1.40", "hmslBoxSizeBelow": "100.0",
+                      "hmslBoxSizeMax": "1.60"}
+    rows = [ln for ln in (tmp_path / "tab-hmsl-size.tex").read_text(encoding="utf-8").splitlines() if " to " in ln]
+    cells = [[c.strip(" $\\") for c in ln.split("&")][1:] for ln in rows]
+    assert cells == [["2", "2", "100.0"], ["1", "1", "100.0"], ["0", "0", "--"], ["1", "0", "0.0"], ["1", "0", "0.0"]]
+
+
+def test_adversarial_no_survivor_and_none_in_the_box_say_none(tmp_path, monkeypatch):
+    monkeypatch.setattr(mt, "OUT", tmp_path)
+    space = gen.hm.parameter_space(released=RELEASED_8, kind="size-law")
+    none = SimpleNamespace(survivors=gen.np.zeros((0, 0)), non_implausible=0, survivor_means={})
+    assert all(line.endswith("{none}") for line in gen.size_exponent_live(none, space, gen.size_law()))
+    far = SimpleNamespace(survivors=gen.np.full((2, 8), 0.5), non_implausible=2,
+                          survivor_means={"throughput": gen.np.log([3.0, 3.0]), "net_power": gen.np.log([1.0, 1.0])})
+    text = "\n".join(gen.size_exponent_live(far, space, gen.size_law()))
+    assert "hmslSurvSizeMedian}{1.80}" in text and "hmslBoxSizeMedian}{none}" in text and "hmslBoxSizeMax}{none}" in text
