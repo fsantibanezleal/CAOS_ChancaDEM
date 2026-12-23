@@ -123,6 +123,7 @@ def test_the_report_counts_the_runs_that_completed_or_drained_and_states_their_g
     entries = [r["emulator_entry"] for f in WAVES.glob("wave-*.json") for r in json.loads(f.read_text(encoding="utf-8"))["runs"]]
     n = sum(e in ("complete", "drained") for e in entries)
     assert int(m["hmpRuns"]) == 2 * n < 2 * len(entries)                               # a choked run is not a product of the batch
+    assert (int(m["hmpAll"]), int(m["hmpUnread"])) == (2 * len(entries), 2 * (len(entries) - n))     # and the text says how many were left out
     assert (m["hmpGapMin"], m["hmpGapMax"], m["hmpFiner"]) == ("12", "40", "none")
     assert (m["hmpMeasSixCoarse"], m["hmpSimSixMaxCoarse"], m["hmpGapMinMid"]) == ("75", "63", "30")
     # what the smaller throw alone does is read from the committed particle document, at the same two sieves
@@ -131,7 +132,7 @@ def test_the_report_counts_the_runs_that_completed_or_drained_and_states_their_g
         for what, block in (("Case", "simulation"), ("Second", "second_case")):
             curve = dict(zip(points[feed][block]["product"]["sieves_mm"], points[feed][block]["product"]["passing_pct"], strict=True))
             assert (m[f"hmp{what}Six{stem}"], m[f"hmp{what}Top{stem}"]) == (f"{curve[6.7]:.0f}", f"{curve[13.2]:.0f}")
-    assert (tmp / "figures" / "fig-hm-product.pdf").stat().st_size > 5000 and (tmp / "tables" / "tab-hm-product.tex").read_text(encoding="utf-8").count("seven parameters") == 3
+    assert (tmp / "figures" / "fig-hm-product.pdf").stat().st_size > 5000 and (tmp / "tables" / "tab-hm-product.tex").read_text(encoding="utf-8").count("seven-parameter") == 3
 
 
 def test_the_runs_said_to_match_are_the_ones_the_rules_accept(report):

@@ -41,7 +41,7 @@ import make_tables as mt  # noqa: E402
 from pipeline.dem import hm_document as hd  # noqa: E402
 from pipeline.dem import hm_products as pr  # noqa: E402
 
-STUDIES = {"seven parameters": ROOT / "data" / "examples" / "history-match", "with the size exponent": ROOT / "data" / "examples" / "history-match-size-law"}
+STUDIES = {"seven-parameter": ROOT / "data" / "examples" / "history-match", "size-law": ROOT / "data" / "examples" / "history-match-size-law"}
 DEM = ROOT / "data" / "derived" / "dem" / "jaw-lab.json"
 FEED_STEM = {"63/52": "Coarse", "31.5/26.5": "Mid", "16/13.2": "Fine"}
 SIEVES = {6.7: "Six", 13.2: "Top"}          # near the measured P80, and the sieve all of the measured product passes
@@ -51,8 +51,8 @@ plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor":
 
 
 def load() -> list[dict]:
-    """Every run of both studies that completed or drained, with its curve, its largest gap and whether it matches what the rules read: the
-    box of the calibration feed, or the condition of a held-out feed. ``FileNotFoundError`` names a study without its products."""
+    """Every run of both studies that completed or drained, with its curve, its largest gap and whether it satisfies what the rules ask:
+    the box of the calibration feed, or the condition of a held-out feed, which bounds the throughput from above only and is no match. ``FileNotFoundError`` names a study without its products."""
     out = []
     for study, folder in STUDIES.items():
         doc = json.loads((folder / pr.NAME).read_text(encoding="utf-8"))
@@ -91,6 +91,9 @@ def numbers(runs: list[dict]) -> list[str]:
         m.append(f"\\newcommand{{\\{name}}}{{{value}}}")
 
     least = min(runs, key=lambda r: r["gap"])
+    every = sum(len(w["runs"]) for folder in STUDIES.values() for w in json.loads((folder / pr.NAME).read_text(encoding="utf-8"))["waves"])
+    mac("hmpAll", every)
+    mac("hmpUnread", every - len(runs))          # choked, or without an entry: a part of a batch, or nothing
     mac("hmpRuns", len(runs))
     mac("hmpGapMin", f"{least['gap']:.0f}")
     mac("hmpGapMax", f"{max(r['gap'] for r in runs):.0f}")
@@ -115,7 +118,13 @@ def numbers(runs: list[dict]) -> list[str]:
     for name, parameter in (("Scale", "fracture_energy_scale"), ("Throw", "throw_m"), ("Nip", "nip_angle_deg")):
         x = [r["values"][parameter] for r in at]
         mac(f"hmpRhoPass{name}", f"\\ensuremath{{{rank_correlation(x, fine):+.2f}}}")
+        if box := [r["values"][parameter] for r in at if r["matches"]]:
+            unit, digits = (1000.0, 1) if parameter == "throw_m" else (1.0, 1)          # the throw in millimetres
+            mac(f"hmpMatch{name}Min", f"{unit * min(box):.{digits}f}")
+            mac(f"hmpMatch{name}Max", f"{unit * max(box):.{digits}f}")
         mac(f"hmpRhoEnergy{name}", f"\\ensuremath{{{rank_correlation(x, [r['energy'] for r in at]):+.2f}}}")
+    last = [r for r in runs if r["feed"] == "16/13.2"]        # the top size of the finest feed, whose lower sieve is 13.2 mm
+    mac("hmpRhoTopThrowFine", f"\\ensuremath{{{rank_correlation([r['values']['throw_m'] for r in last], [_at(r, 13.2, 'simulated_pct') for r in last]):+.2f}}}")
     for point in json.loads(DEM.read_text(encoding="utf-8"))["points"]:          # what a smaller throw alone does: the case and its second case
         stem = FEED_STEM[point["feed_class"]]
         for size, name in SIEVES.items():
@@ -165,7 +174,7 @@ def figure(runs: list[dict]) -> None:
     axes[0].set_ylabel("product passing (%)")
     from matplotlib.lines import Line2D
     fig.legend(handles=[Line2D([], [], color=INK, marker="o", ms=4, lw=1.6, label="measured"),
-                        Line2D([], [], color=BLUE, lw=1.3, label="runs that match throughput and power"),
+                        Line2D([], [], color=BLUE, lw=1.3, label="runs in the box or meeting the held-out condition"),
                         Line2D([], [], color=GREY, lw=1.0, label="the other runs")], loc="lower center", ncol=3, frameon=False, fontsize=8)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(HERE / "fig-hm-product.pdf", bbox_inches="tight", metadata={"CreationDate": None})
