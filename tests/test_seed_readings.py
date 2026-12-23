@@ -1,0 +1,164 @@
+"""The readings of the replicates over seeds (requirement DM-062), on runs written by hand and on a planted study."""
+from __future__ import annotations
+
+import dataclasses
+import json
+import math
+
+import numpy as np
+import pytest
+from test_history_match import FEED, HELD_OUT, _measured_for, _space, corpus, waves  # noqa: F401  (corpus and waves are fixtures)
+
+from pipeline.dem import history_match as hm
+from pipeline.dem import hm_document as hd
+from pipeline.dem import seed_readings as rd
+from pipeline.dem import seed_replicates as sr
+
+
+def _run(pid, seed, t, e, entry="complete"):
+    ratios = None if entry is None else {"throughput": t, "net_power": t * e, "energy": e}
+    return {"id": f"w04-16-13.2-p{pid}", "seed": seed, "emulator_entry": entry, "ratios": ratios}
+
+
+def test_the_chi_square_quantiles_are_the_tabulated_ones():
+    """NIST/SEMATECH e-Handbook of Statistical Methods, table 1.3.6.7.4, to its three decimals."""
+    for p, dof, value in ((0.975, 1, 5.024), (0.025, 1, 0.001), (0.975, 18, 31.526), (0.025, 18, 8.231), (0.975, 10, 20.483), (0.025, 10, 3.247),
+                          (0.975, 100, 129.561), (0.025, 100, 74.222)):
+        assert rd.chi_square_quantile(p, dof) == pytest.approx(value, abs=6e-4)
+    with pytest.raises(ValueError):
+        rd.chi_square_quantile(0.5, 0)
+
+
+def test_adversarial_the_spread_is_the_variance_within_a_point_and_not_the_one_between_points():
+    a, b = math.exp(0.1), math.exp(0.3)
+    doc = {"runs": [_run(0, 1, 1.0, 1.0), _run(0, 2, a, 1.0), _run(1, 1, 5.0, 2.0), _run(1, 2, 5.0 * b, 2.0), _run(1, 3, 5.0 * b * b, 2.0)]}
+    s = rd.spread(doc)
+    # point 0: deviations -0.05 and 0.05; point 1: -0.3, 0 and 0.3; 1 + 2 degrees of freedom
+    assert s["degrees_of_freedom"] == 3 and s["points"] == 2 and s["runs"] == 5
+    assert s["throughput"]["variance"] == pytest.approx((0.005 + 0.18) / 3) and s["energy"]["variance"] == pytest.approx(0.0, abs=1e-30)
+    assert s["throughput"]["variance_low"] == pytest.approx(0.185 / 9.348, rel=1e-3) and s["throughput"]["variance_high"] == pytest.approx(0.185 / 0.216, rel=2e-3)
+
+
+def test_adversarial_a_choked_or_stopped_run_never_enters_the_spread_or_the_mean():
+    doc = {"runs": [_run(0, 1, 1.0, 1.0), _run(0, 2, 0.1, 30.0, "choked"), _run(0, 3, 1.0, 1.0, None), _run(1, 1, 1.4, 0.6), _run(1, 2, 1.4, 0.6, "drained")]}
+    s = rd.spread(doc)
+    assert s["points"] == 1 and s["degrees_of_freedom"] == 1 and s["throughput"]["variance"] == pytest.approx(0.0, abs=1e-30)
+    p0, p1 = rd.held_out(doc)
+    assert p0["entered"] == 1 and p0["mean_ratios"] is None and p0["meets_on_mean"] is None          # one entered run is not a mean
+    assert p0["meets_by_seed"] == {"1": True, "2": False, "3": None} and p0["seeds_disagree"]          # the choked run does not meet: a disagreement
+    assert p1["meets_on_mean"] is True and not p1["seeds_disagree"]
+
+
+def test_adversarial_the_condition_is_read_on_the_geometric_mean_and_the_limits_are_the_studys():
+    # 1.2 and 1.9: the arithmetic mean 1.55 fails, the geometric mean 1.51 fails too; 1.2 and 1.85 give 1.49 and meet, while 1.525 would not
+    over = rd.held_out({"runs": [_run(0, 1, 1.2, 1.0), _run(0, 2, 1.9, 1.0)]})[0]
+    under = rd.held_out({"runs": [_run(0, 1, 1.2, 1.0), _run(0, 2, 1.85, 1.0)]})[0]
+    low = rd.held_out({"runs": [_run(0, 1, 1.0, 0.45), _run(0, 2, 1.0, 0.54)]})[0]
+    assert over["meets_on_mean"] is False and under["meets_on_mean"] is True and low["meets_on_mean"] is False
+    assert over["seeds_disagree"] and under["seeds_disagree"] and low["seeds_disagree"]
+    assert under["mean_ratios"]["throughput"] == pytest.approx(math.sqrt(1.2 * 1.85))
+
+
+def test_adversarial_a_measured_noise_is_held_and_widens_the_region_and_the_default_is_bit_for_bit_the_fitted_one():
+    rng = np.random.default_rng(7)
+    x = rng.random((14, 3))
+    y = np.sin(3.0 * x[:, 0]) + 0.5 * x[:, 1]
+    free, held = hm.fit_gp(x, y), hm.fit_gp(x, y, noise_variance=0.04)
+    assert held.hyper["noise_variance"] == pytest.approx(0.04, rel=1e-9) and free.hyper["noise_variance"] < 0.01
+    assert np.array_equal(free.theta, hm.fit_gp(x, y, noise_variance=None).theta)
+    rough = rng.standard_normal(14)                                                # data that asks for more noise than the measured one
+    assert hm.fit_gp(x, rough).hyper["noise_variance"] > 0.01
+    assert hm.fit_gp(x, rough, noise_variance=1e-4).hyper["noise_variance"] == pytest.approx(1e-4, rel=1e-9)
+    for bad in (0.0, -1.0, float("nan")):
+        with pytest.raises(ValueError, match="positive and finite"):
+            hm.fit_gp(x, y, noise_variance=bad)
+    region = hm.Region(wave=1, waves=[1], training_ids=[], emulators={j: free for j in hm.OUTPUTS}, v_obs={j: 0.0 for j in hm.OUTPUTS})
+    wide = dataclasses.replace(region, v_sim={j: 0.09 for j in hm.OUTPUTS})
+    u = rng.random((50, 3))
+    m, v = free.predict(u)
+    assert np.allclose(region._one("throughput", u), np.abs(m) / np.sqrt(v + 0.01)) and np.allclose(wide._one("throughput", u), np.abs(m) / np.sqrt(v + 0.10))
+
+
+# --- the whole reading, on the planted study of the history matching's own tests -----------------------------------------------------------
+
+class _Seeds:
+    """The run function of the replicates: the ratios a table states for (feed, point, seed), and the wave's own ones times a spread of the
+    seed for the calibration feed."""
+
+    def __init__(self, folder, table):
+        self.table, self.own = table, {}
+        for f in hm.FEEDS:
+            for i, r in enumerate(hm.read_wave(hm.wave_path(folder, 4, f))["runs"]):
+                self.own[(f, json.dumps(r["values"], sort_keys=True))] = (i, r)
+
+    def key(self, job):
+        return f"{job.feed}|{job.seed}|{json.dumps(job.values, sort_keys=True)}"
+
+    def run(self, jobs):
+        out = []
+        for j in jobs:
+            i, r = self.own[(j.feed, json.dumps(j.values, sort_keys=True))]
+            f = math.exp(0.08 * (j.seed - 2) + 0.01 * i)
+            q, p = r["throughput_whole_run_kg_h"] * f, r["net_power_whole_run_kw"] / f
+            if j.feed != FEED:
+                t, e = self.table.get((j.feed, i, j.seed), (9.0, 1.0))
+                q, p = 800.0 * t, 0.34 * t * e
+            out.append({"status": "complete", "error": None, "throughput_whole_run_kg_h": q, "net_power_whole_run_kw": p, "wall_s": 1.0, "origin": "ran"})
+        return out
+
+
+def _study(folder, table, first=(9.0, 1.0)):
+    """The planted study with every held-out run of seed 1 at ``first`` and the replicates of ``table``; the rest passes nine times the measured rate."""
+    for f in HELD_OUT:
+        path = hm.wave_path(folder, 4, f)
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        for r in doc["runs"]:
+            r.update(throughput_whole_run_kg_h=800.0 * first[0], net_power_whole_run_kw=0.34 * first[0] * first[1])
+            r["ratios"] = {"throughput": first[0], "net_power": first[0] * first[1], "energy": first[1]}
+        path.write_text(json.dumps(doc), encoding="utf-8")
+    sr.run_replicates(folder, 4, hm.FEEDS, (2, 3), _Seeds(folder, table), space=_space(), measured_for=_measured_for, log=lambda s: None)
+    return rd.read(folder, _space())
+
+
+@pytest.fixture
+def study(waves, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: hm.read_wave(hm.wave_path(waves, 4, FEED))["crushdem"])
+    return waves
+
+
+def test_the_reading_is_pending_and_names_the_files_that_are_missing(study):
+    out = rd.read(study, _space())
+    assert out["outcome"] == "pending" and out["region"] is None and out["points_meeting_on_mean"] is None
+    assert out["missing"] == ["replicates-wave-04.json", "replicates-wave-04-31.5-26.5.json", "replicates-wave-04-16-13.2.json"]
+
+
+def test_adversarial_two_points_that_meet_at_one_feed_each_do_not_meet_the_clause(study):
+    good = {(HELD_OUT[0], 3, s): (0.3, 1.0) for s in (2, 3)} | {(HELD_OUT[1], 5, s): (0.3, 1.0) for s in (2, 3)}
+    out = _study(study, good)
+    assert [r["id"] for r in out["held_out"][HELD_OUT[0]] if r["meets_on_mean"]] == ["p3"]
+    assert [r["id"] for r in out["held_out"][HELD_OUT[1]] if r["meets_on_mean"]] == ["p5"]
+    assert out["points_meeting_on_mean"] == [] and out["outcome"] == "spread_not_carrying" and out["readings_that_differ"] == 2
+
+
+def test_adversarial_a_point_that_meets_on_the_mean_at_both_feeds_is_only_to_confirm_and_the_region_holds_the_spread(study):
+    out = _study(study, {(f, 4, s): (0.3, 1.0) for f in HELD_OUT for s in (2, 3)})          # (9 x 0.3 x 0.3)^(1/3) = 0.93
+    assert out["points_meeting_on_mean"] == ["p4"] and out["outcome"] == "to_confirm"
+    row = next(r for r in out["held_out"][HELD_OUT[1]] if r["id"] == "p4")
+    assert row["mean_ratios"]["throughput"] == pytest.approx(0.81 ** (1 / 3)) and row["meets_by_seed"] == {"1": False, "2": True, "3": True}
+    cal, as_read, spread = out["spread"][FEED], out["region"]["as_read"], out["region"]["with_spread"]
+    assert cal["degrees_of_freedom"] == 18
+    for j in hm.OUTPUTS:
+        assert spread["noise_variance"][j] == pytest.approx(cal[j]["variance"], rel=1e-9) and as_read["noise_variance"][j] != spread["noise_variance"][j]
+    stored = hm.analyse([hm.read_wave(hm.wave_path(study, w, FEED)) for w in hd.CALIBRATION_WAVES], _space(), 4)
+    assert as_read["non_implausible"] == stored.non_implausible
+
+
+def test_adversarial_held_out_feeds_run_at_different_points_are_refused(study):
+    _study(study, {})
+    for path in (hm.wave_path(study, 4, HELD_OUT[1]), sr.replicates_path(study, 4, HELD_OUT[1])):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        for r in doc["runs"]:
+            r["values"] = {k: v * 1.001 for k, v in r["values"].items()}
+        path.write_text(json.dumps(doc), encoding="utf-8")
+    with pytest.raises(ValueError, match="same points"):
+        rd.read(study, _space())

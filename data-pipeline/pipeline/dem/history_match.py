@@ -345,17 +345,17 @@ def _lml(theta: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[float, np.nda
     return lml, g
 
 
-def _bounds(d: int) -> tuple[np.ndarray, np.ndarray]:
+def _bounds(d: int, noise: float | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Bounds of the logarithms of the hyperparameters on standardized outputs: length scales 0.05 to 50 on the unit cube, signal variance
-    0.01 to 100, noise variance 1e-6 to 1."""
-    lo = np.r_[np.full(d, math.log(0.05)), math.log(1e-2), math.log(1e-6)]
-    hi = np.r_[np.full(d, math.log(50.0)), math.log(1e2), math.log(1.0)]
+    0.01 to 100, noise variance 1e-6 to 1, or the one value ``noise`` when it is measured and not fitted."""
+    lo = np.r_[np.full(d, math.log(0.05)), math.log(1e-2), math.log(1e-6 if noise is None else noise)]
+    hi = np.r_[np.full(d, math.log(50.0)), math.log(1e2), math.log(1.0 if noise is None else noise)]
     return lo, hi
 
 
-def _ascend(theta0: np.ndarray, x: np.ndarray, y: np.ndarray, iterations: int) -> tuple[float, np.ndarray]:
+def _ascend(theta0: np.ndarray, x: np.ndarray, y: np.ndarray, iterations: int, noise: float | None = None) -> tuple[float, np.ndarray]:
     """Adam on the log marginal likelihood from ``theta0`` inside the bounds; the best point seen."""
-    lo, hi = _bounds(x.shape[1])
+    lo, hi = _bounds(x.shape[1], noise)
     theta = np.clip(theta0, lo, hi)
     m, v = np.zeros_like(theta), np.zeros_like(theta)
     best, best_theta = -np.inf, theta.copy()
@@ -423,9 +423,13 @@ class GaussianProcess:
                 "max_abs": float(np.abs(e).max()), "rmse": float(math.sqrt(float(np.mean(err ** 2))))}
 
 
-def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = GP_STARTS, iterations: int = GP_ITERATIONS) -> GaussianProcess:
+def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = GP_STARTS, iterations: int = GP_ITERATIONS,
+           noise_variance: float | None = None) -> GaussianProcess:
     """Fit the emulator by maximising the log marginal likelihood from ``starts`` starts (the first a fixed one, the rest drawn from the
-    seed), on the standardized output."""
+    seed), on the standardized output. ``noise_variance`` (in the units of the output, squared) holds the noise at a measured value; by
+    default it is fitted."""
+    if noise_variance is not None and not (math.isfinite(noise_variance) and noise_variance > 0.0):
+        raise ValueError(f"a measured noise variance is positive and finite, not {noise_variance}")
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     n, d = x.shape
@@ -439,7 +443,7 @@ def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = G
         else:
             theta0 = np.r_[rng.uniform(math.log(0.2), math.log(3.0), d), rng.uniform(math.log(0.3), math.log(3.0)),
                            rng.uniform(math.log(1e-4), math.log(1e-1))]
-        f, theta = _ascend(theta0, x, ys, iterations)
+        f, theta = _ascend(theta0, x, ys, iterations, None if noise_variance is None else noise_variance / sd ** 2)
         if f > best:
             best, best_theta, best_start = f, theta, s
     if best_theta is None:
@@ -643,6 +647,7 @@ class Region:
     survivors: np.ndarray = dataclasses.field(default_factory=lambda: np.zeros((0, 0)))
     survivor_means: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
     v_obs: dict[str, float] = dataclasses.field(default_factory=dict)
+    v_sim: dict[str, float] = dataclasses.field(default_factory=dict)      # the spread between seeds, when it was measured (DM-062)
     screen: GaussianProcess | None = None
     screen_ids: list[str] = dataclasses.field(default_factory=list)
     screened_out: int | None = None
@@ -671,7 +676,7 @@ class Region:
 
     def _one(self, j: str, u: np.ndarray) -> np.ndarray:
         mean, var = self.emulators[j].predict(u)
-        return implausibility(mean, var, self.v_obs[j], V_DISC[j])
+        return implausibility(mean, var, self.v_obs[j], V_DISC[j] + self.v_sim.get(j, 0.0))
 
 
 def enters(run: Mapping[str, Any], rule: str = FAILED_RUN_RULE) -> bool:
@@ -724,12 +729,13 @@ def training_set(waves: Sequence[dict], space: Space, rule: str = FAILED_RUN_RUL
     return ids, (np.array(xs) if xs else np.zeros((0, space.dimension))), {j: np.array(v) for j, v in zs.items()}
 
 
-def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_RUN_RULE) -> Region:
+def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_RUN_RULE, v_sim: Mapping[str, float] | None = None) -> Region:
     """Fit an emulator per output to the runs of ``waves`` (calibration waves up to ``wave``, each with its ``runs``) that enter under the
     failed-run ``rule`` and find the non-implausible points of ``N_CANDIDATES`` uniform candidates (a seed fixed by the wave). The
-    measurement is the one the waves' files state."""
+    measurement is the one the waves' files state. ``v_sim`` is the variance between seeds of each output, in log terms: when it is given it
+    is the noise of the emulators, held and not fitted, and a term of the implausibility (DM-062)."""
     ids, x, z = training_set(waves, space, rule)
-    region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids)
+    region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids, v_sim=dict(v_sim or {}))
     if rule == SCREEN_RULE:
         s_ids, s_x, s_y = screen_set(waves, space)
         if len(s_ids) >= MIN_COMPLETED and (s_y > 0).any() and (s_y < 0).any():
@@ -739,7 +745,7 @@ def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_R
         return region
     meas = waves[0]["measured"]
     region.v_obs = observation_variances(SimpleNamespace(**meas))
-    region.emulators = {j: fit_gp(x, z[j]) for j in OUTPUTS}
+    region.emulators = {j: fit_gp(x, z[j], noise_variance=None if v_sim is None else v_sim[j]) for j in OUTPUTS}
     u = np.random.default_rng(CANDIDATE_SEED + wave).random((N_CANDIDATES, space.dimension))
     imp = region.implausibility(u)
     keep = imp <= THRESHOLD

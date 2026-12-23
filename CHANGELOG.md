@@ -9,6 +9,9 @@ open industrial data.
 
 - Added: `run.py seed-replicates` (#193, DM-060 and DM-061) runs the points of an analysed wave of the history matching again with other seeds and
   writes them beside the wave files, with the wave's own runs and every ratio to the measurement.
+- Added: `seed_readings` (#193, DM-062) reads the replicates: the variance between seeds at each feed with its 95 percent interval, the held-out condition
+  on the geometric mean of each point's runs, and the calibration region with the measured spread as the emulators' noise and as a term of the
+  implausibility. `history_match.fit_gp` and `analyse` take that spread as an option; without it their results are bit-for-bit the same.
 
 ## [0.20.000] · 2026-12-22
 

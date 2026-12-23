@@ -1,0 +1,158 @@
+"""The readings of the replicates over seeds (requirement DM-062): how much of the history matching's readings is the random feed.
+
+They are read from the files of ``seed_replicates`` (nine points of wave 4 at the calibration feed and at the two held-out feeds, seed 1 the
+wave's own run) and from the four calibration wave files, and were written before any replicate ran. No run is read twice and none is changed.
+
+* Reading A, the spread. For each feed and each of throughput, net power and energy per kilogram, the pooled variance of the logarithm of
+  the ratio within a point: s^2 = sum_i sum_k (z_ik - mean_i)^2 / sum_i (n_i - 1) over the points with at least two runs that entered as
+  ``complete`` or ``drained``, with its degrees of freedom nu and the 95 percent interval [nu s^2 / q(0.975), nu s^2 / q(0.025)], q the
+  quantiles of the chi-square distribution with nu degrees of freedom. A choked run's throughput is an upper bound, so it never enters.
+  And the count of the held-out readings (point and feed) whose condition is met with one seed and not with another.
+* Reading B, the held-out condition on the mean. A point meets it at a feed when at least two of its runs entered and the geometric means of
+  their ratios meet the limits of ``hm_document`` (throughput at most 1.5, energy at least 0.5); with fewer than two it has no reading. The
+  clause holds when one point meets it at both feeds.
+* Reading C, the region. ``analyse`` on the four stored calibration waves with the spread of the calibration feed as the noise of the
+  emulators and as a term of the implausibility, beside the region as the study read it.
+
+``outcome``: ``pending`` while a file is missing; ``spread_not_carrying`` when B does not hold; otherwise ``to_confirm`` with the points that
+meet B. Those points were chosen by their result, so new seeds decide them, never these.
+"""
+from __future__ import annotations
+
+import math
+from pathlib import Path
+from typing import Any, Mapping, Sequence
+
+import numpy as np
+
+from . import history_match as hm
+from . import hm_document as hd
+from . import seed_replicates as sr
+
+QUANTITIES = ("throughput", "net_power", "energy")
+LEAST_RUNS = 2                     # the entered runs a point needs for a mean, and for a variance [runs]
+WAVE = hd.HELD_OUT_WAVE
+
+
+def _gamma_p(a: float, x: float) -> float:
+    """The regularized lower incomplete gamma function P(a, x): its series below a + 1, the continued fraction of its complement above."""
+    if x <= 0.0:
+        return 0.0
+    front = math.exp(a * math.log(x) - x - math.lgamma(a))
+    if x < a + 1.0:
+        term = total = 1.0 / a
+        n = a
+        while abs(term) > abs(total) * 1e-16:
+            n += 1.0
+            term *= x / n
+            total += term
+        return front * total
+    tiny = 1e-300
+    b = x + 1.0 - a
+    c, d = 1.0 / tiny, 1.0 / b
+    h = d
+    for i in range(1, 10_000):
+        an = -i * (i - a)
+        b += 2.0
+        d = an * d + b
+        d = 1.0 / (d if abs(d) > tiny else tiny)
+        c = b + an / c
+        c = c if abs(c) > tiny else tiny
+        h *= d * c
+        if abs(d * c - 1.0) < 1e-15:
+            break
+    return 1.0 - front * h
+
+
+def chi_square_quantile(p: float, dof: int) -> float:
+    """The quantile of the chi-square distribution with ``dof`` degrees of freedom, by bisection on its distribution function."""
+    if not 0.0 < p < 1.0 or dof < 1:
+        raise ValueError(f"a quantile needs a probability inside (0, 1) and at least one degree of freedom, not {p} and {dof}")
+    lo, hi = 0.0, float(dof)
+    while _gamma_p(dof / 2.0, hi / 2.0) < p:
+        hi *= 2.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if _gamma_p(dof / 2.0, mid / 2.0) < p else (lo, mid)
+    return 0.5 * (lo + hi)
+
+
+def _entered(doc: Mapping[str, Any]) -> dict[str, list[dict]]:
+    """The runs of each point, in the file's order, that entered as complete or drained."""
+    out: dict[str, list[dict]] = {}
+    for r in doc["runs"]:
+        out.setdefault(r["id"], [])
+        if r["ratios"] is not None and r["emulator_entry"] in hd.MEETING_ENTRIES:
+            out[r["id"]].append(r)
+    return out
+
+
+def spread(doc: Mapping[str, Any]) -> dict:
+    """Reading A for one feed: the pooled variance within a point of the logarithm of each ratio, its degrees of freedom and interval."""
+    groups = [g for g in _entered(doc).values() if len(g) >= LEAST_RUNS]
+    dof = sum(len(g) - 1 for g in groups)
+    out: dict[str, Any] = {"points": len(groups), "runs": sum(len(g) for g in groups), "degrees_of_freedom": dof}
+    for q in QUANTITIES:
+        if not dof:
+            out[q] = None
+            continue
+        ss = sum(float(((z := np.log([r["ratios"][q] for r in g])) - z.mean()) @ (z - z.mean())) for g in groups)
+        out[q] = {"variance": ss / dof, "sd": math.sqrt(ss / dof), "variance_low": ss / chi_square_quantile(0.975, dof),
+                  "variance_high": ss / chi_square_quantile(0.025, dof)}
+    return out
+
+
+def held_out(doc: Mapping[str, Any]) -> list[dict]:
+    """For each point at a held-out feed: the condition at each seed, whether two seeds disagree, and reading B on the geometric means."""
+    entered, rows = _entered(doc), []
+    for pid in entered:
+        runs = [r for r in doc["runs"] if r["id"] == pid]
+        each = {str(r["seed"]): hd.meets(r["emulator_entry"], r["ratios"]) for r in runs}
+        said = {v for v in each.values() if v is not None}
+        g = entered[pid]
+        means = None if len(g) < LEAST_RUNS else {q: float(np.exp(np.mean(np.log([r["ratios"][q] for r in g])))) for q in QUANTITIES}
+        rows.append({"id": pid.rsplit("-", 1)[1], "meets_by_seed": each, "seeds_disagree": len(said) == 2, "entered": len(g), "mean_ratios": means,
+                     "meets_on_mean": None if means is None else hd.meets("complete", means)})
+    return rows
+
+
+def _region(waves: Sequence[dict], space: hm.Space, v_sim: Mapping[str, float] | None) -> dict:
+    r = hm.analyse(waves, space, WAVE, v_sim=v_sim)
+    box = 0
+    if r.non_implausible:
+        box = int(hd.in_box(*(np.exp(r.survivor_means[j]) for j in hm.OUTPUTS)).sum())
+    return {"candidates": r.candidates, "non_implausible": r.non_implausible, "screened_out": r.screened_out, "in_box": box, "reason": r.reason,
+            "noise_variance": None if r.emulators is None else {j: r.emulators[j].hyper["noise_variance"] for j in hm.OUTPUTS}}
+
+
+def read(runs_dir: str | Path, space: hm.Space) -> dict:
+    """The three readings and the outcome from the files of the folder; ``pending`` with the files that are missing."""
+    folder = Path(runs_dir)
+    reps = {f: hm.read_wave(sr.replicates_path(folder, WAVE, f)) for f in hm.FEEDS}
+    waves = [hm.read_wave(hm.wave_path(folder, w, hm.CALIBRATION_FEED)) for w in hd.CALIBRATION_WAVES]
+    missing = [sr.replicates_path(folder, WAVE, f).name for f, d in reps.items() if d is None]
+    missing += [hm.wave_path(folder, w, hm.CALIBRATION_FEED).name for w, d in zip(hd.CALIBRATION_WAVES, waves) if d is None or d.get("status") != "analysed"]
+    for f, d in reps.items():
+        if d is not None:
+            src = hm.read_wave(hm.wave_path(folder, WAVE, f))
+            if src is None:
+                missing.append(hm.wave_path(folder, WAVE, f).name)
+            else:
+                hm._check_space(d, space, sr.replicates_path(folder, WAVE, f))
+                sr.validate_replicates(d, src)
+    out: dict[str, Any] = {"wave": WAVE, "missing": missing, "spread": {f: None if d is None else spread(d) for f, d in reps.items()},
+                           "held_out": {f: None if reps[f] is None else held_out(reps[f]) for f in hd.HELD_OUT_FEEDS},
+                           "readings_that_differ": None, "points_meeting_on_mean": None, "region": None, "outcome": "pending"}
+    if missing:
+        return out
+    values = [{r["id"].rsplit("-", 1)[1]: r["values"] for r in reps[f]["runs"]} for f in hd.HELD_OUT_FEEDS]
+    if values[0] != values[1]:
+        raise ValueError("the two held-out feeds were not run at the same points: no point can be read at both")
+    out["readings_that_differ"] = sum(r["seeds_disagree"] for rows in out["held_out"].values() for r in rows)
+    meeting = [{r["id"] for r in out["held_out"][f] if r["meets_on_mean"]} for f in hd.HELD_OUT_FEEDS]
+    out["points_meeting_on_mean"] = sorted(set.intersection(*meeting), key=lambda s: int(s[1:]))
+    cal = out["spread"][hm.CALIBRATION_FEED]
+    v_sim = None if cal["throughput"] is None else {j: cal[j]["variance"] for j in hm.OUTPUTS}
+    out["region"] = {"as_read": _region(waves, space, None), "with_spread": None if v_sim is None else _region(waves, space, v_sim)}
+    out["outcome"] = "to_confirm" if out["points_meeting_on_mean"] else "spread_not_carrying"
+    return out
