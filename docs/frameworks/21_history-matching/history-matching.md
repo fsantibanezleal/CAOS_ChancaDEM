@@ -62,7 +62,7 @@ drawn from a wider pool, written in the wave file (guide [01](../../guides/01_pr
 - **Clause 1**: at least one candidate of the last region has emulated ratios inside $`0.8 \le T \le 1.25`$ and $`0.7 \le P \le 1.3`$.
 - **Clause 2**: at least one of the nine points has $`T \le 1.5`$ and $`E \ge 0.5`$ at **both** held-out feeds. It is read per point,
   because a set of settings is one model. A choked run never meets it.
-- **Kills**: the last region is empty; every run of a held-out feed has $`T > 2`$ and none choked; the region needs a value outside a
+- **Kills**: the last region is empty; every run of a held-out feed has $`T \gt 2`$ and none choked; the region needs a value outside a
   range; and, in the size-law study only, no point meets clause 2, which says that the size law does not carry the gap.
 - The result is `accepted` when both clauses hold and no kill fires, `killed` when any kill fires and `neither` otherwise. In the
   size-law study a result that rests only on exponents of 2.25 or more is `at_edge`, which is not an acceptance.
