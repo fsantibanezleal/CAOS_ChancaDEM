@@ -7,6 +7,8 @@ open industrial data.
 ## [0.20.000] · 2026-12-23
 ## [Unreleased]
 
+- Added: the history-matching section of the Particle simulation view shows the replicates over seeds when the build holds them and they repeat the study on screen (#193, DM-067 and DM-068):
+  the result, the spread between seeds per feed, every parameter set at every seed with its mean against the held-out condition, the calibration region read with the spread and the confirmation.
 - Added: `run.py seed-replicates` (#193, DM-060 and DM-061) runs the points of an analysed wave of the history matching again with other seeds and
   writes them beside the wave files, with the wave's own runs and every ratio to the measurement.
 - Added: `seed_readings` (#193, DM-062) reads the replicates: the variance between seeds at each feed with its 95 percent interval, the held-out condition
