@@ -660,6 +660,14 @@
   }
 }
 
+/* On a phone the page scrolls and the choices, the player and the note above the stage took 380 px, so the view opened on text: the stage
+   comes first there, and its controls stand under it, as a player's do. */
+@media (max-width: 899px) {
+  .cdem-stack > .cdem-stage-fill {
+    order: -1;
+  }
+}
+
 /* A phone's stage is stacked (the callout cards, the section, then the size legend and the magnified zone): it takes the height of all three. */
 @media (max-width: 660px) {
   .cdem-stage-fill {
@@ -1041,6 +1049,13 @@
   .cdem-vt .caos-table td.cdem-vt-qty {
     text-align: right;
   }
+}
+
+/* A chip that holds one digit (the survey choice of the Benchmark page) was 30 px wide, a small target whose corners are all curve: it is
+   40 px wide at least, and its text stays centred. */
+.caos-chipgroup .chip {
+  min-inline-size: 2.5rem;
+  justify-content: center;
 }
 
 /* The stage card (views/dem.tsx MainRow): the point choice and the controls on one row, then one line of notes, the drawing, the status. */

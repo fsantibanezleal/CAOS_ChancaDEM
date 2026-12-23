@@ -17,6 +17,9 @@ open industrial data.
 - Fixed: the headers of the history-matching, model-card, rule and subspace tables, and of the K1 and K2 columns of the Methodology's classification table,
   stand on the side of the cells under them (WK-005, #194): a rule written for the verdict tables reached every table of their card. `npm run check:story` now
   measures the header alignment of every table of the App and the pages. The history-matching section joins the two held-out feeds with a word, not a slash.
+- Fixed: on a phone the particle view opens on the jaw (#187): under 900 px the stage stands before the choice of the feed, the player and the note, which
+  took 380 px and left no drawing on the first screen in Spanish with a wide font. A chip that holds one digit, as in the survey choice of the Benchmark
+  page, is at least 40 px wide.
 - Changed: the tests of the size-law study read a planted study of their own (`tests/fixtures/dem/history-match-size-law-planted.json`), so the released
   document can take its place in the provider tree; the list of indexed files in `tests/test_pipeline_smoke.py` knows that document (#187).
 - Fixed: `scripts/ci_local.py` reads the branch conditions of `ci.yml` (#190): a step or job whose `if:` is a conjunction that starts with

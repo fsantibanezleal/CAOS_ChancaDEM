@@ -846,6 +846,15 @@ describe('DM-017: the layout rules decide from measured boxes and strings (src/v
   });
 });
 
+describe('the first screen of the particle view on a phone', () => {
+  const stylesheet = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');
+  it('the stage stands before its choices, its player and its note under 900 px, and a chip of one digit is a target 40 px wide', () => {
+    expect(stylesheet).toMatch(/@media \(max-width: 899px\)\s*\{\s*\.cdem-stack > \.cdem-stage-fill\s*\{\s*order: -1;/);
+    expect(render({})).toMatch(/class="cdem-stack"[^>]*>\s*<div class="cdem-stage-bar">/);
+    expect(stylesheet).toMatch(/\.caos-chipgroup \.chip\s*\{\s*min-inline-size: 2\.5rem;\s*justify-content: center;/);
+  });
+});
+
 describe('F1: the quotes of the quoted English blocks are real characters', () => {
   const stylesheet = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');
   const C1 = new RegExp('[\\u0080-\\u009f]');
