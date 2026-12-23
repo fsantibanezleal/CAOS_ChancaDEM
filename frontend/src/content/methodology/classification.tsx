@@ -54,8 +54,8 @@ export function Whiten() {
           {rows.map(([id, a1, b1, a2, b2, k3, tref]) => (
             <tr key={id}>
               <td>{t(names[id][0], names[id][1])}</td>
-              <td>{`${f(a1, { decimals: 1 })} + ${f(b1, { decimals: 2 })} CSS`}</td>
-              <td>{`${f(a2, { decimals: 1 })} + ${f(b2, { decimals: 2 })} CSS`}</td>
+              <td className="caos-col-text">{`${f(a1, { decimals: 1 })} + ${f(b1, { decimals: 2 })} CSS`}</td>
+              <td className="caos-col-text">{`${f(a2, { decimals: 1 })} + ${f(b2, { decimals: 2 })} CSS`}</td>
               <td>{f(k3, { decimals: 1 })}</td>
               <td>{f(tref, { decimals: 0 })}</td>
             </tr>

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Loaded } from '../api/artifacts';
 import type { DemHistoryMatch, Readiness } from '../lib/contract.types';
 import { HistoryMatchSection, PlaneOverlay } from './demHistoryMatch';
-import { ratioPlane } from './demHistoryMatchModel';
+import { PRODUCT_NOT_READ, ratioPlane } from './demHistoryMatchModel';
 import { historyMatchLayoutProblems } from './dem.rules.mjs';
 
 // The props the section hands the shell's chart, recorded as it renders: the real chart is still rendered.
@@ -48,6 +48,8 @@ describe('the history-matching section (DM-048)', () => {
     const text = textOf(html);
     expect(html).toContain('data-hm-verdict');
     expect(text).toContain('Neither accepted nor killed');
+    // what no rule reads is said beside the rules, once and in the reader's language (DM-069)
+    expect(textOf(html.match(/<p[^>]*data-hm-product[^>]*>(.*?)<\/p>/)![1])).toBe(PRODUCT_NOT_READ.en);
     // the spot-checked numbers are the document's: the survivors in the box, wave 4's share under the choke screen, p2's held-out row
     const c1 = doc.verdict.clause_1;
     expect(text).toContain(en(c1.in_box!));
@@ -94,6 +96,7 @@ describe('the history-matching section (DM-048)', () => {
     const sp = render(ready(doc));
     const spText = textOf(sp);
     expect(spText).toContain('Ni aceptado ni descartado');
+    expect(spText).toContain(PRODUCT_NOT_READ.es);
     expect(spText).toContain(es(c1.in_box!));
     expect(sp).toContain(`data-hm-share="${es((w4.non_implausible! / w4.candidates!) * 100, { decimals: 1 })}"`);
     expect(spText).not.toMatch(/Neither accepted/);
@@ -139,6 +142,8 @@ describe('the history-matching section (DM-048)', () => {
     expect(textOf(p)).toMatch(/^.*Pending/);
     expect(p).not.toContain('data-hm-row');
     expect(p).toContain('data-state="pending"');
+    // a study without its runs says nothing about their product
+    expect(p).not.toContain('data-hm-product');
     expect(p).toMatch(/data-hm-clause="clause_2" data-clause-state="not evaluated"/);
     expect(textOf(p)).not.toMatch(/undefined|NaN/);
 
@@ -200,7 +205,7 @@ describe('the history-matching section (DM-048)', () => {
 // The size-law study beside the seven-parameter one (DM-058).
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-const sizeLawDoc = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/history-match-size-law.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+const sizeLawDoc = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/history-match-size-law-planted.json', import.meta.url), 'utf8')) as DemHistoryMatch;
 const INTERNAL_WORDS = /\bdecision\b|decisión|classical|state of the art|beyond|SOTA|BS-\d|clásic|estado del arte|más allá|\bcalibrated\b|\bcalibrado\b|\bcalibrada\b/i;
 const rowsOf = (html: string) => [...html.matchAll(/<tr[^>]*data-hm-row="(p\d+)"[^>]*>(.*?)<\/tr>/g)];
 
@@ -382,5 +387,35 @@ describe('the size-law study in the section (DM-058)', () => {
     // on a phone the control wraps inside the section and nothing scrolls
     const phone = historyMatchLayoutProblems({ ...base, stacked: true, control: { box: { left: 12, right: 380, top: 0, bottom: 90 }, section: { left: 8, right: 392, top: 0, bottom: 2000 } } });
     expect(phone).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The released size-law document itself: the planted study above covers every result; this one covers what the app shows (#187).
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+describe('the released size-law document in the section (DM-058)', () => {
+  const released = JSON.parse(readFileSync(new URL('../../../data/derived/dem/history-match-size-law.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+
+  it('the section states its result, its clauses, its four kill rules and every held-out point in both languages, with no missing value and no internal word', () => {
+    const v = released.verdict;
+    const state = (fired: boolean | null) => (fired === null ? 'not evaluated' : fired ? 'fired' : 'not fired');
+    const met = released.held_out_waves.map((w) => w.runs.filter((r) => r.meets).map((r) => r.id));
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render(ready(doc), readiness, ready(released));
+      const text = textOf(html);
+      expect(html).toContain(`data-hm-result="${v.result}"`);
+      expect(html).toContain(`data-hm-clause="size_law_not_carrying" data-clause-state="${state(v.kills.size_law_not_carrying!.fired)}"`);
+      expect(v.clause_2.points_meeting_at_every_feed).toEqual(met[0].filter((id) => met[1].includes(id)));
+      const rows = rowsOf(html);
+      expect(rows.map((m) => m[1])).toEqual(released.held_out_waves[0].runs.map((r) => r.id));
+      for (const m of rows) {
+        expect(html).toContain(`data-hm-row="${m[1]}" data-at-every-feed="${String(met.every((ids) => ids.includes(m[1])))}"`);
+      }
+      expect(text).not.toMatch(/undefined|NaN|null/);
+      expect(text).not.toMatch(INTERNAL_WORDS);
+    }
+    setLang('en');
   });
 });

@@ -21,7 +21,11 @@ them, where it runs, its tests and what it is not. The full index, with the pins
 | [08, CrusherCal](frameworks/08_calibration_validation/calibration-validation.md) | M10 leave-one-survey-out validation |
 | [05, surrogate MLP](frameworks/05_surrogate/surrogate.md) | M11 |
 | [06, denoising autoencoder](frameworks/06_denoising-ae/denoising-ae.md) | M12 |
-| [07, particle simulation](frameworks/07_dem_pbm_landscape/dem-pbm.md) | the discrete element method with particle replacement (the package crushdem), run offline on one laboratory jaw and compared with the measurement and the population balance |
+| [17, campaign view](frameworks/17_campaign/campaign.md) | M13 the setting at which the product reaches a target, and the hours to get there |
+| [18, size-specific energy](frameworks/18_morrell-size-specific-energy/morrell.md) | M14 Morrell's crusher energy, and B-lin, the setting-only power line |
+| [19, CrusherBayes](frameworks/19_crusherbayes/crusherbayes.md) | BS-2 the Bayesian calibration of the engine with a structural discrepancy |
+| [07, particle simulation](frameworks/07_dem_pbm_landscape/dem-pbm.md) | M16 the discrete element method with particle replacement (the package crushdem), run offline on one laboratory jaw and compared with the measurement and the population balance |
+| [21, history matching](frameworks/21_history-matching/history-matching.md) | M17 which settings of the particle simulation the measurement does not rule out, held out at two feeds |
 
 ## Engines
 

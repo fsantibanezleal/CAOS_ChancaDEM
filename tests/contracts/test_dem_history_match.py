@@ -19,7 +19,8 @@ from pipeline.dem import hm_document
 
 COMMITTED = cs.ROOT / "data" / "derived" / "dem" / "history-match.json"
 FIXTURE = cs.FIXTURE_ROOT / "data" / "derived" / "dem" / "history-match.json"
-FIXTURE_SIZE_LAW = cs.FIXTURE_ROOT / "data" / "derived" / "dem" / "history-match-size-law.json"
+FIXTURE_SIZE_LAW = cs.FIXTURE_ROOT / "data" / "derived" / "dem" / "history-match-size-law.json"      # the released document once a release bakes it
+PLANTED_SIZE_LAW = cs.ROOT / "tests" / "fixtures" / "dem" / "history-match-size-law-planted.json"     # a planted study at the edge; no bake writes it
 PATH_LIKE = re.compile(r"[A-Za-z]:[\\/]|\\|^/|/Users/|/home/")
 
 
@@ -123,7 +124,7 @@ def _mut(doc: dict, edit) -> dict:
     return out
 
 
-@pytest.mark.parametrize("path", [COMMITTED, FIXTURE, FIXTURE_SIZE_LAW], ids=["committed", "fixture", "fixture-size-law"])
+@pytest.mark.parametrize("path", [COMMITTED, FIXTURE, FIXTURE_SIZE_LAW, PLANTED_SIZE_LAW], ids=["committed", "fixture", "fixture-size-law", "planted-size-law"])
 def test_dem_history_match_validates(path) -> None:
     doc = cs.load_json(path)
     assert cs.errors("dem-history-match", doc) == []
@@ -186,12 +187,15 @@ def test_adversarial_drifted_documents_are_rejected() -> None:
         assert cross_field_errors(doc), name
 
 
-def test_the_size_law_fixture_states_the_eight_parameters_kill_4_and_the_edge_and_the_seven_parameter_documents_neither() -> None:
-    """DM-054, DM-055: the size-law document has both new fields and eight parameters; the committed document and its fixture have neither."""
-    doc = cs.load_json(FIXTURE_SIZE_LAW)
-    v = doc["verdict"]
-    assert [p["name"] for p in doc["parameters"]][-1] == "size_exponent" and len(doc["parameters"]) == 8
-    assert "size_law_not_carrying" in v["kills"] and v["edge"]["threshold"] == 2.25 and v["edge"]["upper"] == 2.30
+def test_the_size_law_documents_state_the_eight_parameters_kill_4_and_the_edge_and_the_seven_parameter_documents_neither() -> None:
+    """DM-054, DM-055: a size-law document has both new fields and eight parameters, whatever its result; the seven-parameter document and its
+    fixture have neither. The planted study sits at the edge."""
+    for path in (FIXTURE_SIZE_LAW, PLANTED_SIZE_LAW):
+        doc = cs.load_json(path)
+        v = doc["verdict"]
+        assert [p["name"] for p in doc["parameters"]][-1] == "size_exponent" and len(doc["parameters"]) == 8, path.name
+        assert "size_law_not_carrying" in v["kills"] and v["edge"]["threshold"] == 2.25 and v["edge"]["upper"] == 2.30, path.name
+    v = cs.load_json(PLANTED_SIZE_LAW)["verdict"]
     assert v["result"] == "at_edge" and v["edge"]["at_edge"] is True and all(p["size_exponent"] >= 2.25 for p in v["edge"]["points"])
     for path in (COMMITTED, FIXTURE):
         seven = cs.load_json(path)
@@ -199,7 +203,7 @@ def test_the_size_law_fixture_states_the_eight_parameters_kill_4_and_the_edge_an
 
 
 def test_adversarial_drifted_size_law_documents_are_rejected() -> None:
-    good = cs.load_json(FIXTURE_SIZE_LAW)
+    good = cs.load_json(PLANTED_SIZE_LAW)
     seven = cs.load_json(COMMITTED)
 
     def at_edge_with_a_point_at_2_20(d):

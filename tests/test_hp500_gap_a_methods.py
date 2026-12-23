@@ -165,7 +165,7 @@ def test_the_accept_rule_accepts_a_clear_win() -> None:
     out = _accept(-5.0, 0.5)
     assert out["tph"]["check"]["passes"] is True and out["kW"]["check"]["passes"] is False
     assert all(out["tph"]["check"]["conditions"].values())
-    assert subspace.method_verdict("accept_vs_blin", out, exploratory=())["verdict"] == "accepted"
+    assert subspace.method_verdict("accept_vs_setting_line", out, exploratory=())["verdict"] == "accepted"
 
 
 @pytest.mark.parametrize("diff_tph, diff_kw, spread, clause", [
@@ -179,7 +179,7 @@ def test_adversarial_each_clause_of_the_accept_rule_kills_alone(diff_tph: float,
     assert conditions[clause] is False
     assert [c for c, ok in conditions.items() if not ok] == [clause]
     assert out["tph"]["check"]["passes"] is False
-    verdict = subspace.method_verdict("accept_vs_blin", out, exploratory=())
+    verdict = subspace.method_verdict("accept_vs_setting_line", out, exploratory=())
     assert verdict["verdict"] == "killed"
 
 
@@ -194,7 +194,7 @@ def test_an_exploratory_target_carries_no_part_of_the_verdict() -> None:
     """The multi-fidelity engine is tested on throughput only: a win on power is labelled exploratory and is not a verdict."""
     out = _accept(0.0, -6.0)
     assert out["kW"]["check"]["passes"] is True and out["tph"]["check"]["passes"] is False
-    verdict = subspace.method_verdict("accept_vs_blin", out, exploratory=("kW",))
+    verdict = subspace.method_verdict("accept_vs_setting_line", out, exploratory=("kW",))
     assert verdict["verdict"] == "killed" and "throughput" in verdict["basis"]
 
 

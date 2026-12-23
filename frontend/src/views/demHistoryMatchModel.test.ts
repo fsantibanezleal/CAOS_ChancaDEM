@@ -3,10 +3,11 @@
 // ratio plane with the box and the limits, and the nine held-out points at both feeds. Every expected number is counted here from the
 // document's own runs, never typed from a run, so a change of the committed bake moves both sides.
 import { formatNumber } from '@fasl-work/caos-app-shell';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { conform, DEM_HISTORY_MATCH, type DemHistoryMatch } from '../lib/contract.types';
-import { heldOutRows, historyMatchCounts, isPending, isSizeLaw, studyLabel, planeKey, planeReadout, ratioPlane, regionShare, scopeSentence, verdictSummary, HM_FEEDS, HM_RULES } from './demHistoryMatchModel';
+import { feedClassText } from './demModel';
+import { heldOutRows, historyMatchCounts, isPending, isSizeLaw, studyLabel, planeKey, planeReadout, PRODUCT_NOT_READ, ratioPlane, regionShare, scopeSentence, verdictSummary, HM_FEEDS, HM_RULES } from './demHistoryMatchModel';
 
 const doc = JSON.parse(readFileSync(new URL('../../../data/derived/dem/history-match.json', import.meta.url), 'utf8')) as DemHistoryMatch;
 const fixture = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/history-match.json', import.meta.url), 'utf8')) as DemHistoryMatch;
@@ -15,8 +16,8 @@ const copy = (v: DemHistoryMatch): Mutable<DemHistoryMatch> => JSON.parse(JSON.s
 const en = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'en', o);
 const es = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'es', o);
 const allRuns = doc.calibration_waves.flatMap((w) => w.runs);
-// dem-history-match 1.1.0: the size-law study's fixture (decision 3), built by the real builder from a planted study (result at_edge)
-const sizeLawFixture = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/history-match-size-law.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+// dem-history-match 1.1.0: a size-law study built by the real builder from planted runs (result at_edge); no bake writes this file
+const sizeLawFixture = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/history-match-size-law-planted.json', import.meta.url), 'utf8')) as DemHistoryMatch;
 
 describe('the size-law document against the descriptor (dem-history-match 1.1.0, DM-055)', () => {
   it('the size-law fixture conforms, with its eighth parameter, kill 4, the edge reading and the result at_edge', () => {
@@ -326,6 +327,11 @@ describe('the size-law study in the model (DM-058)', () => {
     expect(t.en).toContain(en(p.low, { decimals: 2 }));
     expect(t.en).toContain(en(p.high, { decimals: 2 }));
     expect(t.es).toMatch(/ley de tamaño de la energía de fractura/);
+    // the held-out feeds are joined with a word: a slash between two classes written with a slash cannot be read (#194)
+    const [a, b] = sl.held_out_waves.map((w) => w.feed_class);
+    expect(t.en).toContain(`runs at ${feedClassText(a, en)} and ${feedClassText(b, en)} mm`);
+    expect(scopeSentence(sl, es).es).toContain(`corridas a ${feedClassText(a, es)} y ${feedClassText(b, es)} mm`);
+    expect(`${t.en} ${t.es}`).not.toContain(' / ');
     expect(scopeSentence(doc, en).en).not.toMatch(/size law|eighth/);
     expect(scopeSentence(doc, en).es).not.toMatch(/ley de tamaño|octavo/);
   });
@@ -422,5 +428,45 @@ describe('the size-law study in the model (DM-058)', () => {
     const other = copy(sl);
     other.calibration_waves[1].regions_by_rule!['2026-12-08'].share = 0;
     expect(regionShare(other, en).emptyBeforeLast).toEqual([]);
+  });
+});
+
+interface ProductRow { size_mm: number; measured_pct: number; simulated_pct: number }
+interface Products { waves: { wave: number; feed_class: string; runs: { id: string; emulator_entry: string | null; passing: ProductRow[] | null }[] }[] }
+/** The runs a products file would make the sentence false for: completed or drained, and finer than measured at a sieve or never coarser. */
+const notCoarser = (p: Products): string[] =>
+  p.waves
+    .flatMap((w) => w.runs)
+    .filter((r) => (r.emulator_entry === 'complete' || r.emulator_entry === 'drained') && r.passing !== null)
+    .filter((r) => r.passing!.some((x) => x.simulated_pct > x.measured_pct) || !r.passing!.some((x) => x.simulated_pct < x.measured_pct))
+    .map((r) => r.id);
+
+describe('what the rules do not read: the size of the product (DM-069)', () => {
+  const examples = new URL('../../../data/examples/', import.meta.url);
+  // every study folder with its held-out waves, so a study cannot be shown without the products its sentence rests on
+  const studies = readdirSync(examples).filter((d) => existsSync(new URL(`${d}/wave-04-16-13.2.json`, examples)));
+
+  it('the sentence is true of the committed products of every study that has its held-out waves', () => {
+    expect(studies).toContain('history-match');
+    for (const study of studies) {
+      const p = JSON.parse(readFileSync(new URL(`${study}/products.json`, examples), 'utf8')) as Products;
+      const entered = p.waves.flatMap((w) => w.runs).filter((r) => r.emulator_entry === 'complete' || r.emulator_entry === 'drained');
+      expect(entered.length, study).toBeGreaterThan(0);
+      expect(notCoarser(p), study).toEqual([]);
+    }
+    expect(PRODUCT_NOT_READ.en).toContain('no rule of this study reads');
+    expect(PRODUCT_NOT_READ.en).toContain('coarser than the measured one');
+    expect(PRODUCT_NOT_READ.es).toContain('ninguna regla de este estudio lee');
+    expect(PRODUCT_NOT_READ.es).toContain('más grueso que el medido');
+  });
+
+  it('adversarial: a drained run finer than measured at one sieve is named, and a choked one is not', () => {
+    const p = JSON.parse(readFileSync(new URL('history-match/products.json', examples), 'utf8')) as Products;
+    const runs = p.waves.flatMap((w) => w.runs);
+    const whole = runs.find((r) => r.emulator_entry === 'drained' && r.passing !== null)!;
+    whole.passing![0].simulated_pct = whole.passing![0].measured_pct + 0.1;
+    const choked = runs.find((r) => r.emulator_entry !== 'complete' && r.emulator_entry !== 'drained' && r.passing !== null)!;
+    choked.passing![0].simulated_pct = choked.passing![0].measured_pct + 0.1;
+    expect(notCoarser(p)).toEqual([whole.id]);
   });
 });

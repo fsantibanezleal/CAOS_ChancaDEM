@@ -90,37 +90,39 @@ because the code reads them; the adoption rule of CrusherBayes (Section~\ref{sec
 \texttt{kill\_criterion}, whose outcome field takes the values \emph{kept} and \emph{dropped as a predictor}. Tables~\ref{tab:schema-params-record}
 to~\ref{tab:schema-api} follow the order of the catalog, one per contract.
 
-\subsubsection*{params-record}
+% The heading of a contract stays with its table: a page with less than fourteen lines left is closed before it.
+\newcommand{\contracthead}[1]{\Needspace{14\baselineskip}\subsubsection*{#1}}
+\contracthead{params-record}
 \input{tables/schema-params-record}
-\subsubsection*{hp500-survey}
+\contracthead{hp500-survey}
 \input{tables/schema-hp500-survey}
-\subsubsection*{case-index}
+\contracthead{case-index}
 \input{tables/schema-case-index}
-\subsubsection*{case-manifest}
+\contracthead{case-manifest}
 \input{tables/schema-case-manifest}
-\subsubsection*{trace}
+\contracthead{trace}
 \input{tables/schema-trace}
-\subsubsection*{hp500-backbone}
+\contracthead{hp500-backbone}
 \input{tables/schema-hp500-backbone}
-\subsubsection*{hp500-loo}
+\contracthead{hp500-loo}
 \input{tables/schema-hp500-loo}
-\subsubsection*{hp500-crusherbayes}
+\contracthead{hp500-crusherbayes}
 \input{tables/schema-hp500-crusherbayes}
-\subsubsection*{hp500-comparison}
+\contracthead{hp500-comparison}
 \input{tables/schema-hp500-comparison}
-\subsubsection*{hp500-subspace}
+\contracthead{hp500-subspace}
 \input{tables/schema-hp500-subspace}
-\subsubsection*{surrogate-model}
+\contracthead{surrogate-model}
 \input{tables/schema-surrogate-model}
-\subsubsection*{anomaly-model}
+\contracthead{anomaly-model}
 \input{tables/schema-anomaly-model}
-\subsubsection*{model-metrics}
+\contracthead{model-metrics}
 \input{tables/schema-model-metrics}
-\subsubsection*{dem-run}
+\contracthead{dem-run}
 \input{tables/schema-dem-run}
-\subsubsection*{dem-history-match}
+\contracthead{dem-history-match}
 \input{tables/schema-dem-history-match}
-\subsubsection*{readiness}
+\contracthead{readiness}
 \input{tables/schema-readiness}
-\subsubsection*{api (OpenAPI routes)}
+\contracthead{api (OpenAPI routes)}
 \input{tables/schema-api}

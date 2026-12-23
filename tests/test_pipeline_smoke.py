@@ -99,6 +99,8 @@ def test_the_index_lists_the_models_and_the_metrics_when_present(tmp_path: Path)
         dem = [pipeline.DEM_FILE, *[p["simulation"]["replay"]["file"] for p in doc["points"] if p["simulation"]["replay"]]]
         if (DERIVED / pipeline.HISTORY_MATCH_FILE).is_file():   # and the history-matching document, listed last (DM-049)
             dem.append(pipeline.HISTORY_MATCH_FILE)
+        if (DERIVED / pipeline.HISTORY_MATCH_SIZE_LAW_FILE).is_file():   # with the size-law study's after it (DM-056)
+            dem.append(pipeline.HISTORY_MATCH_SIZE_LAW_FILE)
     assert idx["files"] == [*pipeline.MODEL_FILES, *pipeline.HP500_FILES, "model-metrics.json", *dem]
 
 

@@ -13,7 +13,7 @@ import { bareReason, calloutSpecs, windowLabelSide, CATEGORY, ComparisonOverlay,
 import { calloutState, cellOf, comparisonKey, distributionCurves, comparisonReader, comparisonSeries, decodeFrames, feedClassText, frameAt, frameLabelText, nearerSentence, openingCursor, plain, QUANTITY_DECIMALS, runStateText, sizeClassLabels, verdictCounts as productCounts, verdictRows as productRows, type DemFrames, type DemPoint } from './demModel';
 import { frameSpheres, stageBounds, stageTransform } from './demModel';
 import { calloutTargets, CALLOUT_COLUMN, FramesState, GUTTER, NAMES, panelWidth, plateExtremes, drawReplay, GUTTER_PHONE, replayShapes, routeLeaders, stageColumns, stageRects, sphereTop, TRACK_OFFSETS } from './demReplay';
-import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, keyGlyphProblems, isReferenceWord, numberBreakProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
+import { axisNoteProblems, chartOverlapProblems, columnAlignmentProblems, columnWidthProblems, headerAlignProblems, keyGlyphProblems, isReferenceWord, numberBreakProblems, observationRowProblems, readerTableProblems, classContrastProblems, contrast, decimalProblems, labelOverlapProblems, labelShapeProblems, leaderPathProblems, leaderProblems, noValueStripProblems, pathConflicts, nullMarkProblems, stageTimesProblems, stageGeometryProblems, stageShare, stageShareProblems, verdictLayoutProblems } from './dem.rules.mjs';
 import { subOfUrl, ViewContext, type ViewCtx } from './shared';
 import { ValidationGroup } from './validation';
 
@@ -846,6 +846,15 @@ describe('DM-017: the layout rules decide from measured boxes and strings (src/v
   });
 });
 
+describe('the first screen of the particle view on a phone', () => {
+  const stylesheet = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');
+  it('the stage stands before its choices, its player and its note under 900 px, and a chip of one digit is a target 40 px wide', () => {
+    expect(stylesheet).toMatch(/@media \(max-width: 899px\)\s*\{\s*\.cdem-stack > \.cdem-stage-fill\s*\{\s*order: -1;/);
+    expect(render({})).toMatch(/class="cdem-stack"[^>]*>\s*<div class="cdem-stage-bar">/);
+    expect(stylesheet).toMatch(/\.caos-chipgroup \.chip\s*\{\s*min-inline-size: 2\.5rem;\s*justify-content: center;/);
+  });
+});
+
 describe('F1: the quotes of the quoted English blocks are real characters', () => {
   const stylesheet = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');
   const C1 = new RegExp('[\\u0080-\\u009f]');
@@ -1230,7 +1239,7 @@ describe('R10: a decimal before a small unit is a decimal even where a thousands
 describe('R4 and R9: the verdict table headers and the size panel sign', () => {
   it('the three text columns are left aligned under their headers on a desktop, the number columns right', () => {
     const stylesheet = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');
-    expect(stylesheet).toContain('.cdem-vt .caos-table thead th:nth-child(3),');
+    expect(stylesheet).toMatch(/:is\(\[data-verdict-table\], \[data-second-case-table\], \[data-third-case-table\]\) \.caos-table thead th:nth-child\(-n \+ 3\),/);
     expect(stylesheet).toMatch(/\.cdem-vt \.caos-table td\.cdem-vt-verdict \{\s*text-align: left;/);
   });
   it('the top class of the size panel is written with the greater-than-or-equal sign', () => {
@@ -1871,6 +1880,18 @@ describe('the minor findings of the review of 2026-12-02, on the page', () => {
     for (const rule of ['columnAlignmentProblems', 'columnWidthProblems']) expect(b).toContain(rule);
     expect(b).toContain('[data-rules-table]');
     expect(b).toContain('.cdem-held-out');
+  });
+  it('adversarial: WK-005: a header left over right-aligned numbers is reported with its table and column; the shell\'s own alignment passes; the build check hands every table to the rule', () => {
+    const table = (align: string) => [{ id: 'hmTable', columns: [{ header: 'Point', align: 'left', cells: ['left'] }, { header: 'Size exponent', align, cells: ['right'] }] }];
+    expect(headerAlignProblems(table('left'))).toEqual(['the header "Size exponent" of the table "hmTable" is left-aligned over right-aligned cells']);
+    expect(headerAlignProblems(table('right'))).toEqual([]);
+    expect(headerAlignProblems([{ id: 'mixed', columns: [{ header: 'A', align: 'right', cells: ['right', 'left'] }] }])).toHaveLength(1);
+    const walk = readFileSync(new URL('../workbench/tables.browser.mjs', import.meta.url), 'utf8');
+    expect(walk).toContain('headerAlignProblems(found)');
+    expect(readFileSync(new URL('../pages/story.browser.mjs', import.meta.url), 'utf8')).toContain('tableChecks({ browser, base, ok })');
+    // the rule that set the text columns of the verdict tables names those tables, never the whole card
+    const css = readFileSync(new URL('../workbench/workbench.css', import.meta.url), 'utf8');
+    expect(css).not.toMatch(/\.cdem-vt \.caos-table thead th:nth-child/);
   });
   it('adversarial: G19 of the gate on the view: the number rule reports a number broken across lines and passes one on a single line', () => {
     expect(numberBreakProblems([{ id: 'product: 17,5 mm', text: '17,5', lines: 3 }]).join(' ')).toBe('"17,5" breaks across 3 lines (product: 17,5 mm)');

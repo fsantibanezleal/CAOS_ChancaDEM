@@ -43,7 +43,10 @@ in parallel and `--threads` (default 1) the threads each run may use (only the 1
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
 product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
-the command left it. The nine runs of the 0.19.000 bake, on `crushdem` 0.10.0, took 5451, 3653 and 5517 s of wall time for
+the command left it. The nine runs of the 0.20.000 bake, on `crushdem` 0.11.0, took 2616, 1563 and 2757 s of wall time for
+`single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 4532, 2634 and 8583 s for `open_side_from_product` and 3852, 3300 and
+3211 s for `fed_at_measured_rate` (33047 s, about 9.2 hours, for the nine, at most five at a time with one thread each beside the
+waves of the size-law study). The nine runs of the 0.19.000 bake, on `crushdem` 0.10.0, took 5451, 3653 and 5517 s of wall time for
 `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 8349, 5726 and 14634 s for `open_side_from_product` and 6508, 5374 and
 5146 s for `fed_at_measured_rate` (60358 s, about 16.8 hours, for the nine; all nine started together with `--jobs 9 --threads 1`
 beside the history-matching waves and other work, and the stage took 244 minutes of wall clock). The nine runs of the 0.18.000 bake, on `crushdem` 0.9.1 and unthrottled, took 3690, 2295 and 3403 s of
@@ -142,12 +145,15 @@ has read its verdict:
 ```bash
 python data-pipeline/run.py history-match --document --runs data/examples/history-match            # writes data/derived/dem/history-match.json
 python data-pipeline/run.py history-match --document --runs data/examples/history-match --output <root>   # <root>/dem/history-match.json
+python data-pipeline/run.py history-match --document --space size-law --runs data/examples/history-match-size-law   # data/derived/dem/history-match-size-law.json
 ```
 
 The wave files it reads are committed in `data/examples/history-match/` (DM-050): a study copies its analysed wave files there
 from its runs folder when it reads its result, and the raw run records stay in the data root. The generation workflow builds the
 document from that folder after the particle document, so `scripts/local/02_generate-data.ps1 --release` (or `.sh`) stages it with
 the rest; before 0.19.000 no step built it and the release bake was refused at `Partial stage: data/derived/dem/history-match.json`.
+The size-law study (eight parameters, crushdem 0.11.0) keeps its wave files in `data/examples/history-match-size-law/` (DM-059),
+and the workflow builds its document after the seven-parameter one (0.20.000).
 
 It also lists the document in the `files` of the index of the same root when that index exists (`data/derived/manifests/index.json` by default; none is
 written where none exists), so the web finds it without a second bake (DM-049). The command only reads the wave files: it runs and designs nothing, writes nothing into the runs folder, names the files by file name
@@ -177,6 +183,15 @@ met) and the edge reading (`verdict.edge`: the points meeting at both held-out f
 `accepted`, else `neither`, and `pending` as above. A folder of the other space is refused before anything is built or written. The index lists the
 document only when it exists, and the readiness of the row reads the seven-parameter document and goes `stale` when either document was baked by
 another version.
+
+The product size of the runs is read from their stored records, which stay in the data root, once a study has its runs (requirement DM-069):
+
+```bash
+python data-pipeline/run.py history-match --products --runs <the study's folder>                      # writes products.json there
+python data-pipeline/run.py history-match --products --space size-law --runs <the size-law folder>
+```
+
+The file is committed beside the wave files in `data/examples/`. No rule of the study reads it: the technical report states it beside the result.
 
 ## Check
 

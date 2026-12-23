@@ -97,10 +97,10 @@ function clause1Row(doc: DemHistoryMatch, num: Num): VerdictRow {
   const title = both('Clause 1: the region reaches the measurement', 'Cláusula 1: la región alcanza la medición');
   if (c.met === null || c.in_box === null || c.survivors === null) return { id: 'clause_1', state: 'not evaluated', title, evidence: NOT_EVALUATED_CLAUSE_1 };
   const share = c.in_box_share_of_region === null ? DASH : num(c.in_box_share_of_region * 100, { decimals: 1 });
-  const observedEn = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Observed runs in the box: ${c.runs_in_box.join(', ')}.` : ' No observed calibration run lies in the box';
-  const observedEs = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Corridas observadas en la caja: ${c.runs_in_box.join(', ')}.` : ' Ninguna corrida de calibración observada está en la caja';
-  const closestEn = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; the closest, ${c.closest_run.id}, has an implausibility of ${num(c.closest_run.observed_implausibility, { digits: 3 })} against the cutoff of ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
-  const closestEs = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; la más cercana, ${c.closest_run.id}, tiene una implausibilidad de ${num(c.closest_run.observed_implausibility, { digits: 3 })} frente al corte de ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
+  const observedEn = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Observed runs in the box: ${c.runs_in_box.join(', ')}.` : ' No calibration run that completed or drained lies in the box';
+  const observedEs = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Corridas observadas en la caja: ${c.runs_in_box.join(', ')}.` : ' Ninguna corrida de calibración completa o drenada está en la caja';
+  const closestEn = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; the closest of them, ${c.closest_run.id}, has an implausibility of ${num(c.closest_run.observed_implausibility, { digits: 3 })} against the cutoff of ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
+  const closestEs = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; la más cercana de ellas, ${c.closest_run.id}, tiene una implausibilidad de ${num(c.closest_run.observed_implausibility, { digits: 3 })} frente al corte de ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
   return {
     id: 'clause_1',
     state: c.met ? 'met' : 'not met',
@@ -269,17 +269,24 @@ export function scopeSentence(doc: DemHistoryMatch, num: Num): Text {
   const perWave = doc.calibration_waves[0]?.runs.length ?? 0;
   const heldFeeds = doc.held_out_waves.map((w) => `${feedClassText(w.feed_class, num)}`);
   const heldRuns = doc.held_out_waves[0]?.runs.length ?? 0;
-  const feeds = heldFeeds.length === 0 ? DASH : heldFeeds.join(' / ');
+  const feeds = (and: string) => (heldFeeds.length === 0 ? DASH : heldFeeds.join(` ${and} `));
   const cutoff = num(doc.thresholds.implausibility_cutoff, { digits: 3 });
   const calFeed = doc.calibration_waves[0] ? feedClassText(doc.calibration_waves[0].feed_class, num) : DASH;
   const size = doc.parameters.find((p) => p.name === SIZE_PARAMETER);
   const eighthEn = size ? ` (the eighth, the exponent of the size law of the fracture energy, from ${num(size.low, { decimals: 2 })} to ${num(size.high, { decimals: 2 })})` : '';
   const eighthEs = size ? ` (el octavo, el exponente de la ley de tamaño de la energía de fractura, de ${num(size.low, { decimals: 2 })} a ${num(size.high, { decimals: 2 })})` : '';
   return both(
-    `The particle simulation of the laboratory jaw was matched to the measured throughput and net power: ${n(doc.parameters.length)} open parameters${eighthEn}, a Gaussian-process emulator per output, an implausibility cutoff of ${cutoff}, ${n(doc.calibration_waves.length)} calibration waves of ${n(perWave)} runs at ${calFeed} mm, and held-out waves of ${n(heldRuns)} runs at ${feeds} mm. The accept and kill rules were written before the runs.`,
-    `La simulación de partículas de la mandíbula de laboratorio se emparejó con la capacidad y la potencia neta medidas: ${n(doc.parameters.length)} parámetros abiertos${eighthEs}, un emulador de proceso gaussiano por salida, un corte de implausibilidad de ${cutoff}, ${n(doc.calibration_waves.length)} oleadas de calibración de ${n(perWave)} corridas a ${calFeed} mm, y oleadas reservadas de ${n(heldRuns)} corridas a ${feeds} mm. Las reglas de aceptación y de descarte se escribieron antes de las corridas.`,
+    `The particle simulation of the laboratory jaw was matched to the measured throughput and net power: ${n(doc.parameters.length)} open parameters${eighthEn}, a Gaussian-process emulator per output, an implausibility cutoff of ${cutoff}, ${n(doc.calibration_waves.length)} calibration waves of ${n(perWave)} runs at ${calFeed} mm, and held-out waves of ${n(heldRuns)} runs at ${feeds('and')} mm. The accept and kill rules were written before the runs.`,
+    `La simulación de partículas de la mandíbula de laboratorio se emparejó con la capacidad y la potencia neta medidas: ${n(doc.parameters.length)} parámetros abiertos${eighthEs}, un emulador de proceso gaussiano por salida, un corte de implausibilidad de ${cutoff}, ${n(doc.calibration_waves.length)} oleadas de calibración de ${n(perWave)} corridas a ${calFeed} mm, y oleadas reservadas de ${n(heldRuns)} corridas a ${feeds('y')} mm. Las reglas de aceptación y de descarte se escribieron antes de las corridas.`,
   );
 }
+
+/** What the rules do not read (DM-069): the size of the product, which the paper measured too. The sentence holds for every run of both
+ *  studies that completed or drained; the tests hold it against the committed `products.json` beside each study's wave files. */
+export const PRODUCT_NOT_READ: Text = both(
+  'The paper also measured the size of the product, which no rule of this study reads: in every run that completed or drained, the product is coarser than the measured one.',
+  'El artículo también midió el tamaño del producto, que ninguna regla de este estudio lee: en todas las corridas que se completaron o se drenaron, el producto es más grueso que el medido.',
+);
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The region share by calibration wave under each failed-run rule.

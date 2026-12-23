@@ -10,6 +10,7 @@ document's runs for the live macros and tables, so nothing is typed and no parti
                                         the predicted ratio quantiles, the closest run), the two held-out waves (each point with
                                         its ratios and ``meets``), the thresholds and the verdict (the keys each macro and table
                                         cell comes from are named beside it)
+  crushdem.cases.barrios2020.paper_ore   the refit of the size law at an exponent (the size-law study only, through ``make_size_law``)
   docs/contracts/catalog.md, docs/contracts/schemas/dem-history-match.schema.json   the catalog row and the field table (through
                                         make_tables.tab_contracts and make_tables.schema_longtable)
 
@@ -36,6 +37,8 @@ document exists and is not pending (otherwise one line says why and nothing of i
   tex/tables/numbers-history-match-size-law.tex   the macros \\hmsl<Quantity>, among them the design of each wave, kill 4 and the edge reading
   tex/tables/tab-hmsl-{space,region,runs,held,outcome,edges,signal,sensitivity}.tex   as the tables of the first study, with the eighth parameter,
                                         a size-exponent column in the held-out table, kill 4 and the edge reading in the outcome table
+  tex/tables/tab-hmsl-coarse.tex         the nine held-out points at the calibration feed, as the emulators of wave 4 predict them, beside their net
+                                        power at the two held-out feeds and the part of the condition each one fails (live)
   tex/tables/tab-hmsl-design.tex         how each wave was designed (from the wave files: the method, and for a wave drawn after an empty region its source and pool)
   tex/tables/tab-hm-studies.tex          the two studies side by side (written when both documents are usable)
   figures/fig-hmsl-region.pdf, figures/fig-hmsl-plane.pdf
@@ -74,7 +77,7 @@ plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor":
                      "xtick.color": INK, "ytick.color": INK, "axes.linewidth": 0.8, "pdf.fonttype": 42, "figure.dpi": 200})
 WAVE_WORD = {1: "One", 2: "Two", 3: "Three", 4: "Four"}
 RULE_STEM = {"2026-12-08": "Old", "2026-12-12": "Mid", "2026-12-12-choke-screen": "Prim"}
-RULE_NAME = {"2026-12-08": "complete runs only", "2026-12-12": "complete and drained, choked as censored",
+RULE_NAME = {"2026-12-08": "complete runs only", "2026-12-12": "complete and drained, choked as values",
              "2026-12-12-choke-screen": "primary rule: choke screen"}
 FEED_STEM = {"63/52": "Coarse", "31.5/26.5": "Mid", "16/13.2": "Fine"}
 PARAM_NAME = {"fracture_energy_scale": "fracture energy scale", "damage_gamma": "damage coefficient $\\gamma$",
@@ -113,6 +116,27 @@ def _clean(ax) -> None:
     ax.set_axisbelow(True)
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
+
+
+def _legend_below(ax, columns: int) -> None:
+    """The legend under the axis label, where it covers no point."""
+    ax.legend(fontsize=6.8, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.21), ncol=columns)
+
+
+def _name_points(ax, points: list[tuple[str, float, float]]) -> None:
+    """Each point's name left of its marker (right of it near the left edge), and names that would fall on one another one under the other.
+    The scales and the limits of the axis are set before."""
+    placed: list[tuple[float, float]] = []                            # the anchors of the names already written [points on the page]
+    to_points = 72.0 / ax.figure.dpi
+    for name, x, y in sorted(points, key=lambda q: -q[2]):
+        px, py = ax.transData.transform((x, y)) * to_points
+        left = x > 1.5 * ax.get_xlim()[0]
+        ty = py
+        for qx, qy in placed:
+            if abs(qx - px) < 16 and qy - ty < 7.2:
+                ty = qy - 7.2
+        placed.append((px, ty))
+        ax.annotate(name, (x, y), fontsize=6.5, xytext=(-4 if left else 5, ty - py - 2), ha="right" if left else "left", textcoords="offset points")
 
 
 def _save(fig, name: str) -> None:
@@ -337,7 +361,8 @@ def numbers(doc: dict, st: Study | None = None) -> list[str]:
         _mac(m, f"{P}HeldChoked{s}", sum(1 for r in wv["runs"] if r["entry"] == "choked"))
         _mac(m, f"{P}HeldComplete{s}", sum(1 for r in wv["runs"] if r["entry"] == "complete"))
         _mac(m, f"{P}HeldDrained{s}", sum(1 for r in wv["runs"] if r["entry"] == "drained"))
-    # the ratios of each held-out point at each feed, named for the text: \\<p><Feed>P<Digit>{T,P,E}
+    # the ratios of each held-out point at each feed, named for the text: \\<p><Feed>P<Digit>{T,P,E}, and by how many percent its
+    # throughput is over the limit of the condition, when it is: \\<p><Feed>P<Digit>OverPct
     digit = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]
     for wv in held:
         s = FEED_STEM[wv["feed_class"]]
@@ -345,14 +370,18 @@ def numbers(doc: dict, st: Study | None = None) -> list[str]:
             if r["ratios"] is not None and int(r["id"][1:]) < len(digit):
                 for key, stem in (("throughput", "T"), ("net_power", "P"), ("energy", "E")):
                     _mac(m, f"{P}{s}P{digit[int(r['id'][1:])]}{stem}", _g(r["ratios"][key]))
+                over = 100 * (r["ratios"]["throughput"] / th["held_out"]["throughput_max"] - 1)
+                if over > 0:
+                    _mac(m, f"{P}{s}P{digit[int(r['id'][1:])]}OverPct", f"{over:.1f}")
     # the calibration runs of any entry that lie in the box of clause 1
     box = th["calibration_box"]
     inside = [(r["id"], r["entry"]) for w in cal for r in w["runs"] if r["ratios"] is not None
               and box["throughput"][0] <= r["ratios"]["throughput"] <= box["throughput"][1]
               and box["net_power"][0] <= r["ratios"]["net_power"] <= box["net_power"][1]]
     _mac(m, f"{P}BoxAnyN", len(inside))
-    _mac(m, f"{P}BoxAnyId", ", ".join(i for i, _ in inside) or "none")
-    _mac(m, f"{P}BoxAnyEntry", ", ".join(e or "none" for _, e in inside) or "none")
+    _mac(m, f"{P}BoxAnyId", _list([i for i, _ in inside]))
+    entries = [e or "none" for _, e in inside]
+    _mac(m, f"{P}BoxAnyEntry", (entries[0] if len(set(entries)) == 1 else ", ".join(entries)) if entries else "none")   # one word when alike
     complete = [r for w in cal for r in w["runs"] if r["entry"] == "complete" and r["ratios"] is not None]
     _mac(m, f"{P}CompleteTLo", _g(min(r["ratios"]["throughput"] for r in complete)) if complete else "none")
     _mac(m, f"{P}CompleteTHi", _g(max(r["ratios"]["throughput"] for r in complete)) if complete else "none")
@@ -368,6 +397,53 @@ def numbers(doc: dict, st: Study | None = None) -> list[str]:
     if st.size_law:
         m += size_law_macros(doc, st)
         m += design_macros(doc, st)
+        m += empty_region_macros(doc, st)
+    return m
+
+
+def empty_region_macros(doc: dict, st: Study) -> list[str]:
+    """Why a calibration wave before the last had an empty region, and what the next wave was drawn from (the design after an empty
+    region, DM-057): for each such wave \\<p>LeastI<Wave> (the least primary implausibility over its candidates, live), \\<p>EmuT<Wave>
+    (the throughput ratio its throughput emulator reverts to far from the runs, exp of the constant mean, live), \\<p>EmuSig<Wave> (that
+    emulator's signal variance, live), \\<p>CompleteN<Wave>, \\<p>CompleteTLo<Wave> and \\<p>CompleteTHi<Wave> (its complete runs and their
+    throughput ratios), \\<p>ChokedN<Wave> and \\<p>ChokedTHi<Wave> (its choked runs with ratios and the largest of them), and from the
+    next wave's file \\<p>FallbackRuleCount<Next> and \\<p>FallbackScreenKept<Next> (the candidates the rule of 2026-12-12 admits and those
+    the choke screen keeps); \\<p>NEmptyWaves counts the waves."""
+    m: list[str] = []
+    P = st.prefix
+    cal = doc["calibration_waves"]
+    space, waves = _space_of(doc), _waves_of(doc)
+    n_empty = 0
+    for k, w in enumerate(cal[:-1], start=1):
+        prim = w["regions_by_rule"][doc["primary_rule"]]                             # calibration_waves[].regions_by_rule[primary]
+        if prim["non_implausible"] != 0:
+            continue
+        n_empty += 1
+        wn = WAVE_WORD[w["wave"]]
+        region = hm.analyse(waves[:k], space, k)                                     # the pipeline's own refit of the waves up to k
+        if region.emulators is not None:
+            u = np.random.default_rng(hm.CANDIDATE_SEED + k).random((hm.N_CANDIDATES, space.dimension))   # the wave's own candidates
+            _mac(m, f"{P}LeastI{wn}", _g(float(np.min(region.implausibility(u)))))
+            hyper = region.emulators["throughput"].hyper
+            _mac(m, f"{P}EmuT{wn}", _g(float(np.exp(hyper["mean"]))))                # the constant mean is a log ratio
+            _mac(m, f"{P}EmuSig{wn}", f"{hyper['signal_variance']:.3f}")
+        else:
+            for name in ("LeastI", "EmuT", "EmuSig"):
+                _mac(m, f"{P}{name}{wn}", "none")
+        complete = [r["ratios"]["throughput"] for r in w["runs"] if r["entry"] == "complete" and r["ratios"] is not None]   # runs[].entry
+        choked = [r["ratios"]["throughput"] for r in w["runs"] if r["entry"] == "choked" and r["ratios"] is not None]
+        _mac(m, f"{P}CompleteN{wn}", len(complete))
+        _mac(m, f"{P}CompleteTLo{wn}", _g(min(complete)) if complete else "none")
+        _mac(m, f"{P}CompleteTHi{wn}", _g(max(complete)) if complete else "none")
+        _mac(m, f"{P}ChokedN{wn}", len(choked))
+        _mac(m, f"{P}ChokedTHi{wn}", _g(max(choked)) if choked else "none")
+        nxt = next((v for v in cal if v["wave"] == w["wave"] + 1), None)
+        if nxt is not None:
+            fb = (_wave_file(st, nxt).get("design") or {}).get("fallback") or {}      # the next wave file: design.fallback
+            nn = WAVE_WORD[nxt["wave"]]
+            for key, name in (("rule_2026_12_12_non_implausible", "FallbackRuleCount"), ("screen_kept", "FallbackScreenKept")):
+                _mac(m, f"{P}{name}{nn}", _thousands(fb[key]) if fb.get(key) is not None else "none")
+    _mac(m, f"{P}NEmptyWaves", n_empty)
     return m
 
 
@@ -380,6 +456,11 @@ def size_law_macros(doc: dict, st: Study) -> list[str]:
     _mac(m, f"{P}SizeLo", f"{size['low']:g}")
     _mac(m, f"{P}SizeHi", f"{size['high']:g}")
     _mac(m, f"{P}SizeReleased", f"{size['released']:g}")
+    box = doc["thresholds"]["calibration_box"]
+    inside = [r["values"] for w in doc["calibration_waves"] for r in w["runs"] if r["ratios"] is not None
+              and all(box[j][0] <= r["ratios"][j] <= box[j][1] for j in ("throughput", "net_power"))]     # the runs in the box, as BoxAnyId names them
+    _mac(m, f"{P}BoxAnySizes", _list([f"{v[hd.EDGE_PARAMETER]:.2f}" for v in inside]))
+    _mac(m, f"{P}BoxAnyScales", _list([f"{v['fracture_energy_scale']:.2f}" for v in inside]))
     edge = verdict["edge"]                                                        # verdict.edge
     pts = edge["points"] or []                                                    # verdict.edge.points (null or empty: none meets at both feeds)
     _mac(m, f"{P}EdgeThreshold", f"{edge['threshold']:g}")
@@ -408,6 +489,93 @@ def _waves_of(doc: dict) -> list[dict]:
 
 def _space_of(doc: dict) -> hm.Space:
     return hm.Space(tuple(hm.Parameter(p["name"], p["low"], p["high"], p["log"], p["released"]) for p in doc["parameters"]))
+
+
+def fine_class_ratio(phi: np.ndarray, scale: np.ndarray) -> np.ndarray:
+    """The median fracture energy of the finest single-particle class over the measured one, for each exponent and scale: the refit's ratio at
+    the exponent (computed on 21 exponents of the searched range and interpolated in the logarithm) times the scale, which moves every size."""
+    import make_size_law as sl                                                     # needs the pinned package; only the size-law study asks
+    grid = np.linspace(*hm.SIZE_EXPONENT_RANGE, 21)
+    residual = [sl.b.paper_ore(phi=float(x), route=sl.case_contact())[1]["fit_residual_ln"][2] for x in grid]
+    return np.asarray(scale) * np.exp(np.interp(phi, grid, residual))
+
+
+def size_exponent_live(region: hm.Region, space: hm.Space, st: Study) -> list[str]:
+    """Where the survivors of the last wave sit in the size exponent, and where those whose emulated ratios lie in the box of clause 1
+    do (live, on the pipeline's own region): the table tab-<stem>-size by fifths of the exponent's range, and \\<p>SurvSizeMedian,
+    \\<p>SurvSizeBelow (percent of the survivors below the released exponent), \\<p>BoxSizeMedian, \\<p>BoxSizeMax and \\<p>BoxSizeBelow for
+    the survivors in the box, and, of those in the box, the fracture energy scale (\\<p>BoxScaleLo, \\<p>BoxScaleMedian, \\<p>BoxScaleHi)
+    and the finest class's median fracture energy over the measured one (\\<p>BoxFine...). ``none`` when there is no survivor, or none in the box."""
+    P, m = st.prefix, []
+    k = list(space.names).index(hd.EDGE_PARAMETER)
+    par = space.parameters[k]
+    phi = par.low + region.survivors[:, k] * (par.high - par.low) if region.non_implausible else np.zeros(0)   # linear in its range
+    box = hd.in_box(*(np.exp(region.survivor_means[j]) for j in hm.OUTPUTS)) if region.non_implausible else np.zeros(0, dtype=bool)
+    s_par = space.parameters[list(space.names).index("fracture_energy_scale")]
+    u = region.survivors[:, list(space.names).index("fracture_energy_scale")] if region.non_implausible else np.zeros(0)
+    scale = s_par.low * (s_par.high / s_par.low) ** u                                                            # logarithmic in its range
+    for stem, v in (("Lo", np.min), ("Median", np.median), ("Hi", np.max)):
+        _mac(m, f"{P}BoxScale{stem}", f"{v(scale[box]):.2f}" if box.any() else "none")
+        _mac(m, f"{P}BoxFine{stem}", f"{v(fine_class_ratio(phi[box], scale[box])):.2f}" if box.any() else "none")
+    for stem, v in (("Surv", phi), ("Box", phi[box])):
+        _mac(m, f"{P}{stem}SizeMedian", f"{np.median(v):.2f}" if len(v) else "none")
+        _mac(m, f"{P}{stem}SizeBelow", _pct(float((v < par.released).mean()), 1) if len(v) else "none")
+    _mac(m, f"{P}BoxSizeMax", f"{phi[box].max():.2f}" if box.any() else "none")
+    edges = np.linspace(par.low, par.high, 6)
+    rows = []
+    for i in range(5):
+        inside = (phi >= edges[i]) & ((phi < edges[i + 1]) if i < 4 else (phi <= edges[i + 1] + 1e-12))
+        n, b = int(inside.sum()), int((inside & box).sum())
+        rows.append([f"${edges[i]:.2f}$ to ${edges[i + 1]:.2f}$", f"${n:,}$".replace(",", "{,}"), f"${b:,}$".replace(",", "{,}"),
+                     f"${100 * b / n:.1f}$" if n else "--"])
+    mt.write(f"tab-{st.stem}-size", mt.tabular("@{}l r r r@{}", ["Size exponent", "Survivors", "In the box", "Share in the box (\\%)"], rows))
+    return m
+
+
+def _fails(run: dict, th: dict) -> str:
+    """The part of the held-out condition a run fails, in words: how it ended when it has no complete or drained entry, else the
+    limit or limits its ratios miss; ``meets`` when it fails none. The pipeline's own reading (``meets``) is checked against it."""
+    if run["ratios"] is None:
+        return "no ratios"
+    if run["entry"] not in ("complete", "drained"):
+        word = ENTRY_NAME[run["entry"]]
+    else:
+        parts = [name for name, miss in (("throughput", run["ratios"]["throughput"] > th["throughput_max"]),
+                                         ("energy", run["ratios"]["energy"] < th["energy_min"])) if miss]
+        word = " and ".join(parts) or "meets"
+    if (word == "meets") != bool(run["meets"]):
+        raise SystemExit(f"the held-out reading of {run['id']} differs from the document's: the generator and the document disagree")
+    return word
+
+
+def held_at_the_coarse_feed(doc: dict, region: hm.Region, space: hm.Space, st: Study) -> list[str]:
+    """The nine held-out points at the calibration feed, where none was run: the ratios the emulators of the last wave predict there, the
+    count and the names of those predicted in the box, and the table tab-<stem>-coarse with their scale, their exponent, those ratios, the
+    net power at the two held-out feeds and the part of the condition each point fails at each."""
+    P, m, rows, inside = st.prefix, [], [], []
+    held = {w["feed_class"]: {r["id"]: r for r in w["runs"]} for w in doc["held_out_waves"]}
+    middle, fine = (held.get(f, {}) for f in ("31.5/26.5", "16/13.2"))
+    th = doc["thresholds"]["held_out"]
+    if middle and fine and region.emulators is not None:
+        for pid in sorted(middle, key=lambda q: int(q[1:])):
+            a, b = middle[pid], fine[pid]
+            if a["values"] != b["values"]:
+                raise SystemExit(f"the held-out point {pid} has other settings at the two feeds")
+            u = space.to_unit(a["values"])[None, :]
+            t, w = (float(np.exp(region.emulators[j].predict(u)[0][0])) for j in hm.OUTPUTS)
+            box = bool(hd.in_box(np.array([t]), np.array([w]))[0])
+            inside += [pid] if box else []
+            power = [f"${r['ratios']['net_power']:.2f}$" if r["ratios"] else "--" for r in (a, b)]
+            rows.append([pid, f"${a['values']['fracture_energy_scale']:.2f}$", f"${a['values'][hd.EDGE_PARAMETER]:.2f}$", f"${t:.2f}$", f"${w:.2f}$",
+                         "yes" if box else "no", power[0], _fails(a, th), power[1], _fails(b, th)])
+    _mac(m, f"{P}HeldPredBoxN", len(inside) if rows else "none")
+    _mac(m, f"{P}HeldPredBoxIds", _list(inside) if inside else "none")
+    _mac(m, f"{P}HeldPredN", len(rows))
+    head = ["Point", "Scale $s$", "$\\phi$", "$T$", "$P$", "In the box", "$P$", "Fails", "$P$", "Fails"]
+    groups = (r"& & & \multicolumn{3}{c}{$63/52$, emulated} & \multicolumn{2}{c}{$31.5/26.5$, run} & \multicolumn{2}{c}{$16/13.2$, run} \\"
+              + "\n" + r"\cmidrule(lr){4-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}")
+    mt.write(f"tab-{st.stem}-coarse", mt.tabular("@{}l r r r r l r l r l@{}", head, rows or [["--"] * 10], groups=groups))
+    return m
 
 
 def live(doc: dict, st: Study | None = None) -> tuple[list[str], dict]:
@@ -443,7 +611,7 @@ def live(doc: dict, st: Study | None = None) -> tuple[list[str], dict]:
     for j, stem in zip(hm.OUTPUTS, ("T", "P")):
         if region.emulators is None:
             for name in (f"Loo{stem}Ms", f"Loo{stem}Max", f"Loo{stem}Beyond", f"Loo{stem}N", f"{stem}Shortest", f"{stem}ShortestName",
-                         f"{stem}Longest", f"{stem}LongestName", f"{stem}AtBound"):
+                         f"{stem}Longest", f"{stem}LongestName", f"{stem}AtBound") + ((f"{stem}SizeScale", f"{stem}SizeShorter") if st.size_law else ()):
                 _mac(m, P + name, "none")
             continue
         gp = region.emulators[j]
@@ -459,6 +627,10 @@ def live(doc: dict, st: Study | None = None) -> tuple[list[str], dict]:
         _mac(m, f"{P}{stem}Longest", f"{max(ell):.1f}")
         _mac(m, f"{P}{stem}LongestName", _pname(names[int(np.argmax(ell))]))
         _mac(m, f"{P}{stem}AtBound", sum(1 for v in ell if v >= 49.99))
+        if st.size_law:                                                               # the exponent's own length scale and its place among them
+            own = float(ell[names.index(hd.EDGE_PARAMETER)])
+            _mac(m, f"{P}{stem}SizeScale", f"{own:.2f}")
+            _mac(m, f"{P}{stem}SizeShorter", sum(1 for v in ell if v < own))          # the settings with a shorter length scale
     if not st.size_law:
         # the two runs of wave 3 that passed almost nothing, taken out of the emulator of the rule of 2026-12-12
         near = [r["id"] for r in waves[2]["runs"] if r["outputs"] and r["outputs"]["throughput"] < -4.0]
@@ -539,7 +711,7 @@ def live(doc: dict, st: Study | None = None) -> tuple[list[str], dict]:
     _mac(m, f"{P}ScreenBelow", _thousands(int((~passed).sum())))
     _mac(m, f"{P}ScreenBelowShare", _pct(float((~passed).mean()), 1))
     if st.size_law:
-        return m, {"gap": None}
+        return m + size_exponent_live(region, space, st) + held_at_the_coarse_feed(doc, region, space, st), {"gap": None}
     # the held-out points: the energy ratios side by side
     held = {w["feed_class"]: {r["id"]: r for r in w["runs"]} for w in doc["held_out_waves"]}
     ev = hm.maximin_subset(region.survivors, hm.WAVE_SIZE)
@@ -588,7 +760,7 @@ def tab_region(doc: dict, st: Study) -> None:
         cells.append("--" if out is None else str(out))
         rows.append(cells)
     head = ["Wave", "Feed", "$n$", "\\%", "$n$", "\\%", "$n$", "\\%", "Screened out"]
-    groups = (r"& & \multicolumn{2}{c}{Complete runs only} & \multicolumn{2}{c}{Drained added, choked as censored} & "
+    groups = (r"& & \multicolumn{2}{c}{Complete runs only} & \multicolumn{2}{c}{Drained added, choked as values} & "
               r"\multicolumn{2}{c}{Primary: choke screen} & \\" + "\n" + r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}")
     mt.write(f"tab-{st.stem}-region", mt.tabular("@{}r l r r r r r r r@{}", head, rows, groups=groups))
 
@@ -741,7 +913,7 @@ def tab_design(doc: dict, st: Study) -> None:
         pool = "--" if not fb or fb.get("pool") is None else f"${_thousands(fb['pool'])}$"
         rows.append([str(w["wave"]), mt.tex(w["feed_class"]), "held out" if held else "calibration", design_words(design, held),
                      fallback_words(fb), pool])
-    mt.write(f"tab-{st.stem}-design", mt.tabular("@{}r l l l L{0.34\\textwidth} r@{}",
+    mt.write(f"tab-{st.stem}-design", mt.tabular("@{}r l l L{0.22\\textwidth} L{0.28\\textwidth} r@{}",
                                                  ["Wave", "Feed", "Kind", "Design", "Source of the fallback pool", "Pool"], rows))
 
 
@@ -760,7 +932,7 @@ def tab_studies(doc7: dict, doc_sl: dict) -> None:
     for i in range(max(len(d["calibration_waves"]) for d in docs)):
         rows.append([f"Region, primary rule, wave {i + 1} (\\%)",
                      *[region_share(d["calibration_waves"][i] if i < len(d["calibration_waves"]) else None, d) for d in docs]])
-    rows += [["Closest calibration run", *[closest(d) for d in docs]],
+    rows += [["Closest calibration run, complete or drained", *[closest(d) for d in docs]],
              ["Clause 1, a parameter set reaches the box", *[_words(d["verdict"]["clause_1"]["met"]) for d in docs]],
              ["Clause 2, a parameter set meets at every held-out feed", *[_words(d["verdict"]["clause_2"]["met"]) for d in docs]],
              ["Points meeting the held-out condition at both feeds",
@@ -772,7 +944,7 @@ def tab_studies(doc7: dict, doc_sl: dict) -> None:
 def fig_region(doc: dict, st: Study) -> None:
     cal = doc["calibration_waves"]
     nan = float("nan")
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.1))
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.5))
     ax = axes[0]
     waves = [w["wave"] for w in cal]
     for rule, col, mark in zip(doc["failed_run_rules"], (GREY, ORANGE, BLUE), ("s", "^", "o")):
@@ -781,7 +953,7 @@ def fig_region(doc: dict, st: Study) -> None:
     ax.set_xlabel("calibration wave")
     ax.set_ylabel("space not implausible (percent)")
     ax.set_title("(a) region by failed-run rule", fontsize=8.6)
-    ax.legend(fontsize=6.8, frameon=False, loc="upper left")
+    _legend_below(ax, 1)
     _clean(ax)
     ax = axes[1]
     # predicted_ratio is null for a wave whose region is empty: a gap in the band
@@ -795,9 +967,9 @@ def fig_region(doc: dict, st: Study) -> None:
     ax.axhline(1.0, color=INK, lw=0.8)
     ax.set_xticks(waves)
     ax.set_xlabel("calibration wave")
-    ax.set_ylabel("emulated throughput ratio of the survivors")
+    ax.set_ylabel("emulated throughput ratio")
     ax.set_title("(b) predicted ratio of the primary rule", fontsize=8.6)
-    ax.legend(fontsize=6.8, frameon=False, loc="upper right")
+    _legend_below(ax, 1)
     _clean(ax)
     _save(fig, f"fig-{st.stem}-region.pdf")
 
@@ -805,7 +977,7 @@ def fig_region(doc: dict, st: Study) -> None:
 def fig_plane(doc: dict, st: Study) -> None:
     th = doc["thresholds"]
     box = th["calibration_box"]
-    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.3))
+    fig, axes = plt.subplots(1, 2, figsize=(7.0, 3.5))
     ax = axes[0]
     style = {"complete": (BLUE, "o"), "drained": (GREEN, "^"), "choked": (RED, "x"), None: (GREY, "s")}
     done: set = set()
@@ -825,32 +997,41 @@ def fig_plane(doc: dict, st: Study) -> None:
     ax.set_ylim(0.02, 6)
     ax.set_xlabel("throughput ratio to the measurement")
     ax.set_ylabel("net power ratio to the measurement")
-    ax.set_title(f"(a) the {sum(len(w['runs']) for w in doc['calibration_waves'])} calibration runs", fontsize=8.6)
+    every = [r for w in doc["calibration_waves"] for r in w["runs"]]
+    ax.set_title(f"(a) {sum(r['ratios'] is not None for r in every)} of the {len(every)} calibration runs with ratios", fontsize=8.6)
     ax.legend(fontsize=6.8, frameon=False, loc="lower right", title="entry", title_fontsize=6.8)
     _clean(ax)
     ax = axes[1]
+    xlim, ylim = (0.3, 3.2), (0.15, 7)
+    n_held = n_drawn = 0
+    meeting: list = []
     for wv, col, mk in zip(doc["held_out_waves"], (ORANGE, PURPLE), ("o", "s")):
-        pts = [(r["ratios"]["throughput"], r["ratios"]["energy"], r["meets"]) for r in wv["runs"] if r["ratios"] is not None]
-        ax.scatter([p[0] for p in pts], [p[1] for p in pts], color=col, marker=mk, s=26, label=wv["feed_class"] + " mm", zorder=4)
-        for r in wv["runs"]:
-            if r["ratios"] is not None and r["meets"]:
-                ax.annotate(r["id"], (r["ratios"]["throughput"], r["ratios"]["energy"]), fontsize=6.5, xytext=(4, 4), textcoords="offset points")
+        runs = [r for r in wv["runs"] if r["ratios"] is not None]
+        inside = [r for r in runs if xlim[0] <= r["ratios"]["throughput"] <= xlim[1] and ylim[0] <= r["ratios"]["energy"] <= ylim[1]]
+        n_held, n_drawn = n_held + len(runs), n_drawn + len(inside)
+        for group, marker, label in (([r for r in inside if r["entry"] != "choked"], mk, wv["feed_class"] + " mm"),
+                                     ([r for r in inside if r["entry"] == "choked"], "x", wv["feed_class"] + " mm, choked")):
+            if group:
+                ax.scatter([r["ratios"]["throughput"] for r in group], [r["ratios"]["energy"] for r in group], color=col, marker=marker,
+                           s=26, label=label, zorder=4)
+        meeting += [(r["id"], r["ratios"]["throughput"], r["ratios"]["energy"]) for r in inside if r["meets"]]
     ax.axvline(th["held_out"]["throughput_max"], color=RED, ls="--", lw=1)
     ax.axhline(th["held_out"]["energy_min"], color=RED, ls="--", lw=1)
     ax.axvline(th["kill_throughput"], color=GREY, ls=":", lw=1)
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_xlim(0.3, 3.2)
-    ax.set_ylim(0.15, 7)
+    ax.set_xlim(*xlim)
+    ax.set_ylim(*ylim)
     ax.set_xticks([0.3, 0.5, 1, 1.5, 2, 3], ["0.3", "0.5", "1", "1.5", "2", "3"])
     ax.set_yticks([0.2, 0.5, 1, 2, 5], ["0.2", "0.5", "1", "2", "5"])
     ax.minorticks_off()
     ax.set_xlabel("throughput ratio to the measurement")
     ax.set_ylabel("energy ratio to the measurement")
-    n_held = sum(1 for wv in doc["held_out_waves"] for r in wv["runs"] if r["ratios"] is not None)
-    ax.set_title(f"(b) the {n_held} held-out points with ratios", fontsize=8.6)
-    ax.legend(fontsize=6.8, frameon=False, loc="upper left")
+    ax.set_title(f"(b) {n_drawn} of the {n_held} held-out runs with ratios", fontsize=8.6)
+    _legend_below(ax, 2)
     _clean(ax)
+    fig.tight_layout()                                                # the axes take their final place before the names are spaced
+    _name_points(ax, meeting)
     _save(fig, f"fig-{st.stem}-plane.pdf")
 
 

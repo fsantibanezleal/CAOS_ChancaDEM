@@ -1496,3 +1496,42 @@ def test_the_fallback_applies_to_the_size_law_space_and_its_files_validate(tmp_p
     second = hm.design_wave(tmp_path, 2, FEED, space, MEASURED, log=lambda s: None)
     hm.validate_wave(second, space)
     assert second["design"]["method"] == "empty_region_fallback" and all(1.30 <= p["values"]["size_exponent"] <= 2.30 for p in second["design"]["points"])
+
+
+# --- the committed size-law study in the release generation (DM-050 for the size-law space, 0.20.000) ----------------------------------
+
+COMMITTED_SIZE_LAW_WAVES = ROOT / "data" / "examples" / "history-match-size-law"
+COMMITTED_SIZE_LAW_DOCUMENT = ROOT / "data" / "derived" / "dem" / "history-match-size-law.json"
+SEVEN_STEP = ["history-match", "--document", "--runs", "data/examples/history-match", "--output", "{derived}"]
+SIZE_LAW_STEP = ["history-match", "--document", "--space", "size-law", "--runs", "data/examples/history-match-size-law", "--output", "{derived}"]
+
+
+def test_the_release_generation_builds_the_size_law_document_from_its_committed_wave_files() -> None:
+    """The generation workflow builds the size-law document from its own committed wave files, after the seven-parameter one; the
+    folder holds the study's six wave files (four calibration waves, two held-out waves at wave 4), and they are stage inputs."""
+    config = json.loads((ROOT / "scripts" / "local" / "workflow.json").read_text(encoding="utf-8"))
+    args = [s["args"] for s in config["generation"] if s["script"] == "data-pipeline/run.py"]
+    assert SIZE_LAW_STEP in args and args.index(SIZE_LAW_STEP) > args.index(SEVEN_STEP)
+    assert sorted(p.name for p in COMMITTED_SIZE_LAW_WAVES.glob("wave-*.json")) == sorted(WAVE_FILES)
+    assert {f"data/examples/history-match-size-law/{n}" for n in WAVE_FILES} <= set(config["stage_inputs"])
+
+
+def _size_law_document_from(folder: Path, out: Path) -> dict:
+    assert hm.main(["--space", "size-law", "--document", "--runs", str(folder), "--output", str(out)]) == 0
+    doc = json.loads((out / "dem" / "history-match-size-law.json").read_text(encoding="utf-8"))
+    doc.pop("engine_version")                                                   # the release stamp; readiness judges it, not this test
+    return doc
+
+
+@needs_size_exponent
+def test_adversarial_the_committed_size_law_wave_files_rebuild_the_committed_document_and_a_missing_one_is_caught(tmp_path) -> None:
+    """The committed size-law wave files rebuild the committed size-law document (all but its release stamp); with one held-out wave
+    file removed the document built differs (it is pending)."""
+    committed = json.loads(COMMITTED_SIZE_LAW_DOCUMENT.read_text(encoding="utf-8"))
+    committed.pop("engine_version")
+    assert _size_law_document_from(COMMITTED_SIZE_LAW_WAVES, tmp_path / "a") == committed
+    planted = tmp_path / "planted"
+    shutil.copytree(COMMITTED_SIZE_LAW_WAVES, planted)
+    (planted / "wave-04-16-13.2.json").unlink()
+    rebuilt = _size_law_document_from(planted, tmp_path / "b")
+    assert rebuilt != committed and rebuilt["verdict"]["result"] == "pending"

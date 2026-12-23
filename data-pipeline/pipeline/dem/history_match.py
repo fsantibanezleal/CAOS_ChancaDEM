@@ -1194,7 +1194,8 @@ def _document_command(runs_dir: Path, output: Path | None, space: Space) -> int:
 def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measured=None, runner=None) -> int:
     """``run.py history-match [--space seven|size-law] --wave N --runs <folder> [--feed 63/52] [--jobs 9] [--threads 1] [--design-only]``, or
     ``run.py history-match [--space size-law] --document --runs <folder> [--output <root>]`` (DM-044, DM-054: the document of the wave files,
-    nothing run or written into the folder). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
+    nothing run or written into the folder), or ``run.py history-match [--space size-law] --products --runs <folder>`` (DM-069: the product of
+    the stored runs beside the measured curve, ``products.json``). Returns 0; 3 when the wave cannot be designed (an empty region, or no wave before it), or when the document has no
     wave file to be made of. ``space``, ``measured`` and ``runner`` replace the package's, for tests."""
     ap = argparse.ArgumentParser(prog="run.py history-match", description=__doc__.split("\n\n")[0])
     ap.add_argument("--space", choices=SPACES, default="seven", help="the parameter space: the seven of crushdem 0.10.0 (default), or the "
@@ -1207,11 +1208,15 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
     ap.add_argument("--design-only", action="store_true", help="write the design of the wave from the earlier wave files and run nothing")
     ap.add_argument("--document", action="store_true", help="build the history-matching document dem/history-match.json from the wave files "
                     "of the folder (reading them only: no run, no design, no wave written) instead of a wave")
+    ap.add_argument("--products", action="store_true", help="write products.json in the folder: the product size of every stored run of the "
+                    "study beside the measured curve of its feed (nothing is run and no rule reads it)")
     ap.add_argument("--output", type=Path, help="--document: the root the document is written under (default data/derived of the repository)")
     args = ap.parse_args(argv)
     if args.document and (args.wave is not None or args.design_only):
         ap.error("--document builds the document of the wave files; it takes neither --wave nor --design-only")
-    if not args.document and (args.wave is None or args.output is not None):
+    if args.products and (args.document or args.wave is not None or args.design_only or args.output is not None):
+        ap.error("--products reads the stored runs of the folder; it takes no other action and no --output")
+    if not args.document and not args.products and (args.wave is None or args.output is not None):
         ap.error("a wave needs --wave N (and takes no --output); the document needs --document")
     try:
         require_crushdem(SIZE_LAW_MIN if args.space == "size-law" else SEVEN_MIN)
@@ -1219,6 +1224,9 @@ def main(argv: Sequence[str] | None = None, *, space: Space | None = None, measu
         raise SystemExit(f"history-match: {exc}") from exc
     if args.document:
         return _document_command(args.runs, args.output, space or parameter_space(kind=args.space))
+    if args.products:
+        from . import hm_products
+        return hm_products.command(args.runs, space or parameter_space(kind=args.space))
     if args.wave < 1:
         raise SystemExit("history-match: the wave starts at 1")
     try:

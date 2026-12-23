@@ -62,7 +62,11 @@ def test_the_workflow_names_the_product_and_its_real_bake():
                                     # the history-matching document from the committed wave files, after the particle document
                                     # (DM-050, 0.19.000): it reads no simulation and refreshes the index and the readiness
                                     {"script": "data-pipeline/run.py", "args": ["history-match", "--document", "--runs",
-                                                                                "data/examples/history-match", "--output", "{derived}"]}]
+                                                                                "data/examples/history-match", "--output", "{derived}"]},
+                                    # the size-law document from its own committed wave files (0.20.000), after the seven-parameter one
+                                    {"script": "data-pipeline/run.py", "args": ["history-match", "--document", "--space", "size-law",
+                                                                                "--runs", "data/examples/history-match-size-law",
+                                                                                "--output", "{derived}"]}]
     assert {"crushdem", "numba"} <= set(config["generation_modules"])
     assert [row["script"] for row in config["validators"]] == ["scripts/check_artifacts.py", "scripts/check_documents.py"]
     assert config["promote"] == ["data/derived"], "the released models live in data/derived/models; models/ holds none"
@@ -73,12 +77,12 @@ def test_the_workflow_names_the_product_and_its_real_bake():
 def test_the_bake_inputs_are_the_source_tables_and_the_models_are_trained_in_the_stage():
     config = settings()
     inputs = config["stage_inputs"]
-    waves = {f"data/examples/history-match/{name}.json" for name in
-             ("wave-01", "wave-02", "wave-03", "wave-04", "wave-04-31.5-26.5", "wave-04-16-13.2")}   # DM-050
+    waves = {f"data/examples/{study}/{name}.json" for study in ("history-match", "history-match-size-law") for name in
+             ("wave-01", "wave-02", "wave-03", "wave-04", "wave-04-31.5-26.5", "wave-04-16-13.2")}   # DM-050; the size-law study 0.20.000
     assert set(inputs) == {"data/examples/params.csv", "data/examples/hp500-surveys.csv"} | waves
     carried = [i for i in inputs if i.startswith("data/derived/models/") or i == "data/derived/model-metrics.json"]
     assert not carried, f"the release generation trains the models and writes their metrics; carrying {carried} mixes versions"
-    assert [row["args"][0] for row in config["generation"]] == ["models", "all", "dem", "history-match"]
+    assert [row["args"][0] for row in config["generation"]] == ["models", "all", "dem", "history-match", "history-match"]
     assert all((ROOT / name).is_file() for name in inputs)
 
 

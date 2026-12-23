@@ -4,7 +4,7 @@
 It writes the seven-parameter study's outputs from ``data/derived/dem/history-match.json`` (byte for byte as before) and, when the size-law
 study's document exists and is not pending, the same set under the prefix ``hmsl`` plus the design table, kill 4 and the edge reading and
 one table that sets the two studies side by side. The size-law side is built and tested against the committed contract fixture
-``docs/contracts/fixtures/data/derived/dem/history-match-size-law.json`` (synthetic numbers; the real document is baked by the release)
+``tests/fixtures/dem/history-match-size-law-planted.json`` (synthetic numbers; the real document is baked by the release)
 and wave files that the tests plant. Every run writes into a temporary root (the module's ``HERE`` and ``mt.OUT`` are redirected).
 """
 from __future__ import annotations
@@ -19,20 +19,24 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 FIGURES = ROOT / "manuscripts" / "comminution-studio" / "figures"
 TABLES_REL = "manuscripts/comminution-studio/tex/tables"
-FIXTURE = ROOT / "docs" / "contracts" / "fixtures" / "data" / "derived" / "dem" / "history-match-size-law.json"
+FIXTURE = ROOT / "tests" / "fixtures" / "dem" / "history-match-size-law-planted.json"
 
 sys.path.insert(0, str(FIGURES))
 gen = importlib.import_module("make_history_match")
+barrios = importlib.import_module("crushdem.cases.barrios2020")
 mt = gen.mt
 
-SIZE_LAW_TABLES = ("space", "region", "runs", "held", "outcome", "edges", "signal", "sensitivity", "design")
+SIZE_LAW_TABLES = ("space", "region", "runs", "held", "outcome", "edges", "signal", "sensitivity", "design", "size")
 SIZE_LAW_FIGURES = ("region", "plane")
+RELEASED_8 = {"fracture_energy_scale": 1.0, "damage_gamma": 2.0, "restitution_ore_ore": 0.30, "restitution_ore_steel": 0.25,
+            "rolling_friction_scale": 1.0, "throw_m": 0.010, "nip_angle_deg": 20.0, "size_exponent": 1.82}
 CAL_FILES = ("wave-01.json", "wave-02.json", "wave-03.json", "wave-04.json")
 HELD_FILES = ("wave-04-31.5-26.5.json", "wave-04-16-13.2.json")
 # the design each planted wave file carries: every method of history_match.DESIGN_METHODS, a fallback of each source
@@ -198,13 +202,26 @@ def test_size_law_macros_are_letters_only_and_do_not_collide_with_the_first_stud
 
 def test_size_law_macros_cover_the_first_study_names(full, seven_run):
     """Every macro of the first study that the size-law document supports exists under the other prefix (the near-empty runs of wave 3 and the
-    redraw of the held-out design are facts of the first study)."""
+    redraw of the held-out design are facts of the first study, and a point has an ``OverPct`` macro only where it is over the limit)."""
     tables, _, _ = full
     sl = set(macros(tables / "numbers-history-match-size-law.tex"))
     first_only = {"Near", "RedrawGap"}
     missing = [n for n in macros(seven_run[0] / "numbers-history-match.tex")
-               if "hmsl" + n[2:] not in sl and not any(n[2:].startswith(f) for f in first_only)]
+               if "hmsl" + n[2:] not in sl and not any(n[2:].startswith(f) for f in first_only) and not n.endswith("OverPct")]
     assert not missing, missing
+
+
+def test_a_point_over_the_throughput_limit_says_by_how_much_and_no_other_does(full, seven_run):
+    """``<Feed>P<Digit>OverPct`` is the percentage by which a held-out run's throughput ratio is over the limit of the condition, recomputed here
+    from each document; a point at or under the limit, or without ratios, has none."""
+    tables, _, planted = full
+    digit = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]
+    first = json.loads((ROOT / "data" / "derived" / "dem" / "history-match.json").read_text(encoding="utf-8"))
+    for prefix, doc, path in (("hm", first, seven_run[0] / "numbers-history-match.tex"), ("hmsl", planted, tables / "numbers-history-match-size-law.tex")):
+        limit = doc["thresholds"]["held_out"]["throughput_max"]
+        want = {f"{prefix}{gen.FEED_STEM[w['feed_class']]}P{digit[int(r['id'][1:])]}OverPct": f"{100 * (r['ratios']['throughput'] / limit - 1):.1f}"
+                for w in doc["held_out_waves"] for r in w["runs"] if r["ratios"] is not None and r["ratios"]["throughput"] > limit}
+        assert want and {n: v for n, v in macros(path).items() if n.endswith("OverPct")} == want
 
 
 def test_edge_kill_four_and_size_parameter_macros_are_read_from_the_document(full):
@@ -383,7 +400,10 @@ def test_a_live_region_that_differs_from_the_document_is_refused():
 
 def test_the_first_study_writes_the_committed_bytes(seven_run):
     tables, figs, printed = seven_run
-    names = sorted(p.name for p in (ROOT / TABLES_REL).glob("tab-hm-*.tex")) + ["numbers-history-match.tex"]
+    # tab-hm-studies sets the two studies side by side: committed once both documents exist, and not an output of the first study alone.
+    # tab-hm-product is written by make_run_products.py from the product sizes of both studies (tests/test_hm_products.py)
+    others = {"tab-hm-studies.tex", "tab-hm-product.tex"}
+    names = sorted(p.name for p in (ROOT / TABLES_REL).glob("tab-hm-*.tex") if p.name not in others) + ["numbers-history-match.tex"]
     assert len(names) >= 11
     for name in names:
         assert (tables / name).read_bytes() == committed(f"{TABLES_REL}/{name}"), name
@@ -438,3 +458,118 @@ def test_no_internal_word_in_a_generated_file(full, empty, seven_run):
             if path.name.startswith(("tab-contracts", "numbers-contracts", "schema-")):
                 continue                                           # the contracts' own tables, not this generator's
             assert not FORBIDDEN.search(path.read_text(encoding="utf-8")), path.name
+
+
+# --- why a calibration wave had an empty region and what the next one was drawn from (the design after an empty region, DM-057) -------
+
+def test_an_empty_region_before_the_last_wave_states_its_reason_and_the_next_waves_pool(empty):
+    """Wave 1 of the empty study has an empty primary region: its least implausibility, the ratio its throughput emulator reverts to, its
+    complete and choked runs, and the counts of the fallback pool of wave 2 (from wave 2's file), each read, never typed."""
+    tables, _, doc = empty
+    m = macros(tables / "numbers-history-match-size-law.tex")
+    assert m["hmslNEmptyWaves"] == "1"
+    wave = doc["calibration_waves"][0]
+    complete = [r["ratios"]["throughput"] for r in wave["runs"] if r["entry"] == "complete" and r["ratios"] is not None]
+    choked = [r["ratios"]["throughput"] for r in wave["runs"] if r["entry"] == "choked" and r["ratios"] is not None]
+    assert m["hmslCompleteNOne"] == str(len(complete)) and m["hmslChokedNOne"] == str(len(choked))
+    assert m["hmslCompleteTLoOne"] == (f"{min(complete):.2f}" if complete else "none")
+    assert m["hmslCompleteTHiOne"] == (f"{max(complete):.2f}" if complete else "none")
+    assert m["hmslChokedTHiOne"] == (f"{max(choked):.2f}" if choked else "none")
+    fb = DESIGNS["wave-02.json"]["fallback"]
+    assert m["hmslFallbackRuleCountTwo"] == f"{fb['rule_2026_12_12_non_implausible']:,}".replace(",", "{,}")
+    assert m["hmslFallbackScreenKeptTwo"] == f"{fb['screen_kept']:,}".replace(",", "{,}")
+    for name in ("hmslLeastIOne", "hmslEmuTOne"):
+        assert m[name] == "none" or float(m[name]) > 0.0, (name, m[name])
+    assert m["hmslEmuSigOne"] == "none" or float(m["hmslEmuSigOne"]) > 0.0
+
+
+def test_no_empty_region_gives_zero_and_no_wave_macro(full):
+    tables, _, _ = full
+    m = macros(tables / "numbers-history-match-size-law.tex")
+    assert m["hmslNEmptyWaves"] == "0"
+    assert not [k for k in m if k.startswith(("hmslLeastI", "hmslEmuT", "hmslFallbackRuleCount"))]
+
+
+def test_the_size_exponent_of_the_survivors_and_of_those_in_the_box_is_counted_by_fifths(tmp_path, monkeypatch):
+    """Five survivors by hand: exponents 1.30, 1.40, 1.60, 1.90 and 2.30; the first three have emulated ratios in the box."""
+    monkeypatch.setattr(mt, "OUT", tmp_path)
+    space = gen.hm.parameter_space(released=RELEASED_8, kind="size-law")
+    names = list(space.names)
+    u = gen.np.full((5, 8), 0.5)
+    u[:, names.index("size_exponent")] = [0.0, 0.1, 0.3, 0.6, 1.0]
+    u[:, names.index("fracture_energy_scale")] = [0.25, 0.5, 1.0, 0.0, 0.0]                 # 0.5 x 16^u: 1, 2, 8; the two outside the box 0.5
+    region = SimpleNamespace(survivors=u, non_implausible=5, survivor_means={
+        "throughput": gen.np.log([1.0, 0.9, 1.2, 1.5, 1.6]), "net_power": gen.np.log([1.0, 0.8, 1.2, 1.0, 1.0])})
+    macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.size_exponent_live(region, space, gen.size_law()))))
+    exact = [gen.np.exp(barrios.paper_ore(phi=x, route="fig6a")[1]["fit_residual_ln"][2]) for x in (1.30, 1.40, 1.60)]
+    fine = [q * k for q, k in zip(exact, (1.0, 2.0, 8.0))]
+    assert macros == {"hmslSurvSizeMedian": "1.60", "hmslSurvSizeBelow": "60.0", "hmslBoxSizeMedian": "1.40", "hmslBoxSizeBelow": "100.0",
+                      "hmslBoxSizeMax": "1.60", "hmslBoxScaleLo": "1.00", "hmslBoxScaleMedian": "2.00", "hmslBoxScaleHi": "8.00",
+                      # the finest class: the refit's ratio at 1.30, 1.40 and 1.60 (0.301, 0.316, 0.347) times the scale
+                      "hmslBoxFineLo": "%.2f" % fine[0], "hmslBoxFineMedian": "%.2f" % fine[1], "hmslBoxFineHi": "%.2f" % fine[2]}
+    assert 0.25 < fine[0] < 0.35 and fine[2] > 2.5
+    rows = [ln for ln in (tmp_path / "tab-hmsl-size.tex").read_text(encoding="utf-8").splitlines() if " to " in ln]
+    cells = [[c.strip(" $\\") for c in ln.split("&")][1:] for ln in rows]
+    assert cells == [["2", "2", "100.0"], ["1", "1", "100.0"], ["0", "0", "--"], ["1", "0", "0.0"], ["1", "0", "0.0"]]
+
+
+def test_adversarial_no_survivor_and_none_in_the_box_say_none(tmp_path, monkeypatch):
+    monkeypatch.setattr(mt, "OUT", tmp_path)
+    space = gen.hm.parameter_space(released=RELEASED_8, kind="size-law")
+    none = SimpleNamespace(survivors=gen.np.zeros((0, 0)), non_implausible=0, survivor_means={})
+    assert all(line.endswith("{none}") for line in gen.size_exponent_live(none, space, gen.size_law()))
+    far = SimpleNamespace(survivors=gen.np.full((2, 8), 0.5), non_implausible=2,
+                          survivor_means={"throughput": gen.np.log([3.0, 3.0]), "net_power": gen.np.log([1.0, 1.0])})
+    text = "\n".join(gen.size_exponent_live(far, space, gen.size_law()))
+    assert "hmslSurvSizeMedian}{1.80}" in text and "hmslBoxSizeMedian}{none}" in text and "hmslBoxSizeMax}{none}" in text
+
+
+def _held_run(pid, t, p, e, entry="complete", meets=None, values=None):
+    ratios = None if t is None else {"throughput": t, "net_power": p, "energy": e}
+    return {"id": pid, "ratios": ratios, "entry": entry, "meets": meets, "status": entry, "values": values or dict(RELEASED_8)}
+
+
+def test_the_held_out_points_are_read_at_the_calibration_feed_by_the_emulators(tmp_path, monkeypatch):
+    """Two points whose emulated ratios are set by hand: one inside the box, one outside in throughput; the table states the settings, those
+    ratios, the net power at the two held-out feeds and the part of the condition each run fails."""
+    monkeypatch.setattr(mt, "OUT", tmp_path)
+    space = gen.hm.parameter_space(released=RELEASED_8, kind="size-law")
+    k = list(space.names).index("size_exponent")
+
+    class Emulator:
+        def __init__(self, low, high):
+            self.low, self.high = low, high
+
+        def predict(self, u):
+            return gen.np.log(gen.np.where(u[:, k] < 0.5, self.low, self.high)), None
+
+    a, b = dict(RELEASED_8, size_exponent=1.4), dict(RELEASED_8, size_exponent=2.2)
+    doc = {"thresholds": {"held_out": {"throughput_max": 1.5, "energy_min": 0.5}}, "held_out_waves": [
+        {"feed_class": "31.5/26.5", "runs": [_held_run("p0", 1.4, 2.0, 1.5, meets=True, values=a), _held_run("p1", 1.6, 3.0, 0.4, meets=False, values=b)]},
+        {"feed_class": "16/13.2", "runs": [_held_run("p0", 1.2, 0.5, 0.4, meets=False, values=a), _held_run("p1", 0.2, 1.0, 5.0, "choked", False, b)]}]}
+    region = SimpleNamespace(emulators={"throughput": Emulator(1.0, 1.7), "net_power": Emulator(0.9, 1.0)})
+    macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.held_at_the_coarse_feed(doc, region, space, gen.size_law()))))
+    assert macros == {"hmslHeldPredBoxN": "1", "hmslHeldPredBoxIds": "p0", "hmslHeldPredN": "2"}
+    rows = [[c.strip(" $\\") for c in ln.split("&")] for ln in (tmp_path / "tab-hmsl-coarse.tex").read_text(encoding="utf-8").splitlines() if ln.startswith("p")]
+    assert [r[2:] for r in rows] == [["1.40", "1.00", "0.90", "yes", "2.00", "meets", "0.50", "energy"],
+                                     ["2.20", "1.70", "1.00", "no", "3.00", "throughput and energy", "1.00", "choked"]]
+    # adversarial: no emulator, a point whose settings differ between the feeds, and a reading that contradicts the document
+    none = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.held_at_the_coarse_feed(doc, SimpleNamespace(emulators=None), space, gen.size_law()))))
+    assert none == {"hmslHeldPredBoxN": "none", "hmslHeldPredBoxIds": "none", "hmslHeldPredN": "0"}
+    doc["held_out_waves"][1]["runs"][0]["values"] = b
+    with pytest.raises(SystemExit, match="other settings"):
+        gen.held_at_the_coarse_feed(doc, region, space, gen.size_law())
+    doc["held_out_waves"][1]["runs"][0].update(values=a, meets=True)
+    with pytest.raises(SystemExit, match="differs from the document"):
+        gen.held_at_the_coarse_feed(doc, region, space, gen.size_law())
+
+
+def test_the_names_of_near_points_are_written_one_under_the_other():
+    fig, ax = gen.plt.subplots(figsize=(3.5, 3.5))
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(0.0, 10.0)
+    gen._name_points(ax, [("a", 5.0, 5.0), ("b", 5.05, 4.98), ("c", 5.0, 1.0)])
+    fig.canvas.draw()
+    boxes = {t.get_text(): t.get_window_extent() for t in ax.texts}
+    gen.plt.close(fig)
+    assert len(boxes) == 3 and not boxes["a"].overlaps(boxes["b"]) and not boxes["b"].overlaps(boxes["c"])
