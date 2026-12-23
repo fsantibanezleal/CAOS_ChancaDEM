@@ -17,6 +17,8 @@ open industrial data.
   them. `history_match.fit_gp` and `analyse` take that spread as an option; without it their results are bit-for-bit the same.
 - Added: `run.py seed-replicates --document` (#193, DM-064 to DM-066) writes `dem/seed-replicates.json`, the readings of the replicates over seeds with
   every run they rest on (contract `dem-seed-replicates` 1.0.0); the index lists it when it exists and readiness states it.
+- Added: `make_seed_replicates.py` (#193) writes the report's macros, tables and figure on the replicates over seeds from that document, and nothing while its
+  result is pending or it repeats another study.
 
 ## [0.20.000] · 2026-12-22
 
