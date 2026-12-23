@@ -480,11 +480,12 @@ def test_the_size_exponent_of_the_survivors_and_of_those_in_the_box_is_counted_b
     names = list(space.names)
     u = gen.np.full((5, 8), 0.5)
     u[:, names.index("size_exponent")] = [0.0, 0.1, 0.3, 0.6, 1.0]
+    u[:, names.index("fracture_energy_scale")] = [0.25, 0.5, 1.0, 0.0, 0.0]                 # 0.5 x 16^u: 1, 2, 8; the two outside the box 0.5
     region = SimpleNamespace(survivors=u, non_implausible=5, survivor_means={
         "throughput": gen.np.log([1.0, 0.9, 1.2, 1.5, 1.6]), "net_power": gen.np.log([1.0, 0.8, 1.2, 1.0, 1.0])})
     macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.size_exponent_live(region, space, gen.size_law()))))
     assert macros == {"hmslSurvSizeMedian": "1.60", "hmslSurvSizeBelow": "60.0", "hmslBoxSizeMedian": "1.40", "hmslBoxSizeBelow": "100.0",
-                      "hmslBoxSizeMax": "1.60"}
+                      "hmslBoxSizeMax": "1.60", "hmslBoxScaleLo": "1.00", "hmslBoxScaleMedian": "2.00", "hmslBoxScaleHi": "8.00"}
     rows = [ln for ln in (tmp_path / "tab-hmsl-size.tex").read_text(encoding="utf-8").splitlines() if " to " in ln]
     cells = [[c.strip(" $\\") for c in ln.split("&")][1:] for ln in rows]
     assert cells == [["2", "2", "100.0"], ["1", "1", "100.0"], ["0", "0", "--"], ["1", "0", "0.0"], ["1", "0", "0.0"]]
@@ -499,3 +500,54 @@ def test_adversarial_no_survivor_and_none_in_the_box_say_none(tmp_path, monkeypa
                           survivor_means={"throughput": gen.np.log([3.0, 3.0]), "net_power": gen.np.log([1.0, 1.0])})
     text = "\n".join(gen.size_exponent_live(far, space, gen.size_law()))
     assert "hmslSurvSizeMedian}{1.80}" in text and "hmslBoxSizeMedian}{none}" in text and "hmslBoxSizeMax}{none}" in text
+
+
+def _held_run(pid, t, p, e, entry="complete", meets=None, values=None):
+    ratios = None if t is None else {"throughput": t, "net_power": p, "energy": e}
+    return {"id": pid, "ratios": ratios, "entry": entry, "meets": meets, "status": entry, "values": values or dict(RELEASED_8)}
+
+
+def test_the_held_out_points_are_read_at_the_calibration_feed_by_the_emulators(tmp_path, monkeypatch):
+    """Two points whose emulated ratios are set by hand: one inside the box, one outside in throughput; the table states the settings, those
+    ratios, the net power at the two held-out feeds and the part of the condition each run fails."""
+    monkeypatch.setattr(mt, "OUT", tmp_path)
+    space = gen.hm.parameter_space(released=RELEASED_8, kind="size-law")
+    k = list(space.names).index("size_exponent")
+
+    class Emulator:
+        def __init__(self, low, high):
+            self.low, self.high = low, high
+
+        def predict(self, u):
+            return gen.np.log(gen.np.where(u[:, k] < 0.5, self.low, self.high)), None
+
+    a, b = dict(RELEASED_8, size_exponent=1.4), dict(RELEASED_8, size_exponent=2.2)
+    doc = {"thresholds": {"held_out": {"throughput_max": 1.5, "energy_min": 0.5}}, "held_out_waves": [
+        {"feed_class": "31.5/26.5", "runs": [_held_run("p0", 1.4, 2.0, 1.5, meets=True, values=a), _held_run("p1", 1.6, 3.0, 0.4, meets=False, values=b)]},
+        {"feed_class": "16/13.2", "runs": [_held_run("p0", 1.2, 0.5, 0.4, meets=False, values=a), _held_run("p1", 0.2, 1.0, 5.0, "choked", False, b)]}]}
+    region = SimpleNamespace(emulators={"throughput": Emulator(1.0, 1.7), "net_power": Emulator(0.9, 1.0)})
+    macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.held_at_the_coarse_feed(doc, region, space, gen.size_law()))))
+    assert macros == {"hmslHeldPredBoxN": "1", "hmslHeldPredBoxIds": "p0", "hmslHeldPredN": "2"}
+    rows = [[c.strip(" $\\") for c in ln.split("&")] for ln in (tmp_path / "tab-hmsl-coarse.tex").read_text(encoding="utf-8").splitlines() if ln.startswith("p")]
+    assert [r[2:] for r in rows] == [["1.40", "1.00", "0.90", "yes", "2.00", "meets", "0.50", "energy"],
+                                     ["2.20", "1.70", "1.00", "no", "3.00", "throughput and energy", "1.00", "choked"]]
+    # adversarial: no emulator, a point whose settings differ between the feeds, and a reading that contradicts the document
+    none = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.held_at_the_coarse_feed(doc, SimpleNamespace(emulators=None), space, gen.size_law()))))
+    assert none == {"hmslHeldPredBoxN": "none", "hmslHeldPredBoxIds": "none", "hmslHeldPredN": "0"}
+    doc["held_out_waves"][1]["runs"][0]["values"] = b
+    with pytest.raises(SystemExit, match="other settings"):
+        gen.held_at_the_coarse_feed(doc, region, space, gen.size_law())
+    doc["held_out_waves"][1]["runs"][0].update(values=a, meets=True)
+    with pytest.raises(SystemExit, match="differs from the document"):
+        gen.held_at_the_coarse_feed(doc, region, space, gen.size_law())
+
+
+def test_the_names_of_near_points_are_written_one_under_the_other():
+    fig, ax = gen.plt.subplots(figsize=(3.5, 3.5))
+    ax.set_xlim(0.0, 10.0)
+    ax.set_ylim(0.0, 10.0)
+    gen._name_points(ax, [("a", 5.0, 5.0), ("b", 5.05, 4.98), ("c", 5.0, 1.0)])
+    fig.canvas.draw()
+    boxes = {t.get_text(): t.get_window_extent() for t in ax.texts}
+    gen.plt.close(fig)
+    assert len(boxes) == 3 and not boxes["a"].overlaps(boxes["b"]) and not boxes["b"].overlaps(boxes["c"])

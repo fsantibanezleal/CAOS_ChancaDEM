@@ -8,8 +8,11 @@ phi (``crushdem.cases.barrios2020.fixed_phi_fit``, requirement CD-030): the coar
 moves with phi. The study searches phi over the range of ``pipeline.dem.history_match.SIZE_EXPONENT_RANGE``.
 
 Reads (nothing else):
-  crushdem.cases.barrios2020.paper_ore(phi=...)   the refit at each phi: d0, E_inf, the residual of each class in ln E50, the measured
-                                                   E50 of the three classes, and the free fit of the three classes
+  crushdem.cases.barrios2020.paper_ore(phi=..., route=...)   the refit at each phi: d0, E_inf, the residual of each class in ln E50, the
+                                                   measured E50 of the three classes, and the free fit of the three classes. The route is
+                                                   the contact of the product's case (``case_contact``), the one the study's runs break
+                                                   their ore with: the package's default route gives the same d0, residuals and ratios and
+                                                   energies about 3.5 times larger
   pipeline.dem.history_match                       the range and the released value of size_exponent (the size-law space)
 
 Writes:
@@ -41,11 +44,15 @@ sys.path.insert(0, str(ROOT / "data-pipeline"))
 import make_tables as mt  # noqa: E402
 from crushdem.cases import barrios2020 as b  # noqa: E402
 from pipeline.dem import history_match as hm  # noqa: E402
+from pipeline.dem.points import PRODUCT_CASE  # noqa: E402
 
 # the low end of the span of phi over the 24 materials of Tavares (2022), Table 1 (the study's range starts higher: see the text)
 SPAN_LOW = 0.45
 # the upper bound of the package's search for d0 in fixed_phi_fit [m] (crushdem 0.11.0, cases/barrios2020.py)
 D0_BOUND_M = 0.2
+# two settings of the scale and the exponent the discussion compares: the released scale at the low end of the exponent's range, and this
+# scale at its high end (the pair lowers the middle class and raises the finest)
+PAIR_SCALE = 0.7
 INK, GRID = "#1a1a2e", "#d8d8e0"
 BLUE, ORANGE, GREEN, RED, GREY = "#1b6ca8", "#e07a3f", "#3fa34d", "#b23a48", "#8c8c9a"
 plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor": INK, "axes.labelcolor": INK, "text.color": INK,
@@ -70,9 +77,22 @@ def exponents() -> dict[str, float]:
     return {"span": SPAN_LOW, "low": float(p.low), "released": float(p.released), "high": float(p.high)}
 
 
+def case_contact() -> str:
+    """The contact the study's runs map the breakage force to an energy with: the setting of the product's case."""
+    return b.SETTINGS[PRODUCT_CASE].contact
+
+
 def refits(phis: dict[str, float]) -> dict[str, dict]:
-    """The package's ore at each exponent: the refit's d0 and E_inf and the residual of each class in ln E50."""
-    return {k: b.paper_ore(phi=phi)[1] for k, phi in phis.items()}
+    """The ore the study's runs break at each exponent: the refit's d0 and E_inf and the residual of each class in ln E50."""
+    return {k: b.paper_ore(phi=phi, route=case_contact())[1] for k, phi in phis.items()}
+
+
+def between_the_anchors(fits: dict[str, dict]) -> float:
+    """The largest relative change of E50 between the two coarse classes from the low end of the exponent's range to the high end."""
+    coarse, mid = list(b.SIZE_CLASS_MEAN_M.values())[:2]
+    d = np.linspace(mid, coarse, 400)
+    lo, hi = (fits[k]["e_inf_j_kg"] * (1.0 + (fits[k]["d0_m"] / d) ** phi) for k, phi in ((k, exponents()[k]) for k in ("low", "high")))
+    return float(np.abs(hi / lo - 1.0).max())
 
 
 def numbers(phis: dict[str, float], fits: dict[str, dict]) -> list[str]:
@@ -95,12 +115,17 @@ def numbers(phis: dict[str, float], fits: dict[str, dict]) -> list[str]:
     _mac(m, "slFreePhi", f"{free['phi']:.2f}")
     _mac(m, "slFreeDzero", f"{1000 * free['d0_m']:.1f}")
     _mac(m, "slDzeroBound", f"{1000 * D0_BOUND_M:.0f}")
+    lo, hi = (fits[k]["fit_residual_ln"] for k in ("low", "high"))
+    _mac(m, "slPairScale", f"{PAIR_SCALE:g}")
+    _mac(m, "slPairMid", f"{PAIR_SCALE * math.exp(hi[1] - lo[1]):.2f}")               # E50 of the middle class, second pair over the first
+    _mac(m, "slPairFine", f"{PAIR_SCALE * math.exp(hi[2] - lo[2]):.2f}")              # and of the finest class
+    _mac(m, "slBetweenPct", f"{100 * between_the_anchors(fits):.0f}")                 # percent, between the two coarse classes
     return m
 
 
 def table(phis: dict[str, float], fits: dict[str, dict]) -> None:
     head = ["$\\phi$", "where it comes from", "$d_0$ (mm)", "$E_\\infty$ (J/kg)"] + [f"residual {c}" for c in ("63/53", "31.5/26.5", "16/13.2")]
-    where = {"span": "lowest of Tavares (2022), Table 1", "low": "low end of the searched range", "released": "the package's released ore",
+    where = {"span": "lowest of Tavares (2022), Table 1", "low": "low end of the searched range", "released": "the package's released value",
              "high": "high end of the searched range"}
     rows = []
     for key, phi in phis.items():
@@ -130,7 +155,7 @@ def figure(phis: dict[str, float], fits: dict[str, dict]) -> None:
                label="measured, held out of the fit")
     ax.set_xscale("log")
     ax.set_yscale("log")
-    ax.set_ylim(10.0, 2.0e4)                      # the free fit leaves the frame below about 5 mm; the measured classes stay central
+    ax.set_ylim(3.0, 6.0e3)                       # the free fit leaves the frame below about 5 mm; the measured classes stay central
     ax.set_xlabel("particle size $d$ (mm)")
     ax.set_ylabel("median specific fracture energy $E_{50}$ (J/kg)")
     ax.grid(True, which="both", color=GRID, linewidth=0.6)
