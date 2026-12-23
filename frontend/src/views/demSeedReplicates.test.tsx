@@ -47,7 +47,7 @@ const card = (d: DemSeedReplicates, lang: 'en' | 'es' = 'en', initialFeed?: '31.
 };
 const section = (seeds?: Loaded<DemSeedReplicates>, extra: { sizeLaw?: Loaded<DemHistoryMatch>; initialStudy?: 'seven' | 'size-law' } = {}) =>
   renderToStaticMarkup(<HistoryMatchSection history={ready(history)} seeds={seeds} readiness={readiness} {...extra} />);
-const INTERNAL_WORDS = /\bdecision\b|decisión|classical|state of the art|beyond|SOTA|BS-\d|clásic|estado del arte|más allá|\bcalibrated\b|\bcalibrad[oa]\b|replicate wave|—|→/i;
+const INTERNAL_WORDS = /\bdecision\b|decisión|classical|state of the art|beyond|SOTA|BS-\d|clásic|estado del arte|más allá|\bcalibrated\b|\bcalibrad[oa]\b|replicate wave|\u2014|\u2192/i;
 const ACCEPTED = /\baccepted\b|\bacept(ado|ada|ados|adas)\b/i;
 
 type Result = DemSeedReplicates['verdict']['result'];
