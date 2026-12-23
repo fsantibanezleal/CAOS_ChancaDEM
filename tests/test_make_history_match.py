@@ -202,13 +202,26 @@ def test_size_law_macros_are_letters_only_and_do_not_collide_with_the_first_stud
 
 def test_size_law_macros_cover_the_first_study_names(full, seven_run):
     """Every macro of the first study that the size-law document supports exists under the other prefix (the near-empty runs of wave 3 and the
-    redraw of the held-out design are facts of the first study)."""
+    redraw of the held-out design are facts of the first study, and a point has an ``OverPct`` macro only where it is over the limit)."""
     tables, _, _ = full
     sl = set(macros(tables / "numbers-history-match-size-law.tex"))
     first_only = {"Near", "RedrawGap"}
     missing = [n for n in macros(seven_run[0] / "numbers-history-match.tex")
-               if "hmsl" + n[2:] not in sl and not any(n[2:].startswith(f) for f in first_only)]
+               if "hmsl" + n[2:] not in sl and not any(n[2:].startswith(f) for f in first_only) and not n.endswith("OverPct")]
     assert not missing, missing
+
+
+def test_a_point_over_the_throughput_limit_says_by_how_much_and_no_other_does(full, seven_run):
+    """``<Feed>P<Digit>OverPct`` is the percentage by which a held-out run's throughput ratio is over the limit of the condition, recomputed here
+    from each document; a point at or under the limit, or without ratios, has none."""
+    tables, _, planted = full
+    digit = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]
+    first = json.loads((ROOT / "data" / "derived" / "dem" / "history-match.json").read_text(encoding="utf-8"))
+    for prefix, doc, path in (("hm", first, seven_run[0] / "numbers-history-match.tex"), ("hmsl", planted, tables / "numbers-history-match-size-law.tex")):
+        limit = doc["thresholds"]["held_out"]["throughput_max"]
+        want = {f"{prefix}{gen.FEED_STEM[w['feed_class']]}P{digit[int(r['id'][1:])]}OverPct": f"{100 * (r['ratios']['throughput'] / limit - 1):.1f}"
+                for w in doc["held_out_waves"] for r in w["runs"] if r["ratios"] is not None and r["ratios"]["throughput"] > limit}
+        assert want and {n: v for n, v in macros(path).items() if n.endswith("OverPct")} == want
 
 
 def test_edge_kill_four_and_size_parameter_macros_are_read_from_the_document(full):
@@ -387,8 +400,10 @@ def test_a_live_region_that_differs_from_the_document_is_refused():
 
 def test_the_first_study_writes_the_committed_bytes(seven_run):
     tables, figs, printed = seven_run
-    # tab-hm-studies sets the two studies side by side: committed once both documents exist, and not an output of the first study alone
-    names = sorted(p.name for p in (ROOT / TABLES_REL).glob("tab-hm-*.tex") if p.name != "tab-hm-studies.tex") + ["numbers-history-match.tex"]
+    # tab-hm-studies sets the two studies side by side: committed once both documents exist, and not an output of the first study alone.
+    # tab-hm-product is written by make_run_products.py from the product sizes of both studies (tests/test_hm_products.py)
+    others = {"tab-hm-studies.tex", "tab-hm-product.tex"}
+    names = sorted(p.name for p in (ROOT / TABLES_REL).glob("tab-hm-*.tex") if p.name not in others) + ["numbers-history-match.tex"]
     assert len(names) >= 11
     for name in names:
         assert (tables / name).read_bytes() == committed(f"{TABLES_REL}/{name}"), name
