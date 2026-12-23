@@ -26,6 +26,8 @@ open industrial data.
 - Fixed: on a phone the particle view opens on the jaw (#187): under 900 px the stage stands before the choice of the feed, the player and the note, which
   took 380 px and left no drawing on the first screen. A chip that holds one digit, as in the survey choice of the Benchmark
   page, is at least 40 px wide.
+- Fixed: in Spanish the last step of the story had a second line under its headline at 1280 px, which left the stage and its panel 77.5 percent of the viewport,
+  under the floor of 80 percent (SH-022, #187). The line is shorter, and `npm run check:story` measures the share of every step in both languages.
 - Changed: the tests of the size-law study read a planted study of their own (`tests/fixtures/dem/history-match-size-law-planted.json`), so the released
   document can take its place in the provider tree; the list of indexed files in `tests/test_pipeline_smoke.py` knows that document (#187).
 - Fixed: the report and notebook 09-04 name the closest calibration run among those that completed or drained, which is how the document picks it, and the app says the

@@ -251,7 +251,7 @@ describe('M8, m7, M12: the comparison is readable on a phone and opens on one ch
 
 describe('G21: the story header keeps one line of subline', () => {
   it('adversarial: a long summary keeps its first sentence in the header, a short one stays whole', async () => {
-    const { headerSummary } = await import('../pages/Story');
+    const { headerSummary } = await import('../pages/storyModel');
     expect(headerSummary('Short.')).toBe('Short.');
     const long = `${'A first sentence that runs long enough to matter here, '.repeat(3)}end. Then the certainty sentence that the stage already carries.`;
     expect(headerSummary(long)).toBe(long.slice(0, long.indexOf('. ') + 1));
