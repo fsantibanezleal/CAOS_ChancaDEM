@@ -1,0 +1,1470 @@
+{
+ "schema": "chancadem.dem.history-match-products/v1",
+ "source": "Barrios et al. 2020, Fig. 7a, p. 7: the measured product of each feed, digitised",
+ "waves": [
+  {
+   "wave": 1,
+   "feed_class": "63/52",
+   "file": "wave-01.json",
+   "crushdem": "0.10.0",
+   "runs": [
+    {
+     "id": "w01-p0",
+     "key": "628dd298dea64280e35eb0061b7b5c14185654e13c10e4315f6633406c0771ff",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 27.311033060077495
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 38.97784669310783
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 60.36168639386978
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 82.67299508671903
+      }
+     ]
+    },
+    {
+     "id": "w01-p1",
+     "key": "3139dc28a8977239cd4a6ab6d07a828d38822c01e97087c873afb8db79b9bf0f",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 22.869126750458765
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 34.35486431149274
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 61.104704588140066
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 93.5842861937824
+      }
+     ]
+    },
+    {
+     "id": "w01-p2",
+     "key": "6eedbec5412ec5cc9fb4441fd136abbf634b12c26b9a2553679fcb78984107ce",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 24.85401097814534
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 36.79202535513462
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 63.95682029261579
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 96.12604928645058
+      }
+     ]
+    },
+    {
+     "id": "w01-p3",
+     "key": "9d9f7aa4c01aabc9db676498d16d0f1cf7271f570f960e0303387179c79ad2be",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 14.88374488934618
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 21.671715077013896
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 37.2050683321391
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 65.42334312084512
+      }
+     ]
+    },
+    {
+     "id": "w01-p4",
+     "key": "5913f22af9247319d751396b4dd77dc5c3bf880bb67ad0a8462f18ccc0367888",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 25.21199978784346
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 37.622764239457794
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 61.879789665611916
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 87.90231935134662
+      }
+     ]
+    },
+    {
+     "id": "w01-p5",
+     "key": "848c9a3084554b2141757c4b59fa7152f5df68ad3eb820cc8d3466a13560bcc5",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 17.764341707118223
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 26.331216034875126
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 46.61977734228525
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 75.3679712862288
+      }
+     ]
+    },
+    {
+     "id": "w01-p6",
+     "key": "e720997260790d55043b6ba77358894d7cbe9bf0d14256e314a66eb12c6e7321",
+     "emulator_entry": "drained",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 16.104546256591718
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 22.25045902469425
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 36.369884977619435
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 60.753336393194914
+      }
+     ]
+    },
+    {
+     "id": "w01-p7",
+     "key": "c50d29388e5e8dea8e2dc81a8b2d13a51aa5f87aaf8a101692ee998d352a69d6",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 14.40874199329691
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 19.54739560325183
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 31.549073486997585
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 52.992990150326435
+      }
+     ]
+    },
+    {
+     "id": "w01-p8",
+     "key": "991f973ca9c23e33b97ece3edecd349ec67fa4dee95b831da160b47a7658b76f",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 18.929230918986743
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 25.519091211797473
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 40.37875954359047
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 66.74682613383106
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "wave": 2,
+   "feed_class": "63/52",
+   "file": "wave-02.json",
+   "crushdem": "0.10.0",
+   "runs": [
+    {
+     "id": "w02-p0",
+     "key": "f6b1122bc057e1e5497095396c87aefd81fcb4dc788d6db7f3ecb7499b29c0c8",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 11.874846121707003
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 16.614135769783
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 27.99150467448719
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 53.59324119469782
+      }
+     ]
+    },
+    {
+     "id": "w02-p1",
+     "key": "e6f4602dd81542a7c79612787f4c3f467e2bbc2504d2372b77bbd7383b55bdad",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 9.422070899846974
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 16.761346889066033
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 37.65779386802631
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 86.63845869699205
+      }
+     ]
+    },
+    {
+     "id": "w02-p2",
+     "key": "107ec8ff3efbc7a6e56546376871382fe6d5523ae7d87e9e4df8c3b6c6c1db04",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 15.759013410983119
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 21.48980924431681
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 33.757470965074425
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 60.86320138659135
+      }
+     ]
+    },
+    {
+     "id": "w02-p3",
+     "key": "c51c0b29edfb09f72919676c19d24d08c75382d3c7db6b7e27dce64b6c206d7e",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 18.358226666349385
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 26.56854467096949
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 45.51994094517685
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 76.2305012446082
+      }
+     ]
+    },
+    {
+     "id": "w02-p4",
+     "key": "3141c505e4886f0788d4bdc44883a3632a29cff9ac46f35ed5d00b5adb20c21b",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 8.565551714842037
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 12.23462344507672
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 21.843377517408015
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 42.179792593712584
+      }
+     ]
+    },
+    {
+     "id": "w02-p5",
+     "key": "c608967c988fedce2a5f7ac0805467d883b5a805ac5541b503bc55e335d6b750",
+     "emulator_entry": null,
+     "passing": null
+    },
+    {
+     "id": "w02-p6",
+     "key": "4af516e35333af98db416a54b192efb268680cd58b6afc438a42452a8b25a4e1",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 14.096170137862988
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 19.496049118252763
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 32.5805909148449
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 59.6281535929534
+      }
+     ]
+    },
+    {
+     "id": "w02-p7",
+     "key": "a71d9d391bf6a9e3b0913ee932ffd2309066c124c8138471dff4c23d66f441f7",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 25.978511608506977
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 37.296774713800005
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 59.99091401752988
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 88.31495937084013
+      }
+     ]
+    },
+    {
+     "id": "w02-p8",
+     "key": "3a2ffffaaae3a5c876c67beb87fbc7f18492221099656130d5440d3c2a5b2e07",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 24.338900033542842
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 37.52991096892726
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 66.01145338042691
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 97.27559293912418
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "wave": 3,
+   "feed_class": "63/52",
+   "file": "wave-03.json",
+   "crushdem": "0.10.0",
+   "runs": [
+    {
+     "id": "w03-p0",
+     "key": "ac677fc37ce8a4c59eb61ee44656f6cdeea18992f6c79fd718ffdf2c5dace235",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 26.31931196607411
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 38.43790033934699
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 61.3964358432544
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 83.93185401810504
+      }
+     ]
+    },
+    {
+     "id": "w03-p1",
+     "key": "8096b9ad73dbdbcf512b4c0e3a8064328d85574fd561d1d112f80987175a31b9",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 14.12182720742858
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 14.12182720742858
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 14.12182720742858
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 100.0
+      }
+     ]
+    },
+    {
+     "id": "w03-p2",
+     "key": "04a00db5fd574db9d8abfe37d27545533412c012f15532799bc7cdc6d1ca4418",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 30.49896537990236
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 58.57104121409914
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 75.93351600175782
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 100.0
+      }
+     ]
+    },
+    {
+     "id": "w03-p3",
+     "key": "0fb231d7d69706eb48407843db6db8a20a12ea3ef1a5760894287c1cdbe2373d",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 30.363622626850518
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 44.68550428257536
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 72.09821601575123
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 97.03347085976742
+      }
+     ]
+    },
+    {
+     "id": "w03-p4",
+     "key": "cb203d14f40d3a71c43bf6cd72492382e1a5401117e180afadf08f4927565da0",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 14.199855472524025
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 18.945441883804527
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 30.6968078503833
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 52.63639080804295
+      }
+     ]
+    },
+    {
+     "id": "w03-p5",
+     "key": "801b0246e01ad694c3abed0acce656f20ed36dd131da612d5ece5be51ac2b438",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 25.604988034826775
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 39.38615931899584
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 67.73546320142711
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 97.4497167460037
+      }
+     ]
+    },
+    {
+     "id": "w03-p6",
+     "key": "9fca84c918b0767487186760904d71a95d180d97afe202d6acae2fe455f9f78e",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 19.160943488757763
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 25.848587951661088
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 41.061173961939296
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 66.00270738035137
+      }
+     ]
+    },
+    {
+     "id": "w03-p7",
+     "key": "786f422b298aee7324528a2d67821766e9004f4ef2209655f471ec0aee8418f9",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 19.792608719994064
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 31.305849468229546
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 57.59441826293151
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 95.26893554939726
+      }
+     ]
+    },
+    {
+     "id": "w03-p8",
+     "key": "70ddf72308b2ab6e9e6e2e3bd990b981cb2f9477d3b91ad59047193df6c3c292",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 29.234010081531604
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 43.03602053939047
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 66.27940780417919
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 93.23102872851393
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "wave": 4,
+   "feed_class": "63/52",
+   "file": "wave-04.json",
+   "crushdem": "0.10.0",
+   "runs": [
+    {
+     "id": "w04-p0",
+     "key": "ad85d751f047b55016bada65fc93de50048d8293cb09b990bdb8e1b5ce2e0c79",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 25.959341081747993
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 37.18500423347659
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 58.27608520240011
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 82.79388391081977
+      }
+     ]
+    },
+    {
+     "id": "w04-p1",
+     "key": "1d728730e4e4e4c9c1020cb707ec0aa050689effac1ac12381335fd38f51d8b3",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 7.962471537776766
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 14.757028545103456
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 31.269059170711895
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 66.78836782157677
+      }
+     ]
+    },
+    {
+     "id": "w04-p2",
+     "key": "3da428b6b6c49fdecff9944e218d2a06fdc42da05108ecacee564080c6046231",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 22.178164212006383
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 31.225317150870758
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 51.25828502478402
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 77.60445930766498
+      }
+     ]
+    },
+    {
+     "id": "w04-p3",
+     "key": "e5d43e47d686c27a79119554b1c80d83598d8e87905be11189166459e70ece37",
+     "emulator_entry": null,
+     "passing": null
+    },
+    {
+     "id": "w04-p4",
+     "key": "25cc836675819d9c429d32bd3df8f42f177f1a212fa382e159d95c0752ef5573",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 24.365625197833555
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 36.14326970489425
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 60.30782769201567
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 88.67560407199832
+      }
+     ]
+    },
+    {
+     "id": "w04-p5",
+     "key": "7f56a943df46e36e10439b6236291397cabfd180b7ab8c2e44e49f861045eba1",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 100.0
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 100.0
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 100.0
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 100.0
+      }
+     ]
+    },
+    {
+     "id": "w04-p6",
+     "key": "524e2454069fa644f34aa42c2e6783b8117be4376be9b1e9db6a48670988cfd7",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 10.850144652741484
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 14.660047030006895
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 23.567526334058783
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 44.327442561761934
+      }
+     ]
+    },
+    {
+     "id": "w04-p7",
+     "key": "3c248daba29577682f340c7100cebcaae5e2e9c91092fa34bee90bb0eadaf5b0",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 20.557530801743987
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 31.00481575157333
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 55.58430927005957
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 95.40537282382417
+      }
+     ]
+    },
+    {
+     "id": "w04-p8",
+     "key": "4bd0582042e34064522a963e2b91fde97b3006341037706902a2df59f32371d3",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 53.815,
+       "simulated_pct": 20.536127531570372
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 77.47550000000001,
+       "simulated_pct": 29.234527317727814
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 94.2565,
+       "simulated_pct": 49.30183806333272
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 74.51622078622813
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "wave": 4,
+   "feed_class": "31.5/26.5",
+   "file": "wave-04-31.5-26.5.json",
+   "crushdem": "0.10.0",
+   "runs": [
+    {
+     "id": "w04-31.5-26.5-p0",
+     "key": "08d56c6e62b44490c3f081184a43857e69bbff89d5aa2618a5cc01a33bbbc8b7",
+     "emulator_entry": "choked",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 12.94234199792215
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 18.725672808015144
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 34.09134770327142
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 64.11424358990297
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p1",
+     "key": "38f95a7dd993796bd347a7a901cae6c44501f90306f56953d5829d734fcdf1c6",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 19.91466226602053
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 32.434523600417634
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 61.995708811694364
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 94.51076573127793
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p2",
+     "key": "ade1846f2229489641c13c2a378852bc0e3190c48392c74fe433b2929330ad10",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 10.95382264463746
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 15.610063562307264
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 28.157218789265105
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 54.26742691549269
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p3",
+     "key": "fee57d25ef94a8a1f5da96efd99bfdf0b8723346081eefadc3576bbf4d40a934",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 24.619835159208584
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 40.225611889507256
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 66.3367353260637
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 89.8190798040687
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p4",
+     "key": "c36785f8477e436c4d84a41a7d38b208130bbe8900cf36940a604e9c0dad34b4",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 12.674396550135322
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 18.64375549092168
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 34.789509233326285
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 64.36139095462615
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p5",
+     "key": "a6ff1456bc3e5084982f2d44c30a2af5d571b20857cd7fbd6a565d293ffa1762",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 15.920781480357672
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 25.147930154158583
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 49.93815616855908
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 81.78702565230145
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p6",
+     "key": "be5af198eb85740b266a376cd09a594dab00c2b3783d26e5007e5c714e334b16",
+     "emulator_entry": null,
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 23.7650951975097
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 34.44920322578298
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 57.180531678864156
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 85.54904824349026
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p7",
+     "key": "f39947bd0c224bd7bf6d5ffde96242cf855c0fede26c5d8abedbc883f1ef20a8",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 24.428921257667504
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 39.41754172491119
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 70.04458966966777
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 98.35959591636974
+      }
+     ]
+    },
+    {
+     "id": "w04-31.5-26.5-p8",
+     "key": "b4ccee116ae5174d469931f7eeee84d42b15a5742fd155b219d5759bc4384277",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 48.998000000000005,
+       "simulated_pct": 19.84426374154123
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 73.179,
+       "simulated_pct": 30.42473868814202
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 93.8515,
+       "simulated_pct": 55.712961979175326
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 89.42488880730124
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "wave": 4,
+   "feed_class": "16/13.2",
+   "file": "wave-04-16-13.2.json",
+   "crushdem": "0.10.0",
+   "runs": [
+    {
+     "id": "w04-16-13.2-p0",
+     "key": "b9563fc1b2093c0466edb7765481b0928bb9cb52f2847ace2fe4c380d6425c93",
+     "emulator_entry": "drained",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 0.6348754456327557
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 1.2785240764862866
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 3.081538760340988
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 6.689898487465797
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p1",
+     "key": "1dd6508f75f06ed342dc3f98900e8667a26e0529ec658e92822a77423de947e4",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 14.49258259607035
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 28.85777436407782
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 57.82579554082634
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 82.82087795204089
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p2",
+     "key": "8810538fa2e44648e9e2d9a8c97f029d37c9e5849a458233c181d82ae2bb3907",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 0.48280036901351253
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 0.9773504580162737
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 2.3878006422566234
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 4.7733723891162185
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p3",
+     "key": "8038043782f265f573a3fa74dfc2a9b658621ce70a64bed8476f6f20c44ea6b7",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 8.811293018321393
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 20.916647573755842
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 41.46427696480396
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 65.2345998186315
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p4",
+     "key": "299e0ecc57d975da54c58f71d7580e63e9990bb9555616c9b9fe9906948b88c1",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 1.1257135863416483
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 2.936958371643283
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 7.558140428455766
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 17.71621213282824
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p5",
+     "key": "d969d8915f20209def4764596f539eabef8f347001180d5c60c211dc03849a26",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 6.483186866444564
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 12.932162202436523
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 28.48064514841954
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 43.968211299324075
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p6",
+     "key": "1000faab8bad074ed1494b15754615b837ffe998d2a4c478520a3a405932afb2",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 7.538067400756011
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 14.774465482401315
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 30.615231457593932
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 47.25586740200078
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p7",
+     "key": "b03066a49dba15013cd92ec8e9f8dc8af7a124030ae556980e36065030f6ee39",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 14.780654734456212
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 31.51673842917298
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 63.50611027689861
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 93.8802033392395
+      }
+     ]
+    },
+    {
+     "id": "w04-16-13.2-p8",
+     "key": "9b5777e49981aedf5e7d9d7d53a5627ac99d1ff19be5782965aea5283b135c9a",
+     "emulator_entry": "complete",
+     "passing": [
+      {
+       "size_mm": 4.75,
+       "measured_pct": 44.4745,
+       "simulated_pct": 11.085804399133298
+      },
+      {
+       "size_mm": 6.7,
+       "measured_pct": 71.4005,
+       "simulated_pct": 21.330046319790128
+      },
+      {
+       "size_mm": 9.5,
+       "measured_pct": 92.775,
+       "simulated_pct": 43.0852688539698
+      },
+      {
+       "size_mm": 13.2,
+       "measured_pct": 100.0,
+       "simulated_pct": 63.10573070828125
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

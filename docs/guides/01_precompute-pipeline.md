@@ -178,6 +178,15 @@ met) and the edge reading (`verdict.edge`: the points meeting at both held-out f
 document only when it exists, and the readiness of the row reads the seven-parameter document and goes `stale` when either document was baked by
 another version.
 
+The product size of the runs is read from their stored records, which stay in the data root, once a study has its runs (requirement DM-069):
+
+```bash
+python data-pipeline/run.py history-match --products --runs <the study's folder>                      # writes products.json there
+python data-pipeline/run.py history-match --products --space size-law --runs <the size-law folder>
+```
+
+The file is committed beside the wave files in `data/examples/`. No rule of the study reads it: the technical report states it beside the result.
+
 ## Check
 
 ```bash
