@@ -15,9 +15,9 @@ its unit's range stops the bake. A further command, \texttt{run.py dem}, runs th
 Latin-hypercube sweeps, labels them with the engine, trains the surrogate and the autoencoder, exports them to ONNX, quantises the
 surrogate to int8, evaluates both through onnxruntime on the held-out draw, and refreshes the index and readiness. The bake never
 trains; it reads the released model bundles as they stand. Every random draw comes from one seeded generator factory, so a run is
-a pure function of its inputs and seeds: a full re-bake of release \docrelease{} into a sandbox output root reproduces every committed trace
-and the backbone, leave-one-survey-out and CrusherBayes documents byte for byte (Section~\ref{sec:repro}); the comparison
-document is a pure function of the last two, and its producer test rebuilds it from them byte for byte.
+a pure function of its inputs and seeds: a second full bake of release 0.20.000 in a separate copy of the repository reproduced every
+file of the committed output tree byte for byte (Section~\ref{sec:repro}); the comparison document is a pure function of the
+leave-one-survey-out and CrusherBayes documents, and its producer test rebuilds it from them byte for byte.
 
 \begin{figure}[!t]
 \centering
@@ -208,21 +208,34 @@ stage takes seconds to minutes. The built site is $\resSite$~MB, of which $\resW
 
 \emph{What release 0.19.000 measured again.} The table is the measurement of release 0.17.000, kept because release
 0.19.000 adds two documents to the bake: the reparameterisation document (\texttt{hp500-subspace}), which the HP500 step now writes
-after the comparison document, and the history-matching document, which the generation builds from the six committed wave files; its particle document is on \texttt{crushdem} \demPackageVersion{}. Its release bake ran through the
+after the comparison document, and the history-matching document, which the generation builds from the six committed wave files; its particle document was on \texttt{crushdem} 0.10.0. Its release bake ran through the
 product's generation script, the model step, the bake, the particle document and the history-matching document from the stored
 runs in one staged tree: $1{,}401$~s with a peak of $1{,}471$~MB over the processes, beside other work on the workstation, with
 $87$ documents valid and the set promoted. Every artifact it wrote that release 0.18.000 also wrote equals it but for the version stamps, except
 the particle document, whose only other change is the version of the package, and the index of the contract fixtures, which now
-lists the history-matching document. The nine runs on \texttt{crushdem} \demPackageVersion{} took $60{,}358$~s of wall time
+lists the history-matching document. The nine runs on \texttt{crushdem} 0.10.0 took $60{,}358$~s of wall time
 summed over the runs: the nine started together with one thread each and ended within $14{,}634$~s, the longest being the
 second case's run at the fine feed; the document they give equals that of 0.18.000 but for the version of the package, and its
 replay frames are the same byte for byte. Their memory was not monitored.
 
-\emph{What release \docrelease{} changed.} Release \docrelease{} changes the base the site is built on
-(the shell and the template above) and no method, input or result: its release bake ran the same stages from the same stored runs,
-and every committed document of the release equals that of 0.19.000 but for the version stamps: $63$ of them in $53$ documents, $44$ in $39$
+\emph{What release 0.19.001 changed.} Release 0.19.001 changed the base the site is built on
+(the shell and the template) and no method, input or result: its release bake ran the same stages from the same stored runs,
+and every committed document of that release equals that of 0.19.000 but for the version stamps: $63$ of them in $53$ documents, $44$ in $39$
 documents of the bake and $19$ in $14$ contract fixtures (seven of them stamped again by the fixtures command after the bake), as a
 key-by-key comparison of the two releases finds.
+
+\emph{What release 0.20.000 measured again.} Release 0.20.000 adds one document to the bake, the size-law study of the
+history matching (\texttt{dem/\allowbreak{}history-match-size-law.json}), which the generation builds from its six committed wave
+files, and its particle document is on \texttt{crushdem} 0.11.0. Its release bake ran the same stages from the stored runs in one
+staged tree: $1{,}748$~s with a peak of $1{,}409$~MB over the processes, beside particle runs on the same workstation, with $89$
+documents valid and the set promoted. Every number of a document that release 0.19.001 also wrote is unchanged. Apart from the
+version stamps, what changed is the wording of names in the reparameterisation document (its contract is now 2.0.0), the index,
+which lists the new document, the readiness document, which states the new versions of two contracts and the digest of the
+catalog, and the version of the package in the particle document.
+The nine runs on \texttt{crushdem} 0.11.0 took $33{,}047$~s of wall time summed, at most five at a time with one thread each
+beside the waves of the study, and the longest was again the second case's run at the fine feed, $8{,}583$~s. Every value of
+their raw records equals that of the runs on 0.10.0. The two sums were taken under different loads and do not compare the two
+versions of the package. The memory of the runs was not monitored.
 
 \begin{table}[!t]
 \centering

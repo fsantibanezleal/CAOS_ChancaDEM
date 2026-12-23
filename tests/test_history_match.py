@@ -70,6 +70,8 @@ class FakeRunner:
         u = self.space.to_unit(values)
         a = 1.2 * (u[0] - 0.4) + 0.5 * (u[2] - 0.5) + 0.2 * np.sin(3.0 * u[5])
         b = 1.0 * (u[1] - 0.5) - 0.3 * (u[0] - 0.4) + 0.2 * u[6]
+        if len(u) > 7:                                          # the size-law space: the eighth input moves both outputs a little
+            a, b = a + 0.1 * (u[7] - 0.5), b - 0.05 * (u[7] - 0.5)
         return MEASURED.throughput_kg_h * self.scale * math.exp(a), MEASURED.net_power_kw * self.scale * math.exp(b)
 
     def run(self, values_list: list[dict], feed: str) -> list[dict]:
@@ -383,24 +385,27 @@ def test_adversarial_a_wave_file_that_loses_a_field_or_gains_a_nan_is_refused(tm
 
 
 def test_an_empty_region_designs_no_next_wave_and_the_file_says_so(tmp_path):
+    # since DM-057 a calibration wave 2 to 4 after an empty region is designed from its fallback: the region that designs nothing is wave 4's
     runner = FakeRunner(_space(), scale=10.0)                    # every output ten times the measured: z = log 10 plus the response
-    doc = _run(tmp_path, 1, runner)
-    assert doc["region"]["non_implausible"] == 0 and doc["region"]["share"] == 0.0
+    for k in (1, 2, 3, 4):
+        doc = _run(tmp_path, k, runner)
+        assert doc["region"]["non_implausible"] == 0 and doc["region"]["share"] == 0.0
     assert doc["next_wave"]["possible"] is False and "empty" in doc["next_wave"]["reason"]
     with pytest.raises(hm.NoNextWave, match="empty"):
-        hm.design_wave(tmp_path, 2, FEED, runner.space, MEASURED)
-    assert not (tmp_path / "wave-02.json").exists()
+        hm.design_wave(tmp_path, 5, FEED, runner.space, MEASURED)
+    assert not (tmp_path / "wave-05.json").exists()
 
 
 def test_adversarial_a_region_that_is_empty_is_never_filled_with_points(tmp_path, package_010):
     runner = FakeRunner(_space(), scale=10.0)
-    _run(tmp_path, 1, runner)
+    for k in (1, 2, 3, 4):
+        _run(tmp_path, k, runner)
     ran = len(runner.ran)
     with pytest.raises(hm.NoNextWave):
-        _run(tmp_path, 2, runner)                                # running the next wave designs it first: it is refused
-    assert len(runner.ran) == ran and not (tmp_path / "wave-02.json").exists()
-    code = hm.main(["--wave", "2", "--runs", str(tmp_path), "--feed", FEED, "--design-only"], space=runner.space, measured=MEASURED)
-    assert code == 3 and not (tmp_path / "wave-02.json").exists()      # the command says so with its own exit code
+        _run(tmp_path, 5, runner)                                # running the next wave designs it first: it is refused
+    assert len(runner.ran) == ran and not (tmp_path / "wave-05.json").exists()
+    code = hm.main(["--wave", "5", "--runs", str(tmp_path), "--feed", FEED, "--design-only"], space=runner.space, measured=MEASURED)
+    assert code == 3 and not (tmp_path / "wave-05.json").exists()      # the command says so with its own exit code
     with pytest.raises(hm.NoNextWave, match="wave 1"):           # a wave with no file before it has no region either
         hm.design_wave(tmp_path / "none", 3, FEED, runner.space, MEASURED)
 
@@ -607,7 +612,7 @@ def test_the_command_refuses_a_crushdem_below_0_10_0_with_the_install_line(tmp_p
     monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.9.1")
     with pytest.raises(SystemExit) as exc:
         hm.main(["--wave", "1", "--runs", str(tmp_path / "runs"), "--feed", FEED, "--design-only"])
-    assert 'crushdem[jit]==0.10.0' in str(exc.value) and "0.9.1" in str(exc.value)
+    assert 'crushdem[jit]==0.11.0' in str(exc.value) and "0.10.0 or later" in str(exc.value) and "0.9.1" in str(exc.value)
     assert not (tmp_path / "runs").exists()
 
 
@@ -616,7 +621,7 @@ def test_adversarial_a_version_below_0_10_0_is_refused_and_0_10_0_is_not(tmp_pat
         monkeypatch.setattr(hm, "installed_crushdem_version", lambda bad=bad: bad)
         with pytest.raises(hm.PackageTooOld) as exc:
             hm.require_crushdem()
-        assert "crushdem[jit]==0.10.0" in str(exc.value)
+        assert "crushdem[jit]==0.11.0" in str(exc.value) and "0.10.0 or later" in str(exc.value)
     for good in ("0.10.0", "0.10.1", "0.11.0", "1.0.0"):
         monkeypatch.setattr(hm, "installed_crushdem_version", lambda good=good: good)
         hm.require_crushdem()                                    # no refusal
@@ -923,3 +928,610 @@ def test_adversarial_the_committed_wave_files_rebuild_the_committed_document_and
     rebuilt = _document_from(planted, tmp_path / "b")
     assert rebuilt != committed and rebuilt["verdict"]["result"] == "pending"
 
+
+
+# --- the size-law space: DM-051 to DM-053 ------------------------------------------------------------------------------------------------
+
+def _at_least_0_11() -> bool:
+    v = _installed()
+    return v is not None and tuple(int(x) for x in v.split(".")[:2]) >= (0, 11)
+
+
+needs_size_exponent = pytest.mark.skipif(not _at_least_0_11(), reason="crushdem 0.11.0 is not installed (requirements-precompute.txt)")
+RELEASED_8 = {**RELEASED, "size_exponent": 1.82}
+
+
+def _space8() -> hm.Space:
+    return hm.parameter_space(released=RELEASED_8, kind="size-law")
+
+
+@pytest.fixture
+def package_011(monkeypatch):
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.11.0")
+
+
+def test_the_size_law_space_has_eight_parameters_and_the_seven_are_unchanged():
+    s8, s7 = _space8(), _space()
+    assert s8.names == hm.PARAMETER_NAMES + ("size_exponent",) == hm.SIZE_LAW_NAMES and s8.dimension == 8
+    last = s8.parameters[-1]
+    assert (last.name, last.low, last.high, last.log, last.released) == ("size_exponent", 1.30, 2.30, False, 1.82)
+    assert hm.SIZE_EXPONENT_RANGE == (1.30, 2.30) and hm.SPACES == ("seven", "size-law")
+    assert s8.parameters[:7] == s7.parameters and s7.dimension == 7 and hm.space_kind(s7) == "seven" and hm.space_kind(s8) == "size-law"
+    with pytest.raises(ValueError, match="seven.*size-law"):
+        hm.parameter_space(released=RELEASED, kind="eight")
+
+
+@needs_size_exponent
+def test_the_size_law_space_takes_its_released_exponent_from_the_package():
+    space = hm.parameter_space(kind="size-law")
+    assert space.released_values()["size_exponent"] == pytest.approx(1.82)
+    assert hm.package_released(size_law=True)["size_exponent"] == pytest.approx(1.82) and "size_exponent" not in hm.package_released()
+
+
+def test_wave_one_of_the_size_law_space_has_one_point_in_each_stratum_of_all_eight_columns(tmp_path, package_011):
+    code = hm.main(["--wave", "1", "--runs", str(tmp_path), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED)
+    doc = json.loads((tmp_path / "wave-01.json").read_text(encoding="utf-8"))
+    assert code == 0 and doc["status"] == "designed" and len(doc["design"]["points"]) == 9
+    assert [p["name"] for p in doc["parameters"]] == list(hm.SIZE_LAW_NAMES)
+    hm.validate_wave(doc, _space8())
+    pts = [p["values"] for p in doc["design"]["points"]]
+    assert all(set(v) == set(hm.SIZE_LAW_NAMES) for v in pts)
+    assert all(1.30 <= v["size_exponent"] <= 2.30 for v in pts)
+    assert (hm.strata_counts(_space8().to_unit_many(pts), 9) == 1).all()
+    assert doc["design"]["seed"] == hm.DESIGN_SEED
+
+
+def test_adversarial_a_size_law_design_out_of_range_or_with_two_points_in_a_stratum_is_refused(tmp_path, package_011):
+    assert hm.main(["--wave", "1", "--runs", str(tmp_path), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED) == 0
+    doc = json.loads((tmp_path / "wave-01.json").read_text(encoding="utf-8"))
+    hm.validate_wave(doc, _space8())                                             # the unplanted file passes
+
+    def planted(change):
+        d = copy.deepcopy(doc)
+        change(d)
+        return d
+
+    for v in (2.31, 1.29):
+        bad = planted(lambda d: d["design"]["points"][0]["values"].__setitem__("size_exponent", v))
+        with pytest.raises(ValueError, match="size_exponent"):
+            hm.validate_wave(bad, _space8())
+    for name in ("size_exponent", "nip_angle_deg"):                             # move point 1 into point 0's stratum of one column
+        bad = planted(lambda d: d["design"]["points"][1]["values"].__setitem__(name, d["design"]["points"][0]["values"][name]))
+        with pytest.raises(ValueError, match=f"two points in one of the 9 strata of {name}"):
+            hm.validate_wave(bad, _space8())
+    seven_list = planted(lambda d: d.__setitem__("parameters", d["parameters"][:7]))
+    with pytest.raises(ValueError, match="parameters of the file"):
+        hm.validate_wave(seven_list, _space8())
+
+
+def _key_payload_digest(values, package_id=PACKAGE_ID):
+    import hashlib
+
+    payload = {"case": points.PRODUCT_CASE, "point": dataclasses.asdict(POINT), "settings": dataclasses.asdict(hm.RUN_SETTINGS),
+               "parameters": {n: float(values[n]) for n in sorted(hm.PARAMETER_NAMES)}, "package": package_id[0], "files": package_id[1]}
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
+def test_adversarial_a_seven_value_key_that_gains_a_field_is_caught_and_eight_values_differ():
+    seven = _midpoint()
+    key = lambda v: hm.hm_run_key(POINT, hm.RUN_SETTINGS, v, package_id=PACKAGE_ID)      # noqa: E731
+    assert key(seven) == _key_payload_digest(seven)                                        # a stray key in the payload would fail this
+    eight = {**seven, "size_exponent": 1.82}
+    assert key(eight) != key(seven) and key({**seven, "size_exponent": 1.83}) != key(eight)
+    assert key(eight) == key(dict(eight)) and len(key(eight)) == 64
+    with pytest.raises(ValueError, match="throw_m"):
+        key({k: v for k, v in eight.items() if k != "throw_m"})
+    with pytest.raises(ValueError, match="throw_m"):
+        key({k: v for k, v in seven.items() if k != "throw_m"})
+
+
+@needs_size_exponent
+def test_settings_for_carries_the_size_exponent_and_never_runs_the_released_ore_silently():
+    from crushdem.cases import barrios2020 as case
+
+    product = case.SETTINGS[points.PRODUCT_CASE]
+    values = hm.parameter_space(kind="size-law").released_values()
+    st = hm.settings_for(values)
+    assert st.size_exponent == pytest.approx(1.82)
+    for f in dataclasses.fields(product):
+        if f.name not in hm.SIZE_LAW_NAMES:
+            assert getattr(st, f.name) == getattr(product, f.name), f.name
+    assert hm.settings_for({**values, "size_exponent": 2.1}).size_exponent == 2.1
+    seven = {k: v for k, v in values.items() if k != "size_exponent"}
+    assert hm.settings_for(seven).size_exponent is None
+    with pytest.raises(ValueError, match="size_exponent"):
+        hm.settings_for({k: v for k, v in values.items() if k != "throw_m"})
+
+
+def test_adversarial_a_crushdem_below_0_11_0_is_refused_for_the_size_law_space_and_nothing_is_written(tmp_path, monkeypatch):
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.10.0")
+    with pytest.raises(SystemExit) as exc:
+        hm.main(["--wave", "1", "--runs", str(tmp_path / "runs"), "--space", "size-law", "--design-only"])
+    assert "crushdem[jit]==0.11.0" in str(exc.value) and "0.10.0" in str(exc.value) and "0.11.0 or later" in str(exc.value)
+    assert not (tmp_path / "runs").exists()
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: None)
+    with pytest.raises(SystemExit):
+        hm.main(["--wave", "1", "--runs", str(tmp_path / "runs"), "--space", "size-law", "--design-only"])
+    assert not (tmp_path / "runs").exists()
+    monkeypatch.setattr(hm, "installed_crushdem_version", lambda: "0.10.0")
+    hm.require_crushdem()                                                       # the seven-parameter space still runs on 0.10.0
+    with pytest.raises(hm.PackageTooOld):
+        hm.require_crushdem(hm.SIZE_LAW_MIN)
+
+
+def _snapshot(folder: Path) -> dict:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def test_adversarial_a_wave_file_of_the_other_space_is_refused_in_both_directions_and_nothing_is_written(tmp_path, package_011):
+    seven_dir, eight_dir = tmp_path / "seven", tmp_path / "eight"
+    assert hm.main(["--wave", "1", "--runs", str(seven_dir), "--design-only"], space=_space(), measured=MEASURED) == 0
+    assert hm.main(["--wave", "1", "--runs", str(eight_dir), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED) == 0
+    for folder, args, space in ((seven_dir, ["--space", "size-law"], _space8()), (eight_dir, [], _space())):
+        before = _snapshot(folder)
+        for wave in ("1", "2"):                                  # wave 1 finds the file; wave 2 reads it as history
+            with pytest.raises(SystemExit) as exc:
+                hm.main(["--wave", wave, "--runs", str(folder), "--design-only", *args], space=space, measured=MEASURED)
+            assert exc.value.code not in (0, 3, None) and "size_exponent" in str(exc.value) and "throw_m" in str(exc.value)
+            assert str(exc.value).startswith("history-match:")
+        assert _snapshot(folder) == before
+    with pytest.raises(hm.SpaceMismatch):
+        hm.design_wave(seven_dir, 1, FEED, _space8(), MEASURED)
+    with pytest.raises(hm.SpaceMismatch):
+        hm._calibration_history(eight_dir, 1, _space())
+    assert issubclass(hm.SpaceMismatch, ValueError)
+
+
+def test_adversarial_any_wave_file_of_the_other_space_in_the_folder_is_refused_before_wave_one(tmp_path, package_011):
+    """DM-053 reads the whole folder: a held-out or later wave file of the other space refuses even the design of wave 1, which reads
+    no earlier file, and the folder is left as it was."""
+    seven_dir, eight_dir = tmp_path / "seven", tmp_path / "eight"
+    assert hm.main(["--wave", "1", "--runs", str(seven_dir), "--design-only"], space=_space(), measured=MEASURED) == 0
+    assert hm.main(["--wave", "1", "--runs", str(eight_dir), "--space", "size-law", "--design-only"], space=_space8(), measured=MEASURED) == 0
+    text = {d: (d / "wave-01.json").read_text(encoding="utf-8") for d in (seven_dir, eight_dir)}
+    for src, dst, args, space in ((seven_dir, eight_dir, ["--space", "size-law"], _space8()), (eight_dir, seven_dir, [], _space())):
+        (dst / "wave-01.json").unlink()
+        (dst / "wave-04-16-13.2.json").write_text(text[src], encoding="utf-8")
+        before = _snapshot(dst)
+        with pytest.raises(SystemExit) as exc:
+            hm.main(["--wave", "1", "--runs", str(dst), "--design-only", *args], space=space, measured=MEASURED)
+        assert exc.value.code not in (0, 3, None) and "wave-04-16-13.2.json" in str(exc.value) and "size_exponent" in str(exc.value)
+        assert _snapshot(dst) == before
+    with pytest.raises(hm.SpaceMismatch):
+        hm.check_folder(seven_dir, _space())
+
+
+def test_the_size_law_document_is_built_to_its_own_path_and_the_seven_parameter_document_is_not_touched(tmp_path, package_011, capsys):
+    """DM-054: ``--document --space size-law`` is no longer refused: it builds ``dem/history-match-size-law.json`` and never the seven one."""
+    runs = tmp_path / "runs"
+    runner = FakeRunner(_space8())
+    _run(runs, 1, runner)
+    out = tmp_path / "out"
+    assert hm.main(["--document", "--runs", str(runs), "--space", "size-law", "--output", str(out)], space=_space8()) == 0
+    assert sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()) == ["dem/history-match-size-law.json"]
+    doc = json.loads((out / "dem" / "history-match-size-law.json").read_text(encoding="utf-8"))
+    assert [p["name"] for p in doc["parameters"]] == list(hm.SIZE_LAW_NAMES) and doc["verdict"]["result"] == "pending"
+    assert "history-match-size-law.json" in capsys.readouterr().out
+
+
+def test_two_size_law_waves_run_end_to_end_with_a_fake_run_function_and_write_valid_wave_files(tmp_path):
+    runner = FakeRunner(_space8())
+    first, second = _run(tmp_path, 1, runner), _run(tmp_path, 2, runner)
+    for n, doc in ((1, first), (2, second)):
+        on_disk = json.loads((tmp_path / f"wave-{n:02d}.json").read_text(encoding="utf-8"))
+        hm.validate_wave(on_disk, runner.space)
+        assert [p["name"] for p in on_disk["parameters"]] == list(hm.SIZE_LAW_NAMES) and on_disk["status"] == "analysed"
+        assert all(len(r["values"]) == 8 and "size_exponent" in r["values"] for r in on_disk["runs"])
+        assert all(1.30 <= p["values"]["size_exponent"] <= 2.30 for p in on_disk["design"]["points"])
+    assert second["emulator"]["n_train"] == 18 and second["design"]["method"] == "non_implausible_rejection"
+
+
+# --- the size-law study's document: DM-054 to DM-056 ------------------------------------------------------------------------------------
+
+EDGE_UPPER, EDGE_THRESHOLD = 2.30, 2.25
+SIZE_LAW_DOCUMENT = "dem/history-match-size-law.json"
+
+
+@pytest.fixture(scope="module")
+def corpus8(tmp_path_factory):
+    """A complete planted size-law study (waves 1 to 4 and both held-out waves) made with the fake run function over the eight parameters."""
+    folder = tmp_path_factory.mktemp("hm-corpus8")
+    mp = pytest.MonkeyPatch()
+    mp.setattr(hm, "N_CANDIDATES", 4000)
+    try:
+        runner = FakeRunner(_space8())
+        for wave in (1, 2, 3, 4):
+            hm.run_wave(folder, wave, FEED, runner, space=runner.space, measured=MEASURED, log=lambda s: None)
+        for feed in HELD_OUT:
+            hm.run_wave(folder, 4, feed, runner, space=runner.space, measured=_measured_for(feed), log=lambda s: None)
+    finally:
+        mp.undo()
+    return folder
+
+
+@pytest.fixture
+def waves8(corpus8, tmp_path, monkeypatch):
+    monkeypatch.setattr(hm, "N_CANDIDATES", 4000)
+    folder = tmp_path / "hm8"
+    shutil.copytree(corpus8, folder, ignore=shutil.ignore_patterns("single_particle-*"))
+    return folder
+
+
+def _plant_size_law(folder, meeting: dict) -> None:
+    """Plant the held-out waves of a size-law folder: the points named in ``meeting`` (index to ``size_exponent``) meet the condition at
+    both feeds; the others sit far outside it at both. Each file stays valid and the nine points stay the same at the two feeds."""
+    far, ok = (3.0, 3.0, "complete"), (1.0, 1.0, "complete")
+    for feed in HELD_OUT:
+        _plant(folder, feed, {i: far for i in range(9)} | {i: ok for i in meeting})
+
+        def set_exponent(doc):
+            for i, x in meeting.items():
+                doc["runs"][i]["values"]["size_exponent"] = x
+                doc["design"]["points"][i]["values"]["size_exponent"] = x
+        _edit(folder, feed, set_exponent)
+
+
+def _verdict8(folder) -> dict:
+    return hm_document.build(folder, _space8(), VERSION)["verdict"]          # build validates every wave file it reads
+
+
+def test_the_size_law_document_states_the_eight_parameters_kill_4_and_the_edge_reading(waves8):
+    _plant_size_law(waves8, {1: 2.28})
+    doc = hm_document.build(waves8, _space8(), VERSION)
+    assert [p["name"] for p in doc["parameters"]] == list(hm.SIZE_LAW_NAMES) and len(doc["parameters"]) == 8
+    assert all(len(r["values"]) == 8 for w in doc["calibration_waves"] for r in w["runs"])
+    v = doc["verdict"]
+    assert v["clause_1"]["met"] is True and v["clause_2"]["points_meeting_at_every_feed"] == ["p1"]
+    assert v["kills"]["size_law_not_carrying"] == {"fired": False, "points_meeting_at_every_feed": ["p1"]}
+    assert v["edge"] == {"parameter": "size_exponent", "upper": EDGE_UPPER, "margin": 0.05, "threshold": EDGE_THRESHOLD,
+                         "points": [{"id": "p1", "size_exponent": 2.28}], "at_edge": True}
+    assert hm_document.EDGE_MARGIN == 0.05 and hm_document.DOCUMENT_REL_SIZE_LAW == SIZE_LAW_DOCUMENT
+
+
+def test_adversarial_every_meeting_point_at_2_25_or_above_gives_at_edge_and_exactly_2_25_counts(waves8):
+    _plant_size_law(waves8, {0: 2.25, 3: 2.30, 6: 2.27})
+    v = _verdict8(waves8)
+    assert v["clause_2"]["points_meeting_at_every_feed"] == ["p0", "p3", "p6"]                   # the order of the clause's list
+    assert [p["size_exponent"] for p in v["edge"]["points"]] == [2.25, 2.30, 2.27] and v["edge"]["at_edge"] is True
+    assert v["edge"]["threshold"] == EDGE_THRESHOLD and v["result"] == "at_edge"
+    assert all(v["kills"][k]["fired"] is False for k in v["kills"])
+
+
+def test_adversarial_one_meeting_point_below_the_edge_is_an_acceptance_and_never_at_the_edge(waves8):
+    _plant_size_law(waves8, {2: 2.24})                                                       # the only point meets at 2.24: below 2.25
+    v = _verdict8(waves8)
+    assert v["edge"]["at_edge"] is False and v["result"] == "accepted"
+    _plant_size_law(waves8, {2: 2.30, 5: 2.249999})                                          # one of two is below: still no edge
+    v = _verdict8(waves8)
+    assert v["edge"]["at_edge"] is False and v["result"] == "accepted" and len(v["edge"]["points"]) == 2
+    _plant_size_law(waves8, {2: 1.5})
+    assert _verdict8(waves8)["result"] == "accepted"
+
+
+def test_adversarial_no_point_meeting_at_both_feeds_fires_kill_4_and_the_result_is_killed(waves8):
+    _plant_size_law(waves8, {})
+    v = _verdict8(waves8)
+    assert v["clause_2"]["met"] is False and v["kills"]["size_law_not_carrying"] == {"fired": True, "points_meeting_at_every_feed": []}
+    assert v["edge"]["points"] == [] and v["edge"]["at_edge"] is None and v["result"] == "killed"
+    far, ok = (3.0, 3.0, "complete"), (1.0, 1.0, "complete")                                 # a point per feed, never the same one: still kill 4
+    _plant(waves8, HELD_OUT[0], {i: far for i in range(9)} | {0: ok})
+    _plant(waves8, HELD_OUT[1], {i: far for i in range(9)} | {1: ok})
+    v = _verdict8(waves8)
+    assert v["clause_2"]["points_meeting"] == {HELD_OUT[0]: ["p0"], HELD_OUT[1]: ["p1"]} and v["kills"]["size_law_not_carrying"]["fired"] is True
+
+
+def test_adversarial_a_missing_held_out_file_is_pending_with_kill_4_clause_2_and_the_edge_null(waves8):
+    _plant_size_law(waves8, {1: 2.28})
+    hm.wave_path(waves8, 4, HELD_OUT[1]).unlink()
+    v = _verdict8(waves8)
+    assert v["result"] == "pending" and v["pending_reason"] and v["clause_2"]["met"] is None
+    assert v["kills"]["size_law_not_carrying"] == {"fired": None, "points_meeting_at_every_feed": None}
+    assert v["edge"] == {"parameter": "size_exponent", "upper": EDGE_UPPER, "margin": 0.05, "threshold": EDGE_THRESHOLD, "points": None, "at_edge": None}
+
+
+def test_the_result_of_a_size_law_document_follows_the_four_kills_and_the_edge():
+    decide = hm_document.decide
+    quiet = [False, False, False, False]
+    assert decide(True, True, quiet, None, edge=True) == "at_edge" and decide(True, True, quiet, None, edge=False) == "accepted"
+    assert decide(True, True, quiet, None, edge=None) == "accepted" and decide(True, True, [False, False, False, True], None, edge=True) == "killed"
+    assert decide(False, True, quiet, None, edge=True) == "neither" and decide(True, False, quiet, None, edge=None) == "neither"
+    assert decide(True, True, quiet, "a file is absent", edge=True) == "pending"
+    assert decide(True, True, [False, False, False], None) == "accepted"                      # the seven-parameter call is as it was
+
+
+def test_adversarial_kill_4_is_never_fired_while_pending_and_never_missed_while_clause_2_is_false(waves8):
+    for meeting in ({}, {0: 2.0}):
+        _plant_size_law(waves8, meeting)
+        v = _verdict8(waves8)
+        assert v["kills"]["size_law_not_carrying"]["fired"] is (v["clause_2"]["met"] is False)
+    hm.wave_path(waves8, 4, HELD_OUT[0]).unlink()
+    assert _verdict8(waves8)["kills"]["size_law_not_carrying"]["fired"] is None
+
+
+def test_the_size_law_document_is_built_by_the_command_to_its_own_path_with_no_local_path(waves8, tmp_path, package_011):
+    _plant_size_law(waves8, {1: 2.28})
+    out = tmp_path / "out"
+    before = _snapshot(waves8)
+    assert hm.main(["--document", "--space", "size-law", "--runs", str(waves8), "--output", str(out)], space=_space8()) == 0
+    assert _snapshot(waves8) == before                                                       # the folder is only read
+    assert not (out / "dem" / "history-match.json").exists()
+    text = (out / SIZE_LAW_DOCUMENT).read_text(encoding="utf-8")
+    doc = json.loads(text)
+    assert doc["verdict"]["result"] == "at_edge" and str(waves8) not in text
+    assert hm_document.write(hm_document.build(waves8, _space8(), VERSION), tmp_path / "again").read_text(encoding="utf-8") == text
+
+
+def test_adversarial_a_folder_of_the_other_space_is_refused_for_the_document_and_nothing_is_written(waves, waves8, tmp_path, package_011):
+    for folder, args, space in ((waves, ["--space", "size-law"], _space8()), (waves8, [], _space())):
+        out = tmp_path / ("out-" + folder.name)
+        with pytest.raises(SystemExit) as exc:
+            hm.main(["--document", "--runs", str(folder), "--output", str(out), *args], space=space)
+        assert exc.value.code not in (0, 3, None) and "size_exponent" in str(exc.value) and str(exc.value).startswith("history-match:")
+        assert not out.exists()
+
+
+def test_the_document_command_of_the_size_law_study_with_no_wave_file_exits_3_and_writes_nothing(tmp_path, package_011):
+    runs = tmp_path / "empty"
+    runs.mkdir()
+    assert hm.main(["--document", "--space", "size-law", "--runs", str(runs), "--output", str(tmp_path / "out")], space=_space8()) == 3
+    assert not (tmp_path / "out").exists()
+
+
+@needs_package
+def test_adversarial_the_committed_seven_parameter_document_rebuilds_byte_for_byte_and_has_neither_new_field(tmp_path):
+    """DM-055: the seven-parameter document is byte-identical to that of 1.0.0, and has no ``edge`` and no ``size_law_not_carrying``."""
+    committed = COMMITTED_DOCUMENT.read_bytes()
+    doc = json.loads(committed)
+    assert "edge" not in doc["verdict"] and "size_law_not_carrying" not in doc["verdict"]["kills"] and len(doc["parameters"]) == 7
+    rebuilt = hm_document.build(COMMITTED_WAVES, hm.parameter_space(), doc["engine_version"])
+    assert hm_document.write(rebuilt, tmp_path).read_bytes() == committed
+
+
+# --- the design of a calibration wave after an empty region: DM-057 -------------------------------------------------------------------------
+
+def _planted(tmp_path, scale: float, choke: bool, name: str) -> Path:
+    """A folder with the analysed wave 1 of a fake study whose region is empty under the primary rule: ``choke`` adds a choked corner."""
+    folder = tmp_path / name
+    space = _space()
+    runner = ChokeRunner(space, scale=scale) if choke else FakeRunner(space, scale=scale)
+    doc = _run(folder, 1, runner)
+    assert doc["region"]["non_implausible"] == 0
+    return folder
+
+
+def _fallback_of(folder: Path, wave: int = 2) -> dict:
+    return hm.design_wave(folder, wave, FEED, _space(), MEASURED, log=lambda s: None)
+
+
+def _pool_check(folder: Path, doc: dict) -> tuple[np.ndarray, dict]:
+    """The pool recomputed from the wave files, never from the design, and the unit points of the design."""
+    space = _space()
+    history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+    primary = hm.analyse(history, space, 1)
+    pool, fb = hm.fallback_pool(history, space, 1, primary)
+    assert fb == doc["design"]["fallback"]
+    return pool, fb
+
+
+def test_adversarial_every_point_after_a_choke_is_a_row_the_rule_of_2026_12_12_admits_and_the_screen_keeps(tmp_path):
+    folder = _planted(tmp_path, 2.0, True, "screened")
+    doc = _fallback_of(folder)
+    d = doc["design"]
+    fb = d["fallback"]
+    assert d["method"] == "empty_region_fallback" and fb["source"] == "2026-12-12-screened" and fb["pool_max_implausibility"] is None
+    assert d["source_wave"] == 1 and d["seed"] == hm.CANDIDATE_SEED + 1 and d["tries"] is None and d["candidates"] == hm.N_CANDIDATES
+    assert d["non_implausible"] == 0 and d["non_implausible_share"] == 0.0 and len(d["points"]) == 9
+    assert 0 < fb["screen_kept"] <= fb["rule_2026_12_12_non_implausible"] and fb["pool"] == fb["screen_kept"]
+    hm.validate_wave(doc, _space())
+    # every point is a row of the pool: not implausible under the rule of 2026-12-12 and kept by the screen
+    history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+    other = hm.analyse(history, _space(), 1, "2026-12-12")
+    primary = hm.analyse(history, _space(), 1)
+    u = np.array([p["unit"] for p in d["points"]])
+    assert (other.implausibility(u) <= hm.THRESHOLD).all() and (primary.screen.predict(u)[0] >= 0.0).all()
+    pool, _ = _pool_check(folder, doc)
+    assert all((pool == row).all(axis=1).any() for row in u)
+    assert np.array_equal(u, hm.maximin_subset(pool, hm.WAVE_SIZE))                 # the same maximin rule as every later wave
+    assert hm.min_distance(u) > 0.0
+
+
+def test_adversarial_every_point_with_the_screened_set_empty_is_among_the_thousand_least_implausible(tmp_path):
+    for scale, choke, name in ((4.0, True, "rule_empty"), (10.0, False, "no_screen")):
+        folder = _planted(tmp_path, scale, choke, name)
+        doc = _fallback_of(folder)
+        fb = doc["design"]["fallback"]
+        assert doc["design"]["method"] == "empty_region_fallback" and fb["source"] == "least_implausibility" and fb["pool"] == hm.FALLBACK_LEAST
+        assert math.isfinite(fb["pool_max_implausibility"]) and fb["pool_max_implausibility"] > hm.THRESHOLD
+        assert fb["screen_kept"] == (None if not choke else 0)
+        hm.validate_wave(doc, _space())
+        history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+        primary = hm.analyse(history, _space(), 1)
+        u = np.array([p["unit"] for p in doc["design"]["points"]])
+        imp = primary.implausibility(np.random.default_rng(hm.CANDIDATE_SEED + 1).random((hm.N_CANDIDATES, 7)))
+        cut = np.sort(imp)[hm.FALLBACK_LEAST - 1]
+        assert (primary.implausibility(u) <= cut + 1e-12).all()                  # each point is among the 1,000 least implausible
+        assert fb["pool_max_implausibility"] == pytest.approx(cut)
+        pool, _ = _pool_check(folder, doc)
+        assert pool.shape == (hm.FALLBACK_LEAST, 7) and all((pool == row).all(axis=1).any() for row in u)
+    assert _fallback_of(tmp_path / "rule_empty")["design"]["fallback"]["rule_2026_12_12_non_implausible"] == 0
+
+
+class _RulesEverythingOut:
+    """A choke screen that predicts the choked label everywhere."""
+
+    def predict(self, u):
+        return np.full(len(u), -1.0), np.zeros(len(u))
+
+
+def test_adversarial_a_screen_that_keeps_nothing_or_no_screen_at_all_gives_the_counts_the_pool_follows(tmp_path):
+    folder = _planted(tmp_path, 2.0, True, "stubbed")
+    history = [json.loads((folder / "wave-01.json").read_text(encoding="utf-8"))]
+    space = _space()
+    other = hm.analyse(history, space, 1, "2026-12-12")
+    n = other.survivors.shape[0]
+    assert n > 0
+    primary = hm.analyse(history, space, 1)
+    primary.screen = _RulesEverythingOut()                                      # the 2026-12-12 set is not empty and the screen keeps none of it
+    pool, fb = hm.fallback_pool(history, space, 1, primary)
+    assert fb["source"] == "least_implausibility" and fb["rule_2026_12_12_non_implausible"] == n and fb["screen_kept"] == 0 and pool.shape[0] == 1000
+    primary.screen = None                                                       # no screen (one label only): the 2026-12-12 survivors as they are
+    pool, fb = hm.fallback_pool(history, space, 1, primary)
+    assert fb == {"source": "2026-12-12-screened", "pool": n, "rule_2026_12_12_non_implausible": n, "screen_kept": None,
+                  "pool_max_implausibility": None} and np.array_equal(pool, other.survivors)
+    with pytest.raises(ValueError, match="no non-implausible"):                 # a region that is not empty has no fallback
+        hm.fallback_pool(history, space, 1, hm.analyse(history, space, 1, "2026-12-12"))
+
+
+def test_a_pool_of_fewer_than_nine_gives_the_pool(tmp_path):
+    space = _space()
+    pool = np.random.default_rng(1).random((5, space.dimension))
+    assert np.array_equal(np.sort(hm.maximin_subset(pool, hm.WAVE_SIZE), axis=0), np.sort(pool, axis=0))
+
+
+def test_the_design_after_an_empty_region_is_reproduced_byte_for_byte_and_run_wave_runs_it(tmp_path):
+    a, b = _planted(tmp_path, 10.0, False, "a"), _planted(tmp_path, 10.0, False, "b")
+    assert _fallback_of(a)["design"] == _fallback_of(b)["design"]
+    assert (a / "wave-02.json").read_bytes() == (b / "wave-02.json").read_bytes()
+    runner = FakeRunner(_space(), scale=10.0)
+    doc = _run(a, 2, runner)                                                    # the designed file is kept and its runs are made
+    assert doc["status"] == "analysed" and doc["design"]["method"] == "empty_region_fallback" and doc["emulator"]["n_train"] == 18
+    hm.validate_wave(json.loads((a / "wave-02.json").read_text(encoding="utf-8")), _space())
+
+
+def test_a_wave_with_an_empty_region_says_which_pool_the_next_wave_is_drawn_from(tmp_path):
+    for scale, choke, source in ((2.0, True, "2026-12-12-screened"), (10.0, False, "least_implausibility")):
+        space = _space()
+        doc = _run(tmp_path / source, 1, ChokeRunner(space, scale=scale) if choke else FakeRunner(space, scale=scale))
+        nxt = doc["next_wave"]
+        assert set(nxt) == {"possible", "reason"} and nxt["possible"] is True
+        assert "empty under the primary rule" in nxt["reason"] and "wave 2" in nxt["reason"] and source in nxt["reason"]
+        assert f"({_fallback_of(tmp_path / source)['design']['fallback']['pool']} candidates)" in nxt["reason"]
+    assert not (tmp_path / "least_implausibility" / "wave-03.json").exists()    # run_wave designs nothing beyond its own wave
+
+
+def test_adversarial_a_non_empty_region_designs_as_it_did_with_no_fallback_block(tmp_path):
+    runner = FakeRunner(_space())
+    first = _run(tmp_path, 1, runner)
+    assert first["next_wave"] == {"possible": True, "reason": None}
+    second = hm.design_wave(tmp_path, 2, FEED, runner.space, MEASURED, log=lambda s: None)
+    assert second["design"]["method"] == "non_implausible_rejection" and "fallback" not in second["design"]
+    region = hm.analyse([first], runner.space, 1)
+    assert np.allclose(runner.space.to_unit_many([p["values"] for p in second["design"]["points"]]), hm.maximin_subset(region.survivors, 9))
+    assert set(second["design"]) == {"method", "seed", "tries", "candidates", "non_implausible", "non_implausible_share", "source_wave", "points"}
+
+
+def test_adversarial_the_fallback_never_reaches_a_held_out_wave_or_wave_five_or_a_source_with_no_emulator(tmp_path):
+    folder = _planted(tmp_path, 10.0, False, "chain")
+    runner = FakeRunner(_space(), scale=10.0)
+    for k in (2, 3, 4):                                                         # waves 2 to 4 always run
+        doc = _run(folder, k, runner)
+        assert doc["design"]["method"] == "empty_region_fallback" and doc["region"]["non_implausible"] == 0
+        assert doc["next_wave"]["possible"] is (k < 4) and doc["design"]["source_wave"] == k - 1
+    assert "drawn from" not in doc["next_wave"]["reason"] and doc["next_wave"]["reason"].startswith("the non-implausible region is empty")
+    with pytest.raises(hm.NoNextWave, match="empty"):
+        hm.design_wave(folder, 5, FEED, runner.space, MEASURED)                 # wave 5 after an empty wave 4
+    for feed in ("16/13.2", "31.5/26.5"):
+        with pytest.raises(hm.NoNextWave, match="empty"):
+            hm.design_wave(folder, 4, feed, runner.space, MEASURED)             # a held-out feed at a wave number of the fallback
+        assert not (folder / f"wave-04-{feed.replace('/', '-')}.json").exists()
+    assert not (folder / "wave-05.json").exists()
+    # a source with fewer than three admitted runs fits no emulator and has no fallback
+    few = tmp_path / "few"
+    doc = _run(few, 1, FakeRunner(_space(), fail=tuple(range(8))))
+    assert doc["emulator"] is None and doc["next_wave"]["possible"] is False
+    with pytest.raises(hm.NoNextWave, match="fewer than"):
+        hm.design_wave(few, 2, FEED, runner.space, MEASURED)
+
+
+def test_adversarial_a_fallback_design_without_a_valid_block_or_another_method_with_one_is_refused(tmp_path):
+    space = _space()
+    doc = _fallback_of(_planted(tmp_path, 10.0, False, "v"))
+    hm.validate_wave(doc, space)
+    for label, edit in (("no block", lambda d: d.pop("fallback")), ("unknown source", lambda d: d["fallback"].update(source="elsewhere")),
+                        ("pool zero", lambda d: d["fallback"].update(pool=0)), ("pool float", lambda d: d["fallback"].update(pool=1000.0)),
+                        ("pool bool", lambda d: d["fallback"].update(pool=True)), ("count negative", lambda d: d["fallback"].update(screen_kept=-1)),
+                        ("count missing", lambda d: d["fallback"].pop("screen_kept")),
+                        ("max none", lambda d: d["fallback"].update(pool_max_implausibility=None)),
+                        ("max nan", lambda d: d["fallback"].update(pool_max_implausibility=float("nan"))),
+                        ("max inf", lambda d: d["fallback"].update(pool_max_implausibility=float("inf"))),
+                        ("block not a mapping", lambda d: d.update(fallback=[1]))):
+        bad = copy.deepcopy(doc)
+        edit(bad["design"])
+        with pytest.raises(ValueError, match="fallback"):
+            hm.validate_wave(bad, space)
+        assert label
+    screened = copy.deepcopy(doc)                                                # a screened source states no maximum
+    screened["design"]["fallback"].update(source="2026-12-12-screened")
+    with pytest.raises(ValueError, match="pool_max_implausibility"):
+        hm.validate_wave(screened, space)
+    screened["design"]["fallback"]["pool_max_implausibility"] = None
+    hm.validate_wave(screened, space)
+    for method in ("non_implausible_rejection", "maximin_latin_hypercube"):
+        other = copy.deepcopy(doc)
+        other["design"]["method"] = method
+        with pytest.raises(ValueError, match="fallback"):
+            hm.validate_wave(other, space)
+    plain = _run(tmp_path / "plain", 1, FakeRunner(space))
+    plain["design"]["fallback"] = copy.deepcopy(doc["design"]["fallback"])
+    with pytest.raises(ValueError, match="fallback"):
+        hm.validate_wave(plain, space)
+
+
+def test_adversarial_the_command_designs_after_an_empty_region_with_exit_0_and_after_an_empty_wave_four_with_exit_3(tmp_path, package_010):
+    folder = _planted(tmp_path, 10.0, False, "cmd")
+    code = hm.main(["--wave", "2", "--runs", str(folder), "--feed", FEED, "--design-only"], space=_space(), measured=MEASURED)
+    assert code == 0 and json.loads((folder / "wave-02.json").read_text(encoding="utf-8"))["design"]["method"] == "empty_region_fallback"
+    runner = FakeRunner(_space(), scale=10.0)
+    for k in (2, 3, 4):
+        _run(folder, k, runner)
+    before = sorted(p.name for p in folder.iterdir())
+    code = hm.main(["--wave", "5", "--runs", str(folder), "--feed", FEED, "--design-only"], space=_space(), measured=MEASURED)
+    assert code == 3 and sorted(p.name for p in folder.iterdir()) == before
+
+
+def test_the_fallback_applies_to_the_size_law_space_and_its_files_validate(tmp_path):
+    space = _space8()
+    doc = _run(tmp_path, 1, FakeRunner(space, scale=10.0))
+    assert doc["next_wave"]["possible"] is True and "wave 2" in doc["next_wave"]["reason"]
+    second = hm.design_wave(tmp_path, 2, FEED, space, MEASURED, log=lambda s: None)
+    hm.validate_wave(second, space)
+    assert second["design"]["method"] == "empty_region_fallback" and all(1.30 <= p["values"]["size_exponent"] <= 2.30 for p in second["design"]["points"])
+
+
+# --- the committed size-law study in the release generation (DM-050 for the size-law space, 0.20.000) ----------------------------------
+
+COMMITTED_SIZE_LAW_WAVES = ROOT / "data" / "examples" / "history-match-size-law"
+COMMITTED_SIZE_LAW_DOCUMENT = ROOT / "data" / "derived" / "dem" / "history-match-size-law.json"
+SEVEN_STEP = ["history-match", "--document", "--runs", "data/examples/history-match", "--output", "{derived}"]
+SIZE_LAW_STEP = ["history-match", "--document", "--space", "size-law", "--runs", "data/examples/history-match-size-law", "--output", "{derived}"]
+
+
+def test_the_release_generation_builds_the_size_law_document_from_its_committed_wave_files() -> None:
+    """The generation workflow builds the size-law document from its own committed wave files, after the seven-parameter one; the
+    folder holds the study's six wave files (four calibration waves, two held-out waves at wave 4), and they are stage inputs."""
+    config = json.loads((ROOT / "scripts" / "local" / "workflow.json").read_text(encoding="utf-8"))
+    args = [s["args"] for s in config["generation"] if s["script"] == "data-pipeline/run.py"]
+    assert SIZE_LAW_STEP in args and args.index(SIZE_LAW_STEP) > args.index(SEVEN_STEP)
+    assert sorted(p.name for p in COMMITTED_SIZE_LAW_WAVES.glob("wave-*.json")) == sorted(WAVE_FILES)
+    assert {f"data/examples/history-match-size-law/{n}" for n in WAVE_FILES} <= set(config["stage_inputs"])
+
+
+def _size_law_document_from(folder: Path, out: Path) -> dict:
+    assert hm.main(["--space", "size-law", "--document", "--runs", str(folder), "--output", str(out)]) == 0
+    doc = json.loads((out / "dem" / "history-match-size-law.json").read_text(encoding="utf-8"))
+    doc.pop("engine_version")                                                   # the release stamp; readiness judges it, not this test
+    return doc
+
+
+@needs_size_exponent
+def test_adversarial_the_committed_size_law_wave_files_rebuild_the_committed_document_and_a_missing_one_is_caught(tmp_path) -> None:
+    """The committed size-law wave files rebuild the committed size-law document (all but its release stamp); with one held-out wave
+    file removed the document built differs (it is pending)."""
+    committed = json.loads(COMMITTED_SIZE_LAW_DOCUMENT.read_text(encoding="utf-8"))
+    committed.pop("engine_version")
+    assert _size_law_document_from(COMMITTED_SIZE_LAW_WAVES, tmp_path / "a") == committed
+    planted = tmp_path / "planted"
+    shutil.copytree(COMMITTED_SIZE_LAW_WAVES, planted)
+    (planted / "wave-04-16-13.2.json").unlink()
+    rebuilt = _size_law_document_from(planted, tmp_path / "b")
+    assert rebuilt != committed and rebuilt["verdict"]["result"] == "pending"

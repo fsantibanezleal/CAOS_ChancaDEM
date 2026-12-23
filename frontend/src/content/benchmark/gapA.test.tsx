@@ -61,7 +61,7 @@ describe('the Gap A section on the committed document', () => {
     expect(verdict).toContain('setting-only line');
     expect(verdict).toContain('three methods were judged');
     const rows = [...html.matchAll(/data-ga-method="([A-Za-z0-9_]+)"[^>]*data-ga-verdict-value="([a-z_]+)"/g)].map((m) => [m[1], m[2]]);
-    expect(rows).toEqual([['A5_subspace', 'killed'], ['A3_multifidelity', 'killed'], ['A4_stack', 'killed']]);
+    expect(rows).toEqual([['stiff_subspace', 'killed'], ['multifidelity_discrepancy', 'killed'], ['nested_stack', 'killed']]);
   });
   it('shows the setting-only line\'s two errors and the spot-checked numbers of the document, in English', () => {
     const text = textOf(render(ready(doc)));
@@ -79,11 +79,11 @@ describe('the Gap A section on the committed document', () => {
     const html = render(ready(doc));
     const table = block(html, 'data-ga-table="errors"');
     const ids = [...table.matchAll(/data-ga-row="([A-Za-z0-9_]+)"/g)].map((m) => m[1]);
-    expect(ids).toEqual(['B_lin', 'A5_subspace', 'A3_multifidelity', 'A4_stack']);
+    expect(ids).toEqual(['B_lin', 'stiff_subspace', 'multifidelity_discrepancy', 'nested_stack']);
     const cells = [...table.matchAll(/<td\b[^>]*>/g)].map((m) => m[0]);
     expect(cells.length).toBeGreaterThan(0);
     for (const c of cells) expect(c).toMatch(/data-label="[^"]+"/);
-    expect(table).not.toContain('A4_stack_crusherbayes');
+    expect(table).not.toContain('nested_stack_crusherbayes');
   });
   it('the conditions table lists each condition of the written rule per method and target with met or not met', () => {
     const html = render(ready(doc));
@@ -104,13 +104,13 @@ describe('the Gap A section on the committed document', () => {
     expect(text).toMatch(/not judged/i);
     expect(ex).not.toContain('data-ga-verdict-value');
     expect(text).not.toMatch(/\bkilled\b|\baccepted\b|\bretained\b/);
-    const basis = doc.methods.find((m) => m.id === 'A4_stack_crusherbayes')!.verdict.basis;
+    const basis = doc.methods.find((m) => m.id === 'nested_stack_crusherbayes')!.verdict.basis;
     expect(ex).toContain('translate="no"');
     expect(ex).toContain('lang="en"');
     expect(text).toContain(basis.slice(0, 60));
     // the judged rows and the counts never name it
     const before = html.slice(0, html.indexOf('data-ga-exploratory'));
-    expect(before).not.toContain('A4_stack_crusherbayes');
+    expect(before).not.toContain('nested_stack_crusherbayes');
     expect(textOf(block(html, 'data-ga-verdict'))).not.toMatch(/crusherbayes/i);
   });
   it('the document\'s own English strings are quoted in blocks that are not translated, with a Spanish lead-in', () => {
@@ -137,9 +137,9 @@ describe('the Gap A section on the committed document', () => {
       for (const v of first[k]) expect(readout(0)).toContain(v);
     }
     const tph = shellCharts[0].props.series as { values: number[] }[];
-    expect(tph[0].values).toEqual(['A5_subspace', 'A3_multifidelity', 'A4_stack'].map((id) => doc.methods.find((m) => m.id === id)!.targets.tph.paired.mean_diff_pts));
+    expect(tph[0].values).toEqual(['stiff_subspace', 'multifidelity_discrepancy', 'nested_stack'].map((id) => doc.methods.find((m) => m.id === id)!.targets.tph.paired.mean_diff_pts));
     const kw = shellCharts[1].props.series as { values: number[] }[];
-    expect(kw[2].values).toEqual(['A5_subspace', 'A3_multifidelity', 'A4_stack'].map((id) => doc.methods.find((m) => m.id === id)!.targets.kW.paired.ci95[1]));
+    expect(kw[2].values).toEqual(['stiff_subspace', 'multifidelity_discrepancy', 'nested_stack'].map((id) => doc.methods.find((m) => m.id === id)!.targets.kW.paired.ci95[1]));
   });
   it('carries no internal tier name, no em dash and no arrow, in either language', () => {
     for (const lang of ['en', 'es'] as const) {
@@ -154,7 +154,7 @@ describe('the Gap A section on the committed document', () => {
     delete d.methods[0].targets.tph.paired.mean_diff_pts;
     delete d.methods[0].targets.tph.paired.ci95;
     const html = render(ready(d as unknown as Hp500Subspace));
-    const row = block(html, 'data-ga-row="A5_subspace"');
+    const row = block(html, 'data-ga-row="stiff_subspace"');
     expect(textOf(row)).toContain('–');
     expect(textOf(row)).not.toContain('-0.72');
   });
@@ -167,13 +167,13 @@ describe('the Gap A section on planted documents and absent ones', () => {
     expect(html.indexOf('data-ga-exploratory')).toBeGreaterThan(html.indexOf('data-ga-table="conditions"'));
     // a method the document accepts: the negative sentence is not said and the accepted method is marked
     const d = copy();
-    d.methods.find((m) => m.id === 'A5_subspace')!.verdict.verdict = 'accepted';
+    d.methods.find((m) => m.id === 'stiff_subspace')!.verdict.verdict = 'accepted';
     const accepted = render(ready(d));
     expect(textOf(accepted)).not.toContain('None of the three');
-    expect(accepted).toMatch(/data-ga-method="A5_subspace"[^>]*data-ga-verdict-value="accepted"/);
+    expect(accepted).toMatch(/data-ga-method="stiff_subspace"[^>]*data-ga-verdict-value="accepted"/);
     // a verdict planted on the exploratory row is never shown
     const e = copy();
-    e.methods.find((m) => m.id === 'A4_stack_crusherbayes')!.verdict.verdict = 'accepted';
+    e.methods.find((m) => m.id === 'nested_stack_crusherbayes')!.verdict.verdict = 'accepted';
     const exploratory = block(render(ready(e)), 'data-ga-exploratory');
     expect(exploratory).not.toContain('data-ga-verdict-value');
     expect(textOf(exploratory)).not.toMatch(/\baccepted\b/);
@@ -193,7 +193,7 @@ describe('the Gap A section on planted documents and absent ones', () => {
   });
   it('without CrusherBayes the section says why and shows no exploratory row', () => {
     const d = copy();
-    d.methods = d.methods.filter((m) => m.id !== 'A4_stack_crusherbayes');
+    d.methods = d.methods.filter((m) => m.id !== 'nested_stack_crusherbayes');
     d.inputs.crusherbayes = null;
     d.crusherbayes = { included: false, note: { en: 'The CrusherBayes document is absent from this build.', es: 'El documento de CrusherBayes no está en esta versión.' } };
     const html = render(ready(d));

@@ -28,7 +28,7 @@ import { drawingFloor, MIN_DRAWING_PX } from '../views/callouts';
 import { counted, EntryProvider, useEntry } from '../views/staging';
 import { operatingOf, railOf, selectionOf, type Selection } from '../workbench/model';
 import type { Machine } from '../engine/types';
-import { exitHref, feedStrip, isStep, operatePoint, STORY_STEPS, stepHref, storyHeadlines, type StoryStepId } from './storyModel';
+import { exitHref, feedStrip, headerSummary, isStep, operatePoint, STORY_STEPS, stepHref, storyHeadlines, type StoryStepId } from './storyModel';
 import '../workbench/workbench.css';
 
 const ready = <T,>(l: Loaded<T>): T | null => (l.state === 'ready' ? l.data : null);
@@ -685,13 +685,6 @@ function Dock({ active, children }: { active: boolean; children: ReactNode }) {
       )}
     </div>
   );
-}
-
-/** The subline of the story's header: the summary, or its first sentence when the whole would take more than two lines at 1280 px. */
-export function headerSummary(summary: string, max = 170): string {
-  if (summary.length <= max) return summary;
-  const end = summary.search(/\.\s/);
-  return end > 0 ? summary.slice(0, end + 1) : summary;
 }
 
 /** A number of the panel: it counts up to its value as the panel builds, and its final text is the value's own. */

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-history-match.schema.json",
   "title": "DemHistoryMatch",
-  "description": "Catalog row dem-history-match 1.0.0: the history matching of the laboratory-jaw particle simulation (crushdem 0.10.0) against the measured throughput and net power, read from the wave files of the study (chancadem.hm.wave/v1) and judged against the accept and kill rules written before the runs (decision 2 of the coordination plan of the study). Written by data-pipeline/pipeline/dem/hm_document.py (python data-pipeline/run.py history-match --document --runs <folder>) to data/derived/dem/history-match.json; the command reads the wave files only: it runs, designs and writes no wave, and names files by file name, never by path. Rules the schema cannot state, checked by the contract test: a held-out point meets exactly when it has ratios, entered as complete or drained and keeps the throughput ratio at most thresholds.held_out.throughput_max and the energy ratio at least thresholds.held_out.energy_min; clause_2's lists are the points' own meets and its intersection and met follow them; in_box is at most survivors and its share is their quotient; each kill's fired follows its evidence; the result follows the clauses and kills as written in verdict.result; no string is a local path; the document is byte-identical for the same files.",
+  "description": "Catalog row dem-history-match 1.1.1: the history matching of the laboratory-jaw particle simulation (crushdem) against the measured throughput and net power, read from the wave files of the study (chancadem.hm.wave/v1) and judged against the accept and kill rules written before the runs. Two documents carry this schema: the seven-parameter study's (crushdem 0.10.0; python data-pipeline/run.py history-match --document --runs <folder> writes data/derived/dem/history-match.json) and the size-law study's (crushdem 0.11.0, CAOS_ChancaDEM#185; the same command with --space size-law writes data/derived/dem/history-match-size-law.json), which has eight parameters (size_exponent last), a fourth kill verdict.kills.size_law_not_carrying, the edge reading verdict.edge and the result at_edge. Written by data-pipeline/pipeline/dem/hm_document.py; the command reads the wave files only: it runs, designs and writes no wave, and names files by file name, never by path. Rules the schema cannot state, checked by the contract test: a held-out point meets exactly when it has ratios, entered as complete or drained and keeps the throughput ratio at most thresholds.held_out.throughput_max and the energy ratio at least thresholds.held_out.energy_min; clause_2's lists are the points' own meets and its intersection and met follow them; in_box is at most survivors and its share is their quotient; each kill's fired follows its evidence; the result follows the clauses and kills as written in verdict.result; a seven-parameter document has no size_law_not_carrying and no edge and a size-law document has both; size_law_not_carrying fires exactly when clause_2.met is false; edge.points are the points of clause_2.points_meeting_at_every_feed in its order with their size_exponent, edge.threshold is edge.upper minus edge.margin and edge.at_edge is true exactly when those points are not empty and every one is at or above the threshold; no string is a local path; the document is byte-identical for the same files.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -174,7 +174,7 @@
     },
     "parameters": {
       "type": "array",
-      "description": "The seven parameters of the study in the order of the design.",
+      "description": "The parameters of the study in the order of the design: the seven of the seven-parameter study, or the eight of the size-law study (size_exponent last).",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -211,7 +211,7 @@
         }
       },
       "minItems": 7,
-      "maxItems": 7
+      "maxItems": 8
     },
     "measured": {
       "type": "array",
@@ -240,7 +240,7 @@
     "verdict": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The verdict against the rules written before the runs (decision 2 of the coordination plan of the study).",
+      "description": "The verdict against the rules written before the runs; the size-law document adds kill 4 and the edge reading.",
       "required": [
         "result",
         "pending_reason",
@@ -252,11 +252,12 @@
         "result": {
           "enum": [
             "accepted",
+            "at_edge",
             "killed",
             "neither",
             "pending"
           ],
-          "description": "killed when any kill fired, else accepted when both clauses hold, else neither; pending when a wave file is missing or not analysed (pending_reason names them)."
+          "description": "killed when any kill fired, else at_edge when both clauses hold and edge.at_edge is true (size-law document only: the only points meeting the held-out condition at both feeds lie within edge.margin of the upper end of the exponent's range, reported as at the edge of the physical range and not as an acceptance), else accepted when both clauses hold, else neither; pending when a wave file is missing or not analysed (pending_reason names them)."
         },
         "pending_reason": {
           "anyOf": [
@@ -483,7 +484,7 @@
         "kills": {
           "type": "object",
           "additionalProperties": false,
-          "description": "The three kill rules, each with whether it fired and its evidence.",
+          "description": "The kill rules, each with whether it fired and its evidence: three in every document, a fourth (size_law_not_carrying) in the size-law document.",
           "required": [
             "region_empty",
             "held_out_throughput",
@@ -698,6 +699,117 @@
                   "description": "Per parameter, the survivors' range against the parameter's range. Null when there is no region to read."
                 }
               }
+            },
+            "size_law_not_carrying": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Kill 4 of the size-law study (absent from a seven-parameter document): no point of the region meets the held-out condition at both held-out feeds, so the size law within its physical range does not carry the gap.",
+              "required": [
+                "fired",
+                "points_meeting_at_every_feed"
+              ],
+              "properties": {
+                "fired": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "True exactly when clause 2 is evaluated and not met; false when it is met; null when clause 2 is not evaluated (a held-out wave file is absent)."
+                },
+                "points_meeting_at_every_feed": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^p\\d+$"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The ids of the points that meet the condition at every held-out feed (clause_2.points_meeting_at_every_feed): empty when the kill fired. Null when clause 2 is not evaluated."
+                }
+              }
+            }
+          }
+        },
+        "edge": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The edge reading of the size-law study (absent from a seven-parameter document): whether the only points meeting the held-out condition at both feeds lie within margin of the upper end of the size_exponent range.",
+          "required": [
+            "parameter",
+            "upper",
+            "margin",
+            "threshold",
+            "points",
+            "at_edge"
+          ],
+          "properties": {
+            "parameter": {
+              "const": "size_exponent",
+              "description": "The parameter read: size_exponent, the exponent of the size law of the fracture energy [dimensionless]."
+            },
+            "upper": {
+              "type": "number",
+              "description": "The high end of the parameter's range in the space [dimensionless]; 2.30."
+            },
+            "margin": {
+              "type": "number",
+              "description": "The distance from the upper end that counts as the edge [dimensionless]; 0.05.",
+              "exclusiveMinimum": 0
+            },
+            "threshold": {
+              "type": "number",
+              "description": "upper minus margin [dimensionless]; 2.25. A point is at the edge when its size_exponent is at or above it (no tolerance beyond the float value)."
+            },
+            "points": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One point meeting the held-out condition at every feed.",
+                    "required": [
+                      "id",
+                      "size_exponent"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^p\\d+$",
+                        "description": "The point's id."
+                      },
+                      "size_exponent": {
+                        "type": "number",
+                        "description": "The point's value of size_exponent [dimensionless]."
+                      }
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The points of clause_2.points_meeting_at_every_feed with their size_exponent, in that order; empty when none meets. Null when clause 2 is not evaluated."
+            },
+            "at_edge": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "True when points is not empty and every point has size_exponent at or above threshold; false when it is not empty and one is below; null when points is empty or null."
             }
           }
         }
@@ -735,7 +847,7 @@
     "values": {
       "type": "object",
       "additionalProperties": false,
-      "description": "The seven parameters' values of a run, each in the parameter's own unit (the value of ``parameters`` of the same name).",
+      "description": "The parameters' values of a run, each in the parameter's own unit (the value of ``parameters`` of the same name): the seven of the seven-parameter study, plus size_exponent in the size-law study.",
       "required": [
         "fracture_energy_scale",
         "damage_gamma",
@@ -781,6 +893,11 @@
         "nip_angle_deg": {
           "type": "number",
           "description": "The nip angle between the jaws [degrees]; 15 to 25.",
+          "exclusiveMinimum": 0
+        },
+        "size_exponent": {
+          "type": "number",
+          "description": "The exponent phi of the size law of the median fracture energy [dimensionless]; 1.30 to 2.30. Present in the size-law study only.",
           "exclusiveMinimum": 0
         }
       }

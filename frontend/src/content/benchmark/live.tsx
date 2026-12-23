@@ -57,7 +57,7 @@ function Panel({ manifest, loo }: { manifest: CaseManifest; loo: Hp500Loo }) {
   const refusal = contract && r.rule && !r.rule.applies ? notApplicableText(r.op, contract, r.rule, { en: 'the engine', es: 'el motor' }) : null;
   const bars = (measured: number, held: number, cal: number, gen: number): BarDatum[] => [
     { id: 'measured', label: { en: 'Measured', es: 'Medido' }, value: measured, tone: 'good' },
-    { id: 'held', label: { en: 'Held-out M0', es: 'M0 reservado' }, value: held, tone: 'accent' },
+    { id: 'held', label: { en: 'Held-out backbone', es: 'Esqueleto reservado' }, value: held, tone: 'accent' },
     { id: 'cal', label: { en: 'Calibrated engine', es: 'Motor calibrado' }, value: cal, tone: 'accent' },
     { id: 'gen', label: { en: 'Generic engine', es: 'Motor genérico' }, value: gen, tone: 'neutral' },
   ];
@@ -84,7 +84,7 @@ function Panel({ manifest, loo }: { manifest: CaseManifest; loo: Hp500Loo }) {
             <tr>
               <th className="caos-col-text">{t('Quantity', 'Magnitud')}</th>
               <th>{t('Measured', 'Medido')}</th>
-              <th>{t('Held-out M0', 'M0 reservado')}</th>
+              <th>{t('Held-out backbone', 'Esqueleto reservado')}</th>
               <th>{t('80% band', 'Banda del 80%')}</th>
               <th>{t('Calibrated engine (live)', 'Motor calibrado (en vivo)')}</th>
               <th>{t('Generic engine (live)', 'Motor genérico (en vivo)')}</th>
@@ -153,6 +153,9 @@ function Panel({ manifest, loo }: { manifest: CaseManifest; loo: Hp500Loo }) {
   );
 }
 
+/** The choices of the survey: each chip carries the survey's name, as the tables and the App do. Its number alone made a chip 30 px wide. */
+export const surveyOptions = (surveys: readonly CaseManifest[]) => surveys.map((m) => ({ id: m.case_id, label: { en: m.case_id, es: m.case_id }, hint: m.title }));
+
 function Picker({ surveys, loo }: { surveys: CaseManifest[]; loo: Hp500Loo }) {
   const t = useT();
   const [pick, setPick] = useState<string | null>(null);
@@ -164,7 +167,7 @@ function Picker({ surveys, loo }: { surveys: CaseManifest[]; loo: Hp500Loo }) {
         label={{ en: 'Survey (Metso HP500 at Minas Rio)', es: 'Muestreo (Metso HP500 en Minas Rio)' }}
         value={selected.case_id}
         onChange={setPick}
-        options={surveys.map((m) => ({ id: m.case_id, label: { en: String(m.measured?.survey ?? m.case_id), es: String(m.measured?.survey ?? m.case_id) }, hint: m.title }))}
+        options={surveyOptions(surveys)}
       />
       <p className="caos-plot-note">{t('Nothing leaves this page: the engines run in your browser on the committed documents.', 'Nada sale de esta página: los motores corren en su navegador sobre los documentos versionados.')}</p>
       <Panel key={selected.case_id} manifest={selected} loo={loo} />

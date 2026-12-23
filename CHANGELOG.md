@@ -4,6 +4,74 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [0.20.000] · 2026-12-23
+
+- Added: the size-law study is released (#185, #187): the six wave files, their product readings and `dem/history-match-size-law.json`. Its result is `killed`. Two
+  runs fall inside the acceptance box at the 63/52 mm feed, three points meet the held-out condition at each finer feed, and none meets it at both. The technical report
+  states the study, what fails at each point and how narrow it is, in the results, the discussion and the conclusions.
+- Added: notebook 09-04 (en, es) works the size-law study beside the seven-parameter one (#187): the law with the contact of the product's case,
+  the eight-parameter document, the runs of both studies against the box, the survivors by size exponent, the held-out points at both finer feeds,
+  the four kills and the outcome, and what the two studies teach; its opening, objectives, results and summary state both.
+- Added: the product size of the runs of both history matchings beside the measured curve of their feed (#196, DM-069). `run.py history-match --products` reads the
+  stored runs of a study and writes `products.json` beside its wave files, and `make_run_products.py` states it in the technical report with a table and a figure. In
+  every run that completed or drained the product is coarser than the measured one at every sieve, the two runs inside the acceptance box included. No
+  verdict changes: the rules were written on throughput, power and energy. The card of each study says so in the app.
+- Changed: contract `hp500-subspace` 2.0.0 (major, #191): the four method ids name what each method is (`A5_subspace` is now
+  `stiff_subspace`, `A3_multifidelity` is `multifidelity_discrepancy`, `A4_stack` is `nested_stack`, `A4_stack_crusherbayes` is
+  `nested_stack_crusherbayes`) and the `rule` value `accept_vs_blin` is `accept_vs_setting_line` (`chancadem.hp500.subspace/v2`),
+  in the schema, the producer, the baked document, the Benchmark view, the report tables and the two notebooks. No number changes.
+- Fixed: the headers of the history-matching, model-card, rule and subspace tables, and of the K1 and K2 columns of the Methodology's classification table,
+  stand on the side of the cells under them (WK-005, #194): a rule written for the verdict tables reached every table of their card. `npm run check:story` now
+  measures the header alignment of every table of the App and the pages. The history-matching section joins the two held-out feeds with a word, not a slash.
+- Fixed: on a phone the particle view opens on the jaw (#187): under 900 px the stage stands before the choice of the feed, the player and the note, which
+  took 380 px and left no drawing on the first screen.
+- Fixed: the survey choice of the Benchmark page names each survey (`HP500-01`), as its tables and the App do (#199). It showed the number alone, on chips 30 px wide.
+- Fixed: in Spanish the last step of the story had a second line under its headline at 1280 px, which left the stage and its panel 77.5 percent of the viewport,
+  under the floor of 80 percent (SH-022, #187). The line is shorter, and `npm run check:story` measures the share of every step in both languages.
+- Changed: the tests of the size-law study read a planted study of their own (`tests/fixtures/dem/history-match-size-law-planted.json`), so the released
+  document can take its place in the provider tree; the list of indexed files in `tests/test_pipeline_smoke.py` knows that document (#187).
+- Fixed: the report and notebook 09-04 name the closest calibration run among those that completed or drained, which is how the document picks it, and the app says the
+  same of the seven-parameter study (#187). The report prints no requirement id and sets no words in math mode (RM-019), and its statements about earlier runs name the
+  package version they were made with.
+- Fixed: the README, the overview, the method cards and the Methodology citation describe this release (#195): the pinned `crushdem`, the nineteen methods of the
+  design document, the notebook topics, how the site is deployed, and two throughputs of the particle card that predate the count of escaped mass (819.5 and
+  1221.2 kg/h, not 820.0 and 1221.4). Added: a method card for the history matching, and `tests/test_documentation_facts.py`, which holds these documents to the
+  pins, the design document and the committed data (RM-016 to RM-018).
+- Fixed: `scripts/ci_local.py` prints the result of each step as it ends (#199), so a run that is cut before its summary still names what failed. The step of
+  `ci.yml` that compares a push with the commit before it no longer turns a complete clone shallow when it runs locally.
+- Fixed: `scripts/ci_local.py` reads the branch conditions of `ci.yml` (#190): a step or job whose `if:` is a conjunction that starts with
+  `github.ref == 'refs/heads/<branch>'` is skipped on any other branch, as in CI (the main-only Pages steps ran on every branch and failed for want of
+  `$GITHUB_ENV`), and the `KEY=VALUE` lines a step writes to `$GITHUB_ENV` reach the steps after it. Tests in `tests/test_ci_local.py`.
+- Changed: contract `dem-history-match` 1.1.1 (patch): the descriptions of the schema and of `verdict` name the two studies by
+  their package and parameters, without the coordination plan's wording, which the technical report's field table reproduced;
+  the report's contract tables are regenerated (1.1.1). No field, type, bound or enum changes.
+- Added: `make_history_match.py` writes the size-law study's macros, tables and figures for the technical report (#187): from `dem/history-match-size-law.json`
+  and its wave files, `numbers-history-match-size-law.tex` (macros `\hmsl...`, among them kill 4, the edge reading and the range of the size exponent),
+  `tab-hmsl-{space,region,runs,held,outcome,edges,signal,sensitivity,design}.tex` (the held-out table with a size-exponent column, the outcome table with kill 4
+  and the edge reading, the design table with each wave's method and, after an empty region, its fallback source and pool), `fig-hmsl-region.pdf` and
+  `fig-hmsl-plane.pdf`, and `tab-hm-studies.tex` that sets the two studies side by side; nothing of it is written while the document is absent or pending,
+  and the seven-parameter outputs are byte-identical.
+- Added: the size-law study in the Particle simulation view (DM-058, #185): when the build holds `dem/history-match-size-law.json` the history-matching
+  section offers the two studies by name, the size-law one first, and shows for it kill 4, the edge reading (each point meeting both feeds with its size
+  exponent against the threshold), the result `at_edge` said as not an acceptance, the eighth parameter in its scope sentence, a size-exponent column in the
+  held-out table and a note when a calibration wave drew from an empty region; without the document the section is unchanged.
+- Added: the design of a calibration wave after an empty region (DM-057, #185): when the region of wave 1 to 3 is empty under the primary
+  rule, the next wave is drawn by the maximin rule from the candidates the rule of 2026-12-12 admits and the choke screen keeps, or from the 1,000 candidates of
+  least primary implausibility, and its design (`empty_region_fallback`) states the source, the pool and the counts; held-out waves, wave 5 and the verdict
+  readings are unchanged and a non-empty region designs as before.
+- Added: the size-law study's document (`run.py history-match --document --space size-law` writes `dem/history-match-size-law.json`):
+  the eight parameters, kill 4 `size_law_not_carrying`, the edge reading and the result `at_edge`, under the contract
+  `dem-history-match` 1.1.0; the index lists it when it exists and readiness of the row goes `stale` for either document of another
+  version; the seven-parameter document is byte-identical (DM-054 to DM-056, #185).
+- Added: the size-law space of the history-matching tool (`run.py history-match --space size-law`): the seven parameters and
+  `size_exponent`, the exponent of the size law of the fracture energy, over 1.30 to 2.30, in a runs folder of its own
+  (DM-051 to DM-053, #185). Changed: `crushdem` 0.11.0 (the release that adds `Settings.size_exponent`, CD-030); the
+  seven-parameter space, its run keys and its wave files are unchanged.
+- Added: the technical report's method subsection on the size-law study (`sec:m-hm-sl`, #187): the size law of the fracture energy and its refit through the two
+  coarse classes, the range of the exponent and why it starts where it does, the protocol shared with the seven-parameter study, kill 4 and the edge reading
+  written before the runs, the design of a calibration wave after an empty region and its measured reason, the calibration loop (`alg:hm-sl`) and the check that
+  `crushdem` 0.11.0 reproduces the run w03-p7 at the released exponent; every number is a generated macro.
+
 ## [0.19.001] · 2026-12-17
 
 The base moves to template 0.15.019 and shell 0.26.7 (#171). No method, data source or result changes. The release bake

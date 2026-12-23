@@ -3,10 +3,11 @@
 // ratio plane with the box and the limits, and the nine held-out points at both feeds. Every expected number is counted here from the
 // document's own runs, never typed from a run, so a change of the committed bake moves both sides.
 import { formatNumber } from '@fasl-work/caos-app-shell';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { conform, DEM_HISTORY_MATCH, type DemHistoryMatch } from '../lib/contract.types';
-import { heldOutRows, historyMatchCounts, isPending, planeKey, planeReadout, ratioPlane, regionShare, scopeSentence, verdictSummary, HM_FEEDS, HM_RULES } from './demHistoryMatchModel';
+import { feedClassText } from './demModel';
+import { heldOutRows, historyMatchCounts, isPending, isSizeLaw, studyLabel, planeKey, planeReadout, PRODUCT_NOT_READ, ratioPlane, regionShare, scopeSentence, verdictSummary, HM_FEEDS, HM_RULES } from './demHistoryMatchModel';
 
 const doc = JSON.parse(readFileSync(new URL('../../../data/derived/dem/history-match.json', import.meta.url), 'utf8')) as DemHistoryMatch;
 const fixture = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/history-match.json', import.meta.url), 'utf8')) as DemHistoryMatch;
@@ -15,6 +16,34 @@ const copy = (v: DemHistoryMatch): Mutable<DemHistoryMatch> => JSON.parse(JSON.s
 const en = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'en', o);
 const es = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'es', o);
 const allRuns = doc.calibration_waves.flatMap((w) => w.runs);
+// dem-history-match 1.1.0: a size-law study built by the real builder from planted runs (result at_edge); no bake writes this file
+const sizeLawFixture = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/history-match-size-law-planted.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+
+describe('the size-law document against the descriptor (dem-history-match 1.1.0, DM-055)', () => {
+  it('the size-law fixture conforms, with its eighth parameter, kill 4, the edge reading and the result at_edge', () => {
+    expect(conform(sizeLawFixture, { object: DEM_HISTORY_MATCH })).toEqual([]);
+    expect(sizeLawFixture.verdict.result).toBe('at_edge');
+    expect(sizeLawFixture.verdict.edge?.threshold).toBeCloseTo(2.25, 12);
+    expect(sizeLawFixture.verdict.kills.size_law_not_carrying?.fired).toBe(false);
+    expect(sizeLawFixture.calibration_waves[0].runs[0].values.size_exponent).toBeTypeOf('number');
+    // the seven-parameter documents carry none of the three
+    for (const d of [doc, fixture]) {
+      expect(d.verdict.edge).toBeUndefined();
+      expect(d.verdict.kills.size_law_not_carrying).toBeUndefined();
+    }
+  });
+  it('adversarial: a size-law document with a malformed edge or kill 4, or an unknown result, does not conform', () => {
+    const badEdge = copy(sizeLawFixture);
+    (badEdge.verdict.edge as unknown as Record<string, unknown>).at_edge = 'yes';
+    expect(conform(badEdge, { object: DEM_HISTORY_MATCH }).join(' ')).toContain('at_edge');
+    const badKill = copy(sizeLawFixture);
+    (badKill.verdict.kills.size_law_not_carrying as unknown as Record<string, unknown>).points_meeting_at_every_feed = 'p1';
+    expect(conform(badKill, { object: DEM_HISTORY_MATCH }).join(' ')).toContain('size_law_not_carrying');
+    const badResult = copy(sizeLawFixture);
+    (badResult.verdict as unknown as Record<string, unknown>).result = 'edge';
+    expect(conform(badResult, { object: DEM_HISTORY_MATCH }).join(' ')).toContain('result');
+  });
+});
 
 describe('the history-matching model (DM-048)', () => {
   it('the committed document conforms to the descriptor and the verdict summary reads its numbers', () => {
@@ -232,5 +261,212 @@ describe('the history-matching model (DM-048)', () => {
     expect(ratioPlane(none).calibrationFeed).toBeNull();
     expect(scopeSentence(none, en).en).toContain('at – mm');
     expect(scopeSentence(none, en).en).not.toContain('63/52');
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The size-law study (DM-058): the same functions on the size-law fixture and on documents planted from it.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+describe('the size-law study in the model (DM-058)', () => {
+  const sl = sizeLawFixture;
+  const edgeOf = (d: DemHistoryMatch) => d.verdict.edge!;
+
+  it('the study is told from the parameters and named by its package version from the document', () => {
+    expect(isSizeLaw(sl)).toBe(true);
+    expect(isSizeLaw(doc)).toBe(false);
+    expect(studyLabel(doc, en).en).toBe(`Seven open parameters (crushdem ${doc.crushdem})`);
+    expect(studyLabel(doc, en).es).toBe(`Siete parámetros abiertos (crushdem ${doc.crushdem})`);
+    expect(studyLabel(sl, en).en).toBe(`Seven parameters and the size-law exponent (crushdem ${sl.crushdem})`);
+    expect(studyLabel(sl, en).es).toBe(`Siete parámetros y el exponente de la ley de tamaño (crushdem ${sl.crushdem})`);
+    const other = copy(sl);
+    (other as { crushdem: string }).crushdem = '9.9.9';
+    expect(studyLabel(other, en).en).toContain('crushdem 9.9.9');
+  });
+
+  it('the at_edge fixture says it is not an acceptance, states kill 4 and the edge reading from the document', () => {
+    const s = verdictSummary(sl, en);
+    expect(s.result).toBe('at_edge');
+    const e = edgeOf(sl);
+    expect(s.headline.en).toContain('At the edge of the physical range');
+    expect(s.headline.en).toContain('not an acceptance');
+    expect(s.headline.en).toContain(en(e.threshold, { decimals: 3 }));
+    expect(s.headline.en).toContain(en(e.upper, { decimals: 3 }));
+    expect(verdictSummary(sl, es).headline.es).toContain(es(e.threshold, { decimals: 3 }));
+    expect(s.headline.es).toMatch(/borde/);
+    expect(s.headline.es).toMatch(/no es una aceptación/);
+    expect(`${s.headline.en} ${s.headline.es}`).not.toMatch(/Neither|Ni aceptado|calibrated|calibrad/i);
+    expect(s.kills.map((k) => k.id)).toEqual(['region_empty', 'held_out_throughput', 'parameter_outside_range', 'size_law_not_carrying']);
+    const k4 = s.kills[3];
+    expect(k4.state).toBe('not fired');
+    expect(k4.title.en).toBe('Kill 4: no single parameter set meets the held-out condition at both feeds, so the size law within its physical range does not carry the gap');
+    for (const id of sl.verdict.kills.size_law_not_carrying!.points_meeting_at_every_feed!) expect(k4.evidence.en).toContain(id);
+    expect(s.edge).not.toBeNull();
+    expect(s.edge!.state).toBe('at edge');
+    expect(s.edge!.threshold).toBe(e.threshold);
+    expect(s.edge!.upper).toBe(e.upper);
+    expect(s.edge!.points.map((p) => [p.id, p.sizeExponent])).toEqual(e.points!.map((p) => [p.id, p.size_exponent]));
+    for (const p of e.points!) {
+      expect(s.edge!.evidence.en).toContain(p.id);
+      expect(s.edge!.evidence.en).toContain(en(p.size_exponent, { decimals: 3 }));
+      expect(verdictSummary(sl, es).edge!.evidence.es).toContain(es(p.size_exponent, { decimals: 3 }));
+    }
+    expect(s.edge!.evidence.en).toContain(en(e.threshold, { decimals: 3 }));
+    // a seven-parameter document has no kill 4 and no edge
+    const seven = verdictSummary(doc, en);
+    expect(seven.edge).toBeNull();
+    expect(seven.kills).toHaveLength(3);
+    expect(seven.headline.en).toContain('Neither accepted nor killed');
+  });
+
+  it('the scope sentence names the eighth parameter with its range, and a seven-parameter document does not', () => {
+    const p = sl.parameters.find((q) => q.name === 'size_exponent')!;
+    const t = scopeSentence(sl, en);
+    expect(t.en).toContain('the eighth');
+    expect(t.en).toMatch(/size law of the fracture energy/);
+    expect(t.en).toContain(en(p.low, { decimals: 2 }));
+    expect(t.en).toContain(en(p.high, { decimals: 2 }));
+    expect(t.es).toMatch(/ley de tamaño de la energía de fractura/);
+    // the held-out feeds are joined with a word: a slash between two classes written with a slash cannot be read (#194)
+    const [a, b] = sl.held_out_waves.map((w) => w.feed_class);
+    expect(t.en).toContain(`runs at ${feedClassText(a, en)} and ${feedClassText(b, en)} mm`);
+    expect(scopeSentence(sl, es).es).toContain(`corridas a ${feedClassText(a, es)} y ${feedClassText(b, es)} mm`);
+    expect(`${t.en} ${t.es}`).not.toContain(' / ');
+    expect(scopeSentence(doc, en).en).not.toMatch(/size law|eighth/);
+    expect(scopeSentence(doc, en).es).not.toMatch(/ley de tamaño|octavo/);
+  });
+
+  it('adversarial: not at edge reads accepted, and an exponent below the threshold is never reported at the edge', () => {
+    const acc = copy(sl);
+    acc.verdict.result = 'accepted';
+    acc.verdict.edge!.at_edge = false;
+    acc.verdict.edge!.points = [
+      { id: 'p1', size_exponent: 2.1 },
+      { id: 'p4', size_exponent: 2.26 },
+    ];
+    const s = verdictSummary(acc, en);
+    expect(s.edge!.state).toBe('not at edge');
+    expect(s.headline.en).toMatch(/^Accepted/);
+    expect(s.headline.en).not.toMatch(/edge of the physical range/);
+    expect(s.edge!.evidence.en).toContain(en(2.1, { decimals: 3 }));
+  });
+
+  it('adversarial: kill 4 fired is a killed headline that names Kill 4, and the document with the edge null is not evaluated', () => {
+    const k = copy(sl);
+    k.verdict.result = 'killed';
+    k.verdict.clause_2 = { ...k.verdict.clause_2, met: false, points_meeting_at_every_feed: [] };
+    k.verdict.kills.size_law_not_carrying = { fired: true, points_meeting_at_every_feed: [] };
+    k.verdict.edge!.points = [];
+    k.verdict.edge!.at_edge = null;
+    const s = verdictSummary(k, en);
+    expect(s.kills[3].state).toBe('fired');
+    expect(s.kills[3].evidence.en).toMatch(/none/);
+    expect(s.kills[3].evidence.es).toMatch(/ninguno/);
+    expect(s.headline.en).toMatch(/^Killed/);
+    expect(s.headline.en).toContain('Kill 4');
+    expect(s.headline.es).toContain('Descarte 4');
+    expect(s.edge!.state).toBe('not evaluated');
+    expect(`${s.edge!.evidence.en} ${s.headline.en}`).not.toMatch(/undefined|NaN|\[\]/);
+    // both a fired kill 1 and kill 4 are named
+    k.verdict.kills.region_empty.fired = true;
+    const two = verdictSummary(k, en).headline.en;
+    expect(two).toContain('Kill 1');
+    expect(two).toContain('Kill 4');
+  });
+
+  it('adversarial: a pending size-law document quotes its reason, evaluates no edge and no kill 4', () => {
+    const p = copy(sl);
+    p.verdict.result = 'pending';
+    p.verdict.pending_reason = 'the held-out wave files are missing';
+    p.verdict.clause_2 = { met: null, reading: 'per_parameter_set', feeds: ['31.5/26.5', '16/13.2'], points_meeting: null, points_meeting_at_every_feed: null };
+    p.verdict.kills.size_law_not_carrying = { fired: null, points_meeting_at_every_feed: null };
+    p.verdict.edge!.points = null;
+    p.verdict.edge!.at_edge = null;
+    const s = verdictSummary(p, en);
+    expect(s.pending).toBe('the held-out wave files are missing');
+    expect(s.headline.en).toMatch(/^Pending/);
+    expect(s.kills[3].state).toBe('not evaluated');
+    expect(s.edge!.state).toBe('not evaluated');
+    expect(s.edge!.points).toEqual([]);
+  });
+
+  it('the held-out rows carry each point\'s size exponent from the document, null for a seven-parameter document', () => {
+    const rows = heldOutRows(sl);
+    expect(rows.length).toBeGreaterThan(0);
+    for (const r of rows) {
+      const raw = sl.held_out_waves.flatMap((w) => w.runs).find((q) => q.id === r.id)!;
+      expect(r.sizeExponent).toBe(raw.values.size_exponent);
+    }
+    for (const r of heldOutRows(doc)) expect(r.sizeExponent).toBeNull();
+    // a point whose run lacks the value is null, never zero
+    const none = copy(sl);
+    delete (none.held_out_waves[0].runs[0].values as Record<string, unknown>).size_exponent;
+    delete (none.held_out_waves[1].runs[0].values as Record<string, unknown>).size_exponent;
+    expect(heldOutRows(none)[0].sizeExponent).toBeNull();
+  });
+
+  it('adversarial: a calibration wave before the last with a primary share of 0 is named in the note, and a fixture without one has none', () => {
+    expect(regionShare(sl, en).emptyBeforeLast).toEqual([]);
+    expect(regionShare(sl, en).emptyNote).toBeNull();
+    expect(regionShare(doc, en).emptyBeforeLast).toEqual(doc.calibration_waves.filter((w, i, a) => i < a.length - 1 && w.regions_by_rule?.[doc.primary_rule].share === 0).map((w) => w.wave));
+    const e = copy(sl);
+    const w2 = e.calibration_waves[1];
+    w2.regions_by_rule![e.primary_rule].share = 0;
+    w2.regions_by_rule![e.primary_rule].non_implausible = 0;
+    const r = regionShare(e, en);
+    expect(r.emptyBeforeLast).toEqual([w2.wave]);
+    expect(r.emptyNote!.en).toContain(String(w2.wave));
+    expect(r.emptyNote!.en).toMatch(/rule that admits stopped runs, screened for chokes/);
+    expect(r.emptyNote!.en).toMatch(/as written before the run/);
+    expect(r.emptyNote!.es).toMatch(/filtrad[ao] por atascos|filtro de atascos/);
+    // the last wave is read by the verdict, never by this note; a null share is not zero
+    const last = copy(sl);
+    last.calibration_waves[last.calibration_waves.length - 1].regions_by_rule![last.primary_rule].share = 0;
+    last.calibration_waves[0].regions_by_rule = null;
+    expect(regionShare(last, en).emptyBeforeLast).toEqual([]);
+    // the other rules at 0 do not count
+    const other = copy(sl);
+    other.calibration_waves[1].regions_by_rule!['2026-12-08'].share = 0;
+    expect(regionShare(other, en).emptyBeforeLast).toEqual([]);
+  });
+});
+
+interface ProductRow { size_mm: number; measured_pct: number; simulated_pct: number }
+interface Products { waves: { wave: number; feed_class: string; runs: { id: string; emulator_entry: string | null; passing: ProductRow[] | null }[] }[] }
+/** The runs a products file would make the sentence false for: completed or drained, and finer than measured at a sieve or never coarser. */
+const notCoarser = (p: Products): string[] =>
+  p.waves
+    .flatMap((w) => w.runs)
+    .filter((r) => (r.emulator_entry === 'complete' || r.emulator_entry === 'drained') && r.passing !== null)
+    .filter((r) => r.passing!.some((x) => x.simulated_pct > x.measured_pct) || !r.passing!.some((x) => x.simulated_pct < x.measured_pct))
+    .map((r) => r.id);
+
+describe('what the rules do not read: the size of the product (DM-069)', () => {
+  const examples = new URL('../../../data/examples/', import.meta.url);
+  // every study folder with its held-out waves, so a study cannot be shown without the products its sentence rests on
+  const studies = readdirSync(examples).filter((d) => existsSync(new URL(`${d}/wave-04-16-13.2.json`, examples)));
+
+  it('the sentence is true of the committed products of every study that has its held-out waves', () => {
+    expect(studies).toContain('history-match');
+    for (const study of studies) {
+      const p = JSON.parse(readFileSync(new URL(`${study}/products.json`, examples), 'utf8')) as Products;
+      const entered = p.waves.flatMap((w) => w.runs).filter((r) => r.emulator_entry === 'complete' || r.emulator_entry === 'drained');
+      expect(entered.length, study).toBeGreaterThan(0);
+      expect(notCoarser(p), study).toEqual([]);
+    }
+    expect(PRODUCT_NOT_READ.en).toContain('no rule of this study reads');
+    expect(PRODUCT_NOT_READ.en).toContain('coarser than the measured one');
+    expect(PRODUCT_NOT_READ.es).toContain('ninguna regla de este estudio lee');
+    expect(PRODUCT_NOT_READ.es).toContain('más grueso que el medido');
+  });
+
+  it('adversarial: a drained run finer than measured at one sieve is named, and a choked one is not', () => {
+    const p = JSON.parse(readFileSync(new URL('history-match/products.json', examples), 'utf8')) as Products;
+    const runs = p.waves.flatMap((w) => w.runs);
+    const whole = runs.find((r) => r.emulator_entry === 'drained' && r.passing !== null)!;
+    whole.passing![0].simulated_pct = whole.passing![0].measured_pct + 0.1;
+    const choked = runs.find((r) => r.emulator_entry !== 'complete' && r.emulator_entry !== 'drained' && r.passing !== null)!;
+    choked.passing![0].simulated_pct = choked.passing![0].measured_pct + 0.1;
+    expect(notCoarser(p)).toEqual([whole.id]);
   });
 });

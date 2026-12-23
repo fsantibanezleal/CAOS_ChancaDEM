@@ -48,7 +48,7 @@ export const SCHEMAS = {
   loo: 'chancadem.hp500.loo/v1',
   crusherbayes: 'chancadem.hp500.crusherbayes/v1',
   comparison: 'chancadem.hp500.comparison/v1',
-  subspace: 'chancadem.hp500.subspace/v1',
+  subspace: 'chancadem.hp500.subspace/v2',
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
@@ -501,7 +501,7 @@ const SS_REF_TARGET = { object: { mape_pct: 'number', ape_pct: SERIES } } as con
 
 /** hp500-subspace: three held-out predictors of the HP500 throughput and power against the setting-only line, with their paired differences and the verdicts of the written rules. */
 export const HP500_SUBSPACE = {
-  schema: { enum: ['chancadem.hp500.subspace/v1'] },
+  schema: { enum: ['chancadem.hp500.subspace/v2'] },
   source: SOURCE,
   engine_version: 'string',
   n: 'integer',
@@ -525,9 +525,9 @@ export const HP500_SUBSPACE = {
   methods: {
     array: {
       object: {
-        id: { enum: ['A5_subspace', 'A3_multifidelity', 'A4_stack', 'A4_stack_crusherbayes'] },
+        id: { enum: ['stiff_subspace', 'multifidelity_discrepancy', 'nested_stack', 'nested_stack_crusherbayes'] },
         label: 'string',
-        rule: { enum: ['accept_vs_blin', 'kill_stack'] },
+        rule: { enum: ['accept_vs_setting_line', 'kill_stack'] },
         leakage_free: 'boolean',
         targets: PER_TARGET(SS_TARGET),
         stack: { nullable: PER_TARGET(SS_STACK_TARGET) },
@@ -982,6 +982,8 @@ const HM_VALUES = {
     rolling_friction_scale: 'number',
     throw_m: 'number',
     nip_angle_deg: 'number',
+    // dem-history-match 1.1.0: the size-law study's eighth parameter (absent from the seven-parameter study)
+    size_exponent: { optional: 'number' },
   },
 } as const;
 const HM_STATUS = { enum: ['complete', 'stalled', 'max_strokes', 'max_wall_time', 'overlap_error', 'worker_error'] } as const;
@@ -1081,7 +1083,7 @@ export const DEM_HISTORY_MATCH = {
   },
   verdict: {
     object: {
-      result: { enum: ['accepted', 'killed', 'neither', 'pending'] },
+      result: { enum: ['accepted', 'at_edge', 'killed', 'neither', 'pending'] },
       pending_reason: { nullable: 'string' },
       clause_1: {
         object: {
@@ -1116,6 +1118,21 @@ export const DEM_HISTORY_MATCH = {
             },
           },
           parameter_outside_range: { object: { fired: { nullable: 'boolean' }, wave: 'integer', parameters: { nullable: { map: HM_PARAM_EVIDENCE } } } },
+          // dem-history-match 1.1.0, size-law document only: kill 4, fired exactly when clause 2 is evaluated and not met
+          size_law_not_carrying: { optional: { object: { fired: { nullable: 'boolean' }, points_meeting_at_every_feed: { nullable: { array: 'string' } } } } },
+        },
+      },
+      // dem-history-match 1.1.0, size-law document only: the edge reading of size_exponent (threshold = upper - margin)
+      edge: {
+        optional: {
+          object: {
+            parameter: { enum: ['size_exponent'] },
+            upper: 'number',
+            margin: 'number',
+            threshold: 'number',
+            points: { nullable: { array: { object: { id: 'string', size_exponent: 'number' } } } },
+            at_edge: { nullable: 'boolean' },
+          },
         },
       },
     },

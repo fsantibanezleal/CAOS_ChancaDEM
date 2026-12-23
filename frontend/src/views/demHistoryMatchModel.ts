@@ -31,6 +31,16 @@ const entryOf = (e: CalibrationRun['entry']): HmEntry => e ?? 'none';
 /** Whether the document is pending: a wave file is absent or not analysed. */
 export const isPending = (doc: DemHistoryMatch): boolean => doc.verdict.result === 'pending';
 
+/** Whether the document is the size-law study's: its parameters hold `size_exponent` (the test of `hm_document.document_rel`). */
+export const isSizeLaw = (doc: DemHistoryMatch): boolean => doc.parameters.some((p) => p.name === SIZE_PARAMETER);
+const SIZE_PARAMETER = 'size_exponent';
+
+/** The name of a study in the app, by what it is; the package version is the document's `crushdem`, never typed. */
+export function studyLabel(doc: DemHistoryMatch, _num: Num): Text {
+  const v = doc.crushdem === null ? '' : ` (crushdem ${doc.crushdem})`;
+  return isSizeLaw(doc) ? both(`Seven parameters and the size-law exponent${v}`, `Siete parámetros y el exponente de la ley de tamaño${v}`) : both(`Seven open parameters${v}`, `Siete parámetros abiertos${v}`);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The verdict: the result, each clause and each kill with its evidence.
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -38,7 +48,7 @@ export const isPending = (doc: DemHistoryMatch): boolean => doc.verdict.result =
 export type RowState = 'met' | 'not met' | 'fired' | 'not fired' | 'not evaluated';
 
 export interface VerdictRow {
-  id: 'clause_1' | 'clause_2' | 'region_empty' | 'held_out_throughput' | 'parameter_outside_range';
+  id: 'clause_1' | 'clause_2' | 'region_empty' | 'held_out_throughput' | 'parameter_outside_range' | 'size_law_not_carrying';
   state: RowState;
   title: Text;
   evidence: Text;
@@ -52,6 +62,21 @@ export interface VerdictSummary {
   pending: string | null;
   clauses: VerdictRow[];
   kills: VerdictRow[];
+  /** The edge reading of a size-law document; null for a seven-parameter document. */
+  edge: EdgeSummary | null;
+}
+
+export type EdgeState = 'at edge' | 'not at edge' | 'not evaluated';
+
+export interface EdgeSummary {
+  state: EdgeState;
+  /** The size exponent at or above which a point is at the edge, and the end of the physical range. */
+  threshold: number;
+  upper: number;
+  /** The points that meet the held-out condition at both feeds, each with its size exponent. */
+  points: { id: string; sizeExponent: number }[];
+  title: Text;
+  evidence: Text;
 }
 
 /** The mark of a missing value: an en dash (the product bans the em dash, ADR-0067). */
@@ -72,10 +97,10 @@ function clause1Row(doc: DemHistoryMatch, num: Num): VerdictRow {
   const title = both('Clause 1: the region reaches the measurement', 'Cláusula 1: la región alcanza la medición');
   if (c.met === null || c.in_box === null || c.survivors === null) return { id: 'clause_1', state: 'not evaluated', title, evidence: NOT_EVALUATED_CLAUSE_1 };
   const share = c.in_box_share_of_region === null ? DASH : num(c.in_box_share_of_region * 100, { decimals: 1 });
-  const observedEn = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Observed runs in the box: ${c.runs_in_box.join(', ')}.` : ' No observed calibration run lies in the box';
-  const observedEs = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Corridas observadas en la caja: ${c.runs_in_box.join(', ')}.` : ' Ninguna corrida de calibración observada está en la caja';
-  const closestEn = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; the closest, ${c.closest_run.id}, has an implausibility of ${num(c.closest_run.observed_implausibility, { digits: 3 })} against the cutoff of ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
-  const closestEs = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; la más cercana, ${c.closest_run.id}, tiene una implausibilidad de ${num(c.closest_run.observed_implausibility, { digits: 3 })} frente al corte de ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
+  const observedEn = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Observed runs in the box: ${c.runs_in_box.join(', ')}.` : ' No calibration run that completed or drained lies in the box';
+  const observedEs = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Corridas observadas en la caja: ${c.runs_in_box.join(', ')}.` : ' Ninguna corrida de calibración completa o drenada está en la caja';
+  const closestEn = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; the closest of them, ${c.closest_run.id}, has an implausibility of ${num(c.closest_run.observed_implausibility, { digits: 3 })} against the cutoff of ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
+  const closestEs = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; la más cercana de ellas, ${c.closest_run.id}, tiene una implausibilidad de ${num(c.closest_run.observed_implausibility, { digits: 3 })} frente al corte de ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
   return {
     id: 'clause_1',
     state: c.met ? 'met' : 'not met',
@@ -156,10 +181,58 @@ function killRows(doc: DemHistoryMatch, num: Num): VerdictRow[] {
   ];
 }
 
+const exponent = (v: number, num: Num): string => num(v, { decimals: 3 });
+
+function killFourRow(doc: DemHistoryMatch): VerdictRow | null {
+  const k = doc.verdict.kills.size_law_not_carrying;
+  if (k === undefined) return null;
+  const meeting = k.points_meeting_at_every_feed;
+  return {
+    id: 'size_law_not_carrying',
+    state: killState(k.fired),
+    title: both('Kill 4: no single parameter set meets the held-out condition at both feeds, so the size law within its physical range does not carry the gap', 'Descarte 4: ningún conjunto de parámetros cumple la condición reservada en ambas alimentaciones, así que la ley de tamaño dentro de su rango físico no explica la brecha'),
+    evidence:
+      k.fired === null || meeting === null
+        ? NOT_EVALUATED_HELD_OUT
+        : both(`It fires when clause 2 is evaluated and not met. Points meeting the condition at every feed: ${ids(meeting, 'en')}.`, `Se activa cuando la cláusula 2 se evalúa y no se cumple. Puntos que cumplen la condición en todas las alimentaciones: ${ids(meeting, 'es')}.`),
+  };
+}
+
+/** The edge reading of a size-law document: its state, the threshold, the end of the range and each point meeting both feeds with its size exponent. */
+function edgeSummary(doc: DemHistoryMatch, num: Num): EdgeSummary | null {
+  const e = doc.verdict.edge;
+  if (e === undefined) return null;
+  const points = (e.points ?? []).map((p) => ({ id: p.id, sizeExponent: p.size_exponent }));
+  const state: EdgeState = e.at_edge === null ? 'not evaluated' : e.at_edge ? 'at edge' : 'not at edge';
+  const th = exponent(e.threshold, num);
+  const up = exponent(e.upper, num);
+  const list = points.map((p) => `${p.id} ${exponent(p.sizeExponent, num)}`).join(', ');
+  const title = both('Edge of the physical range: the size exponent of the points that meet the held-out condition at both feeds', 'Borde del rango físico: el exponente de tamaño de los puntos que cumplen la condición reservada en ambas alimentaciones');
+  const evidence =
+    state === 'not evaluated'
+      ? points.length === 0
+        ? both(`Cannot be read: no point meets the held-out condition at both feeds. The threshold is ${th}; the range ends at ${up}.`, `No se puede leer: ningún punto cumple la condición reservada en ambas alimentaciones. El umbral es ${th}; el rango termina en ${up}.`)
+        : NOT_EVALUATED_HELD_OUT
+      : both(
+          `Size exponent of each point meeting both feeds: ${list}. The threshold is ${th} (the range ends at ${up}); the study is at the edge when every one is at or above it.`,
+          `Exponente de tamaño de cada punto que cumple ambas alimentaciones: ${list}. El umbral es ${th} (el rango termina en ${up}); el estudio está en el borde cuando todos están en el umbral o sobre él.`,
+        );
+  return { state, threshold: e.threshold, upper: e.upper, points, title, evidence };
+}
+
 /** The result in one sentence, from the document's result and its clauses and kills: plain, in both languages, and never worded as a calibrated model. */
 function headlineOf(doc: DemHistoryMatch, clauses: VerdictRow[], kills: VerdictRow[], num: Num): Text {
   const result = doc.verdict.result;
   if (result === 'pending') return both('Pending: a wave file is missing or not analysed, so the verdict cannot be given yet.', 'Pendiente: falta un archivo de oleada o no está analizado, así que aún no se puede dar el veredicto.');
+  if (result === 'at_edge') {
+    const e = doc.verdict.edge;
+    const th = e ? exponent(e.threshold, num) : DASH;
+    const up = e ? exponent(e.upper, num) : DASH;
+    return both(
+      `At the edge of the physical range: both clauses hold, but every parameter set that meets the held-out condition at both feeds has a size exponent of at least ${th} (the range ends at ${up}), so it is not an acceptance.`,
+      `En el borde del rango físico: se cumplen las dos cláusulas, pero todo conjunto de parámetros que cumple la condición reservada en ambas alimentaciones tiene un exponente de tamaño de al menos ${th} (el rango termina en ${up}), así que no es una aceptación.`,
+    );
+  }
   if (result === 'accepted') return both('Accepted: both clauses hold and no kill rule fired.', 'Aceptado: se cumplen las dos cláusulas y no se activó ninguna regla de descarte.');
   if (result === 'killed') {
     const fired = kills.filter((k) => k.state === 'fired');
@@ -185,8 +258,9 @@ function headlineOf(doc: DemHistoryMatch, clauses: VerdictRow[], kills: VerdictR
 /** The verdict of the document: the result with its sentence, the pending reason verbatim, each clause and each kill with its state and evidence. */
 export function verdictSummary(doc: DemHistoryMatch, num: Num): VerdictSummary {
   const clauses = [clause1Row(doc, num), clause2Row(doc, num)];
-  const kills = killRows(doc, num);
-  return { result: doc.verdict.result, headline: headlineOf(doc, clauses, kills, num), pending: doc.verdict.result === 'pending' ? doc.verdict.pending_reason : null, clauses, kills };
+  const four = killFourRow(doc);
+  const kills = four === null ? killRows(doc, num) : [...killRows(doc, num), four];
+  return { result: doc.verdict.result, headline: headlineOf(doc, clauses, kills, num), pending: doc.verdict.result === 'pending' ? doc.verdict.pending_reason : null, clauses, kills, edge: edgeSummary(doc, num) };
 }
 
 /** What was matched, in one sentence from the document: the open parameters, the emulator, the cutoff, the waves and their runs; the rules were written before the runs. */
@@ -195,14 +269,24 @@ export function scopeSentence(doc: DemHistoryMatch, num: Num): Text {
   const perWave = doc.calibration_waves[0]?.runs.length ?? 0;
   const heldFeeds = doc.held_out_waves.map((w) => `${feedClassText(w.feed_class, num)}`);
   const heldRuns = doc.held_out_waves[0]?.runs.length ?? 0;
-  const feeds = heldFeeds.length === 0 ? DASH : heldFeeds.join(' / ');
+  const feeds = (and: string) => (heldFeeds.length === 0 ? DASH : heldFeeds.join(` ${and} `));
   const cutoff = num(doc.thresholds.implausibility_cutoff, { digits: 3 });
   const calFeed = doc.calibration_waves[0] ? feedClassText(doc.calibration_waves[0].feed_class, num) : DASH;
+  const size = doc.parameters.find((p) => p.name === SIZE_PARAMETER);
+  const eighthEn = size ? ` (the eighth, the exponent of the size law of the fracture energy, from ${num(size.low, { decimals: 2 })} to ${num(size.high, { decimals: 2 })})` : '';
+  const eighthEs = size ? ` (el octavo, el exponente de la ley de tamaño de la energía de fractura, de ${num(size.low, { decimals: 2 })} a ${num(size.high, { decimals: 2 })})` : '';
   return both(
-    `The particle simulation of the laboratory jaw was matched to the measured throughput and net power: ${n(doc.parameters.length)} open parameters, a Gaussian-process emulator per output, an implausibility cutoff of ${cutoff}, ${n(doc.calibration_waves.length)} calibration waves of ${n(perWave)} runs at ${calFeed} mm, and held-out waves of ${n(heldRuns)} runs at ${feeds} mm. The accept and kill rules were written before the runs.`,
-    `La simulación de partículas de la mandíbula de laboratorio se emparejó con la capacidad y la potencia neta medidas: ${n(doc.parameters.length)} parámetros abiertos, un emulador de proceso gaussiano por salida, un corte de implausibilidad de ${cutoff}, ${n(doc.calibration_waves.length)} oleadas de calibración de ${n(perWave)} corridas a ${calFeed} mm, y oleadas reservadas de ${n(heldRuns)} corridas a ${feeds} mm. Las reglas de aceptación y de descarte se escribieron antes de las corridas.`,
+    `The particle simulation of the laboratory jaw was matched to the measured throughput and net power: ${n(doc.parameters.length)} open parameters${eighthEn}, a Gaussian-process emulator per output, an implausibility cutoff of ${cutoff}, ${n(doc.calibration_waves.length)} calibration waves of ${n(perWave)} runs at ${calFeed} mm, and held-out waves of ${n(heldRuns)} runs at ${feeds('and')} mm. The accept and kill rules were written before the runs.`,
+    `La simulación de partículas de la mandíbula de laboratorio se emparejó con la capacidad y la potencia neta medidas: ${n(doc.parameters.length)} parámetros abiertos${eighthEs}, un emulador de proceso gaussiano por salida, un corte de implausibilidad de ${cutoff}, ${n(doc.calibration_waves.length)} oleadas de calibración de ${n(perWave)} corridas a ${calFeed} mm, y oleadas reservadas de ${n(heldRuns)} corridas a ${feeds('y')} mm. Las reglas de aceptación y de descarte se escribieron antes de las corridas.`,
   );
 }
+
+/** What the rules do not read (DM-069): the size of the product, which the paper measured too. The sentence holds for every run of both
+ *  studies that completed or drained; the tests hold it against the committed `products.json` beside each study's wave files. */
+export const PRODUCT_NOT_READ: Text = both(
+  'The paper also measured the size of the product, which no rule of this study reads: in every run that completed or drained, the product is coarser than the measured one.',
+  'El artículo también midió el tamaño del producto, que ninguna regla de este estudio lee: en todas las corridas que se completaron o se drenaron, el producto es más grueso que el medido.',
+);
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The region share by calibration wave under each failed-run rule.
@@ -222,6 +306,10 @@ export interface RegionSeries {
 export interface RegionShare {
   waves: number[];
   series: RegionSeries[];
+  /** The calibration waves before the last whose region under the primary rule is empty (a share of 0; a null share is not zero). */
+  emptyBeforeLast: number[];
+  /** What the design of the next wave did after an empty region; null when none was empty. */
+  emptyNote: Text | null;
 }
 
 /** The share of the candidates that are not implausible by wave, one series per failed-run rule, from `regions_by_rule` of each calibration wave. */
@@ -234,7 +322,17 @@ export function regionShare(doc: DemHistoryMatch, num: Num): RegionShare {
     });
     return { rule, name: HM_RULE_NAME[rule], primary: rule === doc.primary_rule, values, text: values.map((v) => (v === null ? DASH : num(v, { decimals: 1 }))) };
   });
-  return { waves, series };
+  const last = waves[waves.length - 1];
+  const emptyBeforeLast = doc.calibration_waves.filter((w) => w.wave !== last && w.regions_by_rule?.[doc.primary_rule].share === 0).map((w) => w.wave);
+  const list = emptyBeforeLast.join(', ');
+  const emptyNote =
+    emptyBeforeLast.length === 0
+      ? null
+      : both(
+          `The region under the primary rule was empty in wave ${list}: the next wave was drawn from the region under the rule that admits stopped runs, screened for chokes, as written before the run.`,
+          `La región bajo la regla principal estaba vacía en la oleada ${list}: la oleada siguiente se sorteó de la región bajo la regla que admite corridas detenidas, filtrada por atascos, como se escribió antes de la corrida.`,
+        );
+  return { waves, series, emptyBeforeLast, emptyNote };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -393,6 +491,8 @@ export interface HeldCell {
 
 export interface HeldRow {
   id: string;
+  /** The point's size exponent from its runs; null for a seven-parameter document or a run without the value. */
+  sizeExponent: number | null;
   feeds: Record<HmFeed, HeldCell>;
   /** Whether the point meets the condition at every feed (clause 2 read for this parameter set). */
   atEveryFeed: boolean;
@@ -416,7 +516,8 @@ export function heldOutRows(doc: DemHistoryMatch): HeldRow[] {
   };
   return idsOf.map((id) => {
     const feeds = { '31.5/26.5': cellOf('31.5/26.5', id), '16/13.2': cellOf('16/13.2', id) };
-    return { id, feeds, atEveryFeed: HM_FEEDS.every((f) => feeds[f].met === true) };
+    const sizeExponent = doc.held_out_waves.flatMap((w) => w.runs).find((r) => r.id === id && typeof r.values.size_exponent === 'number')?.values.size_exponent ?? null;
+    return { id, sizeExponent, feeds, atEveryFeed: HM_FEEDS.every((f) => feeds[f].met === true) };
   });
 }
 

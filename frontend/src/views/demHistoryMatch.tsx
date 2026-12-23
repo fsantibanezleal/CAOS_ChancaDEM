@@ -5,11 +5,13 @@
 // runs and the held-out points in the plane of the throughput ratio and the net power ratio (logarithmic axes) with the acceptance box and the
 // held-out limits, and the table of the nine points at both held-out feeds. Every number is read from the document by a function of
 // demHistoryMatchModel.ts. A document that is absent shows the readiness state of its row and nothing drawn; one that is pending quotes which
-// files are missing, in the document's own English words, verbatim (translate="no", lang="en").
+// files are missing, in the document's own English words, verbatim (translate="no", lang="en"). When the build holds the size-law study's document
+// as well (DM-058), a control of two buttons above the cards chooses the study (the size-law one first); that study adds kill 4, the edge reading
+// of its size exponent and a size-exponent column to the held-out table, and a note when a calibration wave drew from an empty region.
 import { PlotCard, useShellLang, useWorkbenchState, type BiText } from '@fasl-work/caos-app-shell';
 import { UPlotChart } from '@fasl-work/caos-app-shell/chart';
-import { useMemo, type ReactNode } from 'react';
-import { loadDemHistoryMatch, useArtifact, type Loaded } from '../api/artifacts';
+import { useMemo, useState, type ReactNode } from 'react';
+import { DEM_HISTORY_MATCH_SIZE_LAW_PATH, loadDemHistoryMatch, loadDemHistoryMatchSizeLaw, useArtifact, type Loaded } from '../api/artifacts';
 import type { DemHistoryMatch, Readiness } from '../lib/contract.types';
 import { NoteLine } from '../readiness/ReadinessNote';
 import { viewState } from '../readiness/readiness';
@@ -21,15 +23,19 @@ import {
   HM_FEEDS,
   heldOutRows,
   historyMatchCounts,
+  isSizeLaw,
   planeKey,
   planeReadout,
+  PRODUCT_NOT_READ,
   ratioPlane,
   regionShare,
   scopeSentence,
   STATUS_NAME,
+  studyLabel,
   verdictSummary,
   type HmEntry,
   type HmGroup,
+  type EdgeState,
   type RatioPlane,
   type RowState,
 } from './demHistoryMatchModel';
@@ -54,6 +60,12 @@ const STATE_WORD: Record<RowState, { en: string; es: string }> = {
   fired: { en: 'fired', es: 'activada' },
   'not fired': { en: 'did not fire', es: 'no se activó' },
   'not evaluated': { en: 'not evaluated', es: 'no evaluada' },
+};
+
+const EDGE_WORD: Record<EdgeState, { en: string; es: string }> = {
+  'at edge': { en: 'at the edge', es: 'en el borde' },
+  'not at edge': { en: 'not at the edge', es: 'no está en el borde' },
+  'not evaluated': { en: 'not evaluated', es: 'no evaluado' },
 };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -238,14 +250,31 @@ function VerdictCard({ doc, view, readiness }: { doc: DemHistoryMatch; view: Ret
         <p className="caos-plot-note" data-hm-scope="">
           {pick(scopeSentence(doc, num), lang)}
         </p>
+        {s.pending === null && (
+          <p className="caos-plot-note" data-hm-product="">
+            {pick(PRODUCT_NOT_READ, lang)}
+          </p>
+        )}
         <h4 className="cdem-vt-heading">{t('Accept rule: two clauses', 'Regla de aceptación: dos cláusulas')}</h4>
         <ul className="cdem-hm-rows" data-hm-clauses="">
           {s.clauses.map(row)}
         </ul>
-        <h4 className="cdem-vt-heading">{t('Kill rules: three', 'Reglas de descarte: tres')}</h4>
+        <h4 className="cdem-vt-heading">{s.kills.length === 4 ? t('Kill rules: four', 'Reglas de descarte: cuatro') : t('Kill rules: three', 'Reglas de descarte: tres')}</h4>
         <ul className="cdem-hm-rows" data-hm-kills="">
           {s.kills.map(row)}
         </ul>
+        {s.edge !== null && (
+          <>
+            <h4 className="cdem-vt-heading">{t('Edge of the physical range', 'Borde del rango físico')}</h4>
+            <ul className="cdem-hm-rows" data-hm-edges="">
+              <li className="cdem-hm-row" data-hm-edge="" data-edge-state={s.edge.state} data-edge-threshold={s.edge.threshold}>
+                <span className="cdem-hm-row-title">{pick(s.edge.title, lang)}</span>
+                <span className="cdem-hm-state">{pick(EDGE_WORD[s.edge.state], lang)}</span>
+                <span className="cdem-hm-evidence">{pick(s.edge.evidence, lang)}</span>
+              </li>
+            </ul>
+          </>
+        )}
         {readiness !== undefined && <NoteLine view={view} lang={lang} />}
       </div>
     </PlotCard>
@@ -309,6 +338,11 @@ function RegionCard({ doc }: { doc: DemHistoryMatch }) {
             `Una candidata no es implausible cuando su mayor implausibilidad es a lo más ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}; la parte es de las candidatas sorteadas en cada oleada${primary === null ? '' : ` (${num(primary, { decimals: 0 })})`}. El veredicto lee la oleada 4 con el filtro de atascos, la línea gruesa.`,
           )}
         </p>
+        {r.emptyNote !== null && (
+          <p className="caos-plot-note" data-hm-empty-note="">
+            {pick(r.emptyNote, lang)}
+          </p>
+        )}
       </div>
     </PlotCard>
   );
@@ -351,7 +385,9 @@ function HeldOutCard({ doc }: { doc: DemHistoryMatch }) {
   const counts = historyMatchCounts(doc);
   const lim = doc.thresholds.held_out;
   const feedHead = (f: (typeof HM_FEEDS)[number]) => [t(`${feedClassText(f, num)} mm: throughput ratio`, `${feedClassText(f, num)} mm: razón de capacidad`), t(`${feedClassText(f, num)} mm: energy ratio`, `${feedClassText(f, num)} mm: razón de energía`), t(`${feedClassText(f, num)} mm: condition`, `${feedClassText(f, num)} mm: condición`)];
-  const head = [t('Point', 'Punto'), ...HM_FEEDS.flatMap(feedHead), t('Both feeds', 'Ambas')];
+  const sizeLaw = isSizeLaw(doc);
+  const lead = sizeLaw ? 1 : 0;
+  const head = [t('Point', 'Punto'), ...(sizeLaw ? [t('Size exponent', 'Exponente de tamaño')] : []), ...HM_FEEDS.flatMap(feedHead), t('Both feeds', 'Ambas')];
   const [a, b] = HM_FEEDS;
   return (
     <PlotCard title={{ en: 'The held-out points at both feeds: ratios to the measurement and the condition', es: 'Los puntos reservados en ambas alimentaciones: razones a la medición y la condición' }} lane="replay" provenance="published" dataKey={stateKey}>
@@ -377,10 +413,15 @@ function HeldOutCard({ doc }: { doc: DemHistoryMatch }) {
                   <th scope="row" className="cdem-hm-point">
                     {r.id}
                   </th>
+                  {sizeLaw && (
+                    <td data-label={head[1]} className="cdem-hm-num" data-hm-size-exponent={r.sizeExponent === null ? undefined : num(r.sizeExponent, { decimals: 3 })}>
+                      {r.sizeExponent === null ? DASH : num(r.sizeExponent, { decimals: 3 })}
+                    </td>
+                  )}
                   {HM_FEEDS.flatMap((f, k) => {
                     const c = r.feeds[f];
                     const upper = c.entry === 'choked';
-                    const base = 1 + 3 * k;
+                    const base = 1 + lead + 3 * k;
                     const status = c.status === null ? null : pick(STATUS_NAME[c.status] ?? { en: c.status, es: c.status }, lang);
                     const word = c.met === true ? t('meets', 'cumple') : c.met === false ? `${t('does not meet', 'no cumple')}: ${pick(HELD_REASON[c.reason ?? 'other'], lang)}` : `${DASH} (${c.reason === 'no_wave' ? pick(HELD_REASON.no_wave, lang) : status})`;
                     return [
@@ -395,7 +436,7 @@ function HeldOutCard({ doc }: { doc: DemHistoryMatch }) {
                       </td>,
                     ];
                   })}
-                  <td data-label={head[7]}>{r.atEveryFeed ? t('yes', 'sí') : t('no', 'no')}</td>
+                  <td data-label={head[7 + lead]}>{r.atEveryFeed ? t('yes', 'sí') : t('no', 'no')}</td>
                 </tr>
               ))}
             </tbody>
@@ -416,37 +457,74 @@ function HeldOutCard({ doc }: { doc: DemHistoryMatch }) {
 // The section.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** The section for a loaded document: four cards when it is there, the readiness state of its row and nothing drawn when it is not. */
-export function HistoryMatchSection({ history, readiness }: { history: Loaded<DemHistoryMatch>; readiness: Readiness | null | undefined }) {
+export type Study = 'seven' | 'size-law';
+
+/** The control that chooses the study: two native buttons (keyboard reachable, the current one pressed), the size-law study first. */
+function StudyControl({ studies, study, onPick }: { studies: { id: Study; doc: DemHistoryMatch }[]; study: Study; onPick: (s: Study) => void }) {
+  const lang = useShellLang();
+  const num = useNum();
+  const t = useT();
+  return (
+    <div className="cdem-controls cdem-points" role="group" aria-label={t('Study shown: which history matching of the particle simulation', 'Estudio mostrado: qué emparejamiento histórico de la simulación de partículas')} data-hm-study="">
+      {studies.map((s) => (
+        <button key={s.id} type="button" className="btn cdem-pointbtn" aria-pressed={s.id === study} data-study={s.id} onClick={() => onPick(s.id)}>
+          {pick(studyLabel(s.doc, num), lang)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The section for the loaded documents: four cards when one is there, the readiness state of its row and nothing drawn when none is. The size-law
+ * study's document (`sizeLaw`, undefined when the case index does not list it) is the default study; with both, a control chooses; with only one,
+ * that study stands alone; a size-law document that cannot be read is said so and the seven-parameter study stays.
+ */
+export function HistoryMatchSection({ history, sizeLaw, initialStudy, readiness }: { history: Loaded<DemHistoryMatch>; sizeLaw?: Loaded<DemHistoryMatch>; initialStudy?: Study; readiness: Readiness | null | undefined }) {
   const lang = useShellLang();
   const t = useT();
+  const [picked, setPicked] = useState<Study>(initialStudy ?? 'size-law');
   const view = viewState(readiness ?? null, ['dem-history-match']);
   const note = readiness !== undefined ? <NoteLine view={view} lang={lang} /> : null;
-  if (history.state === 'loading') {
+  if (history.state === 'loading' || sizeLaw?.state === 'loading') {
     return (
       <p className="caos-pending" data-state="loading" data-hm-state="loading">
         {t('Loading the history matching', 'Cargando el emparejamiento histórico')}
       </p>
     );
   }
-  if (history.state === 'unavailable' || history.state === 'error') {
+  const sizeMissing = sizeLaw !== undefined && sizeLaw.state !== 'ready' ? (
+    <p className="caos-pending" data-hm-size-law-missing="" data-state="unavailable" role={sizeLaw.state === 'error' ? 'alert' : undefined}>
+      {t('The size-law study is not available yet: ', 'El estudio de la ley de tamaño aún no está disponible: ')}
+      {sizeLaw.state === 'unavailable' ? bareReason(sizeLaw.reason, lang) : sizeLaw.state === 'error' ? <Q>{sizeLaw.error.replace(/^Error:\s*/, '')}</Q> : null}
+    </p>
+  ) : null;
+  const studies: { id: Study; doc: DemHistoryMatch }[] = [];
+  if (sizeLaw?.state === 'ready') studies.push({ id: 'size-law', doc: sizeLaw.data });
+  if (history.state === 'ready') studies.push({ id: 'seven', doc: history.data });
+  if (studies.length === 0) {
+    const bad = history as Extract<Loaded<DemHistoryMatch>, { state: 'unavailable' | 'error' }>;
     return (
       <div className="cdem-hm-missing" data-hm-state="unavailable">
-        <p className="caos-pending" data-state="unavailable" role={history.state === 'error' ? 'alert' : undefined}>
+        {sizeMissing}
+        <p className="caos-pending" data-state="unavailable" role={bad.state === 'error' ? 'alert' : undefined}>
           {t('The history matching of the particle simulation is not available yet: ', 'El emparejamiento histórico de la simulación de partículas aún no está disponible: ')}
-          {history.state === 'unavailable' ? bareReason(history.reason, lang) : <Q>{history.error.replace(/^Error:\s*/, '')}</Q>}
+          {bad.state === 'unavailable' ? bareReason(bad.reason, lang) : <Q>{bad.error.replace(/^Error:\s*/, '')}</Q>}
         </p>
         {note}
       </div>
     );
   }
-  const doc = history.data;
+  const current = studies.find((s) => s.id === picked) ?? studies[0];
+  const doc = current.doc;
   return (
-    <div className="cdem-hm-section" data-hm-state="ready" data-hm-result={doc.verdict.result}>
-      <VerdictCard doc={doc} view={view} readiness={readiness} />
-      <RegionCard doc={doc} />
-      <PlaneCard doc={doc} />
-      <HeldOutCard doc={doc} />
+    <div className="cdem-hm-section" data-hm-state="ready" data-hm-result={doc.verdict.result} data-hm-shown={current.id}>
+      {sizeMissing}
+      {studies.length > 1 && <StudyControl studies={studies} study={current.id} onPick={setPicked} />}
+      <VerdictCard key={`v-${current.id}`} doc={doc} view={view} readiness={readiness} />
+      <RegionCard key={`r-${current.id}`} doc={doc} />
+      <PlaneCard key={`p-${current.id}`} doc={doc} />
+      <HeldOutCard key={`h-${current.id}`} doc={doc} />
     </div>
   );
 }
@@ -456,9 +534,11 @@ function bareReason(reason: { en: string; es: string }, lang: 'en' | 'es'): stri
   return reason[lang].replace(/^\S+\s+(?:is not available yet|aún no está disponible):\s*/i, '').replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase());
 }
 
-/** The section of the App's view: loads the document through the case index and the readiness, and says why when it cannot; a test hands the loaded document in. */
-export function HistoryMatch({ readiness, history }: { readiness: Readiness | null | undefined; history?: Loaded<DemHistoryMatch> }) {
+/** The section of the App's view: loads the documents through the case index and the readiness, and says why when it cannot; the size-law document only when the index lists it; a test hands the loaded documents in. */
+export function HistoryMatch({ readiness, history, sizeLaw }: { readiness: Readiness | null | undefined; history?: Loaded<DemHistoryMatch>; sizeLaw?: Loaded<DemHistoryMatch> }) {
   const { index } = useView();
   const loaded = useArtifact<DemHistoryMatch>((signal) => (index ? loadDemHistoryMatch(index, signal) : new Promise<DemHistoryMatch>(() => undefined)), [index]);
-  return <HistoryMatchSection history={history ?? loaded} readiness={readiness} />;
+  const listed = index?.files.includes(DEM_HISTORY_MATCH_SIZE_LAW_PATH) ?? false;
+  const loadedSizeLaw = useArtifact<DemHistoryMatch>((signal) => (index && listed ? loadDemHistoryMatchSizeLaw(index, signal) : new Promise<DemHistoryMatch>(() => undefined)), [index, listed]);
+  return <HistoryMatchSection history={history ?? loaded} sizeLaw={sizeLaw ?? (listed ? loadedSizeLaw : undefined)} readiness={readiness} />;
 }

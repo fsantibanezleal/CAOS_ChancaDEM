@@ -187,7 +187,7 @@ export function storyHeadlines(input: StoryInputs, lang: 'en' | 'es'): Record<St
     operate = {
       headline: es ? `P80 alcanza el objetivo de ${tgt} mm tras ${mm} mm de desplazamiento` : `P80 reaches the ${tgt} mm target after ${mm} mm of setting drift`,
       summary: es
-        ? `Secante del motor en vivo en ese rango: ${n(at.secant, { digits: 3 })} mm de P80 por mm de abertura; el tiempo lo pone su velocidad de desplazamiento: el producto no afirma ninguna tasa de desgaste.`
+        ? `Secante del motor en ese rango: ${n(at.secant, { digits: 3 })} mm de P80 por mm de abertura; el tiempo sigue su velocidad: el producto no afirma tasa de desgaste.`
         : `The live engine's secant over that range: ${n(at.secant, { digits: 3 })} mm of P80 per mm of setting; the time follows your drift rate: the product asserts no wear rate.`,
       missing: false,
     };
@@ -212,6 +212,23 @@ export function headlineProblems(headline: string): string[] {
   const words = headline.trim().split(/\s+/).filter(Boolean).length;
   if (words > 12) out.push(`the headline has ${words} words; at most 12`);
   return out;
+}
+
+/** The longest line under a headline that stays on one line at 1280 px beside the story's controls, in characters: a second line
+ * takes the stage under its 80 percent of the 1280 by 800 viewport (ADR-0082). `npm run check:story` measures the share itself. */
+export const SUBLINE_MAX = 145;
+
+/** The subline of the story's header: the summary, or its first sentence when the whole would take more than one line at 1280 px (SH-022). */
+export function headerSummary(summary: string, max = SUBLINE_MAX): string {
+  if (summary.length <= max) return summary;
+  const end = summary.search(/\.\s/);
+  return end > 0 ? summary.slice(0, end + 1) : summary;
+}
+
+/** What makes a story step's subline wrong (SH-022): longer than one line at 1280 px. Empty when it is right. */
+export function sublineProblems(subline: string): string[] {
+  const length = subline.trim().length;
+  return length > SUBLINE_MAX ? [`the subline has ${length} characters; at most ${SUBLINE_MAX}`] : [];
 }
 
 /** What makes a stage's callouts wrong for ADR-0082 rule 5 (SH-007): fewer than three, or one without a value, a unit or a source. */

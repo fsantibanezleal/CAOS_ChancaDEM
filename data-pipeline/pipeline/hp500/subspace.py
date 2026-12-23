@@ -1,5 +1,5 @@
 """Three held-out predictors of the HP500 throughput and power against the setting-only line (catalog row hp500-subspace
-1.0.0): the stiff-subspace engine (A5), the multi-fidelity engine (A3) and the nested stack (A4), under the strict
+2.0.0): the stiff-subspace engine, the multi-fidelity engine and the nested stack, under the strict
 leave-one-survey-out of ``loo`` and the paired bootstrap of ``comparison``, with the accept and kill rules of the plan
 (CAOS_MANAGE ``plans/chancadem/plan-methods-2026-12.md`` decision 3) evaluated in the document.
 
@@ -7,7 +7,7 @@ THE RULES ARE FIXED BEFORE ANY RUN. Every constant below (the grids, the step, t
 before the first result and is never tuned after one. A method is accepted or killed by the rule as written; nothing here
 reads a result to choose a rule.
 
-A5, THE STIFF-SUBSPACE ENGINE. The engine's eight fitted scalars (``Hp500Scalars``) are reparameterised in the coordinates
+THE STIFF-SUBSPACE ENGINE. The engine's eight fitted scalars (``Hp500Scalars``) are reparameterised in the coordinates
 of ``crusherbayes.PRIORS``: u = 0 is the shipped calibration and one unit of u_j is one prior standard deviation of scalar j
 (its natural log for the scalars that are logs). Inside a fold, on the NINE TRAINING SURVEYS' INPUTS ONLY (css and f80, never
 a target, never the held-out survey), the Jacobian J of the engine's log throughput (and, apart, of its log power) with
@@ -21,14 +21,14 @@ the larger penalty, and every such tie is recorded. The sloppy-model concept is 
 (https://arxiv.org/abs/1501.07668); the choice of the free combinations by input-only sensitivity inside the held-out folds
 is the product's.
 
-A3, THE MULTI-FIDELITY ENGINE. y = rho engine(x) + a + b css, with engine(x) the engine at its shipped constants (the
+THE MULTI-FIDELITY ENGINE. y = rho engine(x) + a + b css, with engine(x) the engine at its shipped constants (the
 ``hp500-backbone`` document: no scalar is calibrated) and (rho, a, b) fitted by ridge toward (1, 0, 0) on the nine training
 surveys; the penalty is chosen by an inner leave-one-out over ``LAMBDA_GRID`` (ties to the larger). The ridge works on the
 dimensionless parameters (rho - 1, a / ybar, b s_css / ybar), ybar the mean and s_css the standard deviation of the training
 rows. Kennedy and O'Hagan 2000 (https://tonyohagan.co.uk/academic/abs/techrep9.html) is the autoregressive form. Tested on
 throughput; power is reported and labelled exploratory.
 
-A4, THE NESTED STACK. Members: B-lin, the line on css and f80 (``loo`` M2) and the engine (``loo`` M0), each refit on the
+THE NESTED STACK. Members: B-lin, the line on css and f80 (``loo`` M2) and the engine (``loo`` M0), each refit on the
 training rows. In each outer fold the weights on the simplex maximise sum_j log sum_m w_m N(y_j | p_mj, s_m^2) over the nine
 training surveys, p_mj the member's prediction of survey j fitted on the other eight (the inner leave-one-out) and s_m^2 the
 member's mean squared inner residual (Yao et al. 2018, https://arxiv.org/abs/1704.02030, the log score of the predictive
@@ -54,7 +54,7 @@ from ..model.crusher import evaluate, operating_from_survey
 from ..model.crusher.capacity import HP500_QREF
 from . import blin, comparison, crusherbayes, loo
 
-SCHEMA = "chancadem.hp500.subspace/v1"
+SCHEMA = "chancadem.hp500.subspace/v2"
 TARGETS = ("tph", "kW")
 BOOT_RESAMPLES, BOOT_SEED, QUANTILES = comparison.BOOT_RESAMPLES, comparison.BOOT_SEED, comparison.QUANTILES
 
@@ -73,8 +73,8 @@ EM_ITERS = 20000
 EM_TOL = 1e-12
 TIE_DECIMALS = 9
 
-A5, A3, A4, A4_CB = "A5_subspace", "A3_multifidelity", "A4_stack", "A4_stack_crusherbayes"
-ACCEPT, KILL = "accept_vs_blin", "kill_stack"
+STIFF, MULTI, STACK, STACK_CB = "stiff_subspace", "multifidelity_discrepancy", "nested_stack", "nested_stack_crusherbayes"
+ACCEPT, KILL = "accept_vs_setting_line", "kill_stack"
 NAMES = {"tph": "throughput", "kW": "power"}
 
 NO_CRUSHERBAYES = {
@@ -100,7 +100,7 @@ def _ape(pred: np.ndarray, measured: np.ndarray) -> np.ndarray:
     return 100.0 * np.abs(np.asarray(pred, dtype=float) - measured) / measured
 
 
-# ---- the survey table of the folds ------------------------------------------------------------------------------------
+# ---- the survey table of the folds -----------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Data:
     """What a fold reads: the inputs (css, f80), the measured targets ``y`` (only the training rows of a fold are read), the
@@ -140,7 +140,7 @@ def _train(n: int, i: int) -> np.ndarray:
     return loo.fold_indices(n, i, leaky=False)
 
 
-# ---- the inner choice -------------------------------------------------------------------------------------------------
+# ---- the inner choice ------------------------------------------------------------------------------------------------
 class Choice(NamedTuple):
     """The chosen candidate ``(k, lambda)``, whether several candidates tied at the best score and whether every candidate
     failed (an infinite score), in which case the smaller k and the larger penalty are chosen."""
@@ -159,7 +159,7 @@ def choose(scores: dict[tuple[int, float], float]) -> Choice:
     return Choice(tied[0], len(tied) > 1, False)
 
 
-# ---- A5: the stiff-subspace engine ------------------------------------------------------------------------------------
+# ---- the stiff-subspace engine ---------------------------------------------------------------------------------------
 _PRIORS = crusherbayes.PRIORS
 _CENTRE = np.array([p.mu for p in _PRIORS])
 _SD = np.array([p.sd for p in _PRIORS])
@@ -228,8 +228,8 @@ def _predict_u(data: Data, row: int, u: np.ndarray, col: int) -> float | None:
 
 
 def subspace_fold(data: Data, i: int) -> dict[str, dict]:
-    """A5 on survey ``i`` held out: per target the prediction and the fold's record (k, lambda, the numerical rank, the
-    singular values, z, the inner MAPE of the chosen candidate, whether it tied or fell back)."""
+    """The stiff-subspace engine on survey ``i`` held out: per target the prediction and the fold's record (k, lambda,
+    the numerical rank, the singular values, z, the inner MAPE of the chosen candidate, whether it tied or fell back)."""
     train = _train(data.n, i)
     out: dict[str, dict] = {}
     for col, t in enumerate(TARGETS):
@@ -270,7 +270,7 @@ def subspace_fold(data: Data, i: int) -> dict[str, dict]:
     return out
 
 
-# ---- A3: the multi-fidelity engine ------------------------------------------------------------------------------------
+# ---- the multi-fidelity engine ---------------------------------------------------------------------------------------
 def multifidelity_fit(data: Data, target: str, idx: np.ndarray, lam: float) -> tuple[float, float, float]:
     """(rho, a, b) of y = rho engine + a + b css on the survey rows ``idx``, ridge toward (1, 0, 0) with penalty ``lam`` on the
     dimensionless parameters (rho - 1, a / ybar, b s_css / ybar)."""
@@ -288,7 +288,8 @@ def _mf_predict(data: Data, target: str, row: int, coef: tuple[float, float, flo
 
 
 def multifidelity_fold(data: Data, i: int) -> dict[str, dict]:
-    """A3 on survey ``i`` held out: per target the prediction and the fold's record (lambda, rho, a, b, the inner MAPE)."""
+    """The multi-fidelity engine on survey ``i`` held out: per target the prediction and the fold's record (lambda, rho,
+    a, b, the inner MAPE)."""
     train = _train(data.n, i)
     out: dict[str, dict] = {}
     for t in TARGETS:
@@ -306,7 +307,7 @@ def multifidelity_fold(data: Data, i: int) -> dict[str, dict]:
     return out
 
 
-# ---- A4: the nested stack ---------------------------------------------------------------------------------------------
+# ---- the nested stack ------------------------------------------------------------------------------------------------
 MEMBERS = ("B_lin", "line_css_f80", "engine_M0")
 CRUSHERBAYES = "crusherbayes"
 
@@ -353,10 +354,10 @@ def max_l1_distance(weights: list[dict[str, float]]) -> float:
 
 
 def stack_fold(data: Data, i: int, crusherbayes_pred: dict[str, np.ndarray] | None = None) -> dict[str, dict]:
-    """A4 on survey ``i`` held out. Per target: the stack's prediction and the fold's record (the weights, the members'
-    inner residual deviations, the members' predictions of the held-out survey). ``crusherbayes_pred`` (per target, the
-    CrusherBayes held-out predictions of every survey) adds the exploratory member, whose inner predictions are the
-    document's and therefore saw the held-out survey."""
+    """The nested stack on survey ``i`` held out. Per target: the stack's prediction and the fold's record (the weights,
+    the members' inner residual deviations, the members' predictions of the held-out survey). ``crusherbayes_pred`` (per
+    target, the CrusherBayes held-out predictions of every survey) adds the exploratory member, whose inner predictions
+    are the document's and therefore saw the held-out survey."""
     train = _train(data.n, i)
     out: dict[str, dict] = {}
     for t in TARGETS:
@@ -383,7 +384,7 @@ def stack_fold(data: Data, i: int, crusherbayes_pred: dict[str, np.ndarray] | No
     return out
 
 
-# ---- the rules --------------------------------------------------------------------------------------------------------
+# ---- the rules -------------------------------------------------------------------------------------------------------
 def accept_conditions(mean_diff: float, ci_upper: float, other_diff: float) -> dict[str, bool]:
     """The accept rule of the plan on one target: the paired mean difference at most -3.0 points, the upper bound of its 95
     percent interval below 0, the other target's mean difference at most +1.0 point."""
@@ -448,7 +449,7 @@ def method_verdict(rule: str, per_target: dict[str, dict], exploratory: tuple[st
     return {"verdict": verdict, "basis": basis}
 
 
-# ---- the document -----------------------------------------------------------------------------------------------------
+# ---- the document ----------------------------------------------------------------------------------------------------
 def reference_ape(loo_doc: dict, target: str) -> np.ndarray:
     """B-lin's held-out absolute percentage errors from the LOO document, as ``comparison`` reads them."""
     block = loo_doc["loo"][target]
@@ -520,7 +521,7 @@ def _judge(method: dict, measured: dict[str, np.ndarray]) -> dict:
 
 
 def build(backbone: dict, loo_doc: dict, cb: dict | None, version: str) -> dict:
-    """The ``chancadem.hp500.subspace/v1`` document from ``hp500-backbone``, ``hp500-loo`` and, when present,
+    """The ``chancadem.hp500.subspace/v2`` document from ``hp500-backbone``, ``hp500-loo`` and, when present,
     ``hp500-crusherbayes``. Pure: no file I/O. Deterministic: no random draw but the bootstrap's seeded one."""
     data = data_from_backbone(backbone)
     n = data.n
@@ -540,16 +541,17 @@ def build(backbone: dict, loo_doc: dict, cb: dict | None, version: str) -> dict:
 
     methods = [
         collect(lambda i: subspace_fold(data, i), "The engine with its stiff directions free (singular vectors of the training "
-                "surveys' sensitivities, k and the ridge by an inner leave-one-out)", A5, ACCEPT, True, ()),
+                "surveys' sensitivities, k and the ridge by an inner leave-one-out)", STIFF, ACCEPT, True, ()),
         collect(lambda i: multifidelity_fold(data, i), "The engine at its shipped constants with a scale and two discrepancy "
-                "scalars, ridge toward (1, 0, 0)", A3, ACCEPT, True, ("kW",)),
+                "scalars, ridge toward (1, 0, 0)", MULTI, ACCEPT, True, ("kW",)),
         collect(lambda i: stack_fold(data, i), "The nested stack of B-lin, the line on css and f80 and the engine, weights by the "
-                "inner leave-one-out log predictive density", A4, KILL, True, ()),
+                "inner leave-one-out log predictive density", STACK, KILL, True, ()),
     ]
     if cb is not None:
         cbp = {t: np.array(cb["loo"][t]["pred_mean"], dtype=float) for t in TARGETS}
         methods.append(collect(lambda i: stack_fold(data, i, cbp), "The same stack with CrusherBayes as a fourth member "
-                               "(exploratory: its predictions of the training surveys saw the held-out one)", A4_CB, KILL, False, ()))
+                               "(exploratory: its predictions of the training surveys saw the held-out one)", STACK_CB,
+                               KILL, False, ()))
     return {
         "schema": SCHEMA,
         "source": dict(loo_doc["source"]),

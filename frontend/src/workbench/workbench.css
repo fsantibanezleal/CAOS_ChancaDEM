@@ -660,6 +660,14 @@
   }
 }
 
+/* On a phone the page scrolls and the choices, the player and the note above the stage took 380 px, so the view opened on text: the stage
+   comes first there, and its controls stand under it, as a player's do. */
+@media (max-width: 899px) {
+  .cdem-stack > .cdem-stage-fill {
+    order: -1;
+  }
+}
+
 /* A phone's stage is stacked (the callout cards, the section, then the size legend and the magnified zone): it takes the height of all three. */
 @media (max-width: 660px) {
   .cdem-stage-fill {
@@ -984,7 +992,7 @@
 }
 
 /* The counters of the rule table stand under their own header (m5 of the review of 2026-12-02): left-aligned, not at the right of a wide column. */
-.cdem-model [data-rules-table] td {
+.cdem-model [data-rules-table] :is(td, thead th) {
   text-align: left;
 }
 
@@ -1073,11 +1081,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* R4: each header of the verdict table lines up with its cells: the three text columns left, the numbers right. */
+/* R4: each header of the verdict tables lines up with its cells: the three text columns left, the numbers right. Only these three tables open with
+   text columns: every other table of the card keeps the shell's rule (first column left, numbers right), headers and cells alike (WK-005). */
 @media (min-width: 900px) {
-  .cdem-vt .caos-table thead th:nth-child(1),
-  .cdem-vt .caos-table thead th:nth-child(2),
-  .cdem-vt .caos-table thead th:nth-child(3),
+  :is([data-verdict-table], [data-second-case-table], [data-third-case-table]) .caos-table thead th:nth-child(-n + 3),
   .cdem-vt .caos-table td.cdem-vt-verdict {
     text-align: left;
   }
@@ -1179,6 +1186,12 @@
   .cdem-hm .caos-table thead th {
     white-space: normal;
     vertical-align: bottom;
+  }
+  /* The condition of a point is a phrase with its reason: it wraps in a column of its own. On one line, a row that fails on the throughput at
+     both feeds made the size-law table 8 px wider than its card at 1280 px (#187). */
+  .cdem-hm .caos-table td[data-met] {
+    min-width: 8rem;
+    white-space: normal;
   }
 }
 

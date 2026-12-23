@@ -15,7 +15,7 @@ import { compareCallouts, compareRows, recommend } from '../views/compare';
 import { defaultP80Target, driftCurve, driftSecant, hoursCallouts } from '../views/campaign';
 import { passCallouts } from '../views/passes';
 import { operatingOf } from '../workbench/model';
-import { calloutProblems, exitHref, headlineProblems, operateHeadlineProblems, STORY_STEPS, storyHeadlines, stepHref, type StoryInputs } from './storyModel';
+import { calloutProblems, exitHref, headerSummary, headlineProblems, operateHeadlineProblems, STORY_STEPS, storyHeadlines, stepHref, sublineProblems, type StoryInputs } from './storyModel';
 
 const derived = new URL('../../../data/derived/', import.meta.url);
 const read = <T,>(rel: string): T => JSON.parse(readFileSync(new URL(rel, derived), 'utf8')) as T;
@@ -45,6 +45,14 @@ describe('SH-005: five steps, each with a numbered headline read from the releas
       const hl = storyHeadlines(full, lang);
       for (const s of STORY_STEPS) expect(headlineProblems(hl[s.id].headline), `${lang} ${s.id}: ${hl[s.id].headline}`).toEqual([]);
     }
+  });
+  it('adversarial: SH-022, every subline stays on one line at 1280 px in both languages, and one that needs two is refused', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const hl = storyHeadlines({ ...full, comparison, comparisonReason: null }, lang);
+      for (const s of STORY_STEPS) expect(sublineProblems(headerSummary(hl[s.id].summary)), `${lang} ${s.id}: ${headerSummary(hl[s.id].summary)}`).toEqual([]);
+    }
+    // the line the site had until 0.20.000: 173 characters, two lines at 1280 px, and the stage at 77.5 percent of the viewport
+    expect(sublineProblems('Secante del motor en vivo en ese rango: 0,148 mm de P80 por mm de abertura; el tiempo lo pone su velocidad de desplazamiento: el producto no afirma ninguna tasa de desgaste.')).not.toEqual([]);
   });
   it('measure: the throughput range of the ten surveys is the backbone document’s', () => {
     const tph = backbone.surveys.map((s) => s.measured.feed_tph);

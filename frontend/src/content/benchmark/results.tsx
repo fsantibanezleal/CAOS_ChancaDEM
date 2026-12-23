@@ -233,7 +233,7 @@ export function Results() {
       <P
         en={
           <>
-            CrusherCal predicts each measured survey from the other nine, for the two measured targets, throughput and power, and grades P80 only as self-consistency because the source publishes its curves as figures <Cite id="rocha2024" />. The tables below put the models on the same folds: the calibrated backbone (M0), the backbone with a bounded residual (M1), a free-form fit (M2), the setting-only line B-lin, Morrell&apos;s size-specific energy for power, and two controls, the constant mean and a label shuffle that must not beat M0.
+            CrusherCal predicts each measured survey from the other nine, for the two measured targets, throughput and power, and grades P80 only as self-consistency because the source publishes its curves as figures <Cite id="rocha2024" />. The tables below put the models on the same folds: the calibrated backbone, the backbone with a bounded residual, a free-form fit, the setting-only line, Morrell&apos;s size-specific energy for power, and two controls, the constant mean and a label shuffle that must not beat the backbone.
             {m0 && mean ? (
               <>
                 {' '}On throughput the backbone has a strict MAPE of {f(m0.mape_pct, { decimals: 1 })} percent against {f(mean.mape_pct, { decimals: 1 })} percent for the constant mean.
@@ -243,7 +243,7 @@ export function Results() {
         }
         es={
           <>
-            CrusherCal predice cada muestreo medido a partir de los otros nueve, para las dos magnitudes medidas, capacidad y potencia, y califica el P80 sólo como autoconsistencia porque la fuente publica sus curvas como figuras <Cite id="rocha2024" />. Las tablas siguientes ponen los modelos sobre los mismos pliegues: el esqueleto calibrado (M0), el esqueleto con un residuo acotado (M1), un ajuste de forma libre (M2), la recta solo de la abertura B-lin, la energía específica por tamaño de Morrell para la potencia, y dos controles, la media constante y unas etiquetas barajadas que no deben superar a M0.
+            CrusherCal predice cada muestreo medido a partir de los otros nueve, para las dos magnitudes medidas, capacidad y potencia, y califica el P80 sólo como autoconsistencia porque la fuente publica sus curvas como figuras <Cite id="rocha2024" />. Las tablas siguientes ponen los modelos sobre los mismos pliegues: el esqueleto calibrado, el esqueleto con un residuo acotado, un ajuste de forma libre, la recta solo de la abertura, la energía específica por tamaño de Morrell para la potencia, y dos controles, la media constante y unas etiquetas barajadas que no deben superar al esqueleto.
             {m0 && mean ? (
               <>
                 {' '}En capacidad, el esqueleto tiene un MAPE estricto de {f(m0.mape_pct, { decimals: 1 })} por ciento contra {f(mean.mape_pct, { decimals: 1 })} por ciento de la media constante.

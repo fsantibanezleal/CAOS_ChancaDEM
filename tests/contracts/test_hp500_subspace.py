@@ -1,4 +1,4 @@
-"""Contract hp500-subspace 1.0.0: the stiff-subspace engine, the multi-fidelity engine and the nested stack held out on the
+"""Contract hp500-subspace 2.0.0: the stiff-subspace engine, the multi-fidelity engine and the nested stack held out on the
 ten HP500 surveys against the setting-only line (data/derived/hp500/subspace.json, written by
 data-pipeline/pipeline/hp500/subspace.py from hp500-backbone, hp500-loo and, when present, hp500-crusherbayes).
 Producer side: the committed document and the provider tree validate against the schema, equal what the producer builds
@@ -62,7 +62,7 @@ def cross_field_errors(doc: dict) -> list[str]:
             if check["passes"] != all(check["conditions"].values()):
                 found.append(f"{mid}/{t}: passes is not the conjunction of the conditions")
             num, cond = check["numbers"], check["conditions"]
-            if rule == "accept_vs_blin":
+            if rule == "accept_vs_setting_line":
                 if num["mean_diff_pts"] != block["paired"]["mean_diff_pts"] or num["ci_upper"] != block["paired"]["ci95"][1]:
                     found.append(f"{mid}/{t}: the check reads numbers other than the paired row's")
                 other = m["targets"][[x for x in subspace.TARGETS if x != t][0]]["paired"]["mean_diff_pts"]
@@ -92,9 +92,9 @@ def cross_field_errors(doc: dict) -> list[str]:
         if (rule == "kill_stack") != (m["stack"] is not None):
             found.append(f"{mid}: the stack block does not match the rule")
     ids = [m["id"] for m in doc["methods"]]
-    if ids[:3] != ["A5_subspace", "A3_multifidelity", "A4_stack"]:
-        found.append("methods: not A5, A3, A4 in order")
-    if doc["crusherbayes"]["included"] != ("A4_stack_crusherbayes" in ids):
+    if ids[:3] != ["stiff_subspace", "multifidelity_discrepancy", "nested_stack"]:
+        found.append("methods: not the stiff subspace, the multi-fidelity engine and the stack in order")
+    if doc["crusherbayes"]["included"] != ("nested_stack_crusherbayes" in ids):
         found.append("crusherbayes.included disagrees with the methods")
     if not doc["crusherbayes"]["included"] and doc["crusherbayes"]["note"] is None:
         found.append("crusherbayes: absent without a note that says so")
@@ -134,7 +134,7 @@ def test_the_consumer_reads_the_committed_document() -> None:
     """What the report, the notebooks and the posts read: per method and target the MAPE, the paired difference with its
     interval and the verdict; every one is present and typed."""
     doc = cs.load_json(COMMITTED / "subspace.json")
-    assert {m["id"] for m in doc["methods"]} >= {"A5_subspace", "A3_multifidelity", "A4_stack"}
+    assert {m["id"] for m in doc["methods"]} >= {"stiff_subspace", "multifidelity_discrepancy", "nested_stack"}
     for m in doc["methods"]:
         assert m["verdict"]["verdict"] in ("accepted", "killed", "retained", "not_evaluated")
         for t in subspace.TARGETS:
@@ -152,15 +152,15 @@ def test_adversarial_without_crusherbayes_the_stack_runs_without_that_member_and
     assert doc["crusherbayes"]["included"] is False
     assert "CrusherBayes" in doc["crusherbayes"]["note"]["en"] and "CrusherBayes" in doc["crusherbayes"]["note"]["es"]
     assert doc["inputs"]["crusherbayes"] is None
-    assert [m["id"] for m in doc["methods"]] == ["A5_subspace", "A3_multifidelity", "A4_stack"]
-    # the A5 and A3 rows do not read CrusherBayes: the same with and without it
+    assert [m["id"] for m in doc["methods"]] == ["stiff_subspace", "multifidelity_discrepancy", "nested_stack"]
+    # the stiff-subspace and multi-fidelity rows do not read CrusherBayes: the same with and without it
     assert doc["methods"][0] == built["methods"][0] and doc["methods"][1] == built["methods"][1]
     # the strict stack never reads CrusherBayes either
     assert doc["methods"][2] == built["methods"][2]
 
 
 def test_the_stack_with_crusherbayes_is_labelled_exploratory_and_not_judged(built: dict) -> None:
-    row = next(m for m in built["methods"] if m["id"] == "A4_stack_crusherbayes")
+    row = next(m for m in built["methods"] if m["id"] == "nested_stack_crusherbayes")
     assert row["leakage_free"] is False and row["verdict"]["verdict"] == "not_evaluated"
     assert "crusherbayes" in row["stack"]["tph"]["members"]
 

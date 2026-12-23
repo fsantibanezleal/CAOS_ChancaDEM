@@ -62,7 +62,11 @@ def test_the_workflow_names_the_product_and_its_real_bake():
                                     # the history-matching document from the committed wave files, after the particle document
                                     # (DM-050, 0.19.000): it reads no simulation and refreshes the index and the readiness
                                     {"script": "data-pipeline/run.py", "args": ["history-match", "--document", "--runs",
-                                                                                "data/examples/history-match", "--output", "{derived}"]}]
+                                                                                "data/examples/history-match", "--output", "{derived}"]},
+                                    # the size-law document from its own committed wave files (0.20.000), after the seven-parameter one
+                                    {"script": "data-pipeline/run.py", "args": ["history-match", "--document", "--space", "size-law",
+                                                                                "--runs", "data/examples/history-match-size-law",
+                                                                                "--output", "{derived}"]}]
     assert {"crushdem", "numba"} <= set(config["generation_modules"])
     assert [row["script"] for row in config["validators"]] == ["scripts/check_artifacts.py", "scripts/check_documents.py"]
     assert config["promote"] == ["data/derived"], "the released models live in data/derived/models; models/ holds none"
@@ -73,12 +77,12 @@ def test_the_workflow_names_the_product_and_its_real_bake():
 def test_the_bake_inputs_are_the_source_tables_and_the_models_are_trained_in_the_stage():
     config = settings()
     inputs = config["stage_inputs"]
-    waves = {f"data/examples/history-match/{name}.json" for name in
-             ("wave-01", "wave-02", "wave-03", "wave-04", "wave-04-31.5-26.5", "wave-04-16-13.2")}   # DM-050
+    waves = {f"data/examples/{study}/{name}.json" for study in ("history-match", "history-match-size-law") for name in
+             ("wave-01", "wave-02", "wave-03", "wave-04", "wave-04-31.5-26.5", "wave-04-16-13.2")}   # DM-050; the size-law study 0.20.000
     assert set(inputs) == {"data/examples/params.csv", "data/examples/hp500-surveys.csv"} | waves
     carried = [i for i in inputs if i.startswith("data/derived/models/") or i == "data/derived/model-metrics.json"]
     assert not carried, f"the release generation trains the models and writes their metrics; carrying {carried} mixes versions"
-    assert [row["args"][0] for row in config["generation"]] == ["models", "all", "dem", "history-match"]
+    assert [row["args"][0] for row in config["generation"]] == ["models", "all", "dem", "history-match", "history-match"]
     assert all((ROOT / name).is_file() for name in inputs)
 
 
@@ -174,3 +178,34 @@ def test_adversarial_the_provider_runs_without_numpy():
     done = subprocess.run([sys.executable, "-c", code, str(PROVIDER)], capture_output=True, text=True, cwd=ROOT, check=False)
     assert done.returncode == 0, done.stdout + done.stderr
     assert "readiness: current" in done.stdout
+
+
+# --- the readiness of the row dem-history-match with two documents (DM-056) ----------------------------------------------------------
+
+def _history_match_state(tmp_path: Path, **docs) -> dict:
+    """The readiness entry of the row for a derived root holding the named documents (file stem to its ``engine_version``)."""
+    from pipeline.core import readiness
+
+    derived = tmp_path / "derived"
+    (derived / "dem").mkdir(parents=True, exist_ok=True)
+    for name, version in docs.items():
+        (derived / "dem" / (name.replace("_", "-") + ".json")).write_text(json.dumps({"engine_version": version}), encoding="utf-8")
+    doc = readiness.compute(repo_root=ROOT, derived_root=derived, models_dir=derived / "models")
+    return next(e for e in doc["contracts"] if e["id"] == "dem-history-match")
+
+
+def test_adversarial_the_history_match_row_is_missing_without_the_seven_parameter_document_and_stale_when_either_was_baked_by_another_version(tmp_path):
+    """DM-056: missing when the seven-parameter document is absent (the size-law document alone does not make it available), available
+    when every present document is current, stale when any present one has another ``engine_version``."""
+    current = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    # the version of an earlier release, read from VERSION so no version literal sits in code (check_version_coherence.py)
+    major, minor, patch = (int(part) for part in current.split("."))
+    older = f"{major}.{minor - 1:02d}.{patch:03d}" if minor else f"{major - 1}.99.{patch:03d}"
+    assert _history_match_state(tmp_path / "a")["state"] == "missing"
+    assert _history_match_state(tmp_path / "b", history_match_size_law=current)["state"] == "missing"
+    assert _history_match_state(tmp_path / "c", history_match=current)["state"] == "available"
+    assert _history_match_state(tmp_path / "d", history_match=current, history_match_size_law=current)["state"] == "available"
+    old = _history_match_state(tmp_path / "e", history_match=current, history_match_size_law=older)
+    assert old["state"] == "stale" and older in old["reason"]["en"]
+    assert _history_match_state(tmp_path / "f", history_match=older, history_match_size_law=current)["state"] == "stale"
+    assert _history_match_state(tmp_path / "g", history_match=older)["state"] == "stale"
