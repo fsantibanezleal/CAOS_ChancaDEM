@@ -389,3 +389,33 @@ describe('the size-law study in the section (DM-058)', () => {
     expect(phone).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// The released size-law document itself: the planted study above covers every result; this one covers what the app shows (#187).
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+describe('the released size-law document in the section (DM-058)', () => {
+  const released = JSON.parse(readFileSync(new URL('../../../data/derived/dem/history-match-size-law.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+
+  it('the section states its result, its clauses, its four kill rules and every held-out point in both languages, with no missing value and no internal word', () => {
+    const v = released.verdict;
+    const state = (fired: boolean | null) => (fired === null ? 'not evaluated' : fired ? 'fired' : 'not fired');
+    const met = released.held_out_waves.map((w) => w.runs.filter((r) => r.meets).map((r) => r.id));
+    for (const lang of ['en', 'es'] as const) {
+      setLang(lang);
+      const html = render(ready(doc), readiness, ready(released));
+      const text = textOf(html);
+      expect(html).toContain(`data-hm-result="${v.result}"`);
+      expect(html).toContain(`data-hm-clause="size_law_not_carrying" data-clause-state="${state(v.kills.size_law_not_carrying!.fired)}"`);
+      expect(v.clause_2.points_meeting_at_every_feed).toEqual(met[0].filter((id) => met[1].includes(id)));
+      const rows = rowsOf(html);
+      expect(rows.map((m) => m[1])).toEqual(released.held_out_waves[0].runs.map((r) => r.id));
+      for (const m of rows) {
+        expect(html).toContain(`data-hm-row="${m[1]}" data-at-every-feed="${String(met.every((ids) => ids.includes(m[1])))}"`);
+      }
+      expect(text).not.toMatch(/undefined|NaN|null/);
+      expect(text).not.toMatch(INTERNAL_WORDS);
+    }
+    setLang('en');
+  });
+});

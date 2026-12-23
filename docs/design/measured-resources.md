@@ -1,7 +1,37 @@
 # Measured resources of ChancaDEM
 
 The evidence behind the numbers of the [`SDD.md`](SDD.md) sections Resources, Lanes and Deploy driver, for release 0.17.000,
-and what releases 0.19.000 and 0.18.000 measured again (the next two sections).
+and what releases 0.20.000, 0.19.000 and 0.18.000 measured again (the next three sections).
+
+## Release 0.20.000
+
+Release 0.20.000 adds one document to the bake: the size-law study of the history matching
+(`dem/history-match-size-law.json`), which the generation builds from its six committed wave files in
+`data/examples/history-match-size-law/` (requirement DM-059). Its particle document is on `crushdem` 0.11.0. Measured on
+2026-12-23 with `tools/audit/measure_command.py`, beside other sessions' work on the workstation, so the time is an upper
+figure:
+
+```
+$ (cwd .) bash scripts/local/02_generate-data.sh --release      # models, all, dem, both history matchings in one staged tree, then promoted
+bake: exit 0, 1748 s, peak 1409 MB over the processes; 89 documents valid, the set promoted
+```
+
+The nine runs on `crushdem` 0.11.0 (`.wall.json` beside each raw record): 2616, 1563 and 2757 s for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm; 4532, 2634 and 8583 s for `open_side_from_product`; 3852, 3300 and 3211 s for `fed_at_measured_rate`;
+33,047 s summed, at most five at a time with one thread each, beside the waves of the study. A session exit on
+2026-12-22 stopped four of them, which ran again from the start; only their complete runs are timed. Their memory was not
+monitored. Every raw record equals its 0.10.0 record in every value (`compare_records.py`, 9 pairs, no finding), and the document
+they give equals that of 0.19.001 but for `package.version`. They take 8,059,319 bytes in 21 files in `<data root>/chancadem/dem-runs`.
+
+The waves of the size-law study (`data/examples/history-match-size-law/`, `runs[].wall_s`), at most nine runs in parallel with one
+thread each:
+
+```
+$ (cwd .) python.exe data-pipeline/run.py history-match --space size-law --wave N --runs <training root>/chancadem-hm-size-law --feed <feed> --jobs 9 --threads 1
+```
+
+The 36 calibration runs took 130,532 s summed (605 to 9,241 s each; the longest run of a wave 7,225, 3,833, 9,241 and 4,553 s) and
+the 18 held-out runs 109,701 s (the longest 26,183 s), 240,233 s in all. Their memory was not monitored; a worker held about
+0.8 GB of committed memory.
 
 ## Release 0.19.000
 
