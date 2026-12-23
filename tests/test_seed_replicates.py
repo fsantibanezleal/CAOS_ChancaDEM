@@ -57,7 +57,7 @@ def _go(wave, seeds=(2, 3), **kw):
     return fake, sr.run_replicates(folder, 1, [FEED], seeds, fake, space=space, measured_for=lambda f: MEASURED, log=lambda s: None)[0]
 
 
-def test_every_point_of_the_wave_runs_once_at_every_seed_beside_the_waves_own_run(wave):
+def test_adversarial_every_point_of_the_wave_runs_once_at_every_seed_beside_the_waves_own_run(wave):
     folder, _, runner, doc = wave
     fake, out = _go(wave)
     assert sorted(fake.asked) == [(i, s, None) for i in range(9) for s in (2, 3)] and fake.calls == 1     # one pool for every job
@@ -75,7 +75,7 @@ def test_every_point_of_the_wave_runs_once_at_every_seed_beside_the_waves_own_ru
     hm.check_folder(folder, wave[1])                                             # the file is not read as a wave of the folder
 
 
-def test_the_key_of_a_replicate_is_the_waves_key_at_seed_one_and_another_at_any_other(tmp_path):
+def test_adversarial_the_key_of_a_replicate_is_the_waves_key_at_seed_one_and_another_at_any_other(tmp_path):
     values = RELEASED
     runner = sr.SeedRunner(tmp_path)
     if hm.installed_crushdem_version() is None:

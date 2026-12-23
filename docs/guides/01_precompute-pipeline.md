@@ -192,6 +192,19 @@ python data-pipeline/run.py history-match --products --space size-law --runs <th
 ```
 
 The file is committed beside the wave files in `data/examples/`. No rule of the study reads it: the technical report states it beside the result.
+### Replicates over seeds
+
+A wave runs each point once, with the random feed of seed 1. `seed-replicates` runs the points of an analysed wave again with other seeds and
+changes nothing else (requirements DM-060 and DM-061):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --wave 4 --seeds 2,3 --runs <folder>                        # the three feed classes
+python data-pipeline/run.py seed-replicates --space size-law --wave 4 --seeds 2,3 --runs <folder> --feed 63/52 --jobs 9   # one feed class
+```
+
+The folder holds the wave files; the runs are stored in it by key, so an interrupted command resumes when it is run again. It writes
+`replicates-wave-04.json` for the 63/52 mm feed and `replicates-wave-04-<feed>.json` for the others: every point at every seed, the wave's own run
+included, with its status, its entry under the wave's failed-run rule and its ratios to the measurement. It reads no verdict and changes no wave file.
 
 ## Check
 

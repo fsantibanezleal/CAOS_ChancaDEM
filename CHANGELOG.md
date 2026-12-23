@@ -5,6 +5,12 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 open industrial data.
 
 ## [0.20.000] · 2026-12-23
+## [Unreleased]
+
+- Added: `run.py seed-replicates` (#193, DM-060 and DM-061) runs the points of an analysed wave of the history matching again with other seeds and
+  writes them beside the wave files, with the wave's own runs and every ratio to the measurement.
+
+## [0.20.000] · 2026-12-22
 
 - Added: the size-law study is released (#185, #187): the six wave files, their product readings and `dem/history-match-size-law.json`. Its result is `killed`. Two
   runs fall inside the acceptance box at the 63/52 mm feed, three points meet the held-out condition at each finer feed, and none meets it at both. The technical report
