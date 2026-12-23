@@ -6,6 +6,12 @@ open industrial data.
 
 ## [0.20.000] · 2026-12-23
 
+- Added: the size-law study is released (#185, #187): the six wave files, their product readings and `dem/history-match-size-law.json`. Its result is `killed`. Two
+  runs fall inside the acceptance box at the 63/52 mm feed, three points meet the held-out condition at each finer feed, and none meets it at both. The technical report
+  states the study, what fails at each point and how narrow it is, in the results, the discussion and the conclusions.
+- Added: notebook 09-04 (en, es) works the size-law study beside the seven-parameter one (#187): the law with the contact of the product's case,
+  the eight-parameter document, the runs of both studies against the box, the survivors by size exponent, the held-out points at both finer feeds,
+  the four kills and the outcome, and what the two studies teach; its opening, objectives, results and summary state both.
 - Added: the product size of the runs of both history matchings beside the measured curve of their feed (#196, DM-069). `run.py history-match --products` reads the
   stored runs of a study and writes `products.json` beside its wave files, and `make_run_products.py` states it in the technical report with a table and a figure. In
   every run that completed or drained the product is coarser than the measured one at every sieve, the two runs inside the acceptance box included. No
@@ -22,6 +28,10 @@ open industrial data.
   page, is at least 40 px wide.
 - Changed: the tests of the size-law study read a planted study of their own (`tests/fixtures/dem/history-match-size-law-planted.json`), so the released
   document can take its place in the provider tree; the list of indexed files in `tests/test_pipeline_smoke.py` knows that document (#187).
+- Fixed: the README, the overview, the method cards and the Methodology citation describe this release (#195): the pinned `crushdem`, the nineteen methods of the
+  design document, the notebook topics, how the site is deployed, and two throughputs of the particle card that predate the count of escaped mass (819.5 and
+  1221.2 kg/h, not 820.0 and 1221.4). Added: a method card for the history matching, and `tests/test_documentation_facts.py`, which holds these documents to the
+  pins, the design document and the committed data (RM-016 to RM-018).
 - Fixed: `scripts/ci_local.py` reads the branch conditions of `ci.yml` (#190): a step or job whose `if:` is a conjunction that starts with
   `github.ref == 'refs/heads/<branch>'` is skipped on any other branch, as in CI (the main-only Pages steps ran on every branch and failed for want of
   `$GITHUB_ENV`), and the `KEY=VALUE` lines a step writes to `$GITHUB_ENV` reach the steps after it. Tests in `tests/test_ci_local.py`.
