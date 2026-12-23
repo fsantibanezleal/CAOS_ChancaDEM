@@ -1,0 +1,1073 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dem-seed-replicates.schema.json",
+  "title": "DemSeedReplicates",
+  "description": "Catalog row dem-seed-replicates 1.0.0: the replicates over seeds of wave 4 of the history matching of the laboratory-jaw particle simulation (crushdem), with every run their readings rest on. Written by data-pipeline/pipeline/dem/seed_document.py (python data-pipeline/run.py seed-replicates --document --space <space> --runs <folder> writes data/derived/dem/seed-replicates.json); the command reads the runs folder only and names files by file name, never by path. Every number of verdict, spread, region, confirmation and of a held-out point's condition is the reading's own. Rules the schema cannot state, checked by the contract test: every point has each seed of seeds.read once, and each confirmation point each seed of seeds.confirm once; entered counts the complete and drained runs with ratios; mean_ratios is their geometric mean and is stated only with at least thresholds.least_runs of them; meets and meets_on_mean follow thresholds.held_out; seeds_disagree follows the runs' meets; a spread is the pooled within-point variance of its own runs, variance_low <= variance <= variance_high and sd squared equals variance; points_meeting_on_mean is the intersection over the held-out feeds of the points that meet on the mean; a confirmation holds those points alone and its points_meeting is the same intersection over its new runs; accepted is true only when the result is confirmed and region.with_spread.in_box is above 0; no string is a local path; no number is infinite or not a number.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "engine_version",
+    "crushdem",
+    "study",
+    "wave",
+    "thresholds",
+    "seeds",
+    "files",
+    "measured",
+    "feeds",
+    "region",
+    "confirmation",
+    "verdict"
+  ],
+  "properties": {
+    "schema": {
+      "const": "chancadem.dem.seed-replicates/v1",
+      "description": "The document schema identifier, chancadem.dem.seed-replicates/v1."
+    },
+    "engine_version": {
+      "type": "string",
+      "description": "The product version that wrote the document (format X.XX.XXX); a version other than VERSION makes the row stale.",
+      "pattern": "^\\d+\\.\\d{2}\\.\\d{3}$"
+    },
+    "crushdem": {
+      "type": "string",
+      "description": "The version of the crushdem package that ran the replicated waves, as the files state it (comma-separated when they differ).",
+      "minLength": 1
+    },
+    "study": {
+      "type": "string",
+      "description": "The parameter space of the runs: seven parameters, or size-law with size_exponent as the eighth.",
+      "enum": [
+        "seven",
+        "size-law"
+      ]
+    },
+    "wave": {
+      "const": 4,
+      "description": "The wave whose points were run again."
+    },
+    "thresholds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The limits the readings apply.",
+      "required": [
+        "held_out",
+        "least_runs",
+        "calibration_box"
+      ],
+      "properties": {
+        "held_out": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The held-out condition.",
+          "required": [
+            "throughput_max",
+            "energy_min"
+          ],
+          "properties": {
+            "throughput_max": {
+              "type": "number",
+              "description": "Largest throughput ratio [dimensionless].",
+              "exclusiveMinimum": 0
+            },
+            "energy_min": {
+              "type": "number",
+              "description": "Smallest energy ratio [dimensionless].",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "least_runs": {
+          "type": "integer",
+          "description": "Entered runs a point needs for a mean, and for a variance [runs].",
+          "minimum": 2
+        },
+        "calibration_box": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The ratios the region must reach at once.",
+          "required": [
+            "throughput",
+            "net_power"
+          ],
+          "properties": {
+            "throughput": {
+              "type": "array",
+              "description": "Throughput ratio range [low, high], limits included [dimensionless].",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "A limit [dimensionless]."
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "net_power": {
+              "type": "array",
+              "description": "Net power ratio range [low, high], limits included [dimensionless].",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "A limit [dimensionless]."
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        }
+      }
+    },
+    "seeds": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The seeds.",
+      "required": [
+        "read",
+        "confirm"
+      ],
+      "properties": {
+        "read": {
+          "const": [
+            1,
+            2,
+            3
+          ],
+          "description": "The seeds the readings take, the wave's own run first."
+        },
+        "confirm": {
+          "const": [
+            4,
+            5,
+            6
+          ],
+          "description": "The seeds of the confirmation, none of them read before."
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The files the document was built from, by name.",
+      "required": [
+        "replicates",
+        "confirmation",
+        "waves",
+        "missing"
+      ],
+      "properties": {
+        "replicates": {
+          "type": "array",
+          "description": "The replicate files present, the calibration feed first.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A file name, never a path."
+          }
+        },
+        "confirmation": {
+          "type": "array",
+          "description": "The confirmation files the readings took; empty when there is no confirmation.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A file name, never a path."
+          }
+        },
+        "waves": {
+          "type": "array",
+          "description": "The wave files present that the readings rest on.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A file name, never a path."
+          }
+        },
+        "missing": {
+          "type": "array",
+          "description": "The files that are absent or not analysed; empty unless the result is pending.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A file name, never a path."
+          }
+        }
+      }
+    },
+    "measured": {
+      "type": "array",
+      "description": "The measurement of each feed present, the calibration feed first.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A feed's measurement.",
+        "required": [
+          "feed_class",
+          "throughput_kg_h",
+          "throughput_noise_kg_h",
+          "net_power_kw",
+          "net_power_noise_kw",
+          "net_power_source"
+        ],
+        "properties": {
+          "feed_class": {
+            "type": "string",
+            "description": "The feed size class [mm].",
+            "enum": [
+              "63/52",
+              "31.5/26.5",
+              "16/13.2"
+            ]
+          },
+          "throughput_kg_h": {
+            "type": "number",
+            "description": "Measured throughput [kg/h].",
+            "exclusiveMinimum": 0
+          },
+          "throughput_noise_kg_h": {
+            "type": "number",
+            "description": "Digitisation noise of the throughput [kg/h].",
+            "minimum": 0
+          },
+          "net_power_kw": {
+            "type": "number",
+            "description": "Measured net power [kW].",
+            "exclusiveMinimum": 0
+          },
+          "net_power_noise_kw": {
+            "type": "number",
+            "description": "Digitisation noise of the net power [kW].",
+            "minimum": 0
+          },
+          "net_power_source": {
+            "type": "string",
+            "description": "Where the source states the net power.",
+            "minLength": 1
+          }
+        }
+      },
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "feeds": {
+      "type": "array",
+      "description": "The feeds with a replicate file, the calibration feed first.",
+      "items": {
+        "description": "A feed.",
+        "oneOf": [
+          {
+            "$ref": "#/$defs/feed_calibration"
+          },
+          {
+            "$ref": "#/$defs/feed_held_out"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 3
+    },
+    "region": {
+      "description": "The calibration region read twice. Null while pending.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The two readings.",
+          "required": [
+            "as_read",
+            "with_spread"
+          ],
+          "properties": {
+            "as_read": {
+              "$ref": "#/$defs/region",
+              "description": "The region as the study read it."
+            },
+            "with_spread": {
+              "description": "The region with the variance between seeds of the calibration feed as the emulators' noise and as a term of the implausibility. Null when that feed has no spread.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/region"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "confirmation": {
+      "description": "The new runs of the chosen points and their readings. Null until the confirmation was run at both held-out feeds and when no point meets.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The confirmation.",
+          "required": [
+            "seeds",
+            "feeds",
+            "points_meeting"
+          ],
+          "properties": {
+            "seeds": {
+              "const": [
+                4,
+                5,
+                6
+              ],
+              "description": "The seeds of the new runs."
+            },
+            "feeds": {
+              "type": "array",
+              "description": "The held-out feeds.",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "A held-out feed.",
+                "required": [
+                  "feed_class",
+                  "points"
+                ],
+                "properties": {
+                  "feed_class": {
+                    "type": "string",
+                    "description": "The feed size class [mm].",
+                    "enum": [
+                      "31.5/26.5",
+                      "16/13.2"
+                    ]
+                  },
+                  "points": {
+                    "type": "array",
+                    "description": "The chosen points with their new runs, in point order.",
+                    "items": {
+                      "$ref": "#/$defs/held_point"
+                    },
+                    "minItems": 1,
+                    "maxItems": 9
+                  }
+                }
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "points_meeting": {
+              "type": "array",
+              "description": "The points that meet the condition on the mean of the new runs alone at both feeds.",
+              "items": {
+                "$ref": "#/$defs/point_id"
+              },
+              "uniqueItems": true
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The readings' outcome.",
+      "required": [
+        "result",
+        "pending_reason",
+        "readings",
+        "readings_that_differ",
+        "points_meeting_on_mean",
+        "accepted"
+      ],
+      "properties": {
+        "result": {
+          "type": "string",
+          "description": "pending while a file is missing; spread_not_carrying when no point meets on the mean at both held-out feeds; to_confirm when some do and new seeds have not run; confirmed or not_confirmed on the new runs alone.",
+          "enum": [
+            "pending",
+            "spread_not_carrying",
+            "to_confirm",
+            "confirmed",
+            "not_confirmed"
+          ]
+        },
+        "pending_reason": {
+          "description": "The missing files. Null unless the result is pending.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "readings": {
+          "description": "Held-out readings, points times held-out feeds [readings]. Null while pending.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "readings_that_differ": {
+          "description": "Readings on which two seeds disagree [readings]. Null while pending.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "points_meeting_on_mean": {
+          "description": "The points that meet on the mean at both held-out feeds. Null while pending.",
+          "anyOf": [
+            {
+              "type": "array",
+              "description": "Point ids.",
+              "items": {
+                "$ref": "#/$defs/point_id"
+              },
+              "uniqueItems": true
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted": {
+          "description": "Whether the setting is accepted: true only when confirmed and the region with the spread holds a candidate in the box. Null while pending or to_confirm.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "point_id": {
+      "type": "string",
+      "description": "A point id, p0 to p8, within its feed class: the points of the 63/52 mm feed are not those of the held-out feeds, so p3 at 63/52 mm and p3 at 16/13.2 mm are different parameter sets; the two held-out feeds run the same points.",
+      "pattern": "^p[0-8]$"
+    },
+    "ratios": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Whole-run figures over the measurement of the feed.",
+      "required": [
+        "throughput",
+        "net_power",
+        "energy"
+      ],
+      "properties": {
+        "throughput": {
+          "type": "number",
+          "description": "Throughput over the measured one [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "net_power": {
+          "type": "number",
+          "description": "Net power over the measured one [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "energy": {
+          "type": "number",
+          "description": "Energy per kilogram over the measured one: the power ratio over the throughput ratio [dimensionless].",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "values": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The parameter values of a point, the same at every seed.",
+      "required": [
+        "fracture_energy_scale",
+        "damage_gamma",
+        "restitution_ore_ore",
+        "restitution_ore_steel",
+        "rolling_friction_scale",
+        "throw_m",
+        "nip_angle_deg"
+      ],
+      "properties": {
+        "fracture_energy_scale": {
+          "type": "number",
+          "description": "Factor on the released fracture energy [dimensionless]."
+        },
+        "damage_gamma": {
+          "type": "number",
+          "description": "The damage accumulation coefficient [dimensionless]."
+        },
+        "restitution_ore_ore": {
+          "type": "number",
+          "description": "Restitution coefficient between ore particles [dimensionless]."
+        },
+        "restitution_ore_steel": {
+          "type": "number",
+          "description": "Restitution coefficient between ore and steel [dimensionless]."
+        },
+        "rolling_friction_scale": {
+          "type": "number",
+          "description": "Factor on the released rolling friction [dimensionless]."
+        },
+        "throw_m": {
+          "type": "number",
+          "description": "The throw of the moving jaw [m]."
+        },
+        "nip_angle_deg": {
+          "type": "number",
+          "description": "The nip angle [degrees]."
+        },
+        "size_exponent": {
+          "type": "number",
+          "description": "The exponent of the size dependence of the median fracture energy [dimensionless]; present exactly in a size-law study."
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One run at the calibration feed, which has no held-out condition.",
+      "required": [
+        "seed",
+        "origin",
+        "status",
+        "emulator_entry",
+        "passed_share",
+        "ratios"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "description": "The seed of the run's random feed; seed 1 is the wave's own run.",
+          "minimum": 1
+        },
+        "origin": {
+          "type": "string",
+          "description": "How the run was obtained: wave (the wave's own run), ran (simulated by the command) or loaded (read from the store).",
+          "enum": [
+            "wave",
+            "ran",
+            "loaded"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "How the simulation ended.",
+          "enum": [
+            "complete",
+            "stalled",
+            "max_strokes",
+            "max_wall_time",
+            "overlap_error",
+            "worker_error"
+          ]
+        },
+        "emulator_entry": {
+          "description": "How the run entered under the wave's failed-run rule: complete, drained or choked (a choked run's throughput is an upper bound, so it enters no mean and no spread). Null when the run gave no reading.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "complete",
+                "drained",
+                "choked"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "passed_share": {
+          "description": "The share of its batch the run passed [dimensionless]. Null when the run states no masses.",
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ratios": {
+          "description": "The ratios to the measurement. Null exactly when emulator_entry is null.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ratios"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "held_run": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One run at a held-out feed.",
+      "required": [
+        "seed",
+        "origin",
+        "status",
+        "emulator_entry",
+        "passed_share",
+        "ratios",
+        "meets"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer",
+          "description": "The seed of the run's random feed; seed 1 is the wave's own run.",
+          "minimum": 1
+        },
+        "origin": {
+          "type": "string",
+          "description": "How the run was obtained: wave (the wave's own run), ran (simulated by the command) or loaded (read from the store).",
+          "enum": [
+            "wave",
+            "ran",
+            "loaded"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "description": "How the simulation ended.",
+          "enum": [
+            "complete",
+            "stalled",
+            "max_strokes",
+            "max_wall_time",
+            "overlap_error",
+            "worker_error"
+          ]
+        },
+        "emulator_entry": {
+          "description": "How the run entered under the wave's failed-run rule: complete, drained or choked (a choked run's throughput is an upper bound, so it enters no mean and no spread). Null when the run gave no reading.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "complete",
+                "drained",
+                "choked"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "passed_share": {
+          "description": "The share of its batch the run passed [dimensionless]. Null when the run states no masses.",
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ratios": {
+          "description": "The ratios to the measurement. Null exactly when emulator_entry is null.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ratios"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "meets": {
+          "description": "Whether the run meets the held-out condition: complete or drained, throughput ratio at most thresholds.held_out.throughput_max and energy ratio at least thresholds.held_out.energy_min; false when it choked. Null when the run has no ratios.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A point of the calibration feed with its runs.",
+      "required": [
+        "id",
+        "values",
+        "runs"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/point_id"
+        },
+        "values": {
+          "$ref": "#/$defs/values"
+        },
+        "runs": {
+          "type": "array",
+          "description": "The runs of the point, in seed order, each seed once.",
+          "items": {
+            "$ref": "#/$defs/run"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "held_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A point of a held-out feed with its runs and the condition on their mean.",
+      "required": [
+        "id",
+        "values",
+        "runs",
+        "entered",
+        "mean_ratios",
+        "meets_on_mean",
+        "seeds_disagree"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/point_id"
+        },
+        "values": {
+          "$ref": "#/$defs/values"
+        },
+        "runs": {
+          "type": "array",
+          "description": "The runs of the point, in seed order, each seed once.",
+          "items": {
+            "$ref": "#/$defs/held_run"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "entered": {
+          "type": "integer",
+          "description": "The runs that entered as complete or drained [runs].",
+          "minimum": 0
+        },
+        "mean_ratios": {
+          "description": "The geometric means of the ratios of the runs that entered. Null when fewer than thresholds.least_runs entered.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ratios"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "meets_on_mean": {
+          "description": "Whether the mean ratios meet the held-out condition. Null when mean_ratios is null.",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seeds_disagree": {
+          "type": "boolean",
+          "description": "Whether one seed meets the condition and another does not."
+        }
+      }
+    },
+    "spread_quantity": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The spread of one ratio.",
+      "required": [
+        "variance",
+        "sd",
+        "variance_low",
+        "variance_high"
+      ],
+      "properties": {
+        "variance": {
+          "type": "number",
+          "description": "Pooled variance within a point of the natural logarithm of the ratio [dimensionless].",
+          "minimum": 0
+        },
+        "sd": {
+          "type": "number",
+          "description": "Its square root [dimensionless].",
+          "minimum": 0
+        },
+        "variance_low": {
+          "type": "number",
+          "description": "Lower end of the 95 percent chi-square interval of the variance [dimensionless].",
+          "minimum": 0
+        },
+        "variance_high": {
+          "type": "number",
+          "description": "Upper end of the 95 percent chi-square interval of the variance [dimensionless].",
+          "minimum": 0
+        }
+      }
+    },
+    "spread": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The variance between seeds at a feed, over the points with at least thresholds.least_runs entered runs.",
+      "required": [
+        "points",
+        "runs",
+        "degrees_of_freedom",
+        "throughput",
+        "net_power",
+        "energy"
+      ],
+      "properties": {
+        "points": {
+          "type": "integer",
+          "description": "Those points [points].",
+          "minimum": 0
+        },
+        "runs": {
+          "type": "integer",
+          "description": "Their entered runs [runs].",
+          "minimum": 0
+        },
+        "degrees_of_freedom": {
+          "type": "integer",
+          "description": "Runs minus points [dimensionless].",
+          "minimum": 0
+        },
+        "throughput": {
+          "description": "Spread of the throughput ratio. Null with no degree of freedom.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/spread_quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "net_power": {
+          "description": "Spread of the net power ratio. Null with no degree of freedom.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/spread_quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "energy": {
+          "description": "Spread of the energy ratio. Null with no degree of freedom.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/spread_quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "feed_calibration": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A calibration feed with a replicate file.",
+      "required": [
+        "feed_class",
+        "kind",
+        "spread",
+        "points"
+      ],
+      "properties": {
+        "feed_class": {
+          "type": "string",
+          "description": "The feed size class [mm].",
+          "enum": [
+            "63/52"
+          ]
+        },
+        "kind": {
+          "const": "calibration",
+          "description": "The role of the feed: calibration or held_out."
+        },
+        "spread": {
+          "$ref": "#/$defs/spread"
+        },
+        "points": {
+          "type": "array",
+          "description": "The nine points, in point order.",
+          "items": {
+            "$ref": "#/$defs/point"
+          },
+          "minItems": 9,
+          "maxItems": 9
+        }
+      }
+    },
+    "feed_held_out": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A held-out feed with a replicate file.",
+      "required": [
+        "feed_class",
+        "kind",
+        "spread",
+        "points"
+      ],
+      "properties": {
+        "feed_class": {
+          "type": "string",
+          "description": "The feed size class [mm].",
+          "enum": [
+            "31.5/26.5",
+            "16/13.2"
+          ]
+        },
+        "kind": {
+          "const": "held_out",
+          "description": "The role of the feed: calibration or held_out."
+        },
+        "spread": {
+          "$ref": "#/$defs/spread"
+        },
+        "points": {
+          "type": "array",
+          "description": "The nine points, in point order.",
+          "items": {
+            "$ref": "#/$defs/held_point"
+          },
+          "minItems": 9,
+          "maxItems": 9
+        }
+      }
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A reading of the calibration region after the four waves.",
+      "required": [
+        "candidates",
+        "non_implausible",
+        "screened_out",
+        "in_box",
+        "reason",
+        "noise_variance"
+      ],
+      "properties": {
+        "candidates": {
+          "description": "Candidate points of the space examined [points]. Null when the emulators were not fitted.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "non_implausible": {
+          "description": "Candidates not ruled out [points]. Null when the emulators were not fitted.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "screened_out": {
+          "description": "Candidates the choke screen ruled out [points]. Null when the region has no screen.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "in_box": {
+          "type": "integer",
+          "description": "Candidates not ruled out whose emulated mean ratios lie inside thresholds.calibration_box [points].",
+          "minimum": 0
+        },
+        "reason": {
+          "description": "Why there is no region. Null when there is one.",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "noise_variance": {
+          "description": "The noise variance of each emulator, on its standardized outputs [dimensionless]. Null when the emulators were not fitted.",
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Per output.",
+              "required": [
+                "throughput",
+                "net_power"
+              ],
+              "properties": {
+                "throughput": {
+                  "type": "number",
+                  "description": "Of the throughput emulator [dimensionless].",
+                  "minimum": 0
+                },
+                "net_power": {
+                  "type": "number",
+                  "description": "Of the net power emulator [dimensionless].",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

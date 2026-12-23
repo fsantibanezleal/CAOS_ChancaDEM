@@ -217,6 +217,19 @@ python data-pipeline/run.py seed-replicates --space size-law --confirm --runs <f
 
 It writes `confirmation-wave-04-<feed>.json`, and the outcome becomes `confirmed` or `not_confirmed` on those runs alone.
 
+The product reads one document of all of it (requirements DM-064 to DM-066, contract `dem-seed-replicates`):
+
+```bash
+python data-pipeline/run.py seed-replicates --document --space size-law --runs <folder>                    # data/derived/dem/seed-replicates.json
+python data-pipeline/run.py seed-replicates --document --space size-law --runs <folder> --output <root>    # <root>/dem/seed-replicates.json
+```
+
+It runs nothing and reads the folder only. It states the outcome, the variance between seeds at each feed, every point with each of its runs
+(seed, origin, status, entry, share passed and ratios, the wave's own run included), the held-out condition on the mean, the calibration region
+with and without the spread, the confirmation when it was run, the measurements, the thresholds and the names of the files. While a file is
+missing the outcome is `pending` with its name. With no replicate file, or an invalid one, it exits with status 3 and writes nothing. When the root
+has an index, the index lists the document and readiness states it.
+
 ## Check
 
 ```bash

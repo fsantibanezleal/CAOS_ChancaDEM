@@ -252,12 +252,43 @@ def run_confirmation(runs_dir: str | Path, runner, *, space: hm.Space, measured_
     return docs
 
 
+def _document_command(runs_dir: Path, output: Path | None, space: hm.Space) -> int:
+    """Build and write ``dem/seed-replicates.json`` (DM-064) and list it in the index of the same root when one exists (DM-066): 3 and
+    nothing written when the folder holds no replicate file or a file is invalid; the runs folder is only read. A folder of the other
+    space is refused (``SpaceMismatch``) before anything is built or written."""
+    from .. import __version__
+    from . import seed_document
+
+    root = output if output is not None else Path(__file__).resolve().parents[3] / "data" / "derived"
+    try:
+        hm.check_folder(runs_dir, space)
+        doc = seed_document.build(runs_dir, space, __version__)
+    except hm.SpaceMismatch as exc:
+        raise SystemExit(f"seed-replicates: {exc}") from exc
+    except (seed_document.NoReplicateFiles, ValueError) as exc:
+        print(f"seed-replicates: {exc}", file=sys.stderr)
+        return 3
+    path = seed_document.write(doc, root)
+    from ..pipeline import PipelinePaths, refresh_files, write_readiness
+
+    paths = PipelinePaths.from_output(output)
+    if (paths.manifests / "index.json").is_file():
+        refresh_files(paths)
+        write_readiness(paths)
+    v = doc["verdict"]
+    print(f"seed-replicates: document {v['result']}" + ("" if v["pending_reason"] is None else f" ({v['pending_reason']})") + f" -> {path}")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, measured_for=hm.package_measured, runner=None) -> int:
-    """``run.py seed-replicates [--space seven|size-law] --wave N --seeds 2,3 --runs <folder> [--feed F ...] [--jobs 9] [--threads 1]``, or
-    ``run.py seed-replicates [--space ...] --confirm --runs <folder> [--jobs 9] [--threads 1]``."""
+    """``run.py seed-replicates [--space seven|size-law] --wave N --seeds 2,3 --runs <folder> [--feed F ...] [--jobs 9] [--threads 1]``,
+    ``run.py seed-replicates [--space ...] --confirm --runs <folder> [--jobs 9] [--threads 1]``, or
+    ``run.py seed-replicates [--space ...] --document --runs <folder> [--output <root>]`` (DM-064: reads the folder, runs nothing)."""
     ap = argparse.ArgumentParser(prog="run.py seed-replicates", description=__doc__.split("\n\n")[0])
     ap.add_argument("--space", choices=hm.SPACES, default="seven", help="the parameter space of the runs folder")
     ap.add_argument("--confirm", action="store_true", help="run the points the readings chose again with seeds never read; takes no wave, seed or feed")
+    ap.add_argument("--document", action="store_true", help="build dem/seed-replicates.json from the folder; takes no wave, seed, feed or --confirm")
+    ap.add_argument("--output", type=Path, help="--document: the root the document is written under (default data/derived of the repository)")
     ap.add_argument("--wave", type=int, help="the analysed wave whose points run again")
     ap.add_argument("--seeds", help=f"the seeds, separated by commas (never {P.SEED}, the wave's own)")
     ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
@@ -267,15 +298,21 @@ def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, me
     args = ap.parse_args(argv)
     if args.confirm and (args.wave is not None or args.seeds or args.feed):
         ap.error("--confirm takes its wave, points, feeds and seeds from the rules: --wave, --seeds and --feed do not apply")
-    if not args.confirm and (args.wave is None or not args.seeds):
+    if args.document and (args.confirm or args.wave is not None or args.seeds is not None or args.feed):
+        ap.error("--document reads the folder: --confirm, --wave, --seeds and --feed do not apply")
+    if args.output is not None and not args.document:
+        ap.error("--output goes with --document")
+    if not args.document and not args.confirm and (args.wave is None or not args.seeds):
         ap.error("--wave and --seeds are required")
     try:
-        seeds = [] if args.confirm else [int(s) for s in args.seeds.split(",")]
+        seeds = [] if args.confirm or args.document else [int(s) for s in args.seeds.split(",")]
     except ValueError:
         ap.error("--seeds takes integers separated by commas")
     try:
         hm.require_crushdem(hm.SIZE_LAW_MIN if args.space == "size-law" else hm.SEVEN_MIN)
         space = space or hm.parameter_space(kind=args.space)
+        if args.document:
+            return _document_command(args.runs, args.output, space)
         hm.check_folder(args.runs, space)
         runner = runner or SeedRunner(args.runs, args.jobs, args.threads)
         if args.confirm:

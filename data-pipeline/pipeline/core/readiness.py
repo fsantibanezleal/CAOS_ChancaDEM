@@ -32,6 +32,7 @@ SUBSPACE_REL = "hp500/subspace.json"
 DEM_REL = "dem/jaw-lab.json"
 HISTORY_MATCH_REL = "dem/history-match.json"
 HISTORY_MATCH_SIZE_LAW_REL = "dem/history-match-size-law.json"
+SEED_REPLICATES_REL = "dem/seed-replicates.json"
 METRICS_REL = "model-metrics.json"
 STATUSES = ("real", "active")  # the catalog's status vocabulary (its Contracts section), exactly, lower case
 MODEL_SLOTS = ("surrogate-model", "anomaly-model")
@@ -59,6 +60,8 @@ T_NO_ANOMALY = ("No released autoencoder; the envelope gate answers.",
 T_NO_DEM = ("The particle simulation was not baked in this build.", "La simulación de partículas no se generó en esta versión.")
 T_NO_HISTORY_MATCH = ("The history-matching document was not built in this build.",
                       "El documento del emparejamiento histórico no se generó en esta versión.")
+T_NO_SEED_REPLICATES = ("The replicates over seeds were not built in this build.",
+                        "Las réplicas con distintas semillas no se generaron en esta versión.")
 T_DEM_PARTIAL = ("{n} of {total} particle runs (three cases at three points) did not complete.",
                 "Hay {n} de {total} corridas de partículas (tres casos en tres puntos) sin completar.")
 T_NO_METRICS = ("The models were not evaluated in this build.", "Los modelos no se evaluaron en esta versión.")
@@ -164,6 +167,7 @@ class _Facts:
         self.dem = _json(derived_root / DEM_REL)
         self.history_match = _json(derived_root / HISTORY_MATCH_REL)
         self.history_match_size_law = _json(derived_root / HISTORY_MATCH_SIZE_LAW_REL)
+        self.seed_replicates = _json(derived_root / SEED_REPLICATES_REL)
         self.slots = released_slots(models_dir)
 
 
@@ -210,8 +214,11 @@ def _rule(row: dict[str, str], f: _Facts) -> dict:
         return _entry(row, "missing", None, _fill(T_NO_DEM))
     if rid == "dem-history-match" and not isinstance(f.history_match, dict):
         return _entry(row, "missing", None, _fill(T_NO_HISTORY_MATCH))
-    doc = {**hp500, "model-metrics": f.metrics, "dem-run": f.dem, "dem-history-match": f.history_match}.get(rid)
-    if rid in (*hp500, "model-metrics", "dem-run") and isinstance(doc, dict) and _engine_version(doc) != f.version:
+    if rid == "dem-seed-replicates" and not isinstance(f.seed_replicates, dict):
+        return _entry(row, "missing", None, _fill(T_NO_SEED_REPLICATES))
+    doc = {**hp500, "model-metrics": f.metrics, "dem-run": f.dem, "dem-history-match": f.history_match,
+           "dem-seed-replicates": f.seed_replicates}.get(rid)
+    if rid in (*hp500, "model-metrics", "dem-run", "dem-seed-replicates") and isinstance(doc, dict) and _engine_version(doc) != f.version:
         return _entry(row, "stale", "real", _fill(T_STALE, engine_version=_engine_version(doc), version=f.version))
     if rid == "dem-history-match":      # DM-056: the row has two documents; any present one baked by another version makes it stale
         for other in (f.history_match, f.history_match_size_law):
