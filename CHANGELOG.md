@@ -4,7 +4,7 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
-## [0.20.000] · 2026-12-22
+## [0.20.000] · 2026-12-23
 
 - Added: the product size of the runs of both history matchings beside the measured curve of their feed (#196, DM-069). `run.py history-match --products` reads the
   stored runs of a study and writes `products.json` beside its wave files, and `make_run_products.py` states it in the technical report with a table and a figure. In

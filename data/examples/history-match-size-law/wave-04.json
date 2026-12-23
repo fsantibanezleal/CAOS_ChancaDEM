@@ -1,0 +1,1106 @@
+{
+ "schema": "chancadem.hm.wave/v1",
+ "wave": 4,
+ "feed_class": "63/52",
+ "kind": "calibration",
+ "status": "analysed",
+ "crushdem": "0.11.0",
+ "parameters": [
+  {
+   "name": "fracture_energy_scale",
+   "low": 0.5,
+   "high": 8.0,
+   "log": true,
+   "released": 1.0
+  },
+  {
+   "name": "damage_gamma",
+   "low": 0.875,
+   "high": 14.0,
+   "log": true,
+   "released": 3.5
+  },
+  {
+   "name": "restitution_ore_ore",
+   "low": 0.1,
+   "high": 0.6,
+   "log": false,
+   "released": 0.35
+  },
+  {
+   "name": "restitution_ore_steel",
+   "low": 0.1,
+   "high": 0.6,
+   "log": false,
+   "released": 0.37
+  },
+  {
+   "name": "rolling_friction_scale",
+   "low": 0.0,
+   "high": 4.0,
+   "log": false,
+   "released": 1.0
+  },
+  {
+   "name": "throw_m",
+   "low": 0.006,
+   "high": 0.012,
+   "log": false,
+   "released": 0.01
+  },
+  {
+   "name": "nip_angle_deg",
+   "low": 15.0,
+   "high": 25.0,
+   "log": false,
+   "released": 20.0
+  },
+  {
+   "name": "size_exponent",
+   "low": 1.3,
+   "high": 2.3,
+   "log": false,
+   "released": 1.82
+  }
+ ],
+ "measured": {
+  "feed_class": "63/52",
+  "throughput_kg_h": 798.6618000000001,
+  "throughput_noise_kg_h": 0.4761999999999489,
+  "net_power_kw": 0.34,
+  "net_power_noise_kw": 0.00040000000000001146,
+  "net_power_source": "text, section 3.2, p. 10: measured 0.34 kW (the Fig. 14b marker, 0.3369 kW digitised, agrees)",
+  "v_obs": {
+   "throughput": 3.5551092956228654e-07,
+   "net_power": 0.0
+  },
+  "v_disc": {
+   "throughput": 0.010000000000000002,
+   "net_power": 0.0225
+  }
+ },
+ "design": {
+  "method": "non_implausible_rejection",
+  "seed": 20261213,
+  "tries": null,
+  "candidates": 100000,
+  "non_implausible": 3291,
+  "non_implausible_share": 0.03291,
+  "source_wave": 3,
+  "points": [
+   {
+    "id": "w04-p0",
+    "values": {
+     "fracture_energy_scale": 4.602831785623446,
+     "damage_gamma": 2.8177468361599445,
+     "restitution_ore_ore": 0.429652560824591,
+     "restitution_ore_steel": 0.20954995756570235,
+     "rolling_friction_scale": 2.6410055882204277,
+     "throw_m": 0.010634775337603892,
+     "nip_angle_deg": 22.353538358968144,
+     "size_exponent": 1.3534550561819907
+    },
+    "unit": [
+     0.8006304297539999,
+     0.42179676868707805,
+     0.6593051216491821,
+     0.2190999151314047,
+     0.6602513970551069,
+     0.7724625562673153,
+     0.7353538358968146,
+     0.05345505618199076
+    ]
+   },
+   {
+    "id": "w04-p1",
+    "values": {
+     "fracture_energy_scale": 6.466071415314472,
+     "damage_gamma": 12.34871054438845,
+     "restitution_ore_ore": 0.10988017770707645,
+     "restitution_ore_steel": 0.4942968707342821,
+     "rolling_friction_scale": 0.10012287207384629,
+     "throw_m": 0.006217240187543416,
+     "nip_angle_deg": 20.17569650241464,
+     "size_exponent": 2.1634320853077473
+    },
+    "unit": [
+     0.9232223603933375,
+     0.9547333939769542,
+     0.019760355414152886,
+     0.7885937414685642,
+     0.025030718018461573,
+     0.03620669792390274,
+     0.5175696502414642,
+     0.8634320853077476
+    ]
+   },
+   {
+    "id": "w04-p2",
+    "values": {
+     "fracture_energy_scale": 6.413222530727379,
+     "damage_gamma": 1.4263358370372552,
+     "restitution_ore_ore": 0.5347854894103106,
+     "restitution_ore_steel": 0.5846757614417466,
+     "rolling_friction_scale": 3.459462508641088,
+     "throw_m": 0.006240873039429948,
+     "nip_angle_deg": 20.644413859651145,
+     "size_exponent": 2.212628410481517
+    },
+    "unit": [
+     0.9202623669353137,
+     0.1762396971511866,
+     0.8695709788206212,
+     0.9693515228834931,
+     0.864865627160272,
+     0.04014550657165794,
+     0.5644413859651147,
+     0.912628410481517
+    ]
+   },
+   {
+    "id": "w04-p3",
+    "values": {
+     "fracture_energy_scale": 4.8554732249925525,
+     "damage_gamma": 9.899375954648777,
+     "restitution_ore_ore": 0.5909856256325611,
+     "restitution_ore_steel": 0.5216295993051183,
+     "rolling_friction_scale": 0.5731690607695117,
+     "throw_m": 0.011813725580380905,
+     "nip_angle_deg": 24.855562805922762,
+     "size_exponent": 2.211188235420565
+    },
+    "unit": [
+     0.8199029776742087,
+     0.8749956650384572,
+     0.9819712512651222,
+     0.8432591986102366,
+     0.14329226519237792,
+     0.9689542633968176,
+     0.9855562805922763,
+     0.9111882354205653
+    ]
+   },
+   {
+    "id": "w04-p4",
+    "values": {
+     "fracture_energy_scale": 4.413002654049995,
+     "damage_gamma": 1.1809702213152489,
+     "restitution_ore_ore": 0.10809944799944751,
+     "restitution_ore_steel": 0.17433933692658873,
+     "rolling_friction_scale": 0.404437738557649,
+     "throw_m": 0.011518849273571592,
+     "nip_angle_deg": 23.690468738556515,
+     "size_exponent": 2.255185365798133
+    },
+    "unit": [
+     0.7854401537434769,
+     0.10815441623616218,
+     0.016198895998895013,
+     0.14867867385317746,
+     0.10110943463941224,
+     0.919808212261932,
+     0.8690468738556515,
+     0.9551853657981335
+    ]
+   },
+   {
+    "id": "w04-p5",
+    "values": {
+     "fracture_energy_scale": 7.8654276299346195,
+     "damage_gamma": 1.0040652391782992,
+     "restitution_ore_ore": 0.20209001220022485,
+     "restitution_ore_steel": 0.5744835643455758,
+     "rolling_friction_scale": 0.6299793634080024,
+     "throw_m": 0.00739146723498147,
+     "nip_angle_deg": 22.442591433915673,
+     "size_exponent": 1.355656036221316
+    },
+    "unit": [
+     0.9938813011627748,
+     0.049624522360859014,
+     0.2041800244004497,
+     0.9489671286911515,
+     0.1574948408520006,
+     0.23191120583024494,
+     0.7442591433915674,
+     0.055656036221315985
+    ]
+   },
+   {
+    "id": "w04-p6",
+    "values": {
+     "fracture_energy_scale": 4.688169780971446,
+     "damage_gamma": 5.67406693183366,
+     "restitution_ore_ore": 0.10183751516620324,
+     "restitution_ore_steel": 0.5493058854047186,
+     "rolling_friction_scale": 3.180626267575576,
+     "throw_m": 0.010997416904948739,
+     "nip_angle_deg": 22.953643434462645,
+     "size_exponent": 2.004449417816752
+    },
+    "unit": [
+     0.8072562043923776,
+     0.6742570617057698,
+     0.0036750303324064593,
+     0.8986117708094372,
+     0.795156566893894,
+     0.8329028174914564,
+     0.7953643434462646,
+     0.7044494178167523
+    ]
+   },
+   {
+    "id": "w04-p7",
+    "values": {
+     "fracture_energy_scale": 4.076911117236006,
+     "damage_gamma": 1.2547712814025413,
+     "restitution_ore_ore": 0.5289788601918669,
+     "restitution_ore_steel": 0.2461006717169328,
+     "rolling_friction_scale": 0.01204127435568747,
+     "throw_m": 0.006348102183206668,
+     "nip_angle_deg": 22.467855630971762,
+     "size_exponent": 2.2296507977140743
+    },
+    "unit": [
+     0.75686912606456,
+     0.1300173732272376,
+     0.8579577203837339,
+     0.2922013434338656,
+     0.0030103185889218675,
+     0.058017030534444625,
+     0.7467855630971764,
+     0.9296507977140744
+    ]
+   },
+   {
+    "id": "w04-p8",
+    "values": {
+     "fracture_energy_scale": 3.9047329298415785,
+     "damage_gamma": 13.283726908371332,
+     "restitution_ore_ore": 0.1334028775671345,
+     "restitution_ore_steel": 0.4265622834597622,
+     "rolling_friction_scale": 0.10583645941550524,
+     "throw_m": 0.01078512219827004,
+     "nip_angle_deg": 21.758775554984386,
+     "size_exponent": 1.3209551958077672
+    },
+    "unit": [
+     0.7413059691040134,
+     0.9810582854112725,
+     0.06680575513426901,
+     0.6531245669195245,
+     0.02645911485387631,
+     0.7975203663783401,
+     0.6758775554984386,
+     0.02095519580776717
+    ]
+   }
+  ]
+ },
+ "runs": [
+  {
+   "id": "w04-p0",
+   "values": {
+    "fracture_energy_scale": 4.602831785623446,
+    "damage_gamma": 2.8177468361599445,
+    "restitution_ore_ore": 0.429652560824591,
+    "restitution_ore_steel": 0.20954995756570235,
+    "rolling_friction_scale": 2.6410055882204277,
+    "throw_m": 0.010634775337603892,
+    "nip_angle_deg": 22.353538358968144,
+    "size_exponent": 1.3534550561819907
+   },
+   "key": "8eb26bb1669b168112806744aee6d6e9889dc33b573fa5897daab3685d8219c1",
+   "origin": "ran",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 768.9963190460256,
+   "net_power_whole_run_kw": 0.3546045873174171,
+   "wall_s": 4553.456140199967,
+   "passed_share": 0.9999999999999971,
+   "emulator_entry": "complete",
+   "throughput_upper_bound": false,
+   "rerun": null,
+   "outputs": {
+    "throughput": -0.03785139424149818,
+    "net_power": 0.04205771254356437
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 0.378507214302199
+  },
+  {
+   "id": "w04-p1",
+   "values": {
+    "fracture_energy_scale": 6.466071415314472,
+    "damage_gamma": 12.34871054438845,
+    "restitution_ore_ore": 0.10988017770707645,
+    "restitution_ore_steel": 0.4942968707342821,
+    "rolling_friction_scale": 0.10012287207384629,
+    "throw_m": 0.006217240187543416,
+    "nip_angle_deg": 20.17569650241464,
+    "size_exponent": 2.1634320853077473
+   },
+   "key": "f784c83ba77a747bbba154059da512a4a3aabb638145465cacb0c0b10c8bfceb",
+   "origin": "loaded",
+   "status": "stalled",
+   "error": null,
+   "throughput_whole_run_kg_h": 151.30672936351067,
+   "net_power_whole_run_kw": 0.06219500445905915,
+   "wall_s": 1651.8304977000225,
+   "passed_share": 0.09339933261993487,
+   "emulator_entry": "choked",
+   "throughput_upper_bound": true,
+   "rerun": null,
+   "outputs": {
+    "throughput": -1.663628480297828,
+    "net_power": -1.6986709352534648
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 16.635989091809158
+  },
+  {
+   "id": "w04-p2",
+   "values": {
+    "fracture_energy_scale": 6.413222530727379,
+    "damage_gamma": 1.4263358370372552,
+    "restitution_ore_ore": 0.5347854894103106,
+    "restitution_ore_steel": 0.5846757614417466,
+    "rolling_friction_scale": 3.459462508641088,
+    "throw_m": 0.006240873039429948,
+    "nip_angle_deg": 20.644413859651145,
+    "size_exponent": 2.212628410481517
+   },
+   "key": "1a7365eff648a87ca16305ed69ecb1733dccc4cc1b5a6f412dfc40eaaef68a80",
+   "origin": "ran",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1143.1889559141155,
+   "net_power_whole_run_kw": 0.5125341152933406,
+   "wall_s": 4123.431754400022,
+   "passed_share": 0.996895622992295,
+   "emulator_entry": "complete",
+   "throughput_upper_bound": false,
+   "rerun": null,
+   "outputs": {
+    "throughput": 0.3586393888325307,
+    "net_power": 0.4104216576129403
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 3.586330139913795
+  },
+  {
+   "id": "w04-p3",
+   "values": {
+    "fracture_energy_scale": 4.8554732249925525,
+    "damage_gamma": 9.899375954648777,
+    "restitution_ore_ore": 0.5909856256325611,
+    "restitution_ore_steel": 0.5216295993051183,
+    "rolling_friction_scale": 0.5731690607695117,
+    "throw_m": 0.011813725580380905,
+    "nip_angle_deg": 24.855562805922762,
+    "size_exponent": 2.211188235420565
+   },
+   "key": "37a936d5a85a5f81742b25bd605c441acb897d10ac31c047b2228b9432721386",
+   "origin": "loaded",
+   "status": "stalled",
+   "error": null,
+   "throughput_whole_run_kg_h": 172.7613022144023,
+   "net_power_whole_run_kw": 0.20359034332769238,
+   "wall_s": 1410.8881790000014,
+   "passed_share": 0.09331254860637388,
+   "emulator_entry": "choked",
+   "throughput_upper_bound": true,
+   "rerun": null,
+   "outputs": {
+    "throughput": -1.5310266912876085,
+    "net_power": -0.5128357636868898
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 15.309994771771144
+  },
+  {
+   "id": "w04-p4",
+   "values": {
+    "fracture_energy_scale": 4.413002654049995,
+    "damage_gamma": 1.1809702213152489,
+    "restitution_ore_ore": 0.10809944799944751,
+    "restitution_ore_steel": 0.17433933692658873,
+    "rolling_friction_scale": 0.404437738557649,
+    "throw_m": 0.011518849273571592,
+    "nip_angle_deg": 23.690468738556515,
+    "size_exponent": 2.255185365798133
+   },
+   "key": "399fea98064491c06f111af9a2a56428ac59c8599af843c6191a5ef34de6b979",
+   "origin": "ran",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1221.7698526899512,
+   "net_power_whole_run_kw": 0.3384757450853074,
+   "wall_s": 3145.579857399978,
+   "passed_share": 1.0000000000000004,
+   "emulator_entry": "complete",
+   "throughput_upper_bound": false,
+   "rerun": null,
+   "outputs": {
+    "throughput": 0.4251182083468607,
+    "net_power": -0.004493181930598927
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 4.2511065183987045
+  },
+  {
+   "id": "w04-p5",
+   "values": {
+    "fracture_energy_scale": 7.8654276299346195,
+    "damage_gamma": 1.0040652391782992,
+    "restitution_ore_ore": 0.20209001220022485,
+    "restitution_ore_steel": 0.5744835643455758,
+    "rolling_friction_scale": 0.6299793634080024,
+    "throw_m": 0.00739146723498147,
+    "nip_angle_deg": 22.442591433915673,
+    "size_exponent": 1.355656036221316
+   },
+   "key": "089acc2d34cd9d8ea93adc285ae01559c900a4b992c461434d9161ef24d7a859",
+   "origin": "ran",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1199.313841151272,
+   "net_power_whole_run_kw": 0.5379531981686899,
+   "wall_s": 3558.734305399994,
+   "passed_share": 0.9999681360645963,
+   "emulator_entry": "complete",
+   "throughput_upper_bound": false,
+   "rerun": null,
+   "outputs": {
+    "throughput": 0.4065672961365531,
+    "net_power": 0.4588259465160262
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 4.065600693733731
+  },
+  {
+   "id": "w04-p6",
+   "values": {
+    "fracture_energy_scale": 4.688169780971446,
+    "damage_gamma": 5.67406693183366,
+    "restitution_ore_ore": 0.10183751516620324,
+    "restitution_ore_steel": 0.5493058854047186,
+    "rolling_friction_scale": 3.180626267575576,
+    "throw_m": 0.010997416904948739,
+    "nip_angle_deg": 22.953643434462645,
+    "size_exponent": 2.004449417816752
+   },
+   "key": "07835793ed1c362023f601e5d503ac50716ce746d320435a623a8105e426d0d5",
+   "origin": "ran",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1089.394866090471,
+   "net_power_whole_run_kw": 0.4274266529585721,
+   "wall_s": 3436.9221249999828,
+   "passed_share": 0.9999847753652932,
+   "emulator_entry": "complete",
+   "throughput_upper_bound": false,
+   "rerun": null,
+   "outputs": {
+    "throughput": 0.3104400752761177,
+    "net_power": 0.2288370840197118
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 3.1043455718126123
+  },
+  {
+   "id": "w04-p7",
+   "values": {
+    "fracture_energy_scale": 4.076911117236006,
+    "damage_gamma": 1.2547712814025413,
+    "restitution_ore_ore": 0.5289788601918669,
+    "restitution_ore_steel": 0.2461006717169328,
+    "rolling_friction_scale": 0.01204127435568747,
+    "throw_m": 0.006348102183206668,
+    "nip_angle_deg": 22.467855630971762,
+    "size_exponent": 2.2296507977140743
+   },
+   "key": "3ab0a9faec1a8f33cc2df1e7f8a0871984cef093b0002b61259cec65c4ab7fbe",
+   "origin": "ran",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1142.1362975396437,
+   "net_power_whole_run_kw": 0.3346870972894232,
+   "wall_s": 3912.463422700006,
+   "passed_share": 0.995977672796408,
+   "emulator_entry": "complete",
+   "throughput_upper_bound": false,
+   "rerun": null,
+   "outputs": {
+    "throughput": 0.3577181558943942,
+    "net_power": -0.015749560212416594
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 3.577117974282253
+  },
+  {
+   "id": "w04-p8",
+   "values": {
+    "fracture_energy_scale": 3.9047329298415785,
+    "damage_gamma": 13.283726908371332,
+    "restitution_ore_ore": 0.1334028775671345,
+    "restitution_ore_steel": 0.4265622834597622,
+    "rolling_friction_scale": 0.10583645941550524,
+    "throw_m": 0.01078512219827004,
+    "nip_angle_deg": 21.758775554984386,
+    "size_exponent": 1.3209551958077672
+   },
+   "key": "085fc511c900d3a223169bfb3e299b341d717ed40d5626533e4b72c61105bccc",
+   "origin": "loaded",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1919.0571110598955,
+   "net_power_whole_run_kw": 0.3790029862115789,
+   "wall_s": 2780.3970217999886,
+   "passed_share": 0.9982139386261647,
+   "emulator_entry": "complete",
+   "throughput_upper_bound": false,
+   "rerun": null,
+   "outputs": {
+    "throughput": 0.8766516793494736,
+    "net_power": 0.10859846662740263
+   },
+   "used_by_emulator": true,
+   "observed_implausibility": 8.766360968022834
+  }
+ ],
+ "failed": [],
+ "emulator": {
+  "fitted_on_waves": [
+   1,
+   2,
+   3,
+   4
+  ],
+  "n_train": 24,
+  "training_runs": [
+   "w01-p0",
+   "w01-p1",
+   "w01-p2",
+   "w01-p5",
+   "w01-p6",
+   "w01-p7",
+   "w01-p8",
+   "w02-p0",
+   "w02-p2",
+   "w02-p3",
+   "w02-p6",
+   "w02-p7",
+   "w02-p8",
+   "w03-p1",
+   "w03-p4",
+   "w03-p5",
+   "w03-p8",
+   "w04-p0",
+   "w04-p2",
+   "w04-p4",
+   "w04-p5",
+   "w04-p6",
+   "w04-p7",
+   "w04-p8"
+  ],
+  "seed": 20261209,
+  "starts": 8,
+  "iterations": 300,
+  "outputs": {
+   "throughput": {
+    "hyper": {
+     "length_scale": [
+      1.065206318981752,
+      0.32116592569723273,
+      5.2445346393516825,
+      22.9660881890032,
+      44.244172297462946,
+      49.99999999999999,
+      0.5419262576523375,
+      0.38589080511539586
+     ],
+     "signal_variance": 0.1485760296279495,
+     "noise_variance": 3.788855863052731e-06,
+     "mean": 0.659848248882362,
+     "log_marginal_likelihood": 3.244007464188286,
+     "output_scale": 0.3271125128709037,
+     "start": 4
+    },
+    "leave_one_out": {
+     "n": 24,
+     "standardized_errors": [
+      -0.5589026683100379,
+      -0.9698709105006095,
+      -0.44053507648005596,
+      -0.200009596381898,
+      1.4914648180276342,
+      -0.13365373925467447,
+      1.0179981336818869,
+      1.9671532034268318,
+      -1.1306188888716122,
+      -0.23435584859686814,
+      0.2313623113363245,
+      0.6676817401508495,
+      0.5747668392250094,
+      0.6090429179127752,
+      0.5889906826473161,
+      -0.10935171354985623,
+      -0.9871825959573294,
+      -1.260224415036025,
+      -0.1236546835467751,
+      1.0145206916446992,
+      -0.49019855054787104,
+      -0.6184706649644767,
+      -0.3215242712752883,
+      0.4443759515457753
+     ],
+     "mean_square": 0.6691263621365727,
+     "max_abs": 1.9671532034268318,
+     "rmse": 0.1501290861489185
+    },
+    "training_z": [
+     0.5981373724785026,
+     0.620510441858448,
+     0.7158509147186052,
+     0.4439866926512434,
+     1.1661214100844406,
+     0.6447371914241352,
+     1.090560691081683,
+     1.0905338394949897,
+     0.6671123860060348,
+     -0.2019215243332969,
+     0.42502796008265886,
+     0.9082182264110917,
+     0.6671302439654516,
+     0.5870875362919159,
+     0.9076897785484477,
+     0.37718986664258086,
+     0.3357545413859244,
+     -0.03785139424149818,
+     0.3586393888325307,
+     0.4251182083468607,
+     0.4065672961365531,
+     0.3104400752761177,
+     0.3577181558943942,
+     0.8766516793494736
+    ]
+   },
+   "net_power": {
+    "hyper": {
+     "length_scale": [
+      0.8753110723407213,
+      43.98101986088318,
+      49.99999999999999,
+      1.963933179744908,
+      40.4163157519103,
+      3.9462112637187197,
+      0.9341692189379919,
+      6.591009466179405
+     ],
+     "signal_variance": 0.8609633607985668,
+     "noise_variance": 0.0021295549904727226,
+     "mean": -0.9667169287418256,
+     "log_marginal_likelihood": 10.138509213047861,
+     "output_scale": 0.5575957085782866,
+     "start": 6
+    },
+    "leave_one_out": {
+     "n": 24,
+     "standardized_errors": [
+      -1.5765907966012382,
+      -0.12481158182035945,
+      -0.4969990006952338,
+      0.5085207051914221,
+      0.48320694836743167,
+      -1.0482774274223274,
+      0.12182076185944989,
+      1.0828373574007777,
+      0.08243016568951081,
+      -1.394729849240149,
+      0.14249366386436416,
+      -0.8468042403558462,
+      1.1079655507373372,
+      -1.0832911036538873,
+      2.018188308569826,
+      -1.5984983627765048,
+      0.3467823220956748,
+      -0.6854716063363688,
+      -0.24760801470459662,
+      0.3854811264640558,
+      1.2217833408377885,
+      0.08178300991225862,
+      1.851576083593206,
+      -0.2938790674088611
+     ],
+     "mean_square": 0.9608159274783187,
+     "max_abs": 2.018188308569826,
+     "rmse": 0.09011086101534914
+    },
+    "training_z": [
+     -0.2263289586412245,
+     0.2796380873661044,
+     -0.9828806362947118,
+     -0.3427357070395282,
+     -0.7588080284368748,
+     0.6058781616671075,
+     -0.9466792917069679,
+     0.5909861923106334,
+     0.20606944266617486,
+     -0.13180368795491448,
+     0.11531051291616477,
+     0.5069990975282407,
+     0.04677874692777661,
+     -1.4298971986419535,
+     0.7077209771534271,
+     0.22784416235786806,
+     -0.8615373957270948,
+     0.04205771254356437,
+     0.4104216576129403,
+     -0.004493181930598927,
+     0.4588259465160262,
+     0.2288370840197118,
+     -0.015749560212416594,
+     0.10859846662740263
+    ]
+   }
+  },
+  "choke_screen": {
+   "training_runs": [
+    "w01-p0",
+    "w01-p1",
+    "w01-p2",
+    "w01-p3",
+    "w01-p4",
+    "w01-p5",
+    "w01-p6",
+    "w01-p7",
+    "w01-p8",
+    "w02-p0",
+    "w02-p1",
+    "w02-p2",
+    "w02-p3",
+    "w02-p4",
+    "w02-p5",
+    "w02-p6",
+    "w02-p7",
+    "w02-p8",
+    "w03-p0",
+    "w03-p1",
+    "w03-p2",
+    "w03-p3",
+    "w03-p4",
+    "w03-p5",
+    "w03-p6",
+    "w03-p7",
+    "w03-p8",
+    "w04-p0",
+    "w04-p1",
+    "w04-p2",
+    "w04-p3",
+    "w04-p4",
+    "w04-p5",
+    "w04-p6",
+    "w04-p7",
+    "w04-p8"
+   ],
+   "labels": [
+    1,
+    1,
+    1,
+    -1,
+    -1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    -1,
+    1,
+    1,
+    -1,
+    -1,
+    1,
+    1,
+    1,
+    -1,
+    1,
+    -1,
+    -1,
+    1,
+    1,
+    -1,
+    -1,
+    1,
+    1,
+    -1,
+    1,
+    -1,
+    1,
+    1,
+    1,
+    1,
+    1
+   ],
+   "hyper": {
+    "length_scale": [
+     49.99999999999999,
+     0.4274858333492984,
+     44.800283633620545,
+     7.816146110649306,
+     0.747531388646192,
+     0.1436215000213857,
+     0.39771510182919384,
+     17.995865777319946
+    ],
+    "signal_variance": 1.05319593836625,
+    "noise_variance": 0.0012828217325435995,
+    "mean": 0.1362078217458581,
+    "log_marginal_likelihood": -40.088670000995705,
+    "output_scale": 0.9428090415820632,
+    "start": 2
+   },
+   "leave_one_out": {
+    "n": 36,
+    "standardized_errors": [
+     0.6440365701530246,
+     -0.2294908911799656,
+     0.6703233456549462,
+     -0.4898353809366434,
+     -1.5603247999867704,
+     -0.1399192314839064,
+     0.4842474448386797,
+     0.7558738310888756,
+     -0.2791752532172131,
+     0.8930186468568401,
+     -0.32596789182504915,
+     0.06780058973593987,
+     1.1560397727915672,
+     -0.881892964069362,
+     -0.05307424572562276,
+     0.4028444821216262,
+     0.6582112645843862,
+     1.3026104866304826,
+     -1.5401158395549923,
+     -0.5710307385239161,
+     -0.8407525564112981,
+     -2.5094913551152764,
+     -0.10288967966812715,
+     -0.7141548323449272,
+     0.015301009093446291,
+     -0.29024428402559105,
+     0.7811899099486646,
+     0.16731738037191723,
+     -0.2808901848562787,
+     1.0381528150388848,
+     -2.1299370989136506,
+     -0.5215823599243534,
+     -0.024951059775481763,
+     1.2739184122876577,
+     1.5182253225317042,
+     0.7323511776928106
+    ],
+    "mean_square": 0.866341123438062,
+    "max_abs": 2.5094913551152764,
+    "rmse": 0.5955238146012414
+   }
+  }
+ },
+ "region": {
+  "candidates": 100000,
+  "non_implausible": 7983,
+  "share": 0.07983,
+  "reason": null,
+  "threshold": 3.0,
+  "predicted_ratio": {
+   "throughput": {
+    "min": 0.7580965099271986,
+    "median": 1.4748512289311704,
+    "max": 2.528250312218384
+   },
+   "net_power": {
+    "min": 0.4968428148993859,
+    "median": 1.0524086784372817,
+    "max": 1.8102464895432597
+   }
+  },
+  "parameters": {
+   "fracture_energy_scale": {
+    "min": 0.5698766800183852,
+    "max": 7.997442747866257,
+    "share_at_lower_edge": 0.0,
+    "share_at_upper_edge": 0.03757985719654265
+   },
+   "damage_gamma": {
+    "min": 0.8750614207961744,
+    "max": 13.995618042131513,
+    "share_at_lower_edge": 0.02066892145809846,
+    "share_at_upper_edge": 0.01027182763372166
+   },
+   "restitution_ore_ore": {
+    "min": 0.10002000514758039,
+    "max": 0.5998633490824069,
+    "share_at_lower_edge": 0.01828886383565076,
+    "share_at_upper_edge": 0.021796317173994738
+   },
+   "restitution_ore_steel": {
+    "min": 0.10020983495360067,
+    "max": 0.5999655926208848,
+    "share_at_lower_edge": 0.02367531003382187,
+    "share_at_upper_edge": 0.019165727170236752
+   },
+   "rolling_friction_scale": {
+    "min": 0.0004739701454363754,
+    "max": 3.999337908997531,
+    "share_at_lower_edge": 0.019666791932857322,
+    "share_at_upper_edge": 0.01941625955154704
+   },
+   "throw_m": {
+    "min": 0.006000273111649369,
+    "max": 0.01199938660951464,
+    "share_at_lower_edge": 0.007641237629963673,
+    "share_at_upper_edge": 0.01828886383565076
+   },
+   "nip_angle_deg": {
+    "min": 15.000227308773107,
+    "max": 24.999890228899872,
+    "share_at_lower_edge": 0.00688964048603282,
+    "share_at_upper_edge": 0.026305900037579856
+   },
+   "size_exponent": {
+    "min": 1.3000016773707288,
+    "max": 2.299975004114545,
+    "share_at_lower_edge": 0.03432293623950896,
+    "share_at_upper_edge": 0.026556432418890143
+   }
+  },
+  "choke_screen": {
+   "n": 36,
+   "n_choked": 12,
+   "ruled_out": 5595
+  },
+  "closest_run": {
+   "id": "w04-p0",
+   "observed_implausibility": 0.378507214302199
+  }
+ },
+ "next_wave": {
+  "possible": true,
+  "reason": null
+ },
+ "failed_run_rule": "2026-12-12-choke-screen",
+ "regions_by_rule": {
+  "2026-12-08": {
+   "n_train": 24,
+   "training_runs": [
+    "w01-p0",
+    "w01-p1",
+    "w01-p2",
+    "w01-p5",
+    "w01-p6",
+    "w01-p7",
+    "w01-p8",
+    "w02-p0",
+    "w02-p2",
+    "w02-p3",
+    "w02-p6",
+    "w02-p7",
+    "w02-p8",
+    "w03-p1",
+    "w03-p4",
+    "w03-p5",
+    "w03-p8",
+    "w04-p0",
+    "w04-p2",
+    "w04-p4",
+    "w04-p5",
+    "w04-p6",
+    "w04-p7",
+    "w04-p8"
+   ],
+   "candidates": 100000,
+   "non_implausible": 13578,
+   "share": 0.13578,
+   "reason": null,
+   "screened_out": null
+  },
+  "2026-12-12": {
+   "n_train": 34,
+   "training_runs": [
+    "w01-p0",
+    "w01-p1",
+    "w01-p2",
+    "w01-p3",
+    "w01-p4",
+    "w01-p5",
+    "w01-p6",
+    "w01-p7",
+    "w01-p8",
+    "w02-p0",
+    "w02-p2",
+    "w02-p3",
+    "w02-p4",
+    "w02-p6",
+    "w02-p7",
+    "w02-p8",
+    "w03-p0",
+    "w03-p1",
+    "w03-p2",
+    "w03-p3",
+    "w03-p4",
+    "w03-p5",
+    "w03-p6",
+    "w03-p7",
+    "w03-p8",
+    "w04-p0",
+    "w04-p1",
+    "w04-p2",
+    "w04-p3",
+    "w04-p4",
+    "w04-p5",
+    "w04-p6",
+    "w04-p7",
+    "w04-p8"
+   ],
+   "candidates": 100000,
+   "non_implausible": 41574,
+   "share": 0.41574,
+   "reason": null,
+   "screened_out": null
+  },
+  "2026-12-12-choke-screen": {
+   "n_train": 24,
+   "training_runs": [
+    "w01-p0",
+    "w01-p1",
+    "w01-p2",
+    "w01-p5",
+    "w01-p6",
+    "w01-p7",
+    "w01-p8",
+    "w02-p0",
+    "w02-p2",
+    "w02-p3",
+    "w02-p6",
+    "w02-p7",
+    "w02-p8",
+    "w03-p1",
+    "w03-p4",
+    "w03-p5",
+    "w03-p8",
+    "w04-p0",
+    "w04-p2",
+    "w04-p4",
+    "w04-p5",
+    "w04-p6",
+    "w04-p7",
+    "w04-p8"
+   ],
+   "candidates": 100000,
+   "non_implausible": 7983,
+   "share": 0.07983,
+   "reason": null,
+   "screened_out": 5595
+  }
+ }
+}

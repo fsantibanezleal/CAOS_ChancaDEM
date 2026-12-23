@@ -12,7 +12,13 @@
     "data/examples/history-match/wave-03.json",
     "data/examples/history-match/wave-04.json",
     "data/examples/history-match/wave-04-31.5-26.5.json",
-    "data/examples/history-match/wave-04-16-13.2.json"
+    "data/examples/history-match/wave-04-16-13.2.json",
+    "data/examples/history-match-size-law/wave-01.json",
+    "data/examples/history-match-size-law/wave-02.json",
+    "data/examples/history-match-size-law/wave-03.json",
+    "data/examples/history-match-size-law/wave-04.json",
+    "data/examples/history-match-size-law/wave-04-31.5-26.5.json",
+    "data/examples/history-match-size-law/wave-04-16-13.2.json"
   ],
   "stage_engine_versions": {},
   "readiness_exceptions": {"api": "missing"},
@@ -121,6 +127,19 @@
         "--document",
         "--runs",
         "data/examples/history-match",
+        "--output",
+        "{derived}"
+      ]
+    },
+    {
+      "script": "data-pipeline/run.py",
+      "args": [
+        "history-match",
+        "--document",
+        "--space",
+        "size-law",
+        "--runs",
+        "data/examples/history-match-size-law",
         "--output",
         "{derived}"
       ]
