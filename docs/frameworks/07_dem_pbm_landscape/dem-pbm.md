@@ -4,8 +4,8 @@
 
 The discrete element method (DEM) resolves a crusher chamber as flowing, colliding spheres under contact laws. Breakage is by
 particle replacement: a sphere that meets its breakage criterion is removed and replaced by smaller spheres. ChancaDEM runs
-it, offline, through the published package `crushdem` 0.8.0
-([PyPI](https://pypi.org/project/crushdem/0.8.0/), a separate repository; the product declares no package of its own), on one
+it, offline, through the published package `crushdem` 0.11.0
+([PyPI](https://pypi.org/project/crushdem/0.11.0/), a separate repository; the product declares no package of its own), on one
 laboratory jaw crusher in three cases of its model (the product's case, fed by level with the chamber kept full to its feed
 opening; a second case, a calibration of the open side; and a third case, a calibration that releases the batch at the measured
 throughput of its feed class, whose throughput is therefore imposed and not predicted), and compares it
@@ -105,7 +105,7 @@ its feed and carry the decision `imposed`, not judged; its three net powers and 
 | 63/52 | measurement | 798.7 | 0.340 | 8.60 |
 | | particle simulation, product's case | 2649 (+232 percent, not met) | 0.203 (-40.1 percent, not met, not resolved) | 4.71 (-45.2 percent, not met) |
 | | second case (calibration) | 1612 (+102 percent, not met) | 0.139 (-59.1 percent, not met) | 5.89 (-31.5 percent, not met; not held out) |
-| | third case (calibration) | 820.0 (imposed: fed at 798.7) | 0.0438 (-87.1 percent, not met) | 4.45 (-48.3 percent, not met) |
+| | third case (calibration) | 819.5 (imposed: fed at 798.7) | 0.0438 (-87.1 percent, not met) | 4.45 (-48.3 percent, not met) |
 | | population balance | 547.0 (-31.5 percent, not met) | no result | 10.56 (+22.7 percent, not met) |
 | 31.5/26.5 | measurement | 937.2 | 0.1656 | 4.02 |
 | | particle simulation, product's case | 2482 (+165 percent, not met) | 0.152 (-8.0 percent, met, resolved) | 2.25 (-44.1 percent, not met) |
@@ -115,7 +115,7 @@ its feed and carry the decision `imposed`, not judged; its three net powers and 
 | 16/13.2 | measurement | 1220.4 | 0.1346 | 1.99 |
 | | particle simulation, product's case | 2739 (+124 percent, not met) | 0.0769 (-42.8 percent, not met) | 1.03 (-48.4 percent, not met) |
 | | second case (calibration) | 1125 (-7.8 percent, met, not resolved) | 0.0890 (-33.8 percent, not met) | 1.45 (-26.9 percent, not met; not held out) |
-| | third case (calibration) | 1221.4 (imposed: fed at 1220.4) | 0.0188 (-86.0 percent, not met) | 1.02 (-48.7 percent, not met) |
+| | third case (calibration) | 1221.2 (imposed: fed at 1220.4) | 0.0188 (-86.0 percent, not met) | 1.02 (-48.7 percent, not met) |
 | | population balance | 876.7 (-28.2 percent, not met) | no result | 1.64 (-17.6 percent, not met) |
 
 - The three runs of the product's case complete in 57, 58 and 48 strokes, and no stroke of a steady window is above the
@@ -143,7 +143,7 @@ its feed and carry the decision `imposed`, not judged; its three net powers and 
   against 7.1 to 7.8 mm).
 - The third case, a calibration of the feed: released at the measured throughput, the chamber keeps up at the three feeds: the
   hold-up stays bounded (at most 0.49, 0.28 and 0.51 kg against 2.34, 2.18 and 2.21 kg in the product's case) and every run ends
-  with nothing pending. The window throughput is 820.0 kg/h against 798.7 set at the coarse feed, 1221.4 against 1220.4 at the
+  with nothing pending. The window throughput is 819.5 kg/h against 798.7 set at the coarse feed, 1221.2 against 1220.4 at the
   fine one and 5.3 percent below its rate at the middle feed (887.2 against 937.2 kg/h), inside one standard error of the window
   mean, in the run with the smallest hold-up; the level held the feed back at 11878, 17067 and 92961 services. At the measured throughput the model's jaw does a small part
   of the measured work: 0.0438, 0.0494 and 0.0188 kW against 0.340, 0.166 and 0.135 kW, an energy per kilogram of 192, 200 and 55
@@ -154,7 +154,7 @@ its feed and carry the decision `imposed`, not judged; its three net powers and 
   ore; its reduction ratio is outside the band at the three points. It states no power because no work index, A, b or fracture
   energy of the ore is published. Its energy per breakage event is the engine's own rule, 0.033 times the throw (mm) times the
   speed (rpm) over 350, in kWh/t (0.339 kWh/t here), written for the plant machines and applied unchanged.
-- The result is about the particle simulation as `crushdem` 0.8.0 implements it, not a refutation of the published study: the
+- The result is about the particle simulation as `crushdem` implements it, not a refutation of the published study: the
   paper reports very good agreement of its own simulation with its measurements (for the 63/52 mm feed 0.32 kW simulated against
   0.34 kW measured, page 10, which is 5.9 percent low; its simulated throughput curve of Fig. 14a reads about 890 kg/h there
   against 799 measured, about 11 percent high by a by-eye reading). That simulation breaks a particle at a threshold force and
@@ -165,9 +165,7 @@ its feed and carry the decision `imposed`, not judged; its three net powers and 
   them accounts for the departure is not isolated by this document.
 
 Reproduce: `python data-pipeline/run.py dem --runs <folder> --jobs 3` in `.venv-pipeline` (guide
-[01](../../guides/01_precompute-pipeline.md)); the nine runs took, single-threaded each and four at a time on the bake's machine,
-4283, 2536 and 3890 s of wall time for the product's case at the three feeds, 6587, 4118 and 10064 s for the second case and
-4006, 2817 and 2700 s for the third case.
+[01](../../guides/01_precompute-pipeline.md), which gives the wall times of the nine runs at each release: they are hours).
 
 ## Where it stops being valid
 
@@ -217,4 +215,4 @@ verdicts follow the bands, the population-balance block is the engine at the poi
 - Quist and Evertsson 2016, [doi:10.1016/j.mineng.2015.11.004](https://doi.org/10.1016/j.mineng.2015.11.004) (bonded particles, a cone)
 - Johansson et al. 2017, [doi:10.1016/j.mineng.2016.09.015](https://doi.org/10.1016/j.mineng.2016.09.015) (DEM against laboratory experiments)
 - Tsuji et al. 1992, Mindlin 1949, Cundall and Strack 1979 (above)
-- `crushdem` 0.8.0, [pypi.org/project/crushdem/0.8.0](https://pypi.org/project/crushdem/0.8.0/), the engine of this release, with its study of the feed; `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/), the release of its earlier study of the laboratory jaw case; the STUDY document in the `docs` folder of [its development repository](https://github.com/fsantibanezleal/CAOS_CrushDEM), which is not public at this release (copies of the study's record and of the package's earlier validation record are in `manuscripts/comminution-studio/data/`)
+- `crushdem` 0.11.0, [pypi.org/project/crushdem/0.11.0](https://pypi.org/project/crushdem/0.11.0/), the engine of this release; `crushdem` 0.8.0, [pypi.org/project/crushdem/0.8.0](https://pypi.org/project/crushdem/0.8.0/), the release of its study of the feed; `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/), the release of its earlier study of the laboratory jaw case; the STUDY document in the `docs` folder of [its development repository](https://github.com/fsantibanezleal/CAOS_CrushDEM), which is not public at this release (copies of the study's record and of the package's earlier validation record are in `manuscripts/comminution-studio/data/`)

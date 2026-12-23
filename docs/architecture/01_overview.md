@@ -29,9 +29,12 @@ raw tables (data/examples/*.csv)
   expected ranges and the units gate                  core/expect.py, core/unit_gate.py
   contract 2 (index, manifests, traces)               core/manifest.py, core/trace.py
   HP500 documents (backbone, CrusherCal,              hp500/backbone.py, hp500/loo.py,
-    CrusherBayes, the paired comparison)              hp500/crusherbayes.py, hp500/comparison.py
+    CrusherBayes, the paired comparison,              hp500/crusherbayes.py, hp500/comparison.py,
+    the reparameterised engines)                      hp500/subspace.py
   models (train, evaluate)                            stages/train.py, stages/evaluate.py   [run.py models]
-  particle simulation, laboratory jaw (dem-run)       stages/dem.py, dem/, crushdem 0.8.0   [run.py dem]
+  particle simulation, laboratory jaw (dem-run)       stages/dem.py, dem/, crushdem 0.11.0  [run.py dem]
+  history matching of its settings                    dem/history_match.py, dem/hm_document.py
+    (dem-history-match, from committed wave files)    [run.py history-match --document]
   readiness                                           core/readiness.py
 committed into data/derived/
   copied exactly as declared into the site            frontend/scripts/copy-data.mjs
@@ -43,11 +46,13 @@ which cases are light enough to re-run live; in the committed bake all 27 are.
 
 ## The method ladder
 
-Twelve methods, classical to learned, each with an acceptance criterion and a gate (the table is in the SDD,
-Method ladder): the Rosin-Rammler feed on the sieve grid (M1), the JKMRC $`t_{10}`$ and Austin breakage (M2), the Andersen
+Nineteen rows, each with an acceptance criterion and a gate (the table is in the SDD, Method ladder): the Rosin-Rammler feed on the sieve grid (M1), the JKMRC $`t_{10}`$ and Austin breakage (M2), the Andersen
 and Napier-Munn classification (M3), the Whiten population balance (M4), the Evertsson capacity (M5), the regimes and
 nip angle (M6), Bond power (M7), the HP500 calibration (M8), the envelope gate (M9), CrusherCal (M10), the surrogate
-MLP (M11) and the denoising autoencoder (M12). Each has a card in [frameworks](../frameworks.md).
+MLP (M11), the denoising autoencoder (M12), the campaign view (M13), Morrell's size-specific energy (M14), the setting-only
+power line every calibration is compared with (B-lin), the laboratory-jaw module (M15), the particle simulation of that jaw
+(M16), the history matching of its settings (M17) and CrusherBayes, the Bayesian calibration of the engine with a structural
+discrepancy (BS-2). Each has a card in [frameworks](../frameworks.md).
 
 ## The workbench
 

@@ -43,7 +43,10 @@ in parallel and `--threads` (default 1) the threads each run may use (only the 1
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
 product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
-the command left it. The nine runs of the 0.19.000 bake, on `crushdem` 0.10.0, took 5451, 3653 and 5517 s of wall time for
+the command left it. The nine runs of the 0.20.000 bake, on `crushdem` 0.11.0, took 2616, 1563 and 2757 s of wall time for
+`single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 4532, 2634 and 8583 s for `open_side_from_product` and 3852, 3300 and
+3211 s for `fed_at_measured_rate` (33047 s, about 9.2 hours, for the nine, at most five at a time with one thread each beside the
+waves of the size-law study). The nine runs of the 0.19.000 bake, on `crushdem` 0.10.0, took 5451, 3653 and 5517 s of wall time for
 `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 8349, 5726 and 14634 s for `open_side_from_product` and 6508, 5374 and
 5146 s for `fed_at_measured_rate` (60358 s, about 16.8 hours, for the nine; all nine started together with `--jobs 9 --threads 1`
 beside the history-matching waves and other work, and the stage took 244 minutes of wall clock). The nine runs of the 0.18.000 bake, on `crushdem` 0.9.1 and unthrottled, took 3690, 2295 and 3403 s of

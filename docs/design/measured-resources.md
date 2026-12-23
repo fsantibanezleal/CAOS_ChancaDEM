@@ -8,7 +8,7 @@ and what releases 0.20.000, 0.19.000 and 0.18.000 measured again (the next three
 Release 0.20.000 adds one document to the bake: the size-law study of the history matching
 (`dem/history-match-size-law.json`), which the generation builds from its six committed wave files in
 `data/examples/history-match-size-law/` (requirement DM-059). Its particle document is on `crushdem` 0.11.0. Measured on
-2026-12-23 with `tools/audit/measure_command.py`, beside other sessions' work on the workstation, so the time is an upper
+2026-12-23 with `tools/audit/measure_command.py`, beside the particle runs of the next studies on the same machine, so the time is an upper
 figure:
 
 ```
