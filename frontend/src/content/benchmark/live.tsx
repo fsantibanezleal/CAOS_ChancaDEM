@@ -153,6 +153,9 @@ function Panel({ manifest, loo }: { manifest: CaseManifest; loo: Hp500Loo }) {
   );
 }
 
+/** The choices of the survey: each chip carries the survey's name, as the tables and the App do. Its number alone made a chip 30 px wide. */
+export const surveyOptions = (surveys: readonly CaseManifest[]) => surveys.map((m) => ({ id: m.case_id, label: { en: m.case_id, es: m.case_id }, hint: m.title }));
+
 function Picker({ surveys, loo }: { surveys: CaseManifest[]; loo: Hp500Loo }) {
   const t = useT();
   const [pick, setPick] = useState<string | null>(null);
@@ -164,7 +167,7 @@ function Picker({ surveys, loo }: { surveys: CaseManifest[]; loo: Hp500Loo }) {
         label={{ en: 'Survey (Metso HP500 at Minas Rio)', es: 'Muestreo (Metso HP500 en Minas Rio)' }}
         value={selected.case_id}
         onChange={setPick}
-        options={surveys.map((m) => ({ id: m.case_id, label: { en: String(m.measured?.survey ?? m.case_id), es: String(m.measured?.survey ?? m.case_id) }, hint: m.title }))}
+        options={surveyOptions(surveys)}
       />
       <p className="caos-plot-note">{t('Nothing leaves this page: the engines run in your browser on the committed documents.', 'Nada sale de esta página: los motores corren en su navegador sobre los documentos versionados.')}</p>
       <Panel key={selected.case_id} manifest={selected} loo={loo} />
