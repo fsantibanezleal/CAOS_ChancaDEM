@@ -8,6 +8,8 @@ data/examples/history-match-size-law/:
                                         (``run.py history-match --products``)
   wave-0N.json, wave-04-<feed>.json     the throughput, the net power and the entry of the same runs, and the measurement of each feed
 
+and, from data/derived/dem/jaw-lab.json, the product of the case and of its second case, which differ by the throw alone.
+
 A run counts when it completed or drained: a choked run passed a part of its batch and its product is that of the part.
 
 Writes (nothing when a study has no products.json: one line says which):
@@ -40,6 +42,7 @@ from pipeline.dem import hm_document as hd  # noqa: E402
 from pipeline.dem import hm_products as pr  # noqa: E402
 
 STUDIES = {"seven parameters": ROOT / "data" / "examples" / "history-match", "with the size exponent": ROOT / "data" / "examples" / "history-match-size-law"}
+DEM = ROOT / "data" / "derived" / "dem" / "jaw-lab.json"
 FEED_STEM = {"63/52": "Coarse", "31.5/26.5": "Mid", "16/13.2": "Fine"}
 SIEVES = {6.7: "Six", 13.2: "Top"}          # near the measured P80, and the sieve all of the measured product passes
 INK, GRID, BLUE, GREY = "#1a1a2e", "#d8d8e0", "#1b6ca8", "#b4b4c0"
@@ -113,6 +116,12 @@ def numbers(runs: list[dict]) -> list[str]:
         x = [r["values"][parameter] for r in at]
         mac(f"hmpRhoPass{name}", f"\\ensuremath{{{rank_correlation(x, fine):+.2f}}}")
         mac(f"hmpRhoEnergy{name}", f"\\ensuremath{{{rank_correlation(x, [r['energy'] for r in at]):+.2f}}}")
+    for point in json.loads(DEM.read_text(encoding="utf-8"))["points"]:          # what a smaller throw alone does: the case and its second case
+        stem = FEED_STEM[point["feed_class"]]
+        for size, name in SIEVES.items():
+            for what, block in (("Case", "simulation"), ("Second", "second_case")):
+                curve = point[block]["product"]
+                mac(f"hmp{what}{name}{stem}", f"{curve['passing_pct'][curve['sieves_mm'].index(size)]:.0f}")
     return m
 
 

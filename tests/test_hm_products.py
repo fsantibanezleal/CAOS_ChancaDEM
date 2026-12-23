@@ -125,6 +125,12 @@ def test_the_report_counts_the_runs_that_completed_or_drained_and_states_their_g
     assert int(m["hmpRuns"]) == 2 * n < 2 * len(entries)                               # a choked run is not a product of the batch
     assert (m["hmpGapMin"], m["hmpGapMax"], m["hmpFiner"]) == ("12", "40", "none")
     assert (m["hmpMeasSixCoarse"], m["hmpSimSixMaxCoarse"], m["hmpGapMinMid"]) == ("75", "63", "30")
+    # what the smaller throw alone does is read from the committed particle document, at the same two sieves
+    points = {p["feed_class"]: p for p in json.loads((ROOT / "data/derived/dem/jaw-lab.json").read_text(encoding="utf-8"))["points"]}
+    for feed, stem in (("63/52", "Coarse"), ("31.5/26.5", "Mid"), ("16/13.2", "Fine")):
+        for what, block in (("Case", "simulation"), ("Second", "second_case")):
+            curve = dict(zip(points[feed][block]["product"]["sieves_mm"], points[feed][block]["product"]["passing_pct"], strict=True))
+            assert (m[f"hmp{what}Six{stem}"], m[f"hmp{what}Top{stem}"]) == (f"{curve[6.7]:.0f}", f"{curve[13.2]:.0f}")
     assert (tmp / "figures" / "fig-hm-product.pdf").stat().st_size > 5000 and (tmp / "tables" / "tab-hm-product.tex").read_text(encoding="utf-8").count("seven parameters") == 3
 
 
