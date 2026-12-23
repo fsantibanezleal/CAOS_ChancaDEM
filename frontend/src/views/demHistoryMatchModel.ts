@@ -97,10 +97,10 @@ function clause1Row(doc: DemHistoryMatch, num: Num): VerdictRow {
   const title = both('Clause 1: the region reaches the measurement', 'Cláusula 1: la región alcanza la medición');
   if (c.met === null || c.in_box === null || c.survivors === null) return { id: 'clause_1', state: 'not evaluated', title, evidence: NOT_EVALUATED_CLAUSE_1 };
   const share = c.in_box_share_of_region === null ? DASH : num(c.in_box_share_of_region * 100, { decimals: 1 });
-  const observedEn = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Observed runs in the box: ${c.runs_in_box.join(', ')}.` : ' No observed calibration run lies in the box';
-  const observedEs = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Corridas observadas en la caja: ${c.runs_in_box.join(', ')}.` : ' Ninguna corrida de calibración observada está en la caja';
-  const closestEn = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; the closest, ${c.closest_run.id}, has an implausibility of ${num(c.closest_run.observed_implausibility, { digits: 3 })} against the cutoff of ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
-  const closestEs = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; la más cercana, ${c.closest_run.id}, tiene una implausibilidad de ${num(c.closest_run.observed_implausibility, { digits: 3 })} frente al corte de ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
+  const observedEn = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Observed runs in the box: ${c.runs_in_box.join(', ')}.` : ' No calibration run that completed or drained lies in the box';
+  const observedEs = c.runs_in_box === null ? '' : c.runs_in_box.length > 0 ? ` Corridas observadas en la caja: ${c.runs_in_box.join(', ')}.` : ' Ninguna corrida de calibración completa o drenada está en la caja';
+  const closestEn = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; the closest of them, ${c.closest_run.id}, has an implausibility of ${num(c.closest_run.observed_implausibility, { digits: 3 })} against the cutoff of ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
+  const closestEs = c.runs_in_box !== null && c.runs_in_box.length === 0 ? (c.closest_run ? `; la más cercana de ellas, ${c.closest_run.id}, tiene una implausibilidad de ${num(c.closest_run.observed_implausibility, { digits: 3 })} frente al corte de ${num(doc.thresholds.implausibility_cutoff, { digits: 3 })}.` : '.') : '';
   return {
     id: 'clause_1',
     state: c.met ? 'met' : 'not met',

@@ -1111,6 +1111,7 @@ def schema_words(cid: str, text: str) -> str:
         order = "in the order " + ", ".join("A" + n for n in "534")   # the methods by their ladder ids
         text = text.replace(order + " and the exploratory stack", "in the order: the stiff-subspace engine, the multi-fidelity "
                             "engine, the nested stack, and the exploratory stack")
+    text = re.sub(r" \([A-Z]{2}-\d{3}\)", "", text)   # a requirement id of the design document, which no reader of the report has
     if cid == "dem-history-match":
         text = text.replace(" (decision 2 of the coordination plan of the study)", "")
     return text
@@ -2293,6 +2294,9 @@ def tab_dem_feed_study() -> None:
             mac += [f"\\newcommand{{\\demFeed{w}CoarseQmin}}{{{min(qs):.0f}}}", f"\\newcommand{{\\demFeed{w}CoarseQmax}}{{{max(qs):.0f}}}",
                     f"\\newcommand{{\\demFeed{w}CoarseQspreadPct}}{{{100 * (max(qs) - min(qs)) / mean:.1f}}}",
                     f"\\newcommand{{\\demFeed{w}CoarseQspreadKgH}}{{{max(qs) - min(qs):.0f}}}"]
+            whole = [r["analysis"]["throughput_whole_run_kg_h"] for r in coarse if q_of(r) is not None]   # what the held-out condition reads
+            mac.append(f"\\newcommand{{\\demFeed{w}CoarseQwholeSpreadPct}}"
+                       f"{{{100 * (max(whole) - min(whole)) / (sum(whole) / len(whole)):.1f}}}")
         done = [r for r in coarse if r["status"] == "complete"]
         qd = [q_of(r) for r in done if q_of(r) is not None]
         if qd:   # the coarse seeds that completed (the runs fed at once that stall carry a window of the strokes before their stop)

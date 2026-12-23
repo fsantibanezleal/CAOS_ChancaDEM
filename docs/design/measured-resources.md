@@ -16,6 +16,11 @@ $ (cwd .) bash scripts/local/02_generate-data.sh --release      # models, all, d
 bake: exit 0, 1748 s, peak 1409 MB over the processes; 89 documents valid, the set promoted
 ```
 
+A second bake of the release ran the same day in a separate copy of the repository, from the training of the models to the documents
+(`02_generate-data.sh --release`, stored particle runs). Its 74 files under `data/derived` equal the committed ones byte for byte, the
+`.onnx` files included; the document of the size-law study was built again there after its last run (the copy's first build held a
+stand-in for it).
+
 The nine runs on `crushdem` 0.11.0 (`.wall.json` beside each raw record): 2616, 1563 and 2757 s for `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm; 4532, 2634 and 8583 s for `open_side_from_product`; 3852, 3300 and 3211 s for `fed_at_measured_rate`;
 33,047 s summed, at most five at a time with one thread each, beside the waves of the study. A session exit on
 2026-12-22 stopped four of them, which ran again from the start; only their complete runs are timed. Their memory was not

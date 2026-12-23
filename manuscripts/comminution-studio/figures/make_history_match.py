@@ -361,7 +361,8 @@ def numbers(doc: dict, st: Study | None = None) -> list[str]:
         _mac(m, f"{P}HeldChoked{s}", sum(1 for r in wv["runs"] if r["entry"] == "choked"))
         _mac(m, f"{P}HeldComplete{s}", sum(1 for r in wv["runs"] if r["entry"] == "complete"))
         _mac(m, f"{P}HeldDrained{s}", sum(1 for r in wv["runs"] if r["entry"] == "drained"))
-    # the ratios of each held-out point at each feed, named for the text: \\<p><Feed>P<Digit>{T,P,E}
+    # the ratios of each held-out point at each feed, named for the text: \\<p><Feed>P<Digit>{T,P,E}, and by how many percent its
+    # throughput is over the limit of the condition, when it is: \\<p><Feed>P<Digit>OverPct
     digit = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"]
     for wv in held:
         s = FEED_STEM[wv["feed_class"]]
@@ -369,13 +370,16 @@ def numbers(doc: dict, st: Study | None = None) -> list[str]:
             if r["ratios"] is not None and int(r["id"][1:]) < len(digit):
                 for key, stem in (("throughput", "T"), ("net_power", "P"), ("energy", "E")):
                     _mac(m, f"{P}{s}P{digit[int(r['id'][1:])]}{stem}", _g(r["ratios"][key]))
+                over = 100 * (r["ratios"]["throughput"] / th["held_out"]["throughput_max"] - 1)
+                if over > 0:
+                    _mac(m, f"{P}{s}P{digit[int(r['id'][1:])]}OverPct", f"{over:.1f}")
     # the calibration runs of any entry that lie in the box of clause 1
     box = th["calibration_box"]
     inside = [(r["id"], r["entry"]) for w in cal for r in w["runs"] if r["ratios"] is not None
               and box["throughput"][0] <= r["ratios"]["throughput"] <= box["throughput"][1]
               and box["net_power"][0] <= r["ratios"]["net_power"] <= box["net_power"][1]]
     _mac(m, f"{P}BoxAnyN", len(inside))
-    _mac(m, f"{P}BoxAnyId", ", ".join(i for i, _ in inside) or "none")
+    _mac(m, f"{P}BoxAnyId", _list([i for i, _ in inside]))
     entries = [e or "none" for _, e in inside]
     _mac(m, f"{P}BoxAnyEntry", (entries[0] if len(set(entries)) == 1 else ", ".join(entries)) if entries else "none")   # one word when alike
     complete = [r for w in cal for r in w["runs"] if r["entry"] == "complete" and r["ratios"] is not None]
@@ -928,7 +932,7 @@ def tab_studies(doc7: dict, doc_sl: dict) -> None:
     for i in range(max(len(d["calibration_waves"]) for d in docs)):
         rows.append([f"Region, primary rule, wave {i + 1} (\\%)",
                      *[region_share(d["calibration_waves"][i] if i < len(d["calibration_waves"]) else None, d) for d in docs]])
-    rows += [["Closest calibration run", *[closest(d) for d in docs]],
+    rows += [["Closest calibration run, complete or drained", *[closest(d) for d in docs]],
              ["Clause 1, a parameter set reaches the box", *[_words(d["verdict"]["clause_1"]["met"]) for d in docs]],
              ["Clause 2, a parameter set meets at every held-out feed", *[_words(d["verdict"]["clause_2"]["met"]) for d in docs]],
              ["Points meeting the held-out condition at both feeds",
@@ -993,7 +997,8 @@ def fig_plane(doc: dict, st: Study) -> None:
     ax.set_ylim(0.02, 6)
     ax.set_xlabel("throughput ratio to the measurement")
     ax.set_ylabel("net power ratio to the measurement")
-    ax.set_title(f"(a) the {sum(len(w['runs']) for w in doc['calibration_waves'])} calibration runs", fontsize=8.6)
+    every = [r for w in doc["calibration_waves"] for r in w["runs"]]
+    ax.set_title(f"(a) {sum(r['ratios'] is not None for r in every)} of the {len(every)} calibration runs with ratios", fontsize=8.6)
     ax.legend(fontsize=6.8, frameon=False, loc="lower right", title="entry", title_fontsize=6.8)
     _clean(ax)
     ax = axes[1]

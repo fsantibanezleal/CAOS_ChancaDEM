@@ -36,9 +36,8 @@ the product version to mark a document stale, and the seeds $42$ (surveys), $123
 
 \emph{Archived artifacts.} Table~\ref{tab:hashes} gives the SHA-256 digests of the artifacts the report reads; the full digests are in
 \texttt{manuscripts/\allowbreak{}comminution-studio/\allowbreak{}data/\allowbreak{}sha256.txt}, and the CrusherBayes document records the digest of its own inputs
-(\texttt{483d24c5\ldots b0ce605a}). A full bake of release \docrelease{} into a sandbox output root reproduces every committed trace and the backbone,
-leave-one-survey-out and CrusherBayes documents byte for byte, and the comparison document is a pure function of the last two; its manifests differ from the committed ones only in the field that records which model answered each slot, and
-its index only in the list of model files, because a sandbox root holds no released model bundle and the slots answer with their baselines.
+(\texttt{483d24c5\ldots b0ce605a}). A second full bake of release 0.20.000 in a separate copy of the repository, on the same workstation and from the training of the learned models to the documents, reproduced the $74$ files of the committed output
+tree (\texttt{data/\allowbreak{}derived}) byte for byte, the exported networks included. Both bakes loaded the particle runs from their stored records, and the document of the size-law study was built again in the copy once its last run had ended.
 
 \emph{Notebooks.} \texttt{notebooks/\allowbreak{}en} and \texttt{notebooks/\allowbreak{}es} hold the same didactic notebooks, from getting started and the size distributions and the breakage and
 classification functions to the capacity and the power, the real surveys, the held-out validation, the learned models, Morrell's energy and CrusherBayes,

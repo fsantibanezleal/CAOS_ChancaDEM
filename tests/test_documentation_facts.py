@@ -203,3 +203,27 @@ def test_adversarial_a_point_added_to_a_document_is_reported_by_the_history_matc
     documents[0]["verdict"]["result"] = "accepted"
     problems = history_table_problems(read("docs/frameworks/21_history-matching/history-matching.md"), documents)
     assert [p.split(":")[0] for p in problems] == ["Points that meet clause 2 at 16/13.2 mm", "Result"]
+
+
+# --- the manuscripts (RM-019) ---------------------------------------------------------------------------------------------------------------
+
+def manuscript_wording_problems(name: str, text: str) -> list[str]:
+    """What a reader of a manuscript cannot use: a requirement id of the design document (DM-042), outside a comment, and the name of a
+    run or a list of names (the macros that end in Id or Ids) between dollar signs, where TeX drops the spaces and prints a minus sign."""
+    problems = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        printed = re.sub(r"(?<!\\)%.*", "", line)
+        problems += [f"{name}:{number}: {hit}" for hit in re.findall(r"\b[A-Z]{2}-\d{3}\b", printed)]
+        problems += [f"{name}:{number}: {hit}" for hit in re.findall(r"\$\\[A-Za-z]*Ids?(?:[A-Z][a-z]+)?\$", printed)]
+    return problems
+
+
+def test_the_manuscripts_print_no_requirement_id_and_set_no_run_name_in_math_mode():
+    sources = sorted((ROOT / "manuscripts").rglob("*.tex"))
+    assert len(sources) > 20                                            # the report's sections and its generated tables are read
+    assert [p for path in sources for p in manuscript_wording_problems(path.name, path.read_text(encoding="utf-8"))] == []
+
+
+def test_adversarial_a_requirement_id_and_a_run_name_in_math_mode_are_read():
+    planted = "the rule (DM-042) holds\n% written under DM-042\nthe runs $\\hmNearIds$ passed\nthe run \\hmClosestId{} passed\n"
+    assert manuscript_wording_problems("s.tex", planted) == ["s.tex:1: DM-042", r"s.tex:3: $\hmNearIds$"]
