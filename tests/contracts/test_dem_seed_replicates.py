@@ -1,12 +1,13 @@
 """Contract dem-seed-replicates 1.0.0: the replicates over seeds of the history matching with every run their readings rest on
 (data/derived/dem/seed-replicates.json, written by data-pipeline/pipeline/dem/seed_document.py; DM-064, DM-065).
 
-Producer side: the fixture of the provider tree validates against the schema and obeys the rules the schema cannot state, and the builder
-applied to the planted study gives the fixture. Consumer side: a reader that takes the verdict, the spread, the points and their runs from
-the document. Adversarial: planted documents that break the schema or each cross-field rule are rejected.
+Producer side: the document of the provider tree and the planted one validate against the schema and obey the rules the schema cannot state,
+and the builder applied to the planted study gives the planted document. Consumer side: a reader that takes the verdict, the spread, the
+points and their runs from a document. Adversarial: planted documents that break the schema or each cross-field rule are rejected.
 
-The fixture is made by ``build_fixture`` below from the planted study of tests/test_seed_readings.py (seven parameters, a confirmed point,
-one choked run and one run without a reading). Rebuild it after a deliberate change with::
+The planted document (tests/fixtures/dem/seed-replicates-planted.json) is made by ``build_fixture`` below from the planted study of
+tests/test_seed_readings.py (seven parameters, a confirmed point, one choked run and one run without a reading); the provider tree holds a
+copy of it until a release bakes the real document, which then takes its place there. Rebuild it after a deliberate change with::
 
     REBUILD_SEED_FIXTURE=1 python -m pytest tests/contracts/test_dem_seed_replicates.py -k rebuilt
 """
@@ -28,7 +29,8 @@ from pipeline.dem import seed_document as sd
 from pipeline.dem import seed_readings as rd
 from pipeline.dem import seed_replicates as sr
 
-FIXTURE = cs.FIXTURE_ROOT / "data" / "derived" / "dem" / "seed-replicates.json"
+PROVIDER = cs.FIXTURE_ROOT / "data" / "derived" / "dem" / "seed-replicates.json"      # the released document once a release bakes it
+FIXTURE = cs.ROOT / "tests" / "fixtures" / "dem" / "seed-replicates-planted.json"      # the planted study; no bake writes it
 PATH_LIKE = re.compile(r"[A-Za-z]:[\\/]|\\|^/|/Users/|/home/")
 ENTERING = ("complete", "drained")
 # p4 meets at both feeds with every seed read and confirmed; the rest passes nine times the measured rate
@@ -226,8 +228,9 @@ def _mut(doc: dict, edit) -> dict:
     return out
 
 
-def test_dem_seed_replicates_validates() -> None:
-    doc = _fixture()
+@pytest.mark.parametrize("path", [PROVIDER, FIXTURE], ids=["provider", "planted"])
+def test_dem_seed_replicates_validates(path) -> None:
+    doc = cs.load_json(path)
     assert cs.errors("dem-seed-replicates", doc) == []
     assert cross_field_errors(doc) == []
 
@@ -239,9 +242,10 @@ def test_the_fixture_holds_every_shape() -> None:
     assert any(r["emulator_entry"] == "choked" for r in runs) and any(r["ratios"] is None for r in runs)
 
 
-def test_the_consumer_reads_the_document() -> None:
+@pytest.mark.parametrize("path", [PROVIDER, FIXTURE], ids=["provider", "planted"])
+def test_the_consumer_reads_the_document(path) -> None:
     """What the view and the report will read: the result, each feed's spread, every point and run, the region and the confirmation."""
-    doc = _fixture()
+    doc = cs.load_json(path)
     v = doc["verdict"]
     assert v["result"] in ("pending", "spread_not_carrying", "to_confirm", "confirmed", "not_confirmed")
     assert [f["kind"] for f in doc["feeds"]] == ["calibration", "held_out", "held_out"]
@@ -251,10 +255,10 @@ def test_the_consumer_reads_the_document() -> None:
     assert isinstance(doc["region"]["with_spread"]["in_box"], int) and isinstance(v["accepted"], bool)
 
 
-def test_the_fixture_is_the_builder_applied_to_the_planted_study_and_can_be_rebuilt(study, monkeypatch) -> None:  # noqa: F811
+def test_the_fixture_is_the_builder_applied_to_the_planted_study_and_can_be_rebuilt(study, monkeypatch, tmp_path) -> None:  # noqa: F811
     doc = build_fixture(study, monkeypatch)
     if os.environ.get("REBUILD_SEED_FIXTURE"):
-        sd.write(doc, cs.FIXTURE_ROOT / "data" / "derived")
+        FIXTURE.write_bytes(sd.write(doc, tmp_path).read_bytes())
     _same(json.loads(json.dumps(doc)), {**_fixture(), "engine_version": VERSION})
 
 
