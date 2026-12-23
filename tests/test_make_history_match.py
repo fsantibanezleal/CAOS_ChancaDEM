@@ -30,6 +30,7 @@ FIXTURE = ROOT / "docs" / "contracts" / "fixtures" / "data" / "derived" / "dem" 
 
 sys.path.insert(0, str(FIGURES))
 gen = importlib.import_module("make_history_match")
+barrios = importlib.import_module("crushdem.cases.barrios2020")
 mt = gen.mt
 
 SIZE_LAW_TABLES = ("space", "region", "runs", "held", "outcome", "edges", "signal", "sensitivity", "design", "size")
@@ -386,7 +387,8 @@ def test_a_live_region_that_differs_from_the_document_is_refused():
 
 def test_the_first_study_writes_the_committed_bytes(seven_run):
     tables, figs, printed = seven_run
-    names = sorted(p.name for p in (ROOT / TABLES_REL).glob("tab-hm-*.tex")) + ["numbers-history-match.tex"]
+    # tab-hm-studies sets the two studies side by side: committed once both documents exist, and not an output of the first study alone
+    names = sorted(p.name for p in (ROOT / TABLES_REL).glob("tab-hm-*.tex") if p.name != "tab-hm-studies.tex") + ["numbers-history-match.tex"]
     assert len(names) >= 11
     for name in names:
         assert (tables / name).read_bytes() == committed(f"{TABLES_REL}/{name}"), name
@@ -484,8 +486,13 @@ def test_the_size_exponent_of_the_survivors_and_of_those_in_the_box_is_counted_b
     region = SimpleNamespace(survivors=u, non_implausible=5, survivor_means={
         "throughput": gen.np.log([1.0, 0.9, 1.2, 1.5, 1.6]), "net_power": gen.np.log([1.0, 0.8, 1.2, 1.0, 1.0])})
     macros = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", "\n".join(gen.size_exponent_live(region, space, gen.size_law()))))
+    exact = [gen.np.exp(barrios.paper_ore(phi=x, route="fig6a")[1]["fit_residual_ln"][2]) for x in (1.30, 1.40, 1.60)]
+    fine = [q * k for q, k in zip(exact, (1.0, 2.0, 8.0))]
     assert macros == {"hmslSurvSizeMedian": "1.60", "hmslSurvSizeBelow": "60.0", "hmslBoxSizeMedian": "1.40", "hmslBoxSizeBelow": "100.0",
-                      "hmslBoxSizeMax": "1.60", "hmslBoxScaleLo": "1.00", "hmslBoxScaleMedian": "2.00", "hmslBoxScaleHi": "8.00"}
+                      "hmslBoxSizeMax": "1.60", "hmslBoxScaleLo": "1.00", "hmslBoxScaleMedian": "2.00", "hmslBoxScaleHi": "8.00",
+                      # the finest class: the refit's ratio at 1.30, 1.40 and 1.60 (0.301, 0.316, 0.347) times the scale
+                      "hmslBoxFineLo": "%.2f" % fine[0], "hmslBoxFineMedian": "%.2f" % fine[1], "hmslBoxFineHi": "%.2f" % fine[2]}
+    assert 0.25 < fine[0] < 0.35 and fine[2] > 2.5
     rows = [ln for ln in (tmp_path / "tab-hmsl-size.tex").read_text(encoding="utf-8").splitlines() if " to " in ln]
     cells = [[c.strip(" $\\") for c in ln.split("&")][1:] for ln in rows]
     assert cells == [["2", "2", "100.0"], ["1", "1", "100.0"], ["0", "0", "--"], ["1", "0", "0.0"], ["1", "0", "0.0"]]

@@ -10,6 +10,7 @@ document's runs for the live macros and tables, so nothing is typed and no parti
                                         the predicted ratio quantiles, the closest run), the two held-out waves (each point with
                                         its ratios and ``meets``), the thresholds and the verdict (the keys each macro and table
                                         cell comes from are named beside it)
+  crushdem.cases.barrios2020.paper_ore   the refit of the size law at an exponent (the size-law study only, through ``make_size_law``)
   docs/contracts/catalog.md, docs/contracts/schemas/dem-history-match.schema.json   the catalog row and the field table (through
                                         make_tables.tab_contracts and make_tables.schema_longtable)
 
@@ -486,11 +487,21 @@ def _space_of(doc: dict) -> hm.Space:
     return hm.Space(tuple(hm.Parameter(p["name"], p["low"], p["high"], p["log"], p["released"]) for p in doc["parameters"]))
 
 
+def fine_class_ratio(phi: np.ndarray, scale: np.ndarray) -> np.ndarray:
+    """The median fracture energy of the finest single-particle class over the measured one, for each exponent and scale: the refit's ratio at
+    the exponent (computed on 21 exponents of the searched range and interpolated in the logarithm) times the scale, which moves every size."""
+    import make_size_law as sl                                                     # needs the pinned package; only the size-law study asks
+    grid = np.linspace(*hm.SIZE_EXPONENT_RANGE, 21)
+    residual = [sl.b.paper_ore(phi=float(x), route=sl.case_contact())[1]["fit_residual_ln"][2] for x in grid]
+    return np.asarray(scale) * np.exp(np.interp(phi, grid, residual))
+
+
 def size_exponent_live(region: hm.Region, space: hm.Space, st: Study) -> list[str]:
     """Where the survivors of the last wave sit in the size exponent, and where those whose emulated ratios lie in the box of clause 1
     do (live, on the pipeline's own region): the table tab-<stem>-size by fifths of the exponent's range, and \\<p>SurvSizeMedian,
     \\<p>SurvSizeBelow (percent of the survivors below the released exponent), \\<p>BoxSizeMedian, \\<p>BoxSizeMax and \\<p>BoxSizeBelow for
-    the survivors in the box, and the fracture energy scale of those in the box (\\<p>BoxScaleLo, \\<p>BoxScaleMedian, \\<p>BoxScaleHi). ``none`` when there is no survivor, or none in the box."""
+    the survivors in the box, and, of those in the box, the fracture energy scale (\\<p>BoxScaleLo, \\<p>BoxScaleMedian, \\<p>BoxScaleHi)
+    and the finest class's median fracture energy over the measured one (\\<p>BoxFine...). ``none`` when there is no survivor, or none in the box."""
     P, m = st.prefix, []
     k = list(space.names).index(hd.EDGE_PARAMETER)
     par = space.parameters[k]
@@ -501,6 +512,7 @@ def size_exponent_live(region: hm.Region, space: hm.Space, st: Study) -> list[st
     scale = s_par.low * (s_par.high / s_par.low) ** u                                                            # logarithmic in its range
     for stem, v in (("Lo", np.min), ("Median", np.median), ("Hi", np.max)):
         _mac(m, f"{P}BoxScale{stem}", f"{v(scale[box]):.2f}" if box.any() else "none")
+        _mac(m, f"{P}BoxFine{stem}", f"{v(fine_class_ratio(phi[box], scale[box])):.2f}" if box.any() else "none")
     for stem, v in (("Surv", phi), ("Box", phi[box])):
         _mac(m, f"{P}{stem}SizeMedian", f"{np.median(v):.2f}" if len(v) else "none")
         _mac(m, f"{P}{stem}SizeBelow", _pct(float((v < par.released).mean()), 1) if len(v) else "none")
