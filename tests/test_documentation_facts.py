@@ -207,23 +207,48 @@ def test_adversarial_a_point_added_to_a_document_is_reported_by_the_history_matc
 
 # --- the manuscripts (RM-019) ---------------------------------------------------------------------------------------------------------------
 
-def manuscript_wording_problems(name: str, text: str) -> list[str]:
-    """What a reader of a manuscript cannot use: a requirement id of the design document (DM-042), outside a comment, and the name of a
-    run or a list of names (the macros that end in Id or Ids) between dollar signs, where TeX drops the spaces and prints a minus sign."""
+MACRO = re.compile(r"\\(?:newcommand|providecommand)\{\\([A-Za-z]+)\}\{((?:[^{}]|\{[^{}]*\})*)\}")
+TEXT_COMMAND = re.compile(r"\\(?:text|texttt|mathrm|mathbf|operatorname|mbox)\{[^{}]*\}")
+
+
+def worded_macros(sources: list[str]) -> set[str]:
+    """The macros without arguments whose value is words or a run name (``not met``, ``p1, p7 and p8``, ``0.96 to 0.98``): TeX sets them
+    in math mode as a product of letters and drops the spaces."""
+    values = {name: value for text in sources for name, value in MACRO.findall(text)}
+    return {name for name, value in values.items()
+            if re.search(r"(?<![A-Za-z])(?:[A-Za-z]{2,}|[a-z]\d)", re.sub(r"\\[A-Za-z]+", " ", TEXT_COMMAND.sub(" ", value)))}
+
+
+def manuscript_wording_problems(name: str, text: str, worded: set[str]) -> list[str]:
+    """What a reader of a manuscript cannot use: a requirement id of the design document (DM-042), outside a comment, and a macro whose
+    value is words between dollar signs, where TeX drops the spaces and prints a hyphen as a minus sign."""
     problems = []
     for number, line in enumerate(text.splitlines(), start=1):
         printed = re.sub(r"(?<!\\)%.*", "", line)
         problems += [f"{name}:{number}: {hit}" for hit in re.findall(r"\b[A-Z]{2}-\d{3}\b", printed)]
-        problems += [f"{name}:{number}: {hit}" for hit in re.findall(r"\$\\[A-Za-z]*Ids?(?:[A-Z][a-z]+)?\$", printed)]
+        for span in re.findall(r"(?<!\\)\$([^$]+)(?<!\\)\$", printed):
+            problems += [f"{name}:{number}: \\{used}" for used in re.findall(r"\\([A-Za-z]+)", TEXT_COMMAND.sub(" ", span)) if used in worded]
     return problems
 
 
-def test_the_manuscripts_print_no_requirement_id_and_set_no_run_name_in_math_mode():
+def test_the_manuscripts_print_no_requirement_id_and_set_no_words_in_math_mode():
     sources = sorted((ROOT / "manuscripts").rglob("*.tex"))
     assert len(sources) > 20                                            # the report's sections and its generated tables are read
-    assert [p for path in sources for p in manuscript_wording_problems(path.name, path.read_text(encoding="utf-8"))] == []
+    texts = {path: path.read_text(encoding="utf-8") for path in sources}
+    problems = []
+    for manuscript in sorted({path.relative_to(ROOT / "manuscripts").parts[0] for path in sources}):
+        own = {path: text for path, text in texts.items() if path.relative_to(ROOT / "manuscripts").parts[0] == manuscript}
+        worded = worded_macros(list(own.values()))
+        assert worded, manuscript                                       # every manuscript has macros in words, so none is read as numbers
+        problems += [p for path, text in own.items() for p in manuscript_wording_problems(path.name, text, worded)]
+    assert problems == []
 
 
-def test_adversarial_a_requirement_id_and_a_run_name_in_math_mode_are_read():
-    planted = "the rule (DM-042) holds\n% written under DM-042\nthe runs $\\hmNearIds$ passed\nthe run \\hmClosestId{} passed\n"
-    assert manuscript_wording_problems("s.tex", planted) == ["s.tex:1: DM-042", r"s.tex:3: $\hmNearIds$"]
+def test_adversarial_a_requirement_id_and_words_in_math_mode_are_read():
+    macros = ("\\newcommand{\\hmNearIds}{w03-p1 and w03-p2}\n\\newcommand{\\hmClauseTwo}{not met}\n\\newcommand{\\hmMeetMid}{p2}\n"
+              "\\newcommand{\\hmSurv}{26{,}157}\n\\newcommand{\\tSmall}{1.7\\times10^{-6}}\n")
+    worded = worded_macros([macros])
+    assert worded == {"hmNearIds", "hmClauseTwo", "hmMeetMid"}
+    planted = ("the rule (DM-042) holds\n% written under DM-042\nthe runs $\\hmNearIds$ passed\nthe run \\hmMeetMid{} passed\n"
+               "clause 2 is $\\hmClauseTwo$ and $\\hmSurv$ survive in $\\tSmall$ s\n")
+    assert manuscript_wording_problems("s.tex", planted, worded) == [r"s.tex:1: DM-042", r"s.tex:3: \hmNearIds", r"s.tex:5: \hmClauseTwo"]

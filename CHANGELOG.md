@@ -29,7 +29,7 @@ open industrial data.
 - Changed: the tests of the size-law study read a planted study of their own (`tests/fixtures/dem/history-match-size-law-planted.json`), so the released
   document can take its place in the provider tree; the list of indexed files in `tests/test_pipeline_smoke.py` knows that document (#187).
 - Fixed: the report and notebook 09-04 name the closest calibration run among those that completed or drained, which is how the document picks it, and the app says the
-  same of the seven-parameter study (#187). The report prints no requirement id and no run name in math mode (RM-019), and its statements about earlier runs name the
+  same of the seven-parameter study (#187). The report prints no requirement id and sets no words in math mode (RM-019), and its statements about earlier runs name the
   package version they were made with.
 - Fixed: the README, the overview, the method cards and the Methodology citation describe this release (#195): the pinned `crushdem`, the nineteen methods of the
   design document, the notebook topics, how the site is deployed, and two throughputs of the particle card that predate the count of escaped mass (819.5 and
