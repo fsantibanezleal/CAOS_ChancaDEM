@@ -1,5 +1,5 @@
 """Replicates over seeds of an analysed wave of the history matching (requirements DM-060 and DM-061): the same parameter sets, the same
-feed class and the same run settings, with the random feed of other seeds.
+feed class and the same run settings, with the random draws of other seeds (every sphere fed, its fracture energy and the fragments of every break).
 
 A wave runs each point once, with the seed of the product's runs (``points.SEED``). This command reads an analysed wave file, runs its
 points again with the seeds asked for and writes ``replicates-<wave file name>`` beside it: the wave's own runs (origin ``wave``) and the new

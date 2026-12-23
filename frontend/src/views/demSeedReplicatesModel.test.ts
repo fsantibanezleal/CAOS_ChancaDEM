@@ -48,7 +48,7 @@ describe('the verdict of the replicates (DM-068)', () => {
       ['to_confirm', null, /same runs chose/i, /las mismas corridas/i],
       ['confirmed', true, /^Accepted: parameter set p4/, /^Aceptado: el conjunto de parámetros p4/],
       ['confirmed', false, /no candidate in the acceptance box, so this is not an acceptance/i, /ninguna candidata en la caja de aceptación, así que no es una aceptación/i],
-      ['not_confirmed', false, /do not meet the held-out condition at both feeds with the new seeds alone/i, /no cumplen la condición reservada/i],
+      ['not_confirmed', false, /^The chosen parameter set \(p4\) does not meet the held-out condition at both feeds with the new seeds alone, so it is not confirmed\.$/, /^El conjunto de parámetros elegido \(p4\) no cumple la condición reservada/],
     ];
     for (const [result, accepted, enRe, esRe] of cases) {
       const s = seedVerdict(planted(result, accepted), en);
@@ -68,6 +68,12 @@ describe('the verdict of the replicates (DM-068)', () => {
     expect(seedVerdict(doc, en).evidence.en).toContain(`${en(doc.verdict.readings_that_differ!)} of ${en(doc.verdict.readings!)}`);
     expect(seedVerdict(doc, es).evidence.es).toContain(`${es(doc.verdict.readings_that_differ!)} de ${es(doc.verdict.readings!)}`);
     expect(seedVerdict(planted('pending', null), en).evidence.en).toContain('not evaluated');
+  });
+  it('several chosen points of which none is confirmed are named together', () => {
+    const d = planted('not_confirmed', false);
+    d.verdict.points_meeting_on_mean = ['p4', 'p7'];
+    expect(seedVerdict(d, en).headline.en).toMatch(/^None of the chosen parameter sets \(p4 and p7\) meets .*, so none is confirmed\.$/);
+    expect(seedVerdict(d, es).headline.es).toMatch(/^Ninguno de los conjuntos de parámetros elegidos \(p4 y p7\) cumple .*, así que ninguno queda confirmado\.$/);
   });
   it('several chosen points are named together', () => {
     const d = planted('to_confirm', null);

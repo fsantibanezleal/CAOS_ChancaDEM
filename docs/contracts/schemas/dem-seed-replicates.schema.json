@@ -556,7 +556,7 @@
       "properties": {
         "seed": {
           "type": "integer",
-          "description": "The seed of the run's random feed; seed 1 is the wave's own run.",
+          "description": "The seed of the run's random draws: the size and place of every sphere fed, its fracture energy and the fragments of every break. Seed 1 is the wave's own run.",
           "minimum": 1
         },
         "origin": {
@@ -638,7 +638,7 @@
       "properties": {
         "seed": {
           "type": "integer",
-          "description": "The seed of the run's random feed; seed 1 is the wave's own run.",
+          "description": "The seed of the run's random draws: the size and place of every sphere fed, its fracture energy and the fragments of every break. Seed 1 is the wave's own run.",
           "minimum": 1
         },
         "origin": {

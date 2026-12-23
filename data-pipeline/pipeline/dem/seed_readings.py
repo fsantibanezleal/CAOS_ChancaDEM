@@ -1,4 +1,4 @@
-"""The readings of the replicates over seeds (requirement DM-062): how much of the history matching's readings is the random feed.
+"""The readings of the replicates over seeds (requirement DM-062): how much of the history matching's readings is chance.
 
 They are read from the files of ``seed_replicates`` (nine points of wave 4 at the calibration feed and at the two held-out feeds, seed 1 the
 wave's own run) and from the four calibration wave files, and were written before any replicate ran. No run is read twice and none is changed.

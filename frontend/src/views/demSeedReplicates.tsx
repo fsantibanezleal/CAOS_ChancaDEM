@@ -229,11 +229,15 @@ function SeedTable({ rows, table }: { rows: SeedHeldRow[]; table: 'held' | 'conf
                   <td key={`${f}-s`} {...cell(base)}>
                     {c === null
                       ? `${DASH} (${absent})`
-                      : c.seeds.map((s) => (
-                          <span key={s.seed} className="cdem-seeds-state" data-seed={s.seed} data-entry={s.entry}>
-                            {t('seed', 'semilla')} {num(s.seed, { decimals: 0 })}: {pick(s.text, lang)}
-                          </span>
-                        ))}
+                      : (
+                          <div className="cdem-seeds-states">
+                            {c.seeds.map((s) => (
+                              <span key={s.seed} className="cdem-seeds-state" data-seed={s.seed} data-entry={s.entry}>
+                                {t('seed', 'semilla')} {num(s.seed, { decimals: 0 })}: {pick(s.text, lang)}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                   </td>,
                   <td key={`${f}-t`} {...cell(base + 1)}>
                     {ratio(c?.throughput ?? null)}

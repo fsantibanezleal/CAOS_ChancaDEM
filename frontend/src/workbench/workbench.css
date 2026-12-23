@@ -1228,9 +1228,49 @@
   display: block;
 }
 
+/* Ten columns in one card: the shell gives every text column a floor of 16 characters, which "Point" and "Both feeds" do not need, and with it the
+   table was 1040 px wide, past its card at every width from 900 to 1280 px. Here only the two columns of words of each feed keep a floor, their
+   words wrap, and in a card narrower than about 1000 px the cells are closer and smaller. */
+@media (min-width: 900px) {
+  .cdem-seeds .caos-table :is(th, td).caos-col-text {
+    min-width: 0;
+  }
+  .cdem-seeds .caos-table td.caos-col-text[data-met] {
+    min-width: 6.5rem;
+  }
+  .cdem-seeds .caos-table td.caos-col-text:has(.cdem-seeds-state) {
+    min-width: 10.5rem;
+  }
+  .cdem-seeds-state {
+    padding-left: 0.75rem;
+    text-indent: -0.75rem;
+  }
+}
+
+@media (min-width: 900px) and (max-width: 1199px) {
+  .cdem-seeds .caos-table :is(th, td) {
+    padding-inline: 0.3rem;
+    font-size: var(--text-xs);
+  }
+  .cdem-seeds .caos-table td.caos-col-text[data-met] {
+    min-width: 5rem;
+  }
+  .cdem-seeds .caos-table td.caos-col-text:has(.cdem-seeds-state) {
+    min-width: 6.5rem;
+  }
+}
+
 @media (max-width: 899px) {
   .cdem-seeds-charts {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* the height of the chart (26rem here, .cdem-axis-chart) and of its two lines of reading: in 22rem the reading stood over the next chart and over the key */
+  .cdem-seeds-chart {
+    height: 29rem;
+  }
+  .cdem-seeds-states {
+    min-width: 0;
+    text-align: right;
   }
 }
 

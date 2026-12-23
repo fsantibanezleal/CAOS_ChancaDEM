@@ -65,10 +65,15 @@ function headline(doc: DemSeedReplicates, accepted: boolean): Text {
   }
   if (v.result === 'not_confirmed') {
     const m = v.points_meeting_on_mean ?? [];
-    return both(
-      `The chosen parameter sets (${join(m, 'and')}) do not meet the held-out condition at both feeds with the new seeds alone, so they are not confirmed.`,
-      `Los conjuntos de parámetros elegidos (${join(m, 'y')}) no cumplen la condición reservada en ambas alimentaciones solo con las semillas nuevas, así que no quedan confirmados.`,
-    );
+    return m.length === 1
+      ? both(
+          `The chosen parameter set (${m[0]}) does not meet the held-out condition at both feeds with the new seeds alone, so it is not confirmed.`,
+          `El conjunto de parámetros elegido (${m[0]}) no cumple la condición reservada en ambas alimentaciones solo con las semillas nuevas, así que no queda confirmado.`,
+        )
+      : both(
+          `None of the chosen parameter sets (${join(m, 'and')}) meets the held-out condition at both feeds with the new seeds alone, so none is confirmed.`,
+          `Ninguno de los conjuntos de parámetros elegidos (${join(m, 'y')}) cumple la condición reservada en ambas alimentaciones solo con las semillas nuevas, así que ninguno queda confirmado.`,
+        );
   }
   const m = sets(doc.confirmation?.points_meeting ?? [], { en: ['also meets', 'also meet'], es: ['también cumple', 'también cumplen'] });
   return accepted
