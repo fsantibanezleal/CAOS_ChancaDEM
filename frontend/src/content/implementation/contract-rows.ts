@@ -121,6 +121,19 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     ],
   },
   {
+    id: 'dem-seed-replicates',
+    version: '1.0.0',
+    schema: 'chancadem.dem.seed-replicates/v1',
+    governs: [
+      'The replicates over seeds of wave 4 of the history matching with every run their readings rest on and those readings: per feed the variance between seeds and every point with its runs, the held-out condition on the mean, the calibration region read with and without the spread, the confirmation of the chosen points with new seeds and the verdict.',
+      'Las réplicas con distintas semillas de la oleada 4 del emparejamiento histórico, con todas las corridas en que se basan sus lecturas y esas lecturas: por alimentación la varianza entre semillas y cada punto con sus corridas, la condición reservada sobre el promedio, la región de calibración leída con y sin la dispersión, la confirmación de los puntos elegidos con semillas nuevas y el veredicto.',
+    ],
+    missing: [
+      'Missing: no view shows a number of the replicates, never one from an older build; every other document and view is unaffected. Pending: a replicate file, a calibration wave or the wave file of a feed with replicates is absent, so the result says pending with the files and the readings that need them are empty.',
+      'Ausente: ninguna vista muestra un número de las réplicas, nunca uno de una versión anterior; los demás documentos y vistas no cambian. Pendiente: falta un archivo de réplicas, una oleada de calibración o el archivo de oleada de una alimentación con réplicas, así que el resultado dice pendiente con los archivos y las lecturas que los necesitan quedan vacías.',
+    ],
+  },
+  {
     id: 'readiness',
     version: '1.0.1',
     schema: 'chancadem.readiness/v1',
