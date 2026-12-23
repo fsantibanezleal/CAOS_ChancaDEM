@@ -281,7 +281,8 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
   const spreadHead = [t('Feed', 'Alimentación'), ...SEED_QUANTITIES.map((q) => pick(QUANTITY_NAME[q], lang)), t('Points', 'Puntos'), t('Runs', 'Corridas'), t('Degrees of freedom', 'Grados de libertad')];
   return (
     <PlotCard title={{ en: 'The same points with other random draws', es: 'Los mismos puntos con otros sorteos aleatorios' }} lane="replay" provenance="published" dataKey={stateKey}>
-      <div className="cdem-vt cdem-hm cdem-seeds" data-seeds="" data-seeds-result={verdict.result} data-state={verdict.result === 'pending' ? 'pending' : 'ready'}>
+      {/* the charts stay out of .cdem-vt: on a phone it restacks every table inside it, and would break the hidden data table of each chart */}
+      <div className="cdem-seeds" data-seeds="" data-seeds-result={verdict.result} data-state={verdict.result === 'pending' ? 'pending' : 'ready'}>
         <p className="cdem-vt-summary" data-seeds-headline="">
           {pick(verdict.headline, lang)}
         </p>
@@ -317,66 +318,68 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
               ))}
             </div>
             <SeedKey plots={plots} />
-            <SeedTable rows={heldOutRows(doc, num)} table="held" />
           </>
         )}
-        <h4 className="cdem-vt-heading">{t('Spread between seeds, as a factor with its 95 percent interval', 'Dispersión entre semillas, como factor con su intervalo de 95 por ciento')}</h4>
-        <div className="cdem-tablewrap">
-          <table className="caos-table" data-state="ready" data-seeds-table-of="spread">
-            <thead>
-              <tr>
-                {spreadHead.map((h, i) => (
-                  <th key={h} className={i < 4 ? 'caos-col-text' : undefined}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {spread.map((r) => (
-                <tr key={r.feed} data-seeds-spread={r.feed}>
-                  <th scope="row" className="cdem-hm-point caos-col-text">
-                    {feedClassText(r.feed, num)} mm
-                  </th>
-                  {SEED_QUANTITIES.map((q, i) => (
-                    <td key={q} className="caos-col-text" data-label={spreadHead[i + 1]}>
-                      {pick(r.text[q], lang)}
-                    </td>
-                  ))}
-                  {[r.points, r.runs, r.dof].map((v, i) => (
-                    <td key={spreadHead[i + 4]} className="cdem-hm-num" data-label={spreadHead[i + 4]}>
-                      {num(v, { decimals: 0 })}
-                    </td>
+        <div className="cdem-vt cdem-hm">
+          {feed !== undefined && <SeedTable rows={heldOutRows(doc, num)} table="held" />}
+          <h4 className="cdem-vt-heading">{t('Spread between seeds, as a factor with its 95 percent interval', 'Dispersión entre semillas, como factor con su intervalo de 95 por ciento')}</h4>
+          <div className="cdem-tablewrap">
+            <table className="caos-table" data-state="ready" data-seeds-table-of="spread">
+              <thead>
+                <tr>
+                  {spreadHead.map((h, i) => (
+                    <th key={h} className={i < 4 ? 'caos-col-text' : undefined}>
+                      {h}
+                    </th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {spread.map((r) => (
+                  <tr key={r.feed} data-seeds-spread={r.feed}>
+                    <th scope="row" className="cdem-hm-point caos-col-text">
+                      {feedClassText(r.feed, num)} mm
+                    </th>
+                    {SEED_QUANTITIES.map((q, i) => (
+                      <td key={q} className="caos-col-text" data-label={spreadHead[i + 1]}>
+                        {pick(r.text[q], lang)}
+                      </td>
+                    ))}
+                    {[r.points, r.runs, r.dof].map((v, i) => (
+                      <td key={spreadHead[i + 4]} className="cdem-hm-num" data-label={spreadHead[i + 4]}>
+                        {num(v, { decimals: 0 })}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="caos-plot-note" data-seeds-region="">
+            {t('Calibration region: ', 'Región de calibración: ')}
+            {region.map((r, i) => (
+              <span key={r.id} data-seeds-region-row={r.id}>
+                {i > 0 ? '; ' : ''}
+                {pick(r.name, lang)}, {pick(r.text, lang)}
+                {r.quote !== null && (
+                  <>
+                    {' '}
+                    <q className="cdem-quote" translate="no" lang="en">
+                      {r.quote}
+                    </q>
+                  </>
+                )}
+              </span>
+            ))}
+            .
+          </p>
+          {confirm.length > 0 && (
+            <>
+              <h4 className="cdem-vt-heading">{t('The chosen points with new seeds alone', 'Los puntos elegidos solo con semillas nuevas')}</h4>
+              <SeedTable rows={confirm} table="confirm" />
+            </>
+          )}
         </div>
-        <p className="caos-plot-note" data-seeds-region="">
-          {t('Calibration region: ', 'Región de calibración: ')}
-          {region.map((r, i) => (
-            <span key={r.id} data-seeds-region-row={r.id}>
-              {i > 0 ? '; ' : ''}
-              {pick(r.name, lang)}, {pick(r.text, lang)}
-              {r.quote !== null && (
-                <>
-                  {' '}
-                  <q className="cdem-quote" translate="no" lang="en">
-                    {r.quote}
-                  </q>
-                </>
-              )}
-            </span>
-          ))}
-          .
-        </p>
-        {confirm.length > 0 && (
-          <>
-            <h4 className="cdem-vt-heading">{t('The chosen points with new seeds alone', 'Los puntos elegidos solo con semillas nuevas')}</h4>
-            <SeedTable rows={confirm} table="confirm" />
-          </>
-        )}
         <p className="caos-plot-note" data-seeds-note="">
           {t(
             `A choked run is hollow and crossed: its throughput is an upper bound and it enters no mean. A run without ratios has no mark and is a dash with the way it ended. A mean needs at least ${num(doc.thresholds.least_runs, { decimals: 0 })} entered runs, and a parameter set meets the condition only when its mean meets it at both held-out feeds.`,

@@ -1209,6 +1209,13 @@
 }
 
 /* The replicates over seeds (views/demSeedReplicates.tsx, DM-067): the two charts side by side in sized containers, stacked on a narrow screen, and one line per seed in the table. */
+.cdem-seeds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
 .cdem-seeds-charts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
