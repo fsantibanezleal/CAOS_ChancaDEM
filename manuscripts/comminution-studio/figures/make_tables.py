@@ -866,7 +866,8 @@ def tab_contracts() -> None:
     macros.append(r"\newcommand{\cver}[1]{\ifcsname cv@#1\endcsname\csname cv@#1\endcsname\else"
                   r"\errmessage{no contract #1 in the catalog}\fi}")
     # the counts the text states in words: contracts in the catalog, readiness rows and the rows available in the build
-    words = {10: "ten", 11: "eleven", 12: "twelve", 13: "thirteen", 14: "fourteen", 15: "fifteen", 16: "sixteen", 17: "seventeen"}
+    words = dict(enumerate(("none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+                                "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty")))
     ready = _json(DER / "readiness.json")["contracts"]
     avail = sum(1 for c in ready if c["state"] == "available")
     macros += [f"\\newcommand{{\\ncontracts}}{{{words[len(catalog_rows())]}}}",
