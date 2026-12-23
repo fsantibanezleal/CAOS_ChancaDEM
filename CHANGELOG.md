@@ -9,7 +9,7 @@ open industrial data.
 - Added: the product size of the runs of both history matchings beside the measured curve of their feed (#196, DM-069). `run.py history-match --products` reads the
   stored runs of a study and writes `products.json` beside its wave files, and `make_run_products.py` states it in the technical report with a table and a figure. In
   every run that completed or drained the product is coarser than the measured one at every sieve, the runs that match the throughput and the power included. No
-  verdict changes: the rules were written on throughput, power and energy.
+  verdict changes: the rules were written on throughput, power and energy. The card of each study says so in the app.
 - Changed: contract `hp500-subspace` 2.0.0 (major, #191): the four method ids name what each method is (`A5_subspace` is now
   `stiff_subspace`, `A3_multifidelity` is `multifidelity_discrepancy`, `A4_stack` is `nested_stack`, `A4_stack_crusherbayes` is
   `nested_stack_crusherbayes`) and the `rule` value `accept_vs_blin` is `accept_vs_setting_line` (`chancadem.hp500.subspace/v2`),

@@ -281,6 +281,13 @@ export function scopeSentence(doc: DemHistoryMatch, num: Num): Text {
   );
 }
 
+/** What the rules do not read (DM-069): the size of the product, which the paper measured too. The sentence holds for every run of both
+ *  studies that completed or drained; the tests hold it against the committed `products.json` beside each study's wave files. */
+export const PRODUCT_NOT_READ: Text = both(
+  'The paper also measured the size of the product, which no rule of this study reads: in every run that completed or drained, the product is coarser than the measured one.',
+  'El artículo también midió el tamaño del producto, que ninguna regla de este estudio lee: en todas las corridas que se completaron o se drenaron, el producto es más grueso que el medido.',
+);
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // The region share by calibration wave under each failed-run rule.
 // ---------------------------------------------------------------------------------------------------------------------------------

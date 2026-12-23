@@ -26,6 +26,7 @@ import {
   isSizeLaw,
   planeKey,
   planeReadout,
+  PRODUCT_NOT_READ,
   ratioPlane,
   regionShare,
   scopeSentence,
@@ -249,6 +250,11 @@ function VerdictCard({ doc, view, readiness }: { doc: DemHistoryMatch; view: Ret
         <p className="caos-plot-note" data-hm-scope="">
           {pick(scopeSentence(doc, num), lang)}
         </p>
+        {s.pending === null && (
+          <p className="caos-plot-note" data-hm-product="">
+            {pick(PRODUCT_NOT_READ, lang)}
+          </p>
+        )}
         <h4 className="cdem-vt-heading">{t('Accept rule: two clauses', 'Regla de aceptación: dos cláusulas')}</h4>
         <ul className="cdem-hm-rows" data-hm-clauses="">
           {s.clauses.map(row)}
