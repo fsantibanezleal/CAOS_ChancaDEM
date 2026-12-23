@@ -48,7 +48,7 @@ export const SCHEMAS = {
   loo: 'chancadem.hp500.loo/v1',
   crusherbayes: 'chancadem.hp500.crusherbayes/v1',
   comparison: 'chancadem.hp500.comparison/v1',
-  subspace: 'chancadem.hp500.subspace/v1',
+  subspace: 'chancadem.hp500.subspace/v2',
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
@@ -501,7 +501,7 @@ const SS_REF_TARGET = { object: { mape_pct: 'number', ape_pct: SERIES } } as con
 
 /** hp500-subspace: three held-out predictors of the HP500 throughput and power against the setting-only line, with their paired differences and the verdicts of the written rules. */
 export const HP500_SUBSPACE = {
-  schema: { enum: ['chancadem.hp500.subspace/v1'] },
+  schema: { enum: ['chancadem.hp500.subspace/v2'] },
   source: SOURCE,
   engine_version: 'string',
   n: 'integer',
@@ -525,9 +525,9 @@ export const HP500_SUBSPACE = {
   methods: {
     array: {
       object: {
-        id: { enum: ['A5_subspace', 'A3_multifidelity', 'A4_stack', 'A4_stack_crusherbayes'] },
+        id: { enum: ['stiff_subspace', 'multifidelity_discrepancy', 'nested_stack', 'nested_stack_crusherbayes'] },
         label: 'string',
-        rule: { enum: ['accept_vs_blin', 'kill_stack'] },
+        rule: { enum: ['accept_vs_setting_line', 'kill_stack'] },
         leakage_free: 'boolean',
         targets: PER_TARGET(SS_TARGET),
         stack: { nullable: PER_TARGET(SS_STACK_TARGET) },

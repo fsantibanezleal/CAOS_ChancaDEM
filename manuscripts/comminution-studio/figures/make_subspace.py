@@ -47,9 +47,9 @@ BLUE, ORANGE, GREEN, PURPLE, RED, GREY = "#1b6ca8", "#e07a3f", "#3fa34d", "#7b4f
 plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor": INK, "axes.labelcolor": INK, "text.color": INK,
                      "xtick.color": INK, "ytick.color": INK, "axes.linewidth": 0.8, "pdf.fonttype": 42, "figure.dpi": 200})
 # the document's method ids to the macro stems and the names the text uses
-STEM = {"A5_subspace": "Sub", "A3_multifidelity": "Multi", "A4_stack": "Stack", "A4_stack_crusherbayes": "StackCb"}
-LABEL = {"A5_subspace": "Stiff-subspace engine", "A3_multifidelity": "Multi-fidelity engine", "A4_stack": "Nested stack",
-         "A4_stack_crusherbayes": "Nested stack with CrusherBayes (exploratory)"}
+STEM = {"stiff_subspace": "Sub", "multifidelity_discrepancy": "Multi", "nested_stack": "Stack", "nested_stack_crusherbayes": "StackCb"}
+LABEL = {"stiff_subspace": "Stiff-subspace engine", "multifidelity_discrepancy": "Multi-fidelity engine", "nested_stack": "Nested stack",
+         "nested_stack_crusherbayes": "Nested stack with CrusherBayes (exploratory)"}
 TSTEM, TNAME = {"tph": "T", "kW": "P"}, {"tph": "throughput", "kW": "power"}
 MEMBER_NAME = {"B_lin": "setting-only line", "line_css_f80": "line on setting and feed size", "engine_M0": "engine refit",
                "crusherbayes": "CrusherBayes"}
@@ -135,7 +135,7 @@ def numbers(doc: dict) -> list[str]:
         s = STEM[meth["id"]]
         for t in ("tph", "kW"):
             T, folds = TSTEM[t], meth["targets"][t]["folds"]
-            if meth["id"] == "A5_subspace":
+            if meth["id"] == "stiff_subspace":
                 ranks = [f["rank"] for f in folds]                          # folds[].rank
                 _mac(m, f"gaSub{T}Rank", _same_or_range(ranks))
                 for k in (1, 2, 3):
@@ -150,7 +150,7 @@ def numbers(doc: dict) -> list[str]:
                 _mac(m, f"gaSub{T}Inner", _same_or_range([f["inner_mape_pct"] for f in folds], 2))   # folds[].inner_mape_pct
                 _mac(m, f"gaSub{T}Ties", sum(1 for f in folds if f["tie"]))
                 _mac(m, f"gaSub{T}Fallbacks", sum(1 for f in folds if f["fallback"]))
-            if meth["id"] == "A3_multifidelity":
+            if meth["id"] == "multifidelity_discrepancy":
                 lams = [f["lambda"] for f in folds]
                 _mac(m, f"gaMulti{T}Edge", sum(1 for v in lams if v == max(proto["lambda_grid"])))
                 _mac(m, f"gaMulti{T}Low", sum(1 for v in lams if v == min(proto["lambda_grid"])))
@@ -164,7 +164,7 @@ def numbers(doc: dict) -> list[str]:
                     lo_v, hi_v = _range(vals, 1)
                     _mac(m, f"gaMulti{T}{key.upper()}Lo", lo_v)
                     _mac(m, f"gaMulti{T}{key.upper()}Hi", hi_v)
-            if meth["id"] in ("A4_stack", "A4_stack_crusherbayes"):
+            if meth["id"] in ("nested_stack", "nested_stack_crusherbayes"):
                 st = meth["stack"][t]
                 _mac(m, f"ga{s}{T}Margin", f"{-st['margin_pts']:.2f}")      # stack.<t>.margin_pts (written as the shortfall)
                 _mac(m, f"ga{s}{T}L", f"{st['max_l1_weight_distance']:.2f}")   # stack.<t>.max_l1_weight_distance
@@ -193,7 +193,7 @@ def tab_result(doc: dict) -> None:
             if lo > 0 or hi < 0:
                 cell = f"[$\\mathbf{{{_sg(lo)}}}$, $\\mathbf{{{_sg(hi)}}}$]"
             cond = b["check"]["conditions"]
-            if meth["rule"] == "accept_vs_blin":
+            if meth["rule"] == "accept_vs_setting_line":
                 clauses = ", ".join("yes" if cond[k] else "no" for k in ("diff_at_most", "upper_below_zero", "other_target_within"))
             else:
                 clauses = ", ".join("yes" if cond[k] else "no" for k in ("margin_at_least", "weights_stable"))
@@ -224,7 +224,7 @@ def tab_folds(doc: dict) -> None:
 
 
 def tab_stack(doc: dict) -> None:
-    stack = next(x for x in doc["methods"] if x["id"] == "A4_stack")["stack"]
+    stack = next(x for x in doc["methods"] if x["id"] == "nested_stack")["stack"]
     rows = []
     for t in ("tph", "kW"):
         st = stack[t]
@@ -233,7 +233,7 @@ def tab_stack(doc: dict) -> None:
         for member in st["members"]:
             rows.append([mt.tex(TNAME[t]) if member == st["members"][0] else "", mt.tex(MEMBER_NAME[member]),
                          mt.num(st["member_mape_pct"][member]), mt.num(st["mean_weights"][member])])
-        rows.append(["", r"\textit{nested stack}", mt.num(next(x for x in doc["methods"] if x["id"] == "A4_stack")["targets"][t]["mape_pct"]),
+        rows.append(["", r"\textit{nested stack}", mt.num(next(x for x in doc["methods"] if x["id"] == "nested_stack")["targets"][t]["mape_pct"]),
                      "--"])
         rows.append(["", r"\textit{margin to the best member, largest $L_1$ distance}", f"${st['margin_pts']:+.2f}$", f"${st['max_l1_weight_distance']:.2f}$"])
     head = ["Target", "Member", r"MAPE (\%)", "Mean weight"]
@@ -286,7 +286,7 @@ def fig_spectra(doc: dict) -> None:
 
 
 def fig_weights(doc: dict) -> None:
-    stack = next(x for x in doc["methods"] if x["id"] == "A4_stack")
+    stack = next(x for x in doc["methods"] if x["id"] == "nested_stack")
     fig, axes = plt.subplots(1, 2, figsize=(7.0, 2.9), sharey=True)
     colors = {"B_lin": GREY, "line_css_f80": PURPLE, "engine_M0": RED}
     for ax, t, title in zip(axes, ("tph", "kW"), ("(a) throughput", "(b) power")):

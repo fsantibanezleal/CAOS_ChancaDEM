@@ -25,8 +25,8 @@ describe('the Gap A model on the committed document', () => {
   });
   it('three methods are judged, in the document order, and the exploratory stack stands apart', () => {
     const m = gaModel(doc);
-    expect(m.judged.map((x) => x.id)).toEqual(['A5_subspace', 'A3_multifidelity', 'A4_stack']);
-    expect(m.exploratory?.id).toBe('A4_stack_crusherbayes');
+    expect(m.judged.map((x) => x.id)).toEqual(['stiff_subspace', 'multifidelity_discrepancy', 'nested_stack']);
+    expect(m.exploratory?.id).toBe('nested_stack_crusherbayes');
     expect(m.judged.every((x) => x.verdict !== null)).toBe(true);
     expect(m.exploratory?.verdict).toBeNull();
     expect(m.counts).toEqual({ judged: 3, killed: 3, accepted: 0 });
@@ -59,7 +59,7 @@ describe('the Gap A model on the committed document', () => {
     expect(a5.map((r) => r.threshold)).toEqual([-3, 0, 1]);
     const a4 = gaConditionRows(m.judged[2], 'kW', m.rules);
     expect(a4.map((r) => [r.id, r.met, r.value, r.threshold])).toEqual([['margin_at_least', false, -1.346013, 1.5], ['weights_stable', false, 1.720082, 0.5]]);
-    expect(m.judged[0].basis).toBe(method(doc, 'A5_subspace').verdict.basis);
+    expect(m.judged[0].basis).toBe(method(doc, 'stiff_subspace').verdict.basis);
     expect(m.judged[2].failed.map((f) => `${f.target}:${f.condition}`)).toEqual(['tph:margin_at_least', 'tph:weights_stable', 'kW:margin_at_least', 'kW:weights_stable']);
   });
   it('a target the document marks exploratory carries no part of the failed list', () => {
@@ -102,7 +102,7 @@ describe('the Gap A model on the committed document', () => {
 describe('the Gap A model on planted documents', () => {
   it('adversarial: a method the document accepts is accepted, a planted verdict is not softened and the exploratory stack never carries a verdict', () => {
     const d = copy();
-    method(d, 'A5_subspace').verdict.verdict = 'accepted';
+    method(d, 'stiff_subspace').verdict.verdict = 'accepted';
     const m = gaModel(d);
     expect(m.judged[0].verdict).toBe('accepted');
     expect(m.counts).toEqual({ judged: 3, killed: 2, accepted: 1 });
@@ -110,18 +110,18 @@ describe('the Gap A model on planted documents', () => {
     expect(gaSentence(m, 'es')).not.toContain('Ninguno de los tres');
     // a verdict planted on the exploratory row is not read, and the row is not counted
     const e = copy();
-    method(e, 'A4_stack_crusherbayes').verdict.verdict = 'accepted';
+    method(e, 'nested_stack_crusherbayes').verdict.verdict = 'accepted';
     const me = gaModel(e);
     expect(me.exploratory?.verdict).toBeNull();
     expect(me.counts).toEqual({ judged: 3, killed: 3, accepted: 0 });
     // a stack kept by the rule counts as kept, not killed
     const k = copy();
-    method(k, 'A4_stack').verdict.verdict = 'retained';
+    method(k, 'nested_stack').verdict.verdict = 'retained';
     expect(gaModel(k).counts).toEqual({ judged: 3, killed: 2, accepted: 1 });
   });
   it('without CrusherBayes the document has no exploratory row and says why; the model shows none and keeps the note', () => {
     const d = copy();
-    d.methods = d.methods.filter((x) => x.id !== 'A4_stack_crusherbayes');
+    d.methods = d.methods.filter((x) => x.id !== 'nested_stack_crusherbayes');
     d.inputs.crusherbayes = null;
     d.crusherbayes = { included: false, note: { en: 'The CrusherBayes document is absent.', es: 'El documento de CrusherBayes está ausente.' } };
     const m = gaModel(d);
@@ -143,7 +143,7 @@ describe('the Gap A model on planted documents', () => {
   });
   it('a planted condition flips with the document and nothing else is recomputed', () => {
     const d = copy();
-    method(d, 'A5_subspace').targets.tph.check.conditions.diff_at_most = true;
+    method(d, 'stiff_subspace').targets.tph.check.conditions.diff_at_most = true;
     const m = gaModel(d);
     expect(gaConditionRows(m.judged[0], 'tph', m.rules)[0].met).toBe(true);
     expect(m.judged[0].failed.some((f) => f.target === 'tph' && f.condition === 'diff_at_most')).toBe(false);

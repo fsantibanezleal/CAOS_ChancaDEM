@@ -6,6 +6,10 @@ open industrial data.
 
 ## [0.20.000] · 2026-12-22
 
+- Changed: contract `hp500-subspace` 2.0.0 (major, #191): the four method ids name what each method is (`A5_subspace` is now
+  `stiff_subspace`, `A3_multifidelity` is `multifidelity_discrepancy`, `A4_stack` is `nested_stack`, `A4_stack_crusherbayes` is
+  `nested_stack_crusherbayes`) and the `rule` value `accept_vs_blin` is `accept_vs_setting_line` (`chancadem.hp500.subspace/v2`),
+  in the schema, the producer, the baked document, the Benchmark view, the report tables and the two notebooks. No number changes.
 - Fixed: `scripts/ci_local.py` reads the branch conditions of `ci.yml` (#190): a step or job whose `if:` is a conjunction that starts with
   `github.ref == 'refs/heads/<branch>'` is skipped on any other branch, as in CI (the main-only Pages steps ran on every branch and failed for want of
   `$GITHUB_ENV`), and the `KEY=VALUE` lines a step writes to `$GITHUB_ENV` reach the steps after it. Tests in `tests/test_ci_local.py`.

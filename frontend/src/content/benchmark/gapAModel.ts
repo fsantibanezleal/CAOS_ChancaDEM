@@ -16,10 +16,10 @@ export const DASH = '–';
 
 /** The reader's name of each method of the document, in both languages (the document's own label is English only and is quoted verbatim where shown). */
 export const GA_METHOD_NAME: Record<string, { name: Text; short: Text }> = {
-  A5_subspace: { name: { en: 'The engine with its stiff directions free', es: 'El motor con sus direcciones rígidas libres' }, short: { en: 'Free directions', es: 'Direcciones libres' } },
-  A3_multifidelity: { name: { en: 'The engine with a scale and two discrepancy scalars', es: 'El motor con una escala y dos escalares de discrepancia' }, short: { en: 'Scale and offsets', es: 'Escala y desfases' } },
-  A4_stack: { name: { en: 'The nested stack of the setting-only line, a line on css and f80, and the engine', es: 'El apilamiento anidado de la recta solo de la abertura, una recta en css y f80 y el motor' }, short: { en: 'Nested stack', es: 'Apilamiento' } },
-  A4_stack_crusherbayes: { name: { en: 'The same stack with CrusherBayes as a fourth member', es: 'El mismo apilamiento con CrusherBayes como cuarto miembro' }, short: { en: 'Stack with CrusherBayes', es: 'Apilamiento con CrusherBayes' } },
+  stiff_subspace: { name: { en: 'The engine with its stiff directions free', es: 'El motor con sus direcciones rígidas libres' }, short: { en: 'Free directions', es: 'Direcciones libres' } },
+  multifidelity_discrepancy: { name: { en: 'The engine with a scale and two discrepancy scalars', es: 'El motor con una escala y dos escalares de discrepancia' }, short: { en: 'Scale and offsets', es: 'Escala y desfases' } },
+  nested_stack: { name: { en: 'The nested stack of the setting-only line, a line on css and f80, and the engine', es: 'El apilamiento anidado de la recta solo de la abertura, una recta en css y f80 y el motor' }, short: { en: 'Nested stack', es: 'Apilamiento' } },
+  nested_stack_crusherbayes: { name: { en: 'The same stack with CrusherBayes as a fourth member', es: 'El mismo apilamiento con CrusherBayes como cuarto miembro' }, short: { en: 'Stack with CrusherBayes', es: 'Apilamiento con CrusherBayes' } },
 };
 
 /** The name of a method; an id the web does not know is shown as the document writes it. */

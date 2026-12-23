@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "hp500-subspace.schema.json",
   "title": "Hp500Subspace",
-  "description": "Catalog row hp500-subspace 1.0.0: three held-out predictors of the HP500 throughput [t/h] and power [kW] run under the strict leave-one-survey-out design of hp500-loo against the setting-only line B-lin, with the paired bootstrap of hp500-comparison and the accept and kill rules of the plan (CAOS_MANAGE plans/chancadem/plan-methods-2026-12.md, decision 3) evaluated in the document. Written by data-pipeline/pipeline/hp500/subspace.py to data/derived/hp500/subspace.json from hp500-backbone, hp500-loo and, when present, hp500-crusherbayes (read only). The methods: the stiff-subspace engine (A5: inside each fold the Jacobian of the engine's log throughput and log power with respect to its eight fitted scalars is taken at the shipped calibration on the nine training surveys' inputs only, its singular value decomposition gives the stiff directions and the coefficients of the k leading ones are fitted by ridge least squares on the training targets, k and lambda chosen by an inner leave-one-out), the multi-fidelity engine (A3: y = rho * engine + a + b * css with a ridge toward rho = 1, a = b = 0, lambda by an inner leave-one-out) and the nested stack (A4: B-lin, the line on css and f80 and the engine refit per fold, weights on the simplex chosen inside each outer fold by the inner leave-one-out log predictive density). Every number of every fold is computed from the nine training surveys; the held-out survey enters only the prediction. Rules the schema cannot state, checked by the producer test: n equals the length of every per-survey list; ape_pct is the percentage error of pred against measured and mape_pct its mean; the paired row equals comparison.paired of the same errors and B-lin's; every check's passes is the conjunction of its conditions and every condition follows the numbers beside it; the verdict of a method follows the written rule; the document is byte-identical for the same inputs. Derived from data licensed CC BY 4.0 (https://doi.org/10.3390/min14090919).",
+  "description": "Catalog row hp500-subspace 2.0.0: three held-out predictors of the HP500 throughput [t/h] and power [kW] run under the strict leave-one-survey-out design of hp500-loo against the setting-only line, with the paired bootstrap of hp500-comparison and the accept and kill rules of the plan (CAOS_MANAGE plans/chancadem/plan-methods-2026-12.md, decision 3) evaluated in the document. Written by data-pipeline/pipeline/hp500/subspace.py to data/derived/hp500/subspace.json from hp500-backbone, hp500-loo and, when present, hp500-crusherbayes (read only). The methods: the stiff-subspace engine (inside each fold the Jacobian of the engine's log throughput and log power with respect to its eight fitted scalars is taken at the shipped calibration on the nine training surveys' inputs only, its singular value decomposition gives the stiff directions and the coefficients of the k leading ones are fitted by ridge least squares on the training targets, k and lambda chosen by an inner leave-one-out), the multi-fidelity engine (y = rho * engine + a + b * css with a ridge toward rho = 1, a = b = 0, lambda by an inner leave-one-out) and the nested stack (the setting-only line, a line on css and f80 and the engine refit per fold, weights on the simplex chosen inside each outer fold by the inner leave-one-out log predictive density). Every number of every fold is computed from the nine training surveys; the held-out survey enters only the prediction. Rules the schema cannot state, checked by the producer test: n equals the length of every per-survey list; ape_pct is the percentage error of pred against measured and mape_pct its mean; the paired row equals comparison.paired of the same errors and those of the setting-only line; every check's passes is the conjunction of its conditions and every condition follows the numbers beside it; the verdict of a method follows the written rule; the document is byte-identical for the same inputs. Derived from data licensed CC BY 4.0 (https://doi.org/10.3390/min14090919).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -20,8 +20,8 @@
   ],
   "properties": {
     "schema": {
-      "const": "chancadem.hp500.subspace/v1",
-      "description": "The document schema identifier, chancadem.hp500.subspace/v1."
+      "const": "chancadem.hp500.subspace/v2",
+      "description": "The document schema identifier, chancadem.hp500.subspace/v2."
     },
     "source": {
       "$ref": "#/$defs/source",
@@ -93,7 +93,7 @@
         },
         "loo": {
           "$ref": "#/$defs/input",
-          "description": "The CrusherCal held-out document (hp500-loo): B-lin's predictions."
+          "description": "The CrusherCal held-out document (hp500-loo): the predictions of the setting-only line."
         },
         "crusherbayes": {
           "oneOf": [
@@ -279,14 +279,14 @@
           "description": "The reference per target."
         }
       },
-      "description": "The setting-only line B-lin, as hp500-loo holds it."
+      "description": "The setting-only line, as hp500-loo holds it."
     },
     "methods": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/method_row"
       },
-      "description": "The new methods in the order A5, A3, A4 and the exploratory stack with CrusherBayes when it is in the build.",
+      "description": "The new methods in the order stiff subspace, multi-fidelity engine, nested stack and the exploratory stack with CrusherBayes when it is in the build.",
       "minItems": 3
     }
   },
@@ -389,7 +389,7 @@
       "properties": {
         "mean_diff_pts": {
           "type": "number",
-          "description": "The mean over the surveys of d_i = APE_i(method) - APE_i(B-lin); negative when the method is better than the setting-only line [points]."
+          "description": "The mean over the surveys of d_i = APE_i(method) - APE_i(setting-only line); negative when the method is better than the setting-only line [points]."
         },
         "ci95": {
           "type": "array",
@@ -407,17 +407,17 @@
         },
         "wins": {
           "type": "integer",
-          "description": "The number of surveys on which B-lin has the strictly lower absolute percentage error (d_i above 0).",
+          "description": "The number of surveys on which the setting-only line has the strictly lower absolute percentage error (d_i above 0).",
           "minimum": 0
         },
         "p_better": {
           "type": "number",
-          "description": "The share of resamples whose mean of d is above 0: how often B-lin is better on average [fraction].",
+          "description": "The share of resamples whose mean of d is above 0: how often the setting-only line is better on average [fraction].",
           "minimum": 0,
           "maximum": 1
         }
       },
-      "description": "The paired difference of a method against B-lin over the same surveys, resampled as the comparison document does."
+      "description": "The paired difference of a method against the setting-only line over the same surveys, resampled as the comparison document does."
     },
     "fold": {
       "type": "object",
@@ -594,12 +594,12 @@
       "properties": {
         "id": {
           "enum": [
-            "A5_subspace",
-            "A3_multifidelity",
-            "A4_stack",
-            "A4_stack_crusherbayes"
+            "stiff_subspace",
+            "multifidelity_discrepancy",
+            "nested_stack",
+            "nested_stack_crusherbayes"
           ],
-          "description": "The method: A5_subspace (the stiff-subspace engine), A3_multifidelity (the engine with two discrepancy scalars), A4_stack (the nested stack of B-lin, the line on css and f80 and the engine), A4_stack_crusherbayes (the same stack with CrusherBayes as a fourth member, exploratory)."
+          "description": "The method: stiff_subspace (the stiff-subspace engine), multifidelity_discrepancy (the engine with two discrepancy scalars), nested_stack (the nested stack of the setting-only line, a line on css and f80 and the engine), nested_stack_crusherbayes (the same stack with CrusherBayes as a fourth member, exploratory)."
         },
         "label": {
           "type": "string",
@@ -608,10 +608,10 @@
         },
         "rule": {
           "enum": [
-            "accept_vs_blin",
+            "accept_vs_setting_line",
             "kill_stack"
           ],
-          "description": "The rule that gives the verdict: accept_vs_blin (the paired difference against B-lin) or kill_stack (the margin over the best member and the stability of the weights)."
+          "description": "The rule that gives the verdict: accept_vs_setting_line (the paired difference against the setting-only line) or kill_stack (the margin over the best member and the stability of the weights)."
         },
         "leakage_free": {
           "type": "boolean",
@@ -685,7 +685,7 @@
           "description": "The verdict of the method under the plan's written rule."
         }
       },
-      "description": "One new method with its held-out predictions, its paired difference against B-lin per target and its verdict."
+      "description": "One new method with its held-out predictions, its paired difference against the setting-only line per target and its verdict."
     },
     "ref_target": {
       "type": "object",
@@ -697,15 +697,15 @@
       "properties": {
         "mape_pct": {
           "type": "number",
-          "description": "B-lin's held-out MAPE on the target as hp500-loo states it [%].",
+          "description": "The held-out MAPE of the setting-only line on the target as hp500-loo states it [%].",
           "minimum": 0
         },
         "ape_pct": {
           "$ref": "#/$defs/series",
-          "description": "B-lin's held-out absolute percentage error at each survey [%]."
+          "description": "The held-out absolute percentage error of the setting-only line at each survey [%]."
         }
       },
-      "description": "B-lin on one target."
+      "description": "The setting-only line on one target."
     }
   }
 }

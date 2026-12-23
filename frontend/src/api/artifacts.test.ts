@@ -90,7 +90,7 @@ describe('the documents the index declares', () => {
 
 describe('the Gap A document', () => {
   it('adversarial: hp500/subspace.json is never asked for when the index does not declare it or the readiness marks it missing, and carries the reason', async () => {
-    const asked = host({ 'readiness.json': readiness(row('hp500-subspace', 'provider')), 'hp500/subspace.json': { schema: 'chancadem.hp500.subspace/v1' } });
+    const asked = host({ 'readiness.json': readiness(row('hp500-subspace', 'provider')), 'hp500/subspace.json': { schema: 'chancadem.hp500.subspace/v2' } });
     const undeclared = await loadHp500Subspace(index([])).catch((x: unknown) => x);
     expect(undeclared).toBeInstanceOf(ArtifactUnavailable);
     expect((undeclared as ArtifactUnavailable).reason.en).toMatch(/hp500\/subspace\.json is not available yet/);
@@ -102,8 +102,8 @@ describe('the Gap A document', () => {
     expect(askedMissing.some((u) => u.includes('hp500/subspace.json'))).toBe(false);
   });
   it('reads the document the index declares', async () => {
-    host({ 'readiness.json': readiness(row('hp500-subspace', 'provider')), 'hp500/subspace.json': { schema: 'chancadem.hp500.subspace/v1' } });
-    await expect(loadHp500Subspace(index(['hp500/subspace.json']))).resolves.toMatchObject({ schema: 'chancadem.hp500.subspace/v1' });
+    host({ 'readiness.json': readiness(row('hp500-subspace', 'provider')), 'hp500/subspace.json': { schema: 'chancadem.hp500.subspace/v2' } });
+    await expect(loadHp500Subspace(index(['hp500/subspace.json']))).resolves.toMatchObject({ schema: 'chancadem.hp500.subspace/v2' });
   });
 });
 
