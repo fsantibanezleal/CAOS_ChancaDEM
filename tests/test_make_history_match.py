@@ -4,7 +4,7 @@
 It writes the seven-parameter study's outputs from ``data/derived/dem/history-match.json`` (byte for byte as before) and, when the size-law
 study's document exists and is not pending, the same set under the prefix ``hmsl`` plus the design table, kill 4 and the edge reading and
 one table that sets the two studies side by side. The size-law side is built and tested against the committed contract fixture
-``docs/contracts/fixtures/data/derived/dem/history-match-size-law.json`` (synthetic numbers; the real document is baked by the release)
+``tests/fixtures/dem/history-match-size-law-planted.json`` (synthetic numbers; the real document is baked by the release)
 and wave files that the tests plant. Every run writes into a temporary root (the module's ``HERE`` and ``mt.OUT`` are redirected).
 """
 from __future__ import annotations
@@ -26,7 +26,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 FIGURES = ROOT / "manuscripts" / "comminution-studio" / "figures"
 TABLES_REL = "manuscripts/comminution-studio/tex/tables"
-FIXTURE = ROOT / "docs" / "contracts" / "fixtures" / "data" / "derived" / "dem" / "history-match-size-law.json"
+FIXTURE = ROOT / "tests" / "fixtures" / "dem" / "history-match-size-law-planted.json"
 
 sys.path.insert(0, str(FIGURES))
 gen = importlib.import_module("make_history_match")

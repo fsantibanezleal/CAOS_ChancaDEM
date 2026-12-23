@@ -200,7 +200,7 @@ describe('the history-matching section (DM-048)', () => {
 // The size-law study beside the seven-parameter one (DM-058).
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-const sizeLawDoc = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/history-match-size-law.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+const sizeLawDoc = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/history-match-size-law-planted.json', import.meta.url), 'utf8')) as DemHistoryMatch;
 const INTERNAL_WORDS = /\bdecision\b|decisión|classical|state of the art|beyond|SOTA|BS-\d|clásic|estado del arte|más allá|\bcalibrated\b|\bcalibrado\b|\bcalibrada\b/i;
 const rowsOf = (html: string) => [...html.matchAll(/<tr[^>]*data-hm-row="(p\d+)"[^>]*>(.*?)<\/tr>/g)];
 
