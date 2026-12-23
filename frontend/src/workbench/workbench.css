@@ -984,7 +984,7 @@
 }
 
 /* The counters of the rule table stand under their own header (m5 of the review of 2026-12-02): left-aligned, not at the right of a wide column. */
-.cdem-model [data-rules-table] td {
+.cdem-model [data-rules-table] :is(td, thead th) {
   text-align: left;
 }
 
@@ -1073,11 +1073,10 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* R4: each header of the verdict table lines up with its cells: the three text columns left, the numbers right. */
+/* R4: each header of the verdict tables lines up with its cells: the three text columns left, the numbers right. Only these three tables open with
+   text columns: every other table of the card keeps the shell's rule (first column left, numbers right), headers and cells alike (WK-005). */
 @media (min-width: 900px) {
-  .cdem-vt .caos-table thead th:nth-child(1),
-  .cdem-vt .caos-table thead th:nth-child(2),
-  .cdem-vt .caos-table thead th:nth-child(3),
+  :is([data-verdict-table], [data-second-case-table], [data-third-case-table]) .caos-table thead th:nth-child(-n + 3),
   .cdem-vt .caos-table td.cdem-vt-verdict {
     text-align: left;
   }

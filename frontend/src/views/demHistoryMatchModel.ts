@@ -269,15 +269,15 @@ export function scopeSentence(doc: DemHistoryMatch, num: Num): Text {
   const perWave = doc.calibration_waves[0]?.runs.length ?? 0;
   const heldFeeds = doc.held_out_waves.map((w) => `${feedClassText(w.feed_class, num)}`);
   const heldRuns = doc.held_out_waves[0]?.runs.length ?? 0;
-  const feeds = heldFeeds.length === 0 ? DASH : heldFeeds.join(' / ');
+  const feeds = (and: string) => (heldFeeds.length === 0 ? DASH : heldFeeds.join(` ${and} `));
   const cutoff = num(doc.thresholds.implausibility_cutoff, { digits: 3 });
   const calFeed = doc.calibration_waves[0] ? feedClassText(doc.calibration_waves[0].feed_class, num) : DASH;
   const size = doc.parameters.find((p) => p.name === SIZE_PARAMETER);
   const eighthEn = size ? ` (the eighth, the exponent of the size law of the fracture energy, from ${num(size.low, { decimals: 2 })} to ${num(size.high, { decimals: 2 })})` : '';
   const eighthEs = size ? ` (el octavo, el exponente de la ley de tamaño de la energía de fractura, de ${num(size.low, { decimals: 2 })} a ${num(size.high, { decimals: 2 })})` : '';
   return both(
-    `The particle simulation of the laboratory jaw was matched to the measured throughput and net power: ${n(doc.parameters.length)} open parameters${eighthEn}, a Gaussian-process emulator per output, an implausibility cutoff of ${cutoff}, ${n(doc.calibration_waves.length)} calibration waves of ${n(perWave)} runs at ${calFeed} mm, and held-out waves of ${n(heldRuns)} runs at ${feeds} mm. The accept and kill rules were written before the runs.`,
-    `La simulación de partículas de la mandíbula de laboratorio se emparejó con la capacidad y la potencia neta medidas: ${n(doc.parameters.length)} parámetros abiertos${eighthEs}, un emulador de proceso gaussiano por salida, un corte de implausibilidad de ${cutoff}, ${n(doc.calibration_waves.length)} oleadas de calibración de ${n(perWave)} corridas a ${calFeed} mm, y oleadas reservadas de ${n(heldRuns)} corridas a ${feeds} mm. Las reglas de aceptación y de descarte se escribieron antes de las corridas.`,
+    `The particle simulation of the laboratory jaw was matched to the measured throughput and net power: ${n(doc.parameters.length)} open parameters${eighthEn}, a Gaussian-process emulator per output, an implausibility cutoff of ${cutoff}, ${n(doc.calibration_waves.length)} calibration waves of ${n(perWave)} runs at ${calFeed} mm, and held-out waves of ${n(heldRuns)} runs at ${feeds('and')} mm. The accept and kill rules were written before the runs.`,
+    `La simulación de partículas de la mandíbula de laboratorio se emparejó con la capacidad y la potencia neta medidas: ${n(doc.parameters.length)} parámetros abiertos${eighthEs}, un emulador de proceso gaussiano por salida, un corte de implausibilidad de ${cutoff}, ${n(doc.calibration_waves.length)} oleadas de calibración de ${n(perWave)} corridas a ${calFeed} mm, y oleadas reservadas de ${n(heldRuns)} corridas a ${feeds('y')} mm. Las reglas de aceptación y de descarte se escribieron antes de las corridas.`,
   );
 }
 

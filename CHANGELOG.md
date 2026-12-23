@@ -10,6 +10,11 @@ open industrial data.
   `stiff_subspace`, `A3_multifidelity` is `multifidelity_discrepancy`, `A4_stack` is `nested_stack`, `A4_stack_crusherbayes` is
   `nested_stack_crusherbayes`) and the `rule` value `accept_vs_blin` is `accept_vs_setting_line` (`chancadem.hp500.subspace/v2`),
   in the schema, the producer, the baked document, the Benchmark view, the report tables and the two notebooks. No number changes.
+- Fixed: the headers of the history-matching, model-card, rule and subspace tables, and of the K1 and K2 columns of the Methodology's classification table,
+  stand on the side of the cells under them (WK-005, #194): a rule written for the verdict tables reached every table of their card. `npm run check:story` now
+  measures the header alignment of every table of the App and the pages. The history-matching section joins the two held-out feeds with a word, not a slash.
+- Changed: the tests of the size-law study read a planted study of their own (`tests/fixtures/dem/history-match-size-law-planted.json`), so the released
+  document can take its place in the provider tree; the list of indexed files in `tests/test_pipeline_smoke.py` knows that document (#187).
 - Fixed: `scripts/ci_local.py` reads the branch conditions of `ci.yml` (#190): a step or job whose `if:` is a conjunction that starts with
   `github.ref == 'refs/heads/<branch>'` is skipped on any other branch, as in CI (the main-only Pages steps ran on every branch and failed for want of
   `$GITHUB_ENV`), and the `KEY=VALUE` lines a step writes to `$GITHUB_ENV` reach the steps after it. Tests in `tests/test_ci_local.py`.

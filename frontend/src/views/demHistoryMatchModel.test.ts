@@ -6,6 +6,7 @@ import { formatNumber } from '@fasl-work/caos-app-shell';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { conform, DEM_HISTORY_MATCH, type DemHistoryMatch } from '../lib/contract.types';
+import { feedClassText } from './demModel';
 import { heldOutRows, historyMatchCounts, isPending, isSizeLaw, studyLabel, planeKey, planeReadout, ratioPlane, regionShare, scopeSentence, verdictSummary, HM_FEEDS, HM_RULES } from './demHistoryMatchModel';
 
 const doc = JSON.parse(readFileSync(new URL('../../../data/derived/dem/history-match.json', import.meta.url), 'utf8')) as DemHistoryMatch;
@@ -15,8 +16,8 @@ const copy = (v: DemHistoryMatch): Mutable<DemHistoryMatch> => JSON.parse(JSON.s
 const en = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'en', o);
 const es = (v: number | null | undefined, o?: { digits?: number; decimals?: number }) => formatNumber(v, 'es', o);
 const allRuns = doc.calibration_waves.flatMap((w) => w.runs);
-// dem-history-match 1.1.0: the size-law study's fixture (decision 3), built by the real builder from a planted study (result at_edge)
-const sizeLawFixture = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/history-match-size-law.json', import.meta.url), 'utf8')) as DemHistoryMatch;
+// dem-history-match 1.1.0: a size-law study built by the real builder from planted runs (result at_edge); no bake writes this file
+const sizeLawFixture = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/history-match-size-law-planted.json', import.meta.url), 'utf8')) as DemHistoryMatch;
 
 describe('the size-law document against the descriptor (dem-history-match 1.1.0, DM-055)', () => {
   it('the size-law fixture conforms, with its eighth parameter, kill 4, the edge reading and the result at_edge', () => {
@@ -326,6 +327,11 @@ describe('the size-law study in the model (DM-058)', () => {
     expect(t.en).toContain(en(p.low, { decimals: 2 }));
     expect(t.en).toContain(en(p.high, { decimals: 2 }));
     expect(t.es).toMatch(/ley de tamaño de la energía de fractura/);
+    // the held-out feeds are joined with a word: a slash between two classes written with a slash cannot be read (#194)
+    const [a, b] = sl.held_out_waves.map((w) => w.feed_class);
+    expect(t.en).toContain(`runs at ${feedClassText(a, en)} and ${feedClassText(b, en)} mm`);
+    expect(scopeSentence(sl, es).es).toContain(`corridas a ${feedClassText(a, es)} y ${feedClassText(b, es)} mm`);
+    expect(`${t.en} ${t.es}`).not.toContain(' / ');
     expect(scopeSentence(doc, en).en).not.toMatch(/size law|eighth/);
     expect(scopeSentence(doc, en).es).not.toMatch(/ley de tamaño|octavo/);
   });

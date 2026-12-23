@@ -276,7 +276,7 @@ function ConditionsTable({ model }: { model: GaModel }) {
           <thead>
             <tr>
               {cols.map((c, i) => (
-                <th key={c} className={i === 0 ? 'cdem-ga-point' : undefined}>
+                <th key={c} className={i === 0 ? 'cdem-ga-point' : i <= 2 ? 'caos-col-text' : undefined}>
                   {c}
                 </th>
               ))}
@@ -332,7 +332,7 @@ function StackTable({ model }: { model: GaModel }) {
           <thead>
             <tr>
               {cols.map((c, i) => (
-                <th key={c} className={i === 0 ? 'cdem-ga-point' : undefined}>
+                <th key={c} className={i === 0 ? 'cdem-ga-point' : i === 1 ? 'caos-col-text' : undefined}>
                   {c}
                 </th>
               ))}

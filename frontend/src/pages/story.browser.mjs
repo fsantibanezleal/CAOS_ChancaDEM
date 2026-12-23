@@ -191,8 +191,11 @@ try {
   // no overlapping tick labels, the stage's share of the viewport, no decimal point on the Spanish page outside the quoted English
   const { demChecks } = await import('../views/dem.browser.mjs');
   const dem = await demChecks({ browser, base, ok });
+  // every table of the App and the pages: each header aligned like its cells (src/workbench/tables.browser.mjs, WK-005)
+  const { tableChecks } = await import('../workbench/tables.browser.mjs');
+  const aligned = await tableChecks({ browser, base, ok });
   console.log(
-    `story.browser: ${storyChecks} checks on ${steps.length} steps (${steps.join(', ')}): headlines, callouts, exits with their view and target, the opening states, the pause on a key press, the two-way selection, the survey scrubber and reduced motion; ${checks - storyChecks} drawing checks (worst anchor ${drawn.worstAnchorPx?.toFixed(1)} px): anchors, staged step changes, cut eyebrows and values, method labels, one chart per view, the table header, the panel's scroll cue and the 3D parts; the particle view's layout on ${dem.combos} measured pages.`,
+    `story.browser: ${storyChecks} checks on ${steps.length} steps (${steps.join(', ')}): headlines, callouts, exits with their view and target, the opening states, the pause on a key press, the two-way selection, the survey scrubber and reduced motion; ${checks - storyChecks} drawing checks (worst anchor ${drawn.worstAnchorPx?.toFixed(1)} px): anchors, staged step changes, cut eyebrows and values, method labels, one chart per view, the table header, the panel's scroll cue and the 3D parts; the particle view's layout on ${dem.combos} measured pages; the header alignment of ${aligned.tables} tables.`,
   );
 } finally {
   await browser.close();

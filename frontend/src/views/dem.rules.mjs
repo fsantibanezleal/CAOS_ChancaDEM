@@ -601,6 +601,23 @@ export function columnAlignmentProblems(columns, slack = 0) {
 }
 
 /**
+ * WK-005 (#194): in every table a header is aligned like the cells under it: a header at the left of a column of right-aligned numbers stands over the
+ * column before it.
+ * @param {{ id: string, columns: { header: string, align: string, cells: string[] }[] }[]} tables
+ * @returns {string[]}
+ */
+export function headerAlignProblems(tables) {
+  const out = [];
+  for (const t of tables) {
+    for (const c of t.columns) {
+      const other = c.cells.filter((a) => a !== c.align);
+      if (other.length > 0) out.push(`the header "${c.header}" of the table "${t.id}" is ${c.align}-aligned over ${other.join(' and ')}-aligned cells`);
+    }
+  }
+  return out;
+}
+
+/**
  * m6 of the review of 2026-12-02: a column whose cells hold a sentence is wide enough: no cell is narrower than `min` px and none wraps to more than
  * `maxLines` lines.
  * @param {{ id: string, width: number, lines: number }[]} cells

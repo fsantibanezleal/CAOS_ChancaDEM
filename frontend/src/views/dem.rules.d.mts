@@ -67,6 +67,7 @@ export function keyClearProblems(items: { id: string; keyTop: number; contentBot
 export function settingLabelProblems(m: { labels: { text: string; box: Box }[]; curves: { id: string; points: { x: number; y: number }[] }[]; marks: { id: string; box: Box }[] }): string[];
 export function observationRowProblems(m: { lang: string; row: string | null; sieve: string; source: string }): string[];
 export function columnAlignmentProblems(columns: { id: string; header: Box; cells: Box[] }[], slack?: number): string[];
+export function headerAlignProblems(tables: { id: string; columns: { header: string; align: string; cells: string[] }[] }[]): string[];
 export function numberBreakProblems(numbers: { id: string; text: string; word?: string; lines: number }[]): string[];
 export function isReferenceWord(word: string | undefined): boolean;
 export function columnWidthProblems(cells: { id: string; width: number; lines: number }[], min?: number, maxLines?: number): string[];
