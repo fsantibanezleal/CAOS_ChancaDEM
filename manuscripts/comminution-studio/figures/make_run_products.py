@@ -28,6 +28,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -65,12 +66,19 @@ def load() -> list[dict]:
                 ok = hd.meets(r["emulator_entry"], {"throughput": t, "net_power": p, "energy": p / t}) if held else \
                     hd.BOX_THROUGHPUT[0] <= t <= hd.BOX_THROUGHPUT[1] and hd.BOX_POWER[0] <= p <= hd.BOX_POWER[1]
                 gap, at = pr.worst_gap(r["passing"])
-                out.append({"study": study, "feed": w["feed_class"], "id": r["id"], "curve": r["passing"], "gap": gap, "at": at, "matches": bool(ok)})
+                out.append({"study": study, "feed": w["feed_class"], "id": r["id"], "curve": r["passing"], "gap": gap, "at": at, "matches": bool(ok),
+                            "energy": p / t, "values": src["values"]})
     return out
 
 
 def _at(run: dict, size: float, key: str) -> float:
     return next(x[key] for x in run["curve"] if x["size_mm"] == size)
+
+
+def rank_correlation(a: list[float], b: list[float]) -> float:
+    """The correlation of the ranks of two samples without ties (the parameters and the outputs of the runs are continuous)."""
+    r = [np.argsort(np.argsort(x)).astype(float) for x in (a, b)]
+    return float(np.corrcoef(r[0], r[1])[0, 1])
 
 
 def numbers(runs: list[dict]) -> list[str]:
@@ -83,12 +91,13 @@ def numbers(runs: list[dict]) -> list[str]:
     mac("hmpRuns", len(runs))
     mac("hmpGapMin", f"{least['gap']:.0f}")
     mac("hmpGapMax", f"{max(r['gap'] for r in runs):.0f}")
-    mac("hmpFiner", sum(1 for r in runs if any(x["simulated_pct"] > x["measured_pct"] for x in r["curve"])))    # runs finer than measured at a sieve
+    mac("hmpFiner", sum(1 for r in runs if any(x["simulated_pct"] > x["measured_pct"] for x in r["curve"])) or "none")    # finer than measured at a sieve
     for feed, stem in FEED_STEM.items():
         at = [r for r in runs if r["feed"] == feed]
         good = [r for r in at if r["matches"]]
         mac(f"hmpRuns{stem}", len(at))
         mac(f"hmpGapMin{stem}", f"{min(r['gap'] for r in at):.0f}")
+        mac(f"hmpGapMed{stem}", f"{statistics.median(r['gap'] for r in at):.0f}")
         mac(f"hmpMatch{stem}", len(good))
         for size, name in SIEVES.items():
             mac(f"hmpMeas{name}{stem}", f"{_at(at[0], size, 'measured_pct'):.0f}")
@@ -98,6 +107,12 @@ def numbers(runs: list[dict]) -> list[str]:
             mac(f"hmpMatchGapMax{stem}", f"{max(r['gap'] for r in good):.0f}")
             mac(f"hmpMatchTopMin{stem}", f"{min(_at(r, 13.2, 'simulated_pct') for r in good):.0f}")
             mac(f"hmpMatchTopMax{stem}", f"{max(_at(r, 13.2, 'simulated_pct') for r in good):.0f}")
+    at = [r for r in runs if r["feed"] == "63/52"]           # the calibration feed, where the runs are many enough to rank
+    fine = [_at(r, 6.7, "simulated_pct") for r in at]
+    for name, parameter in (("Scale", "fracture_energy_scale"), ("Throw", "throw_m"), ("Nip", "nip_angle_deg")):
+        x = [r["values"][parameter] for r in at]
+        mac(f"hmpRhoPass{name}", f"\\ensuremath{{{rank_correlation(x, fine):+.2f}}}")
+        mac(f"hmpRhoEnergy{name}", f"\\ensuremath{{{rank_correlation(x, [r['energy'] for r in at]):+.2f}}}")
     return m
 
 
