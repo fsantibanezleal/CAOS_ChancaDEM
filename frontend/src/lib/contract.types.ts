@@ -1161,6 +1161,20 @@ const SR_HELD_POINT = {
     seeds_disagree: 'boolean',
   },
 } as const;
+const SR_CHANGE = { object: { throughput: { nullable: 'number' }, net_power: { nullable: 'number' } } } as const;
+const SR_STEP_READING = { enum: ['moves', 'holds', 'no_reading'] } as const;
+const SR_STEP_POINT = {
+  object: {
+    id: 'string',
+    runs: { array: { object: SR_RUN_MEMBERS } },
+    entered: 'integer',
+    mean_ratios: SR_RATIOS_OR_NULL,
+    change: SR_CHANGE,
+    standard_error: SR_CHANGE,
+    reading: { object: { throughput: SR_STEP_READING, net_power: SR_STEP_READING } },
+    meets_on_mean: { nullable: 'boolean' },
+  },
+} as const;
 const SR_QUANTITY = { nullable: { object: { variance: 'number', sd: 'number', variance_low: 'number', variance_high: 'number' } } } as const;
 const SR_SPREAD = { object: { points: 'integer', runs: 'integer', degrees_of_freedom: 'integer', throughput: SR_QUANTITY, net_power: SR_QUANTITY, energy: SR_QUANTITY } } as const;
 const SR_REGION = {
@@ -1189,7 +1203,7 @@ export const DEM_SEED_REPLICATES = {
     },
   },
   seeds: { object: { read: { array: 'integer' }, confirm: { array: 'integer' } } },
-  files: { object: { replicates: SR_NAMES, confirmation: SR_NAMES, calibration_check: SR_NAMES, waves: SR_NAMES, missing: SR_NAMES } },
+  files: { object: { replicates: SR_NAMES, confirmation: SR_NAMES, calibration_check: SR_NAMES, step_check: { nullable: SR_NAMES }, waves: SR_NAMES, missing: SR_NAMES } },
   measured: {
     array: {
       object: {
@@ -1230,6 +1244,16 @@ export const DEM_SEED_REPLICATES = {
             object: { id: 'string', values: HM_VALUES, runs: { array: { object: SR_RUN_MEMBERS } }, entered: 'integer', mean_ratios: SR_RATIOS_OR_NULL, reading: { enum: ['inside', 'outside', 'no_reading'] } },
           },
         },
+      },
+    },
+  },
+  step_check: {
+    nullable: {
+      object: {
+        step_share: 'number',
+        seeds: { array: 'integer' },
+        feeds: { array: { object: { feed_class: { enum: ['31.5/26.5', '16/13.2'] }, points: { array: SR_STEP_POINT } } } },
+        points_meeting: { array: 'string' },
       },
     },
   },

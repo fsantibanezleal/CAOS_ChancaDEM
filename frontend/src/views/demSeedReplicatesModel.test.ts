@@ -6,7 +6,7 @@ import { formatNumber } from '@fasl-work/caos-app-shell';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DemSeedReplicates } from '../lib/contract.types';
-import { calibrationSentence, confirmationRows, heldOutRows, matchSentence, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows } from './demSeedReplicatesModel';
+import { calibrationSentence, confirmationRows, heldOutRows, matchSentence, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows, stepSentence } from './demSeedReplicatesModel';
 
 const doc = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/seed-replicates-planted.json', import.meta.url), 'utf8')) as DemSeedReplicates;
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
@@ -37,7 +37,11 @@ function planted(result: Result, accepted: boolean | null): Mutable<DemSeedRepli
   }
   if (result === 'to_confirm') d.confirmation = null;
   if (result === 'not_confirmed') d.confirmation!.points_meeting = [];
-  if (result !== 'confirmed') d.calibration_check = null;
+  if (result !== 'confirmed') {
+    d.calibration_check = null;
+    d.step_check = null;
+    d.files.step_check = null;
+  }
   return d;
 }
 
@@ -109,6 +113,48 @@ describe('the verdict of the replicates (DM-068)', () => {
     p.mean_ratios = null;
     expect(calibrationSentence(d, en)!.en).toContain('p4 has no reading there: fewer than 2 of its runs entered');
     expect(calibrationSentence(d, es)!.es).toContain('p4 no tiene lectura allí');
+  });
+  it('a confirmed set is said at half the time step with its ratios at each feed, whether they move and whether it still meets the condition (DM-072)', () => {
+    const [a, b] = doc.step_check!.feeds.map((f) => f.points[0]);
+    expect([a.reading.throughput, b.reading.throughput, a.meets_on_mean, b.meets_on_mean]).toEqual(['moves', 'holds', false, true]);
+    const s = stepSentence(doc, en)!;
+    const three = (v: number) => en(v, { digits: 3 });
+    expect(s.en).toContain(
+      `With half the time step of the simulation, p4 passes ${three(a.mean_ratios!.throughput)} and ${three(b.mean_ratios!.throughput)} times the measured throughput and draws ${three(a.mean_ratios!.net_power)} and ${three(b.mean_ratios!.net_power)} times the measured net power, at 31.5/26.5 mm and 16/13.2 mm in that order`,
+    );
+    expect(s.en).toContain('its throughput moves at 31.5/26.5 mm and holds at 16/13.2 mm');
+    expect(s.en).toContain('its net power holds at 31.5/26.5 mm and 16/13.2 mm');
+    expect(s.en).toContain('it no longer meets the held-out condition at 31.5/26.5 mm.');
+    const sEs = stepSentence(doc, es)!.es;
+    expect(sEs).toContain('Con la mitad del paso de tiempo de la simulación, p4 deja pasar');
+    expect(sEs).toContain('su capacidad cambia en 31,5/26,5 mm y se mantiene en 16/13,2 mm');
+    expect(sEs).toContain('ya no cumple la condición reservada en 31,5/26,5 mm.');
+    for (const said of [s.en, sEs]) expect(said).not.toMatch(/calibrat|calibrad|decision|decisión|wave|oleada|valid|válid/i);
+    const d = copy();
+    d.step_check = null;
+    expect(stepSentence(d, en)).toBeNull();
+  });
+  it('adversarial: the reading, the condition and the mean at half the step are the document’s, and a feed without a reading has no number', () => {
+    const d = copy();
+    const [a, b] = d.step_check!.feeds.map((f) => f.points[0]);
+    a.reading = { throughput: 'holds', net_power: 'moves' };
+    a.meets_on_mean = true;
+    const s = stepSentence(d, en)!.en;
+    expect(s).toContain('its throughput holds at 31.5/26.5 mm and 16/13.2 mm');
+    expect(s).toContain('its net power moves at 31.5/26.5 mm and holds at 16/13.2 mm');
+    expect(s).toContain('it still meets the held-out condition at both feeds.');
+    b.mean_ratios = null;
+    b.meets_on_mean = null;
+    b.reading = { throughput: 'no_reading', net_power: 'no_reading' };
+    const t = stepSentence(d, en)!.en;
+    expect(t).toContain('p4 has no reading at half the step at 16/13.2 mm: fewer than 2 runs entered.');
+    expect(t).not.toContain('both feeds');
+    expect(t).not.toContain('at 31.5/26.5 mm and 16/13.2 mm');
+    expect(stepSentence(d, es)!.es).toContain('p4 no tiene lectura con la mitad del paso en 16/13,2 mm');
+    a.mean_ratios = null;
+    a.meets_on_mean = null;
+    a.reading = b.reading;
+    expect(stepSentence(d, en)!.en).toBe('p4 has no reading at half the step at 31.5/26.5 mm and 16/13.2 mm: fewer than 2 runs entered.');
   });
   it('the evidence counts the readings on which the seeds disagree, and says not evaluated while pending', () => {
     expect(seedVerdict(doc, en).evidence.en).toContain(`${en(doc.verdict.readings_that_differ!)} of ${en(doc.verdict.readings!)}`);

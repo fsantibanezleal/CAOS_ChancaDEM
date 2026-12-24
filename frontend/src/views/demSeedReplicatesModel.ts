@@ -148,6 +148,50 @@ export function calibrationSentence(doc: DemSeedReplicates, num: Num): Text | nu
   );
 }
 
+/** What each confirmed set gives with half the time step of the simulation at each held-out feed, whether its throughput and net power move and whether it still meets the held-out condition. Null without that check. */
+export function stepSentence(doc: DemSeedReplicates, num: Num): Text | null {
+  const check = doc.step_check;
+  if (check === null) return null;
+  const two = (v: number) => num(v, { digits: 3 });
+  const feeds = HM_FEEDS.flatMap((f) => check.feeds.filter((x) => x.feed_class === f));
+  const least = whole(doc.thresholds.least_runs, num);
+  const ids = [...new Set(feeds.flatMap((f) => f.points.map((p) => p.id)))];
+  const parts = ids.map((id): Text => {
+    const at = feeds.flatMap((f) => f.points.filter((p) => p.id === id).map((p) => ({ feed: `${feedClassText(f.feed_class, num)} mm`, p })));
+    const read = at.filter(({ p }) => p.mean_ratios !== null && p.reading.throughput !== 'no_reading');
+    const unread = at.filter((x) => !read.includes(x)).map((x) => x.feed);
+    const none = both(
+      `${id} has no reading at half the step at ${join(unread, 'and')}: fewer than ${least} runs entered.`,
+      `${id} no tiene lectura con la mitad del paso en ${join(unread, 'y')}: menos de ${least} corridas admitidas.`,
+    );
+    if (read.length === 0) return none;
+    const said = (and: string, q: 'throughput' | 'net_power') => join(read.map((x) => two(x.p.mean_ratios![q])), and);
+    const state = (q: 'throughput' | 'net_power'): Text => {
+      const where = (reading: 'moves' | 'holds', and: string) => join(read.filter((x) => x.p.reading[q] === reading).map((x) => x.feed), and);
+      const [movesEn, holdsEn, movesEs, holdsEs] = [where('moves', 'and'), where('holds', 'and'), where('moves', 'y'), where('holds', 'y')];
+      return both(
+        [movesEn && `moves at ${movesEn}`, holdsEn && `holds at ${holdsEn}`].filter(Boolean).join(' and '),
+        [movesEs && `cambia en ${movesEs}`, holdsEs && `se mantiene en ${holdsEs}`].filter(Boolean).join(' y '),
+      );
+    };
+    const fails = read.filter((x) => x.p.meets_on_mean === false).map((x) => x.feed);
+    const met = fails.length
+      ? both(`it no longer meets the held-out condition at ${join(fails, 'and')}`, `ya no cumple la condición reservada en ${join(fails, 'y')}`)
+      : unread.length
+        ? both(`it still meets the held-out condition at ${join(read.map((x) => x.feed), 'and')}`, `sigue cumpliendo la condición reservada en ${join(read.map((x) => x.feed), 'y')}`)
+        : both('it still meets the held-out condition at both feeds', 'sigue cumpliendo la condición reservada en ambas alimentaciones');
+    const order = read.length > 1 ? both(' in that order', ' en ese orden') : both('', '');
+    const throughput = state('throughput');
+    const power = state('net_power');
+    const main = both(
+      `With half the time step of the simulation, ${id} passes ${said('and', 'throughput')} times the measured throughput and draws ${said('and', 'net_power')} times the measured net power, at ${join(read.map((x) => x.feed), 'and')}${order.en}; its throughput ${throughput.en}, its net power ${power.en}, and ${met.en}.`,
+      `Con la mitad del paso de tiempo de la simulación, ${id} deja pasar ${said('y', 'throughput')} veces la capacidad medida y consume ${said('y', 'net_power')} veces la potencia neta medida, a ${join(read.map((x) => x.feed), 'y')}${order.es}; su capacidad ${throughput.es}, su potencia neta ${power.es}, y ${met.es}.`,
+    );
+    return unread.length ? both(`${main.en} ${none.en}`, `${main.es} ${none.es}`) : main;
+  });
+  return both(parts.map((x) => x.en).join(' '), parts.map((x) => x.es).join(' '));
+}
+
 /** What a seed is, and which seeds were read (and which confirmed, when there is a confirmation). */
 export function seedsSentence(doc: DemSeedReplicates, num: Num): Text {
   const list = (seeds: readonly number[], and: string) => join(seeds.map((s) => whole(s, num)), and);

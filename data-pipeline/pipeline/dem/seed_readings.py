@@ -22,6 +22,13 @@ runs alone, else ``not_confirmed``. ``accepted`` is true only when it is confirm
 The points held out are not the points of the calibration feed, so a confirmed point had never run there. ``calibration_check`` reads the
 file of ``seed_replicates.run_calibration_check`` when it is there: the geometric means of each confirmed point at the calibration feed and
 whether they lie ``inside`` or ``outside`` the acceptance box (requirement DM-071). It enters neither the outcome nor ``accepted``.
+
+``step_check`` reads the two files of ``seed_replicates.run_step_check`` when both are there: each confirmed point at each held-out feed with
+the runs at half the time step of the case (requirement DM-072). The change of throughput and of net power is the mean of the logarithm of the
+ratio over the runs at half the step minus that over the runs of the seeds of ``READ_SEEDS`` at the step of the case, with the standard error
+of that difference; a quantity ``moves`` when the change is larger in absolute value than both ``MOVE_FLOOR`` and ``MOVE_STANDARD_ERRORS``
+standard errors, ``holds`` otherwise, and has ``no_reading`` with fewer than two entered runs on either side. ``meets_on_mean`` is reading B's
+condition at half the step. It enters neither the outcome nor ``accepted``.
 """
 from __future__ import annotations
 
@@ -37,6 +44,9 @@ from . import seed_replicates as sr
 
 QUANTITIES = ("throughput", "net_power", "energy")
 LEAST_RUNS = 2                     # the entered runs a point needs for a mean, and for a variance [runs]
+STEP_QUANTITIES = ("throughput", "net_power")
+MOVE_FLOOR = 0.05                  # the smallest change of a logarithm that counts as a move with the time step [dimensionless]
+MOVE_STANDARD_ERRORS = 2.0         # and the standard errors it must exceed [dimensionless]
 WAVE = hd.HELD_OUT_WAVE
 
 
@@ -132,6 +142,30 @@ def calibration_check(doc: Mapping[str, Any]) -> list[dict]:
     return rows
 
 
+def at_half_step(doc: Mapping[str, Any], case: Mapping[str, Any]) -> list[dict]:
+    """For each point of ``doc``, the runs at half the time step, against ``case``, the runs at the step of the case: the runs that entered at
+    half the step, the geometric means of their ratios, the change and standard error of each quantity, its reading and the held-out condition."""
+    at_case_step, rows = _entered(case), []
+    for pid, half in _entered(doc).items():
+        base = at_case_step.get(pid, [])
+        means = None if len(half) < LEAST_RUNS else {q: float(np.exp(np.mean(np.log([r["ratios"][q] for r in half])))) for q in QUANTITIES}
+        read = means is not None and len(base) >= LEAST_RUNS
+        change: dict[str, float | None] = {}
+        error: dict[str, float | None] = {}
+        reading: dict[str, str] = {}
+        for q in STEP_QUANTITIES:
+            if not read:
+                change[q], error[q], reading[q] = None, None, "no_reading"
+                continue
+            z, z0 = (np.log([r["ratios"][q] for r in g]) for g in (half, base))
+            change[q] = float(z.mean() - z0.mean())
+            error[q] = math.sqrt(float(z.var(ddof=1)) / len(z) + float(z0.var(ddof=1)) / len(z0))
+            reading[q] = "moves" if abs(change[q]) > MOVE_FLOOR and abs(change[q]) > MOVE_STANDARD_ERRORS * error[q] else "holds"
+        rows.append({"id": pid.rsplit("-", 1)[1], "entered": len(half), "mean_ratios": means, "change": change, "standard_error": error,
+                     "reading": reading, "meets_on_mean": hd.meets("complete", means) if read else None})
+    return rows
+
+
 def _region(waves: Sequence[dict], space: hm.Space, v_sim: Mapping[str, float] | None) -> dict:
     r = hm.analyse(waves, space, WAVE, v_sim=v_sim)
     box = 0
@@ -161,7 +195,7 @@ def read(runs_dir: str | Path, space: hm.Space) -> dict:
     out: dict[str, Any] = {"wave": WAVE, "missing": missing, "spread": {f: None if d is None else spread(d) for f, d in reps.items()},
                            "held_out": {f: None if reps[f] is None else held_out(reps[f]) for f in hd.HELD_OUT_FEEDS},
                            "readings_that_differ": None, "points_meeting_on_mean": None, "region": None, "confirmation": None,
-                           "calibration_check": None, "accepted": None, "outcome": "pending"}
+                           "calibration_check": None, "step_check": None, "accepted": None, "outcome": "pending"}
     if missing:
         return out
     values = [{r["id"].rsplit("-", 1)[1]: r["values"] for r in reps[f]["runs"]} for f in hd.HELD_OUT_FEEDS]
@@ -185,6 +219,7 @@ def read(runs_dir: str | Path, space: hm.Space) -> dict:
     out["accepted"] = out["outcome"] == "confirmed" and with_spread is not None and with_spread["in_box"] > 0
     if out["outcome"] == "confirmed":
         out["calibration_check"] = _calibration_check(folder, space, out["confirmation"]["points_meeting"])
+        out["step_check"] = _step_check(folder, space, out["confirmation"]["points_meeting"], reps)
     return out
 
 
@@ -199,6 +234,27 @@ def _calibration_check(folder: Path, space: hm.Space, confirmed: Sequence[str]) 
     if [i.rsplit("-", 1)[1] for i in doc["points"]] != list(confirmed):
         raise ValueError(f"{path.name} holds the points {doc['points']}, and the confirmed ones are {list(confirmed)}")
     return {"feed_class": doc["feed_class"], "seeds": doc["seeds"], "points": calibration_check(doc)}
+
+
+def _step_check(folder: Path, space: hm.Space, confirmed: Sequence[str], reps: Mapping[str, Any]) -> dict | None:
+    """The confirmed points at half the time step, ``None`` until both held-out feeds have their file; a file that is there is validated."""
+    docs = {}
+    for f in hd.HELD_OUT_FEEDS:
+        path = sr.step_check_path(folder, WAVE, f)
+        doc = hm.read_wave(path)
+        if doc is None:
+            continue
+        hm._check_space(doc, space, path)
+        sr.validate_step_check(doc, hm.read_wave(hm.wave_path(folder, WAVE, f)), reps[f], f)
+        if [i.rsplit("-", 1)[1] for i in doc["points"]] != list(confirmed):
+            raise ValueError(f"{path.name} holds the points {doc['points']}, and the confirmed ones are {list(confirmed)}")
+        docs[f] = doc
+    if len(docs) < len(hd.HELD_OUT_FEEDS):
+        return None
+    rows = {f: at_half_step(docs[f], reps[f]) for f in hd.HELD_OUT_FEEDS}
+    meeting = [{r["id"] for r in feed if r["meets_on_mean"]} for feed in rows.values()]
+    return {"step_share": sr.STEP_SHARE, "seeds": list(sr.READ_SEEDS), "feeds": rows,
+            "points_meeting": sorted(set.intersection(*meeting), key=lambda s: int(s[1:]))}
 
 
 def _confirmation(folder: Path, space: hm.Space, chosen: Sequence[str]) -> dict | None:

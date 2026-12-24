@@ -38,6 +38,8 @@ TABLE = {(f, 4, s): (0.3, 1.0) for f in HELD_OUT for s in (2, 3, 4, 5, 6)}
 TABLE |= {(FEED, 4, 1): (1.5, 0.9), (FEED, 4, 2): (1.4, 0.8), (FEED, 4, 3): (1.6, 0.9)}      # and it lies outside the box at the calibration feed
 CHOKED = (HELD_OUT[0], 0, 2)            # (feed, point, seed): stalled with half of its batch passed
 NO_READING = (HELD_OUT[1], 1, 3)        # a worker error: no ratios
+# at half the step p4 passes far more at one held-out feed (it moves and no longer meets) and the same at the other (it holds)
+HALF = {(HELD_OUT[0], 4, s): (12.0, 0.08) for s in (1, 2, 3)}
 
 
 class _Rough(planted._Seeds):
@@ -62,6 +64,7 @@ def build_fixture(folder, monkeypatch) -> dict:
     planted._study(folder, TABLE)
     for run in (sr.run_confirmation, sr.run_calibration_check):
         run(folder, _Rough(folder, TABLE), space=_space(), measured_for=_measured_for, log=lambda s: None)
+    sr.run_step_check(folder, _Rough(folder, TABLE, half=HALF), space=_space(), measured_for=_measured_for, log=lambda s: None)
     return sd.build(folder, _space(), VERSION)
 
 
@@ -195,7 +198,8 @@ def cross_field_errors(doc: dict) -> list[str]:
         found.append("result, pending_reason and files.missing disagree")
     nulls = [v[k] for k in ("readings", "readings_that_differ", "points_meeting_on_mean", "accepted")]
     if pending:
-        if nulls != [None] * 4 or doc["region"] is not None or c is not None or doc["calibration_check"] is not None:
+        if (nulls != [None] * 4 or doc["region"] is not None or c is not None or doc["calibration_check"] is not None
+                or doc["step_check"] is not None):
             found.append("a pending document states a reading")
         return found
     if v["readings"] != sum(len(points) for points in held) or v["readings_that_differ"] != sum(p["seeds_disagree"] for x in held for p in x):
@@ -232,6 +236,7 @@ def cross_field_errors(doc: dict) -> list[str]:
             inside = m is not None and all(box[q][0] <= m[q] <= box[q][1] for q in ("throughput", "net_power"))
             if p["reading"] != ("no_reading" if m is None else "inside" if inside else "outside"):
                 found.append(f"{where}: the reading does not follow the box")
+    found += _step_errors(doc)
     with_spread = doc["region"]["with_spread"]
     for region in (doc["region"]["as_read"], with_spread):
         if region is not None and region["non_implausible"] is not None and region["in_box"] > region["non_implausible"]:
@@ -239,6 +244,49 @@ def cross_field_errors(doc: dict) -> list[str]:
     want = None if v["result"] == "to_confirm" else v["result"] == "confirmed" and with_spread is not None and with_spread["in_box"] > 0
     if v["accepted"] != want:
         found.append(f"accepted is {v['accepted']}, the confirmation and the region give {want}")
+    return found
+
+
+def _step_errors(doc: dict) -> list[str]:
+    """The step check: the confirmed points at both held-out feeds; the change is read against the point's own mean of the document."""
+    check, c, th = doc["step_check"], doc["confirmation"], doc["thresholds"]
+    if (check is None) != (doc["files"]["step_check"] is None):
+        return ["a file is named for a step check that is not stated, or the reverse"]
+    if check is None:
+        return []
+    found = []
+    if c is None or doc["verdict"]["result"] != "confirmed":
+        return ["a step check without a confirmed point"]
+    held = {f["feed_class"]: {p["id"]: p for p in f["points"]} for f in doc["feeds"] if f["kind"] == "held_out"}
+    if [f["feed_class"] for f in check["feeds"]] != list(held):
+        return ["the step check is not at both held-out feeds"]
+    for feed in check["feeds"]:
+        if [p["id"] for p in feed["points"]] != c["points_meeting"]:
+            found.append(f"step check at {feed['feed_class']}: the points are not the confirmed ones")
+        for p in feed["points"]:
+            where = f"step check {feed['feed_class']}/{p['id']}"
+            found += _point_errors(where, p, False, check["seeds"], th) + _mean_errors(where, p, th)
+            case = held[feed["feed_class"]][p["id"]]
+            g, base = _entered(p), _entered(case)
+            read = p["mean_ratios"] is not None and len(base) >= th["least_runs"]
+            for q in ("throughput", "net_power"):
+                change, error = p["change"][q], p["standard_error"][q]
+                if not read:
+                    if (change, error, p["reading"][q]) != (None, None, "no_reading"):
+                        found.append(f"{where}: a reading without two entered runs on both sides")
+                    continue
+                logs = [[math.log(r["ratios"][q]) for r in side] for side in (g, base)]
+                variances = [sum((x - sum(v) / len(v)) ** 2 for x in v) / (len(v) - 1) / len(v) for v in logs]
+                if change is None or not math.isclose(change, math.log(p["mean_ratios"][q]) - math.log(case["mean_ratios"][q]), abs_tol=1e-9):
+                    found.append(f"{where}: the change of {q} is not that of the two means")
+                elif not math.isclose(error, math.sqrt(sum(variances)), abs_tol=1e-9):
+                    found.append(f"{where}: the standard error of {q} does not follow from the runs")
+                elif p["reading"][q] != ("moves" if abs(change) > 0.05 and abs(change) > 2 * error else "holds"):
+                    found.append(f"{where}: the reading of {q} does not follow the change")
+            if p["meets_on_mean"] != (_meets("complete", p["mean_ratios"], th["held_out"]) if read else None):
+                found.append(f"{where}: meets_on_mean does not follow the thresholds")
+    if check["points_meeting"] != _common([f["points"] for f in check["feeds"]]):
+        found.append("the step check's points_meeting is not the intersection over the held-out feeds")
     return found
 
 
@@ -265,6 +313,8 @@ def test_the_fixture_holds_every_shape() -> None:
     assert doc["verdict"]["result"] == "confirmed" and doc["confirmation"]["points_meeting"]
     assert any(r["emulator_entry"] == "choked" for r in runs) and any(r["ratios"] is None for r in runs)
     assert [p["reading"] for p in doc["calibration_check"]["points"]] == ["outside"]
+    assert [p["reading"]["throughput"] for f in doc["step_check"]["feeds"] for p in f["points"]] == ["moves", "holds"]
+    assert doc["step_check"]["points_meeting"] == []
 
 
 @pytest.mark.parametrize("path", [PROVIDER, FIXTURE], ids=["provider", "planted"])
@@ -339,6 +389,16 @@ def test_adversarial_a_document_that_breaks_a_rule_the_schema_cannot_state_is_re
         "a calibration check read inside the box": lambda d: d["calibration_check"]["points"][0].update(reading="inside"),
         "a calibration check with a mean that is not its runs'": lambda d: d["calibration_check"]["points"][0]["mean_ratios"].update(throughput=1.0),
         "a calibration check whose file is not named": lambda d: d["files"].update(calibration_check=[]),
+        "a step check of another point": lambda d: d["step_check"]["feeds"][0]["points"][0].update(id="p5"),
+        "a step check at one feed only": lambda d: d["step_check"]["feeds"].pop(),
+        "a step check whose change is not the means'": lambda d: d["step_check"]["feeds"][0]["points"][0]["change"].update(throughput=0.0),
+        "a step check with the sides swapped": lambda d: d["step_check"]["feeds"][0]["points"][0]["change"].update(
+            throughput=-d["step_check"]["feeds"][0]["points"][0]["change"]["throughput"]),
+        "a step check whose error is not the runs'": lambda d: d["step_check"]["feeds"][0]["points"][0]["standard_error"].update(throughput=0.0),
+        "a step check read holds where it moves": lambda d: d["step_check"]["feeds"][0]["points"][0]["reading"].update(throughput="holds"),
+        "a step check that meets against the thresholds": lambda d: d["step_check"]["feeds"][0]["points"][0].update(meets_on_mean=True),
+        "a step check counting a point that meets at one feed": lambda d: d["step_check"].update(points_meeting=["p4"]),
+        "a step check whose files are not named": lambda d: d["files"].update(step_check=None),
         "a result pending with no file missing": lambda d: d["verdict"].update(result="pending", pending_reason="x"),
         "a local path": lambda d: d["files"]["waves"].__setitem__(0, "D:/_Training/chancadem/wave-01.json"),
     }
@@ -358,6 +418,12 @@ def test_adversarial_a_document_that_breaks_the_schema_is_rejected() -> None:
         "a held-out point without its mean": lambda d: _first(d).pop("mean_ratios"),
         "a calibration check with a held-out condition": lambda d: d["calibration_check"]["points"][0].update(meets_on_mean=True),
         "a calibration check at another feed": lambda d: d["calibration_check"].update(feed_class="16/13.2"),
+        "a step check of another share": lambda d: d["step_check"].update(step_share=0.25),
+        "a step check at the calibration feed": lambda d: d["step_check"]["feeds"][0].update(feed_class="63/52"),
+        "a step check reading outside the enum": lambda d: d["step_check"]["feeds"][0]["points"][0]["reading"].update(throughput="changes"),
+        "a missing step check": lambda d: d.pop("step_check"),
+        "a missing list of step check files": lambda d: d["files"].pop("step_check"),
+        "one step check file": lambda d: d["files"].update(step_check=d["files"]["step_check"][:1]),
         "other seeds": lambda d: d["seeds"].update(read=[1, 2, 7]),
         "a choked entry outside the enum": lambda d: _first(d)["runs"][0].update(emulator_entry="stalled"),
         "an origin outside the enum": lambda d: _first(d)["runs"][0].update(origin="copied"),

@@ -17,6 +17,7 @@ import {
   heldFeeds,
   heldOutRows,
   calibrationSentence,
+  stepSentence,
   matchSentence,
   regionRows,
   seedPlot,
@@ -279,6 +280,7 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
   const verdict = seedVerdict(doc, num);
   const match = matchSentence(doc, num);
   const calibration = calibrationSentence(doc, num);
+  const step = stepSentence(doc, num);
   const spread = spreadRows(doc, num);
   const region = regionRows(doc, num);
   const confirm = confirmationRows(doc, num);
@@ -298,6 +300,11 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
         {calibration !== null && (
           <p className="cdem-vt-summary" data-seeds-calibration="">
             {pick(calibration, lang)}
+          </p>
+        )}
+        {step !== null && (
+          <p className="cdem-vt-summary" data-seeds-step="">
+            {pick(step, lang)}
           </p>
         )}
         {doc.verdict.result === 'pending' && doc.verdict.pending_reason !== null && (

@@ -122,6 +122,12 @@ class SpaceMismatch(ValueError):
     """A wave file states other parameters than the space the command runs (the message names both lists)."""
 
 
+class StepShareError(RuntimeError):
+    """A run at another share of the case's time step did not go as asked (``_worker``): the case did not build its simulation through the
+    wrapper, the step its record states is not the reduced one, or the service interval is not a whole number of steps. It is an error of
+    the command, never a result of the run."""
+
+
 class NoNextWave(RuntimeError):
     """The next wave cannot be designed: the non-implausible region is empty, or the wave before it has no analysed file."""
 
@@ -568,6 +574,49 @@ def _max_contacts(n: int | None):
         barrios2020.Simulation = original
 
 
+def step_share_key(base: str, share: float) -> str:
+    """The key of a run at ``share`` times the case's time step, ``base`` the key of the same run at the case's step (which it keeps)."""
+    return hashlib.sha256(json.dumps({"base": base, "step_share": share}, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+@contextlib.contextmanager
+def _step_share(share: float):
+    """Inside the block the package's case builds its simulation with ``share`` times its time step, and with ``feed_every`` divided by the
+    share so that the services of the case (feed, breakage, discharge) keep their interval of simulated time (nothing changes for 1.0).
+    Yields the steps of the simulations built. Like ``_max_contacts``, the override lives in the process that opens the block."""
+    built: list[float] = []
+    if share == 1.0:
+        yield built
+        return
+    from crushdem.cases import barrios2020
+
+    original = barrios2020.Simulation
+
+    class _Simulation(original):  # type: ignore[misc, valid-type]
+        def __init__(self, *args, dt, feed_every, **kwargs):
+            every = feed_every / share
+            if abs(every - round(every)) > 1e-9:
+                raise StepShareError(f"a service interval of {feed_every} steps at {share:g} of the time step is {every:g} steps, not a "
+                                     "whole number of steps")
+            super().__init__(*args, dt=dt * share, feed_every=round(every), **kwargs)
+            built.append(dt * share)
+
+    barrios2020.Simulation = _Simulation
+    try:
+        yield built
+    finally:
+        barrios2020.Simulation = original
+
+
+def _check_step(record: Mapping[str, Any], built: Sequence[float]) -> None:
+    """``StepShareError`` unless the run built its simulation through the wrapper and its record states the step the wrapper asked for."""
+    if not built:
+        raise StepShareError("the case did not build its simulation through the wrapper that reduces the time step")
+    stated = record["attempts"][record["final_attempt"]]["dt_s"]
+    if not math.isclose(stated, built[-1], rel_tol=1e-9, abs_tol=0.0):
+        raise StepShareError(f"the run records a time step of {stated:g} s, which is not the reduced one, {built[-1]:g} s")
+
+
 @contextlib.contextmanager
 def _case_settings(named):
     """Inside the block the product's run path (``runs.run_point``) reads ``named`` as the package's settings of the product's case. The
@@ -580,19 +629,26 @@ def _case_settings(named):
         R.package_settings = original
 
 
-def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict, max_contacts: int | None = None) -> dict:
-    """The process of one run: the product's run path with the seven values (and the package's ``max_contacts`` when given), the record
-    saved under their key, its outcome."""
+def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict, max_contacts: int | None = None,
+            step_share: float = 1.0) -> dict:
+    """The process of one run: the product's run path with the seven values (and the package's ``max_contacts`` when given, at
+    ``step_share`` times the case's time step), the record saved under their key, its outcome."""
     R.limit_threads(threads)
     st = P.RunSettings(**{**settings, "overlaps": None if settings["overlaps"] is None else tuple(settings["overlaps"]),
                           "frames": None if settings["frames"] is None else tuple(settings["frames"])})
     point = point_for(feed)
     try:
-        with _case_settings(settings_for(values)), _max_contacts(max_contacts):
+        with _case_settings(settings_for(values)), _max_contacts(max_contacts), _step_share(step_share) as built:
             raw = R.run_point(point, st, P.PRODUCT_CASE)
-        raw = dataclasses.replace(raw, key=hm_run_key(point, st, values, max_contacts=max_contacts))
+        key = hm_run_key(point, st, values, max_contacts=max_contacts)
+        if step_share != 1.0:
+            _check_step(raw.record, built)
+            key = step_share_key(key, step_share)
+        raw = dataclasses.replace(raw, key=key)
         R.save_raw(Path(runs_dir), raw)
         return {**outcome_of_record(raw.record, point, values["throw_m"]), "wall_s": raw.wall_s, "origin": "ran"}
+    except StepShareError:
+        raise
     except Exception as exc:                               # a run that cannot finish is a result to record, never to repair
         return {"status": "worker_error", "error": f"{type(exc).__name__}: {exc}", "throughput_whole_run_kg_h": None,
                 "net_power_whole_run_kw": None, "strokes": None, "mass_fed_kg": None, "mass_passed_kg": None, "pending_kg": None,

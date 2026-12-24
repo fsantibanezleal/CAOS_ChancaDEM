@@ -72,6 +72,7 @@ def test_adversarial_every_outcome_of_the_readings_is_the_result_and_every_numbe
     else:
         assert doc["confirmation"] is None and doc["files"]["confirmation"] == []
     assert doc["calibration_check"] is None and doc["files"]["calibration_check"] == []
+    assert doc["step_check"] is None and doc["files"]["step_check"] is None
 
 
 def test_adversarial_the_calibration_check_is_stated_with_its_runs_and_changes_nothing_else(study):  # noqa: F811
@@ -88,6 +89,26 @@ def test_adversarial_the_calibration_check_is_stated_with_its_runs_and_changes_n
         assert (p["entered"], p["mean_ratios"], p["reading"]) == (r["entered"], r["mean_ratios"], r["reading"])
         assert [x["seed"] for x in p["runs"]] == [1, 2, 3] and all("meets" not in x for x in p["runs"])
         assert p["values"] == next(q["values"] for q in after["feeds"][1]["points"] if q["id"] == p["id"]) != after["feeds"][0]["points"][4]["values"]
+
+
+def test_adversarial_the_step_check_is_stated_with_its_runs_and_changes_nothing_else(study):  # noqa: F811
+    _planted(study, "confirmed")
+    before = _document(study)
+    half = {(HELD_OUT[0], 4, s): (12.0, 0.08) for s in (1, 2, 3)}
+    sr.run_step_check(study, _Seeds(study, CONFIRMED, half=half), space=_space(), measured_for=_measured_for, log=lambda s: None)
+    after, reading = _document(study), rd.read(study, _space())["step_check"]
+    check, files = after.pop("step_check"), after["files"].pop("step_check")
+    before.pop("step_check"), before["files"].pop("step_check")
+    assert after == before and files == ["step-check-wave-04-31.5-26.5.json", "step-check-wave-04-16-13.2.json"]
+    assert (check["step_share"], check["seeds"], check["points_meeting"]) == (0.5, [1, 2, 3], reading["points_meeting"])
+    assert [f["feed_class"] for f in check["feeds"]] == list(HELD_OUT)
+    for feed in check["feeds"]:
+        for p, r in zip(feed["points"], reading["feeds"][feed["feed_class"]], strict=True):
+            assert {k: v for k, v in p.items() if k != "runs"} == r
+            assert [x["seed"] for x in p["runs"]] == [1, 2, 3] and all("meets" not in x for x in p["runs"])
+    sr.step_check_path(study, 4, HELD_OUT[1]).unlink()
+    alone = _document(study)
+    assert alone["step_check"] is None and alone["files"]["step_check"] is None
 
 
 def test_the_document_states_the_study_the_seeds_the_files_and_lists_the_waves_own_run_first(study):  # noqa: F811

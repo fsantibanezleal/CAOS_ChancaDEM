@@ -77,7 +77,7 @@
   "dem-seed-replicates": {
     "version": "1.0.0",
     "schema": "docs/contracts/schemas/dem-seed-replicates.schema.json",
-    "sha256": "a521be117d0fed93570067fc46529ebf46a316c19d56b79cd952716c5a7d3396"
+    "sha256": "e5af5f6ec0a7431acada1008fb43aac6bc15f80bfa971e03286371b37ad04032"
   },
   "readiness": {
     "version": "1.0.1",

@@ -225,6 +225,19 @@ python data-pipeline/run.py seed-replicates --space size-law --calibration-check
 
 It writes `calibration-check-wave-04.json`. Its reading, `inside` or `outside` the acceptance box, changes neither the outcome nor the acceptance.
 
+Whether the throughput and the power of a confirmed point depend on the time step of the simulation is read by running it at both held-out feeds with
+the seeds 1, 2 and 3 at half the step of the case, with the feed, breakage and discharge services keeping their interval of simulated time
+(requirement DM-072):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --step-check --runs <folder>
+```
+
+It writes `step-check-wave-04-31.5-26.5.json` and `step-check-wave-04-16-13.2.json`; until both exist the document states no step check. A quantity
+`moves` when the mean of the logarithm of its ratio at half the step differs from that of the same point, seeds and feed at the case's step by more
+than both 0.05 and two standard errors of the difference, and `holds` otherwise; the reading also states whether the point still meets the held-out
+condition at half the step. It changes neither the outcome nor the acceptance.
+
 The product reads one document of all of it (requirements DM-064 to DM-066, contract `dem-seed-replicates`):
 
 ```bash

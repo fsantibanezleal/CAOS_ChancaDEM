@@ -2,15 +2,17 @@
 one test that runs the package runs a 1 kg batch for one stroke."""
 from __future__ import annotations
 
+import concurrent.futures
 import copy
 import dataclasses
+import hashlib
 import json
 
 import pytest
 from test_history_match import FEED, MEASURED, PACKAGE_ID, RELEASED, FakeRunner, needs_package
 
 from pipeline.dem import history_match as hm
-from pipeline.dem import points, seed_replicates as sr
+from pipeline.dem import points, runs, seed_replicates as sr
 
 
 class FakeSeeds:
@@ -162,3 +164,128 @@ def test_a_short_real_replicate_is_stored_under_its_seed_and_found_again(tmp_pat
     assert json.loads(stored[0].read_text(encoding="utf-8"))["record"]["seed"] == 2                       # the package ran with the seed asked for
     again = runner.run([job])[0]
     assert again["origin"] == "loaded" and again["throughput_whole_run_kg_h"] == first["throughput_whole_run_kg_h"]
+
+
+# --- the runs at half the time step (DM-072) -------------------------------------------------------------------------------------------------
+
+# the key of the released values at seed 2 and the calibration feed, computed before runs had a step share: it must never move
+KEY_AT_THE_CASE_STEP = "b019b8d740be116963d56432951db703430e51225d981014bba0979fb545d43a"
+KEY_WITH_64_CONTACTS = "0cbba4e002a0205b26e7db44cd3e74c2cc2089739d5494f35ea171a691ab204a"
+
+
+@pytest.fixture
+def pinned_package(monkeypatch):
+    monkeypatch.setattr(hm.R, "package_version", lambda: PACKAGE_ID[0])
+    monkeypatch.setattr(hm.R, "package_digest", lambda: PACKAGE_ID[1])
+
+
+def test_adversarial_the_key_of_a_run_at_the_case_step_is_the_one_it_always_was(tmp_path, pinned_package):
+    runner = sr.SeedRunner(tmp_path)
+    assert sr.Job(RELEASED, FEED, 2).step_share == 1.0
+    assert runner.key(sr.Job(RELEASED, FEED, 2)) == runner.key(sr.Job(RELEASED, FEED, 2, step_share=1.0)) == KEY_AT_THE_CASE_STEP
+    assert runner.key(sr.Job(RELEASED, FEED, 2, 64)) == KEY_WITH_64_CONTACTS
+    for max_contacts, base in ((None, KEY_AT_THE_CASE_STEP), (64, KEY_WITH_64_CONTACTS)):
+        want = hashlib.sha256(json.dumps({"base": base, "step_share": 0.5}, sort_keys=True).encode()).hexdigest()
+        assert runner.key(sr.Job(RELEASED, FEED, 2, max_contacts, step_share=0.5)) == want != base
+
+
+class _Sim:
+    """Stands in for the package's ``Simulation``: what the case builds it with."""
+
+    built: list = []
+
+    def __init__(self, *args, dt, feed_every, max_contacts=32, **kwargs):
+        self.dt, self.feed_every, self.max_contacts = dt, feed_every, max_contacts
+        _Sim.built.append(self)
+
+
+@pytest.fixture
+def case_run(monkeypatch, pinned_package, tmp_path):
+    """``hm._worker`` with the case's run path replaced by one that only builds its simulation; ``saved`` holds the records stored."""
+    case = pytest.importorskip("crushdem.cases.barrios2020")
+    saved, how = [], {"build": True, "feed_every": 50, "recorded_dt": None, "raises": None}
+    _Sim.built = []
+    monkeypatch.setattr(case, "Simulation", _Sim)
+
+    def run_point(point, st, case_name):
+        sim = case.Simulation(None, None, dt=1.4e-6, feed_every=how["feed_every"]) if how["build"] else None
+        if how["raises"]:
+            raise how["raises"]
+        dt = how["recorded_dt"] or (1.4e-6 if sim is None else sim.dt)
+        return runs.RawRun(point=point, case=case_name, record={"attempts": [{"dt_s": dt}], "final_attempt": 0}, frames=None, key="x", wall_s=1.0)
+
+    monkeypatch.setattr(hm.R, "run_point", run_point)
+    monkeypatch.setattr(hm.R, "save_raw", lambda folder, raw: saved.append(raw))
+    monkeypatch.setattr(hm, "outcome_of_record", lambda record, point, throw: {"status": "complete", "error": None})
+
+    def go(share=0.5, max_contacts=None):
+        return hm._worker(dict(RELEASED), FEED, str(tmp_path), 1, dataclasses.asdict(hm.RUN_SETTINGS), max_contacts, share)
+
+    return case, go, how, saved
+
+
+def test_adversarial_a_run_at_half_the_step_halves_dt_doubles_the_service_interval_and_restores_the_class(case_run, tmp_path):
+    case, go, how, saved = case_run
+    assert go()["status"] == "complete" and case.Simulation is _Sim
+    (sim,) = _Sim.built
+    assert sim.dt == pytest.approx(0.7e-6) and sim.feed_every == 100 and isinstance(sim.feed_every, int)
+    assert [r.key for r in saved] == [sr.SeedRunner(tmp_path).key(sr.Job(RELEASED, FEED, 1, step_share=0.5))]
+    assert go(0.5, 64)["status"] == "complete" and case.Simulation is _Sim
+    assert (_Sim.built[-1].max_contacts, _Sim.built[-1].feed_every) == (64, 100)
+
+
+def test_adversarial_a_run_at_the_case_step_is_the_run_it_always_was(case_run):
+    case, go, how, saved = case_run
+    assert go(1.0)["status"] == "complete" and case.Simulation is _Sim
+    assert (_Sim.built[0].dt, _Sim.built[0].feed_every) == (1.4e-6, 50) and saved[0].key == hm.hm_run_key(
+        hm.point_for(FEED), hm.RUN_SETTINGS, RELEASED)
+
+
+def test_adversarial_the_class_is_restored_after_a_run_that_raises(case_run):
+    case, go, how, saved = case_run
+    how["raises"] = RuntimeError("stopped")
+    assert go()["status"] == "worker_error" and case.Simulation is _Sim and saved == []
+
+
+@pytest.mark.parametrize("plant, says", [
+    ({"build": False}, "did not build its simulation"),
+    ({"recorded_dt": 1.4e-6}, "not the reduced one"),
+    ({"recorded_dt": 0.7e-6 * (1 + 1e-6)}, "not the reduced one"),
+])
+def test_adversarial_a_run_whose_step_was_not_reduced_is_an_error_and_is_not_stored(case_run, plant, says):
+    case, go, how, saved = case_run
+    how.update(plant)
+    with pytest.raises(hm.StepShareError, match=says):
+        go()
+    assert case.Simulation is _Sim and saved == []
+
+
+def test_adversarial_a_share_that_does_not_keep_the_service_interval_a_whole_number_of_steps_is_an_error(case_run):
+    case, go, how, saved = case_run
+    with pytest.raises(hm.StepShareError, match="whole number of steps"):
+        go(0.3)                                                                 # 50 / 0.3 is not an integer: never rounded
+    assert _Sim.built == [] and case.Simulation is _Sim and saved == []
+
+
+def test_the_runner_hands_the_share_of_a_job_to_its_worker(tmp_path, monkeypatch, pinned_package):
+    seen = []
+
+    class Pool:
+        def __init__(self, **kw):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def submit(self, fn, *args):
+            seen.append((fn, args))
+            fut = concurrent.futures.Future()
+            fut.set_result({"status": "complete"})
+            return fut
+
+    monkeypatch.setattr(sr.concurrent.futures, "ProcessPoolExecutor", Pool)
+    sr.SeedRunner(tmp_path, log=lambda s: None).run([sr.Job(RELEASED, FEED, 2, step_share=0.5), sr.Job(RELEASED, FEED, 2)])
+    assert [(f, a[-1]) for f, a in seen] == [(hm._worker, 0.5), (hm._worker, 1.0)]
