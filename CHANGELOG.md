@@ -6,6 +6,7 @@ open industrial data.
 
 ## [Unreleased]
 
+- Changed: `vite` 8.3.7 (#203), which closes the advisory GHSA-p4f5-76q4-ffq7 on development servers exposed to the network. The local scripts of this repository serve on the loopback address and the site is static files, so neither was exposed.
 - Added: the history-matching section of the Particle simulation view shows the replicates over seeds when the build holds them and they repeat the study on screen (#193, DM-067 and DM-068):
   the result, the spread between seeds per feed, every parameter set at every seed with its mean against the held-out condition, the calibration region read with the spread and the confirmation.
 - Added: `run.py seed-replicates` (#193, DM-060 and DM-061) runs the points of an analysed wave of the history matching again with other seeds and

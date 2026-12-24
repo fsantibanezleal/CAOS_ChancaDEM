@@ -165,7 +165,7 @@ versions were read at the package registries on 2026-10-26 (the sizing record li
 | web | uplot | 1.6.32 | the interactive curves under the shell's `UPlotChart` | a static SVG, rejected: no hover, zoom or data table (G20) |
 | web | onnxruntime-web | 1.31.1 | runs the two ONNX graphs in the browser (WASM, single thread, the WASM served by the site) | TensorFlow.js, rejected: the models are exported to ONNX and the release must match the Python onnxruntime |
 | web | three | 0.187.0 | the 3D chamber view (a kinematic view of the chamber geometry) | a 2D drawing only, rejected: the chamber is a surface of revolution whose gap changes around the mantle; the 2D section is kept beside it |
-| build | vite | 8.3.5 | bundler and dev server | webpack, rejected: slower and needs more configuration |
+| build | vite | 8.3.7 | bundler and dev server | webpack, rejected: slower and needs more configuration |
 | build | @vitejs/plugin-react | 6.1.1 | the React transform for vite | none |
 | build | typescript | 5.9.3 | type check of the web and the generated contract types | none |
 | build | openapi-typescript | 7.13.0 | generates `contract.gen.ts` from the OpenAPI document | hand-written types, rejected: they drift (the build checks them) |
