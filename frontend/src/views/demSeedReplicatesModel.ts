@@ -165,8 +165,8 @@ export function calibrationSentence(doc: DemSeedReplicates, num: Num): Text | nu
 /** Why a quantity moves with the time step, by the version of the particle engine that ran the study; a version without a known cause says nothing. */
 const STEP_CAUSE: Record<string, Text | undefined> = {
   '0.11.0': both(
-    'The cause is the rolling resistance of crushdem 0.11.0: it turns the spin of a small loaded rock round at every step instead of holding it, and the plates lose part of their grip on that rock, so the result depends on the step; crushdem 0.12.0 corrects it.',
-    'La causa es la resistencia a la rodadura de crushdem 0.11.0: en cada paso invierte el giro de una roca pequeña cargada en vez de sujetarla, y las placas pierden parte de su agarre sobre ella, así que el resultado depende del paso; crushdem 0.12.0 la corrige.',
+    'The cause is the rolling resistance of crushdem 0.11.0: it turns the spin of a small loaded rock round at every step instead of holding it, and the plates lose part of their grip on that rock, so the result depends on the step. With the spring that replaces it in crushdem 0.12.0 the throughput of p4 at these feeds no longer moves with the step, and is over the limit.',
+    'La causa es la resistencia a la rodadura de crushdem 0.11.0: en cada paso invierte el giro de una roca pequeña cargada en vez de sujetarla, y las placas pierden parte de su agarre sobre ella, así que el resultado depende del paso. Con el resorte que la reemplaza en crushdem 0.12.0 la capacidad de p4 en estas alimentaciones ya no se mueve con el paso, y queda sobre el límite.',
   ),
 };
 

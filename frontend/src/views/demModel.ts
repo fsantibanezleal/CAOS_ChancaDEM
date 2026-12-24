@@ -1865,7 +1865,7 @@ export interface LimitRow {
 export const limitRows = (run: DemRun): LimitRow[] => run.limits.map((l) => ({ code: l.code, sentence: LIMIT_SENTENCE[l.code], source: l.source }));
 
 /** What the runs carry from the package version that made them: up to crushdem 0.11 the rolling resistance turns the spin of a small loaded sphere round at every step, so
- * it and a part of the plates' grip are lost by an amount that depends on the time step. Null from 0.12.0 on, whose law holds the sphere at any stable step. */
+ * it and a part of the plates' grip are lost by an amount that depends on the time step. Null from 0.12.0 on, whose law is a spring with a limit that the package computes. */
 export function rollingNote(run: DemRun): Text | null {
   const [major, minor] = run.package.version.split('.').map(Number);
   if (major > 0 || minor >= 12) return null;

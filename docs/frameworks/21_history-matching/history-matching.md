@@ -126,12 +126,17 @@ is run at both finer feeds with half the time step, with the same seeds. A quant
 
 - **One point meets the condition at both finer feeds, and new seeds confirm it.** By the rule written before the replicates the outcome is
   `confirmed`, and the size-law study keeps its own result, `killed`.
-- **It does not stand.** p4 is outside the box at the calibration feed, and with half the time step it meets the condition at neither finer feed.
+- **It does not stand.** p4 is outside the box at the calibration feed, and with half the time step it fails the condition at 31.5/26.5 mm (1.63
+  against 1.5). At 16/13.2 mm its 1.51 is then too close to the limit for three runs to tell.
 - The cause is the rolling resistance of `crushdem` 0.11.0, a torque of constant size against the spin. On a small loaded sphere one step of
   it changes the spin by more than the spin itself, so it turns the spin round at every step. The sphere loses its rolling resistance and a
-  part of the grip of the plates, by an amount that depends on the step. `crushdem` 0.12.0 replaces it by a spring that holds a loaded sphere at any
-  stable step. Every particle run of this product so far used the torque.
+  part of the grip of the plates, by an amount that depends on the step. Every particle run of this product so far used the torque.
+- `crushdem` 0.12.0 replaces the torque by a spring. The study of the package ran p4 with it at both finer feeds: the throughput is the same at the
+  step and at half of it, and over the limit (1.95 at 31.5/26.5 mm; 1.82 and 1.75 at 16/13.2 mm). The spring has a limit of its own, which a
+  restitution as low as the 0.139 of p4 can pass; the package computes it (`spin_step_number`) and warns.
 - The region of wave 4 grows from 7983 to 15363 candidates of 100,000 when a difference between seeds is no longer read as an effect of the settings.
+  It nearly doubles with a longer climb of the emulators' likelihood too (6173 to 11559), but the number of candidates in the box does not hold: 942 and
+  934 with the study's fit, 753 and 2516 with the longer one. No conclusion rests on that number.
 
 ## Constants and where they are
 
