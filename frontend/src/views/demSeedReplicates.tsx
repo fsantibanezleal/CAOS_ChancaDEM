@@ -204,7 +204,7 @@ function SeedTable({ rows, table }: { rows: SeedHeldRow[]; table: 'held' | 'conf
   };
   const head = [t('Point', 'Punto'), ...HM_FEEDS.flatMap(feedHead), t('Both feeds', 'Ambas')];
   const isText = (i: number) => i === 0 || i === head.length - 1 || (i - 1) % 4 === 0 || (i - 1) % 4 === 3;
-  const cell = (i: number) => ({ 'data-label': head[i], className: isText(i) ? 'caos-col-text' : 'cdem-hm-num' });
+  const cell = (i: number) => ({ 'data-label': head[i], className: isText(i) ? 'cdem-seeds-word caos-col-text' : 'cdem-hm-num' });
   const ratio = (v: number | null) => (v === null ? DASH : num(v, { digits: 3 }));
   return (
     <div className="cdem-tablewrap">
@@ -212,7 +212,7 @@ function SeedTable({ rows, table }: { rows: SeedHeldRow[]; table: 'held' | 'conf
         <thead>
           <tr>
             {head.map((h, i) => (
-              <th key={h} className={isText(i) ? 'caos-col-text' : undefined}>
+              <th key={h} className={isText(i) ? 'cdem-seeds-word caos-col-text' : undefined}>
                 {h}
               </th>
             ))}
@@ -221,7 +221,7 @@ function SeedTable({ rows, table }: { rows: SeedHeldRow[]; table: 'held' | 'conf
         <tbody>
           {rows.map((r) => (
             <tr key={r.id} data-seeds-row={r.id} data-seeds-table={table} data-at-both={r.atBoth === null ? 'none' : String(r.atBoth)}>
-              <th scope="row" className="cdem-hm-point caos-col-text">
+              <th scope="row" className="cdem-hm-point cdem-seeds-word caos-col-text">
                 {r.id}
               </th>
               {HM_FEEDS.flatMap((f, k) => {
@@ -349,7 +349,7 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
               <thead>
                 <tr>
                   {spreadHead.map((h, i) => (
-                    <th key={h} className={i < 4 ? 'caos-col-text' : undefined}>
+                    <th key={h} className={i < 4 ? 'cdem-seeds-word caos-col-text' : undefined}>
                       {h}
                     </th>
                   ))}
@@ -358,11 +358,11 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
               <tbody>
                 {spread.map((r) => (
                   <tr key={r.feed} data-seeds-spread={r.feed}>
-                    <th scope="row" className="cdem-hm-point caos-col-text">
+                    <th scope="row" className="cdem-hm-point cdem-seeds-word caos-col-text">
                       {feedClassText(r.feed, num)} mm
                     </th>
                     {SEED_QUANTITIES.map((q, i) => (
-                      <td key={q} className="caos-col-text" data-label={spreadHead[i + 1]}>
+                      <td key={q} className="cdem-seeds-word caos-col-text" data-label={spreadHead[i + 1]}>
                         {pick(r.text[q], lang)}
                       </td>
                     ))}

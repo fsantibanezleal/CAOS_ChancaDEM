@@ -1239,13 +1239,13 @@
    table was 1040 px wide, past its card at every width from 900 to 1280 px. Here only the two columns of words of each feed keep a floor, their
    words wrap, and in a card narrower than about 1000 px the cells are closer and smaller. */
 @media (min-width: 900px) {
-  .cdem-seeds .caos-table :is(th, td).caos-col-text {
+  .cdem-seeds .caos-table :is(th, td).cdem-seeds-word {
     min-width: 0;
   }
-  .cdem-seeds .caos-table td.caos-col-text[data-met] {
+  .cdem-seeds .caos-table td.cdem-seeds-word[data-met] {
     min-width: 6.5rem;
   }
-  .cdem-seeds .caos-table td.caos-col-text:has(.cdem-seeds-state) {
+  .cdem-seeds .caos-table td.cdem-seeds-word:has(.cdem-seeds-state) {
     min-width: 10.5rem;
   }
   .cdem-seeds-state {
@@ -1259,10 +1259,10 @@
     padding-inline: 0.3rem;
     font-size: var(--text-xs);
   }
-  .cdem-seeds .caos-table td.caos-col-text[data-met] {
+  .cdem-seeds .caos-table td.cdem-seeds-word[data-met] {
     min-width: 5rem;
   }
-  .cdem-seeds .caos-table td.caos-col-text:has(.cdem-seeds-state) {
+  .cdem-seeds .caos-table td.cdem-seeds-word:has(.cdem-seeds-state) {
     min-width: 6.5rem;
   }
 }
