@@ -4,7 +4,7 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
-## [Unreleased]
+## [0.21.000] · 2026-12-24
 
 - Changed: shell 0.26.8. Only its gate changes; the components and their styles are those of 0.26.7.
 - Changed: `vite` 8.3.7 (#203), which closes the advisory GHSA-p4f5-76q4-ffq7 on development servers exposed to the network. The local scripts of this repository serve on the loopback address and the site is static files, so neither was exposed.
