@@ -2,7 +2,8 @@
 // pure functions over the document `dem/seed-replicates.json`, never over a number typed here. The only transformations are the two of the
 // spread: the factor exp(sd) and the interval exp(sqrt(variance_low)) to exp(sqrt(variance_high)). The means, the conditions and the outcome
 // are the document's own; a mean is shown only for a point with at least `thresholds.least_runs` entered runs, and a setting is called accepted
-// only when the document's `accepted` is true on a confirmed result.
+// only when the document's `accepted` is true on a confirmed result and, where the document holds the check at half the time step, every confirmed
+// setting still meets the held-out condition there.
 import type { DemSeedReplicates, Text } from '../lib/contract.types';
 import { feedClassText, type Num } from './demModel';
 import { HM_FEEDS, STATUS_NAME, type HmEntry, type HmFeed } from './demHistoryMatchModel';
@@ -35,7 +36,7 @@ export function heldFeeds(doc: DemSeedReplicates): HeldFeed[] {
 
 export interface SeedVerdict {
   result: SeedResult;
-  /** True only for a confirmed result whose document says `accepted`. */
+  /** True only for a confirmed result whose document says `accepted` and whose confirmed sets do not lose the condition at half the time step. */
   accepted: boolean;
   headline: Text;
   evidence: Text;
@@ -47,6 +48,12 @@ function sets(ids: readonly string[], verb: { en: [string, string]; es: [string,
   return both(`parameter set${many ? 's' : ''} ${join(ids, 'and')} ${verb.en[many ? 1 : 0]}`, `${many ? 'los conjuntos de parámetros' : 'el conjunto de parámetros'} ${join(ids, 'y')} ${verb.es[many ? 1 : 0]}`);
 }
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The confirmed sets that do not meet the held-out condition at both feeds at half the time step; none without that check. */
+function lostAtHalfStep(doc: DemSeedReplicates): string[] {
+  const check = doc.step_check;
+  return check === null ? [] : (doc.confirmation?.points_meeting ?? []).filter((id) => !check.points_meeting.includes(id));
+}
 
 function headline(doc: DemSeedReplicates, accepted: boolean): Text {
   const v = doc.verdict;
@@ -76,6 +83,13 @@ function headline(doc: DemSeedReplicates, accepted: boolean): Text {
         );
   }
   const m = sets(doc.confirmation?.points_meeting ?? [], { en: ['also meets', 'also meet'], es: ['también cumple', 'también cumplen'] });
+  if (v.accepted === true && lostAtHalfStep(doc).length > 0) {
+    const [one, lost] = [lostAtHalfStep(doc).length === 1, lostAtHalfStep(doc)];
+    return both(
+      `${capital(m.en)} the held-out condition at both feeds with the new seeds alone, but with half the time step of the simulation ${join(lost, 'and')} no longer ${one ? 'does' : 'do'}, so the result depends on the time step and does not stand.`,
+      `${capital(m.es)} la condición reservada en ambas alimentaciones solo con las semillas nuevas, pero con la mitad del paso de tiempo de la simulación ${join(lost, 'y')} ya no la ${one ? 'cumple' : 'cumplen'}, así que el resultado depende del paso de tiempo y no se sostiene.`,
+    );
+  }
   return accepted
     ? both(
         `Accepted: ${m.en} the held-out condition at both feeds with the new seeds alone, and the calibration region read with the spread has a candidate in the acceptance box.`,
@@ -89,7 +103,7 @@ function headline(doc: DemSeedReplicates, accepted: boolean): Text {
 
 export function seedVerdict(doc: DemSeedReplicates, num: Num): SeedVerdict {
   const v = doc.verdict;
-  const accepted = v.result === 'confirmed' && v.accepted === true;
+  const accepted = v.result === 'confirmed' && v.accepted === true && lostAtHalfStep(doc).length === 0;
   const evidence =
     v.readings === null || v.readings_that_differ === null
       ? both('Readings on which the seeds disagree: not evaluated.', 'Lecturas en que las semillas no coinciden: no evaluado.')
@@ -148,6 +162,14 @@ export function calibrationSentence(doc: DemSeedReplicates, num: Num): Text | nu
   );
 }
 
+/** Why a quantity moves with the time step, by the version of the particle engine that ran the study; a version without a known cause says nothing. */
+const STEP_CAUSE: Record<string, Text | undefined> = {
+  '0.11.0': both(
+    'The cause is the rolling resistance of crushdem 0.11.0: it turns the spin of a small loaded rock round at every step instead of holding it, so what it does depends on the step; crushdem 0.12.0 corrects it.',
+    'La causa es la resistencia a la rodadura de crushdem 0.11.0: en cada paso invierte el giro de una roca pequeña cargada en vez de sujetarla, así que lo que hace depende del paso; crushdem 0.12.0 la corrige.',
+  ),
+};
+
 /** What each confirmed set gives with half the time step of the simulation at each held-out feed, whether its throughput and net power move and whether it still meets the held-out condition. Null without that check. */
 export function stepSentence(doc: DemSeedReplicates, num: Num): Text | null {
   const check = doc.step_check;
@@ -189,7 +211,10 @@ export function stepSentence(doc: DemSeedReplicates, num: Num): Text | null {
     );
     return unread.length ? both(`${main.en} ${none.en}`, `${main.es} ${none.es}`) : main;
   });
-  return both(parts.map((x) => x.en).join(' '), parts.map((x) => x.es).join(' '));
+  const moved = feeds.some((f) => f.points.some((p) => p.reading.throughput === 'moves' || p.reading.net_power === 'moves'));
+  const cause = moved ? STEP_CAUSE[doc.crushdem] : undefined;
+  const all = cause === undefined ? parts : [...parts, cause];
+  return both(all.map((x) => x.en).join(' '), all.map((x) => x.es).join(' '));
 }
 
 /** What a seed is, and which seeds were read (and which confirmed, when there is a confirmation). */

@@ -74,7 +74,7 @@ function planted(result: Result, accepted: boolean | null): Mutable<DemSeedRepli
     d.calibration_check = null;
     d.step_check = null;
     d.files.step_check = null;
-  }
+  } else if (accepted) d.step_check!.points_meeting = [...d.confirmation!.points_meeting]; // an accepted one keeps the condition at half the step (DM-072)
   return d;
 }
 

@@ -41,7 +41,7 @@ function planted(result: Result, accepted: boolean | null): Mutable<DemSeedRepli
     d.calibration_check = null;
     d.step_check = null;
     d.files.step_check = null;
-  }
+  } else if (accepted) d.step_check!.points_meeting = [...d.confirmation!.points_meeting]; // an accepted one keeps the condition at half the step (DM-072)
   return d;
 }
 
@@ -134,6 +134,35 @@ describe('the verdict of the replicates (DM-068)', () => {
     d.step_check = null;
     expect(stepSentence(d, en)).toBeNull();
   });
+  it('adversarial: a confirmed set that loses the condition at half the time step is not called accepted, whatever the document accepts (DM-068)', () => {
+    expect(doc.verdict.accepted).toBe(true);
+    expect(doc.step_check!.points_meeting).toEqual([]);
+    const lost = seedVerdict(doc, en);
+    expect(lost.accepted).toBe(false);
+    expect(lost.headline.en).toBe(
+      'Parameter set p4 also meets the held-out condition at both feeds with the new seeds alone, but with half the time step of the simulation p4 no longer does, so the result depends on the time step and does not stand.',
+    );
+    expect(lost.headline.es).toMatch(/^El conjunto de parámetros p4 también cumple .*, pero con la mitad del paso de tiempo de la simulación p4 ya no la cumple, .* no se sostiene\.$/);
+    expect(ACCEPTED.test(`${lost.headline.en} ${lost.headline.es}`)).toBe(false);
+    const d = copy();
+    d.step_check!.points_meeting = ['p4'];
+    expect(seedVerdict(d, en).accepted).toBe(true);
+    expect(seedVerdict(d, en).headline.en).toMatch(/^Accepted: parameter set p4 also meets/);
+    d.step_check = null;
+    expect(seedVerdict(d, en).accepted).toBe(true);
+  });
+  it('the cause of a move is said for the engine version it is known for, and only when something moves', () => {
+    const cause = /The cause is the rolling resistance of crushdem 0\.11\.0/;
+    expect(doc.crushdem).toBe('0.11.0');
+    expect(stepSentence(doc, en)!.en).toMatch(cause);
+    expect(stepSentence(doc, es)!.es).toMatch(/La causa es la resistencia a la rodadura de crushdem 0\.11\.0/);
+    const other = copy();
+    other.crushdem = '0.12.0';
+    expect(stepSentence(other, en)!.en).not.toMatch(/The cause/);
+    const still = copy();
+    for (const f of still.step_check!.feeds) for (const p of f.points) p.reading = { throughput: 'holds', net_power: 'holds' };
+    expect(stepSentence(still, en)!.en).not.toMatch(/The cause/);
+  });
   it('adversarial: the reading, the condition and the mean at half the step are the document’s, and a feed without a reading has no number', () => {
     const d = copy();
     const [a, b] = d.step_check!.feeds.map((f) => f.points[0]);
@@ -142,7 +171,7 @@ describe('the verdict of the replicates (DM-068)', () => {
     const s = stepSentence(d, en)!.en;
     expect(s).toContain('its throughput holds at 31.5/26.5 mm and 16/13.2 mm');
     expect(s).toContain('its net power moves at 31.5/26.5 mm and holds at 16/13.2 mm');
-    expect(s).toContain('it still meets the held-out condition at both feeds.');
+    expect(s).toContain('it still meets the held-out condition at both feeds. The cause');
     b.mean_ratios = null;
     b.meets_on_mean = null;
     b.reading = { throughput: 'no_reading', net_power: 'no_reading' };
