@@ -6,7 +6,7 @@ import { formatNumber } from '@fasl-work/caos-app-shell';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DemSeedReplicates } from '../lib/contract.types';
-import { confirmationRows, heldOutRows, matchSentence, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows } from './demSeedReplicatesModel';
+import { calibrationSentence, confirmationRows, heldOutRows, matchSentence, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows } from './demSeedReplicatesModel';
 
 const doc = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/seed-replicates-planted.json', import.meta.url), 'utf8')) as DemSeedReplicates;
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
@@ -37,6 +37,7 @@ function planted(result: Result, accepted: boolean | null): Mutable<DemSeedRepli
   }
   if (result === 'to_confirm') d.confirmation = null;
   if (result === 'not_confirmed') d.confirmation!.points_meeting = [];
+  if (result !== 'confirmed') d.calibration_check = null;
   return d;
 }
 
@@ -84,6 +85,30 @@ describe('the verdict of the replicates (DM-068)', () => {
     const [id] = d.confirmation!.points_meeting;
     for (const f of d.confirmation!.feeds) f.points.find((x) => x.id === id)!.mean_ratios!.net_power = 7.77;
     expect(matchSentence(d, en)!.en).toContain('draws 7.77 and 7.77 times');
+  });
+  it('a confirmed set is said at the calibration feed with its mean ratios, the box and its side, and only when it was run there (DM-071)', () => {
+    const p = doc.calibration_check!.points[0];
+    const s = calibrationSentence(doc, en)!;
+    const sEs = calibrationSentence(doc, es)!;
+    expect(p.reading).toBe('outside');
+    expect(s.en).toContain(`There ${p.id} passes ${en(p.mean_ratios!.throughput, { digits: 3 })} times the measured throughput and draws ${en(p.mean_ratios!.net_power, { digits: 3 })} times the measured net power, outside the acceptance box (0.8 to 1.25 and 0.7 to 1.3)`);
+    expect(s.en).toContain('63/52 mm');
+    expect(sEs.es).toContain(`${es(p.mean_ratios!.throughput, { digits: 3 })} veces la capacidad medida`);
+    expect(sEs.es).toContain('fuera de la caja de aceptación');
+    const d = copy();
+    d.calibration_check = null;
+    expect(calibrationSentence(d, en)).toBeNull();
+  });
+  it('adversarial: the side of the box is the document’s reading, and a set without a mean has no ratio', () => {
+    const d = copy();
+    const p = d.calibration_check!.points[0];
+    p.reading = 'inside';
+    expect(calibrationSentence(d, en)!.en).toMatch(/, inside the acceptance box/);
+    expect(calibrationSentence(d, en)!.en).not.toContain('does not match');
+    p.reading = 'no_reading';
+    p.mean_ratios = null;
+    expect(calibrationSentence(d, en)!.en).toContain('p4 has no reading there: fewer than 2 of its runs entered');
+    expect(calibrationSentence(d, es)!.es).toContain('p4 no tiene lectura allí');
   });
   it('the evidence counts the readings on which the seeds disagree, and says not evaluated while pending', () => {
     expect(seedVerdict(doc, en).evidence.en).toContain(`${en(doc.verdict.readings_that_differ!)} of ${en(doc.verdict.readings!)}`);

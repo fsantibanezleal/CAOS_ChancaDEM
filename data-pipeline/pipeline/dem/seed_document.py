@@ -15,6 +15,8 @@ The rules it states, which ``seed_readings`` applies:
 * The region is the calibration region as the study read it and again with the variance between seeds of the calibration feed.
 * The points that meet were chosen by their runs, so they are only to confirm; new seeds alone confirm or refuse them, and the setting
   is accepted only when it is confirmed and the region with the spread holds a candidate in the acceptance box.
+* The held-out points are not those of the calibration feed. ``calibration_check`` states what each confirmed point gives there, and it
+  changes neither the result nor the acceptance.
 
 A point id is ``p0`` to ``p8`` within its feed class: the points of the calibration feed are not those of the held-out feeds, which are
 the same nine at both.
@@ -35,6 +37,7 @@ SCHEMA = "chancadem.dem.seed-replicates/v1"
 DOCUMENT_REL = "dem/seed-replicates.json"
 RUN_FIELDS = ("seed", "origin", "status", "emulator_entry", "passed_share", "ratios")
 MEAN_FIELDS = ("entered", "mean_ratios", "meets_on_mean", "seeds_disagree")
+CHECK_FIELDS = ("entered", "mean_ratios", "reading")
 
 
 class NoReplicateFiles(RuntimeError):
@@ -47,7 +50,7 @@ def _number(point_id: str) -> int:
 
 def _points(space: hm.Space, doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]] | None) -> list[dict]:
     """The points of a file of runs, in point order and each point's runs in seed order; ``rows`` are the readings' rows of a held-out
-    feed (None for the calibration feed, which has no held-out condition)."""
+    feed (None for a file of the calibration feed, which has no held-out condition)."""
     by: dict[str, list[dict]] = {}
     for r in doc["runs"]:
         by.setdefault(r["id"].rsplit("-", 1)[1], []).append(r)
@@ -98,6 +101,14 @@ def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str,
             path = sr.confirmation_path(folder, rd.WAVE, f)
             confirmation_files.append(path.name)
             confirmation["feeds"].append({"feed_class": f, "points": _points(space, hm.read_wave(path), read["held_out"][f])})
+    check, check_files = None, []
+    if reading["calibration_check"] is not None:
+        read = reading["calibration_check"]
+        path = sr.calibration_check_path(folder, rd.WAVE)
+        rows = {r["id"]: r for r in read["points"]}
+        check_files.append(path.name)
+        check = {"feed_class": read["feed_class"], "seeds": read["seeds"],
+                 "points": [{**p, **{k: rows[p["id"]][k] for k in CHECK_FIELDS}} for p in _points(space, hm.read_wave(path), None)]}
     waves = [hm.wave_path(folder, w, hm.CALIBRATION_FEED) for w in hd.CALIBRATION_WAVES]
     waves = [p for p in waves if (hm.read_wave(p) or {}).get("status") == "analysed"]
     waves += [p for f in present if (p := hm.wave_path(folder, rd.WAVE, f)) not in waves and hm.read_wave(p) is not None]
@@ -109,11 +120,12 @@ def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str,
                        "calibration_box": hd.thresholds()["calibration_box"]},
         "seeds": {"read": list(sr.READ_SEEDS), "confirm": list(sr.CONFIRM_SEEDS)},
         "files": {"replicates": [sr.replicates_path(folder, rd.WAVE, f).name for f in present], "confirmation": confirmation_files,
-                  "waves": [p.name for p in waves], "missing": reading["missing"]},
+                  "calibration_check": check_files, "waves": [p.name for p in waves], "missing": reading["missing"]},
         "measured": [hd._measurement(d) for d in present.values()],
         "feeds": feeds,
         "region": reading["region"],
         "confirmation": confirmation,
+        "calibration_check": check,
         "verdict": {"result": reading["outcome"],
                     "pending_reason": "files missing or not analysed: " + ", ".join(reading["missing"]) if pending else None,
                     "readings": None if held_rows is None else len(held_rows),

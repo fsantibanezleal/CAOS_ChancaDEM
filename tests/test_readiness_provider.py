@@ -85,7 +85,7 @@ def test_the_bake_inputs_are_the_source_tables_and_the_models_are_trained_in_the
              ("wave-01", "wave-02", "wave-03", "wave-04", "wave-04-31.5-26.5", "wave-04-16-13.2")}   # DM-050; the size-law study 0.20.000
     replicates = {f"data/examples/history-match-size-law/{name}.json" for name in
                   ("replicates-wave-04", "replicates-wave-04-31.5-26.5", "replicates-wave-04-16-13.2",
-                   "confirmation-wave-04-31.5-26.5", "confirmation-wave-04-16-13.2")}   # DM-064, 0.21.000
+                   "confirmation-wave-04-31.5-26.5", "confirmation-wave-04-16-13.2", "calibration-check-wave-04")}   # DM-064, DM-071, 0.21.000
     assert set(inputs) == {"data/examples/params.csv", "data/examples/hp500-surveys.csv"} | waves | replicates
     carried = [i for i in inputs if i.startswith("data/derived/models/") or i == "data/derived/model-metrics.json"]
     assert not carried, f"the release generation trains the models and writes their metrics; carrying {carried} mixes versions"

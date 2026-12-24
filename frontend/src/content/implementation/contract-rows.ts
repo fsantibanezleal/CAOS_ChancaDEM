@@ -96,7 +96,7 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
   },
   {
     id: 'dem-run',
-    version: '4.0.1',
+    version: '4.0.2',
     schema: 'chancadem.dem.run/v4',
     governs: [
       'The particle simulation (the discrete element method of the package crushdem) on the laboratory jaw crusher at three operating points, beside the measurement and the population balance with a laboratory preset: nine verdicts per point against bands set before the runs, each run’s feed (the level it kept, the rate it released the batch at), what left the jaw over the walls and is not product, the rate the chamber kept beside the rate it was given, two calibrations judged apart (the open side read from the measured product, and the product’s case fed at the measured throughput, whose throughput is imposed by its feed while the chamber keeps up with it and held back when it does not), and one replay file of particle frames per point, with, as context that no verdict uses, what the source paper reports for its own simulation where it states it.',
@@ -125,8 +125,8 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     version: '1.0.0',
     schema: 'chancadem.dem.seed-replicates/v1',
     governs: [
-      'The replicates over seeds of wave 4 of the history matching with every run their readings rest on and those readings: per feed the variance between seeds and every point with its runs, the held-out condition on the mean, the calibration region read with and without the spread, the confirmation of the chosen points with new seeds and the verdict.',
-      'Las réplicas con distintas semillas de la oleada 4 del emparejamiento histórico, con todas las corridas en que se basan sus lecturas y esas lecturas: por alimentación la varianza entre semillas y cada punto con sus corridas, la condición reservada sobre el promedio, la región de calibración leída con y sin la dispersión, la confirmación de los puntos elegidos con semillas nuevas y el veredicto.',
+      'The replicates over seeds of wave 4 of the history matching with every run their readings rest on and those readings: per feed the variance between seeds and every point with its runs, the held-out condition on the mean, the calibration region read with and without the spread, the confirmation of the chosen points with new seeds, the runs of the confirmed points at the calibration feed and the verdict.',
+      'Las réplicas con distintas semillas de la oleada 4 del emparejamiento histórico, con todas las corridas en que se basan sus lecturas y esas lecturas: por alimentación la varianza entre semillas y cada punto con sus corridas, la condición reservada sobre el promedio, la región de calibración leída con y sin la dispersión, la confirmación de los puntos elegidos con semillas nuevas, las corridas de los puntos confirmados en la alimentación de calibración y el veredicto.',
     ],
     missing: [
       'Missing: no view shows a number of the replicates, never one from an older build; every other document and view is unaffected. Pending: a replicate file, a calibration wave or the wave file of a feed with replicates is absent, so the result says pending with the files and the readings that need them are empty.',

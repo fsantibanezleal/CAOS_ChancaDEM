@@ -71,6 +71,23 @@ def test_adversarial_every_outcome_of_the_readings_is_the_result_and_every_numbe
                 assert {str(x["seed"]): x["meets"] for x in p["runs"]} == r["meets_by_seed"]
     else:
         assert doc["confirmation"] is None and doc["files"]["confirmation"] == []
+    assert doc["calibration_check"] is None and doc["files"]["calibration_check"] == []
+
+
+def test_adversarial_the_calibration_check_is_stated_with_its_runs_and_changes_nothing_else(study):  # noqa: F811
+    _planted(study, "confirmed")
+    before = _document(study)
+    sr.run_calibration_check(study, _Seeds(study, {**CONFIRMED, (FEED, 4, 2): (1.6, 1.0)}), space=_space(), measured_for=_measured_for,
+                             log=lambda s: None)
+    after, reading = _document(study), rd.read(study, _space())["calibration_check"]
+    check, files = after.pop("calibration_check"), after["files"].pop("calibration_check")
+    before.pop("calibration_check"), before["files"].pop("calibration_check")
+    assert after == before and files == ["calibration-check-wave-04.json"]
+    assert (check["feed_class"], check["seeds"]) == (FEED, [1, 2, 3]) and [p["id"] for p in check["points"]] == after["confirmation"]["points_meeting"]
+    for p, r in zip(check["points"], reading["points"], strict=True):
+        assert (p["entered"], p["mean_ratios"], p["reading"]) == (r["entered"], r["mean_ratios"], r["reading"])
+        assert [x["seed"] for x in p["runs"]] == [1, 2, 3] and all("meets" not in x for x in p["runs"])
+        assert p["values"] == next(q["values"] for q in after["feeds"][1]["points"] if q["id"] == p["id"]) != after["feeds"][0]["points"][4]["values"]
 
 
 def test_the_document_states_the_study_the_seeds_the_files_and_lists_the_waves_own_run_first(study):  # noqa: F811
@@ -200,7 +217,7 @@ def test_adversarial_the_row_is_missing_without_the_document_and_stale_when_anot
 
 COMMITTED = ROOT / "data" / "examples" / "history-match-size-law"
 COMMITTED_FILES = ("replicates-wave-04.json", "replicates-wave-04-31.5-26.5.json", "replicates-wave-04-16-13.2.json",
-                   "confirmation-wave-04-31.5-26.5.json", "confirmation-wave-04-16-13.2.json")
+                   "confirmation-wave-04-31.5-26.5.json", "confirmation-wave-04-16-13.2.json", "calibration-check-wave-04.json")
 
 
 def test_the_release_generation_builds_the_replicates_document_from_its_committed_files():
@@ -210,7 +227,7 @@ def test_the_release_generation_builds_the_replicates_document_from_its_committe
     step = ["seed-replicates", "--document", "--space", "size-law", "--runs", "data/examples/history-match-size-law", "--output", "{derived}"]
     size_law = ["history-match", "--document", *step[2:]]
     assert args.index(step) > args.index(size_law)
-    found = [p.name for pattern in ("replicates-*.json", "confirmation-*.json") for p in COMMITTED.glob(pattern)]
+    found = [p.name for pattern in ("replicates-*.json", "confirmation-*.json", "calibration-check-*.json") for p in COMMITTED.glob(pattern)]
     assert sorted(found) == sorted(COMMITTED_FILES)
     assert {f"data/examples/history-match-size-law/{n}" for n in COMMITTED_FILES} <= set(config["stage_inputs"])
 

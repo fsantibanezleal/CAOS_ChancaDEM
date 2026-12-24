@@ -1189,7 +1189,7 @@ export const DEM_SEED_REPLICATES = {
     },
   },
   seeds: { object: { read: { array: 'integer' }, confirm: { array: 'integer' } } },
-  files: { object: { replicates: SR_NAMES, confirmation: SR_NAMES, waves: SR_NAMES, missing: SR_NAMES } },
+  files: { object: { replicates: SR_NAMES, confirmation: SR_NAMES, calibration_check: SR_NAMES, waves: SR_NAMES, missing: SR_NAMES } },
   measured: {
     array: {
       object: {
@@ -1217,6 +1217,19 @@ export const DEM_SEED_REPLICATES = {
         seeds: { array: 'integer' },
         feeds: { array: { object: { feed_class: HM_FEEDS, points: { array: SR_HELD_POINT } } } },
         points_meeting: SR_NAMES,
+      },
+    },
+  },
+  calibration_check: {
+    nullable: {
+      object: {
+        feed_class: { enum: ['63/52'] },
+        seeds: { array: 'integer' },
+        points: {
+          array: {
+            object: { id: 'string', values: HM_VALUES, runs: { array: { object: SR_RUN_MEMBERS } }, entered: 'integer', mean_ratios: SR_RATIOS_OR_NULL, reading: { enum: ['inside', 'outside', 'no_reading'] } },
+          },
+        },
       },
     },
   },

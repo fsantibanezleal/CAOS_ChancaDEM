@@ -70,6 +70,7 @@ function planted(result: Result, accepted: boolean | null): Mutable<DemSeedRepli
   }
   if (result === 'to_confirm') d.confirmation = null;
   if (result === 'not_confirmed') d.confirmation!.points_meeting = [];
+  if (result !== 'confirmed') d.calibration_check = null;
   return d;
 }
 
@@ -127,6 +128,7 @@ describe('the card of the replicates over seeds (DM-067)', () => {
         const text = textOf(html);
         expect(html).toContain(`data-seeds-result="${result}"`);
         expect(html.includes('data-seeds-match'), `${result} ${accepted} ${lang}`).toBe(result === 'confirmed');
+        expect(html.includes('data-seeds-calibration'), `${result} ${accepted} ${lang}`).toBe(result === 'confirmed');
         expect(ACCEPTED.test(text), `${result} ${accepted} ${lang}`).toBe(accepted === true);
         expect(text).not.toMatch(INTERNAL_WORDS);
       }

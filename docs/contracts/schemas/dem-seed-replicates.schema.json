@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-seed-replicates.schema.json",
   "title": "DemSeedReplicates",
-  "description": "Catalog row dem-seed-replicates 1.0.0: the replicates over seeds of wave 4 of the history matching of the laboratory-jaw particle simulation (crushdem), with every run their readings rest on. Written by data-pipeline/pipeline/dem/seed_document.py (python data-pipeline/run.py seed-replicates --document --space <space> --runs <folder> writes data/derived/dem/seed-replicates.json); the command reads the runs folder only and names files by file name, never by path. Every number of verdict, spread, region, confirmation and of a held-out point's condition is the reading's own. Rules the schema cannot state, checked by the contract test: every point has each seed of seeds.read once, and each confirmation point each seed of seeds.confirm once; entered counts the complete and drained runs with ratios; mean_ratios is their geometric mean and is stated only with at least thresholds.least_runs of them; meets and meets_on_mean follow thresholds.held_out; seeds_disagree follows the runs' meets; a spread is the pooled within-point variance of its own runs, variance_low <= variance <= variance_high and sd squared equals variance; points_meeting_on_mean is the intersection over the held-out feeds of the points that meet on the mean; a confirmation holds those points alone and its points_meeting is the same intersection over its new runs; accepted is true only when the result is confirmed and region.with_spread.in_box is above 0; no string is a local path; no number is infinite or not a number.",
+  "description": "Catalog row dem-seed-replicates 1.0.0: the replicates over seeds of wave 4 of the history matching of the laboratory-jaw particle simulation (crushdem), with every run their readings rest on. Written by data-pipeline/pipeline/dem/seed_document.py (python data-pipeline/run.py seed-replicates --document --space <space> --runs <folder> writes data/derived/dem/seed-replicates.json); the command reads the runs folder only and names files by file name, never by path. Every number of verdict, spread, region, confirmation and of a held-out point's condition is the reading's own. Rules the schema cannot state, checked by the contract test: every point has each seed of seeds.read once, and each confirmation point each seed of seeds.confirm once; entered counts the complete and drained runs with ratios; mean_ratios is their geometric mean and is stated only with at least thresholds.least_runs of them; meets and meets_on_mean follow thresholds.held_out; seeds_disagree follows the runs' meets; a spread is the pooled within-point variance of its own runs, variance_low <= variance <= variance_high and sd squared equals variance; points_meeting_on_mean is the intersection over the held-out feeds of the points that meet on the mean; a confirmation holds those points alone and its points_meeting is the same intersection over its new runs; accepted is true only when the result is confirmed and region.with_spread.in_box is above 0; a calibration check holds the points the confirmation confirmed and no other, each with each seed of seeds.read once, its reading follows thresholds.calibration_box on the mean, and it enters neither the result nor accepted; no string is a local path; no number is infinite or not a number.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -18,6 +18,7 @@
     "feeds",
     "region",
     "confirmation",
+    "calibration_check",
     "verdict"
   ],
   "properties": {
@@ -152,6 +153,7 @@
       "required": [
         "replicates",
         "confirmation",
+        "calibration_check",
         "waves",
         "missing"
       ],
@@ -173,6 +175,16 @@
             "minLength": 1,
             "description": "A file name, never a path."
           }
+        },
+        "calibration_check": {
+          "type": "array",
+          "description": "The file of the calibration check; empty when it was not run.",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A file name, never a path."
+          },
+          "maxItems": 1
         },
         "waves": {
           "type": "array",
@@ -362,6 +374,47 @@
                 "$ref": "#/$defs/point_id"
               },
               "uniqueItems": true
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "calibration_check": {
+      "description": "The confirmed points run at the calibration feed, which no wave had done: the held-out points are not those of that feed. Null until it was run and unless the result is confirmed.",
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The calibration check.",
+          "required": [
+            "feed_class",
+            "seeds",
+            "points"
+          ],
+          "properties": {
+            "feed_class": {
+              "const": "63/52",
+              "description": "The calibration feed size class [mm]."
+            },
+            "seeds": {
+              "const": [
+                1,
+                2,
+                3
+              ],
+              "description": "The seeds of its runs."
+            },
+            "points": {
+              "type": "array",
+              "description": "The confirmed points, in point order, by their id at the held-out feeds.",
+              "items": {
+                "$ref": "#/$defs/check_point"
+              },
+              "minItems": 1,
+              "maxItems": 9
             }
           }
         },
@@ -602,7 +655,7 @@
             {
               "type": "number",
               "minimum": 0,
-              "maximum": 1
+              "maximum": 1.000000001
             },
             {
               "type": "null"
@@ -684,7 +737,7 @@
             {
               "type": "number",
               "minimum": 0,
-              "maximum": 1
+              "maximum": 1.000000001
             },
             {
               "type": "null"
@@ -801,6 +854,61 @@
         "seeds_disagree": {
           "type": "boolean",
           "description": "Whether one seed meets the condition and another does not."
+        }
+      }
+    },
+    "check_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A confirmed point at the calibration feed, with the values it has at the held-out feeds.",
+      "required": [
+        "id",
+        "values",
+        "runs",
+        "entered",
+        "mean_ratios",
+        "reading"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/point_id"
+        },
+        "values": {
+          "$ref": "#/$defs/values"
+        },
+        "runs": {
+          "type": "array",
+          "description": "The runs of the point, in seed order, each seed once.",
+          "items": {
+            "$ref": "#/$defs/run"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "entered": {
+          "type": "integer",
+          "description": "The runs that entered as complete or drained [runs].",
+          "minimum": 0
+        },
+        "mean_ratios": {
+          "description": "The geometric means of the ratios of the runs that entered. Null when fewer than thresholds.least_runs entered.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ratios"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reading": {
+          "type": "string",
+          "description": "inside when the mean throughput and net power ratios lie in thresholds.calibration_box, limits included; outside when they do not; no_reading when mean_ratios is null.",
+          "enum": [
+            "inside",
+            "outside",
+            "no_reading"
+          ]
         }
       }
     },

@@ -216,7 +216,14 @@ the calibration region with that spread as the emulators' noise and as a term of
 python data-pipeline/run.py seed-replicates --space size-law --confirm --runs <folder>      # the points, both held-out feeds and seeds 4, 5 and 6 come from the rules
 ```
 
-It writes `confirmation-wave-04-<feed>.json`, and the outcome becomes `confirmed` or `not_confirmed` on those runs alone.
+It writes `confirmation-wave-04-<feed>.json`, and the outcome becomes `confirmed` or `not_confirmed` on those runs alone. A confirmed point was never run at
+the calibration feed, whose nine points are others; it runs there with the seeds 1, 2 and 3 (requirement DM-071):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --calibration-check --runs <folder>
+```
+
+It writes `calibration-check-wave-04.json`. Its reading, `inside` or `outside` the acceptance box, changes neither the outcome nor the acceptance.
 
 The product reads one document of all of it (requirements DM-064 to DM-066, contract `dem-seed-replicates`):
 

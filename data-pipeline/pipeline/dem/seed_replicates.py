@@ -13,6 +13,10 @@ Nothing here reads a verdict: the wave files are only read, and the readings of 
 ``--confirm`` runs the last step of the rules (requirement DM-063): the points that meet the held-out condition on the mean of their runs
 (``seed_readings``, reading B) were chosen by those runs, so they run again at both held-out feeds with the seeds of ``CONFIRM_SEEDS`` and
 ``confirmation-<wave file name>`` holds the new runs alone. The command takes the points from the readings and never from its caller.
+
+``--calibration-check`` (requirement DM-071) runs the confirmed points at the calibration feed, where no wave had run them: the points of the
+held-out feeds are not those of the calibration feed. ``calibration-check-wave-NN.json`` holds those runs, at the seeds of the readings.
+It changes no outcome: it states what a confirmed point gives at the feed the study was calibrated on.
 """
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ from . import runs as R
 
 SCHEMA = "chancadem.hm.replicates/v1"
 CONFIRMATION_SCHEMA = "chancadem.hm.confirmation/v1"
+CALIBRATION_CHECK_SCHEMA = "chancadem.hm.calibration-check/v1"
 READ_SEEDS = (1, 2, 3)             # the seeds the readings take, the wave's own run first [seed]
 CONFIRM_SEEDS = (4, 5, 6)          # the seeds of the confirmation, none of them read before [seed]
 WAVE_FIELDS = ("status", "error", "throughput_whole_run_kg_h", "net_power_whole_run_kw", "wall_s", "passed_share", "emulator_entry", "rerun")
@@ -91,6 +96,12 @@ def confirmation_path(runs_dir: str | Path, wave: int, feed: str) -> Path:
     """``confirmation-wave-NN-<feed>.json`` for a held-out feed."""
     path = hm.wave_path(runs_dir, wave, feed)
     return path.with_name("confirmation-" + path.name)
+
+
+def calibration_check_path(runs_dir: str | Path, wave: int) -> Path:
+    """``calibration-check-wave-NN.json``."""
+    path = hm.wave_path(runs_dir, wave, hm.CALIBRATION_FEED)
+    return path.with_name("calibration-check-" + path.name)
 
 
 def _ratios(q: float, p: float, measured: Mapping[str, Any]) -> dict[str, float]:
@@ -197,7 +208,17 @@ def validate_confirmation(doc: Mapping[str, Any], source: Mapping[str, Any]) -> 
     _validate_runs(doc, source, doc["points"], "confirmation")
 
 
-def _validate_runs(doc: Mapping[str, Any], source: Mapping[str, Any], points: Sequence[str], what: str) -> None:
+def validate_calibration_check(doc: Mapping[str, Any], source: Mapping[str, Any]) -> None:
+    """``ValueError`` unless the file is of the calibration feed and holds the points it names once at every seed of ``READ_SEEDS`` and no
+    other run, with the values of the held-out wave they come from, one key per run and ratios exactly for the runs that enter."""
+    if doc["feed_class"] != hm.CALIBRATION_FEED:
+        raise ValueError(f"the calibration check was run at {doc['feed_class']}, not {hm.CALIBRATION_FEED}")
+    if doc["seeds"] != list(READ_SEEDS):
+        raise ValueError(f"the calibration check was run with the seeds {doc['seeds']}, not {list(READ_SEEDS)}")
+    _validate_runs(doc, source, doc["points"], "calibration check", own_runs=False)
+
+
+def _validate_runs(doc: Mapping[str, Any], source: Mapping[str, Any], points: Sequence[str], what: str, own_runs: bool = True) -> None:
     hm._finite(dict(doc), what)
     want = {(i, s) for i in points for s in doc["seeds"]}
     got = [(r["id"], r["seed"]) for r in doc["runs"]]
@@ -211,7 +232,7 @@ def _validate_runs(doc: Mapping[str, Any], source: Mapping[str, Any], points: Se
             raise ValueError(f"{r['id']} at seed {r['seed']} has other values than its wave")
         if (r["ratios"] is None) != (r["emulator_entry"] is None):
             raise ValueError(f"{r['id']} at seed {r['seed']} states ratios without an entry, or an entry without ratios")
-        if r["seed"] == P.SEED and any(r[k] != own[r["id"]][k] for k in ("key", *WAVE_FIELDS)):
+        if own_runs and r["seed"] == P.SEED and any(r[k] != own[r["id"]][k] for k in ("key", *WAVE_FIELDS)):
             raise ValueError(f"{r['id']} at seed {P.SEED} is not the wave's own run")
 
 
@@ -252,6 +273,34 @@ def run_confirmation(runs_dir: str | Path, runner, *, space: hm.Space, measured_
     return docs
 
 
+def run_calibration_check(runs_dir: str | Path, runner, *, space: hm.Space, measured_for: Callable[[str], Any] = hm.package_measured,
+                          log: Callable[[str], None] = print) -> dict:
+    """Run the confirmed points (``seed_readings.read``) at the calibration feed with ``READ_SEEDS`` and write their file. ``ValueError``
+    when no point is confirmed."""
+    from . import hm_document as hd
+    from . import seed_readings
+
+    runs_dir = Path(runs_dir)
+    reading = seed_readings.read(runs_dir, space)
+    if reading["outcome"] != "confirmed":
+        raise ValueError(f"the readings are {reading['outcome']}: only a confirmed point is run at the calibration feed")
+    chosen, wave, feed = reading["confirmation"]["points_meeting"], hd.HELD_OUT_WAVE, hm.CALIBRATION_FEED
+    src = _source(runs_dir, wave, hd.HELD_OUT_FEEDS[0], space, measured_for(hd.HELD_OUT_FEEDS[0]))
+    measured = measured_for(feed)
+    asked = [(r, Job(r["values"], feed, s)) for r in src["runs"] if r["id"].rsplit("-", 1)[1] in chosen for s in READ_SEEDS]
+    outcomes, keys, reruns = _execute([a[1] for a in asked], runner)
+    rows = [_row(r["id"], r["values"], job, keys[i], outcomes[i], reruns.get(i), measured, src["failed_run_rule"])
+            for i, (r, job) in enumerate(asked)]
+    doc = {"schema": CALIBRATION_CHECK_SCHEMA, "wave": wave, "feed_class": feed, "source": hm.wave_path(runs_dir, wave, hd.HELD_OUT_FEEDS[0]).name,
+           "crushdem": src["crushdem"], "parameters": src["parameters"], "measured": hm._measured_block(measured),
+           "failed_run_rule": src["failed_run_rule"], "seeds": list(READ_SEEDS),
+           "points": [r["id"] for r in src["runs"] if r["id"].rsplit("-", 1)[1] in chosen], "runs": rows}
+    validate_calibration_check(doc, src)
+    path = calibration_check_path(runs_dir, wave)
+    log(f"seed-replicates: {len(chosen)} confirmed points ran at {feed} with seeds {', '.join(map(str, READ_SEEDS))} -> {path}")
+    return hm.write_wave(path, doc)
+
+
 def _document_command(runs_dir: Path, output: Path | None, space: hm.Space) -> int:
     """Build and write ``dem/seed-replicates.json`` (DM-064) and list it in the index of the same root when one exists (DM-066): 3 and
     nothing written when the folder holds no replicate file or a file is invalid; the runs folder is only read. A folder of the other
@@ -282,12 +331,16 @@ def _document_command(runs_dir: Path, output: Path | None, space: hm.Space) -> i
 
 def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, measured_for=hm.package_measured, runner=None) -> int:
     """``run.py seed-replicates [--space seven|size-law] --wave N --seeds 2,3 --runs <folder> [--feed F ...] [--jobs 9] [--threads 1]``,
-    ``run.py seed-replicates [--space ...] --confirm --runs <folder> [--jobs 9] [--threads 1]``, or
+    ``run.py seed-replicates [--space ...] --confirm --runs <folder> [--jobs 9] [--threads 1]``,
+    ``run.py seed-replicates [--space ...] --calibration-check --runs <folder> [--jobs 9] [--threads 1]``, or
     ``run.py seed-replicates [--space ...] --document --runs <folder> [--output <root>]`` (DM-064: reads the folder, runs nothing)."""
     ap = argparse.ArgumentParser(prog="run.py seed-replicates", description=__doc__.split("\n\n")[0])
     ap.add_argument("--space", choices=hm.SPACES, default="seven", help="the parameter space of the runs folder")
     ap.add_argument("--confirm", action="store_true", help="run the points the readings chose again with seeds never read; takes no wave, seed or feed")
-    ap.add_argument("--document", action="store_true", help="build dem/seed-replicates.json from the folder; takes no wave, seed, feed or --confirm")
+    ap.add_argument("--calibration-check", action="store_true", dest="check",
+                    help="run the confirmed points at the calibration feed; takes no wave, seed or feed")
+    ap.add_argument("--document", action="store_true",
+                    help="build dem/seed-replicates.json from the folder; takes no wave, seed, feed or other command")
     ap.add_argument("--output", type=Path, help="--document: the root the document is written under (default data/derived of the repository)")
     ap.add_argument("--wave", type=int, help="the analysed wave whose points run again")
     ap.add_argument("--seeds", help=f"the seeds, separated by commas (never {P.SEED}, the wave's own)")
@@ -296,16 +349,19 @@ def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, me
     ap.add_argument("--jobs", type=int, default=hm.WAVE_SIZE, help=f"the runs in parallel, one process each (default {hm.WAVE_SIZE})")
     ap.add_argument("--threads", type=int, default=1, help="the threads each run may use (default 1)")
     args = ap.parse_args(argv)
-    if args.confirm and (args.wave is not None or args.seeds or args.feed):
-        ap.error("--confirm takes its wave, points, feeds and seeds from the rules: --wave, --seeds and --feed do not apply")
-    if args.document and (args.confirm or args.wave is not None or args.seeds is not None or args.feed):
-        ap.error("--document reads the folder: --confirm, --wave, --seeds and --feed do not apply")
+    if args.confirm and args.check:
+        ap.error("--confirm and --calibration-check are two commands: the check needs the confirmation's files")
+    if (args.confirm or args.check) and (args.wave is not None or args.seeds or args.feed):
+        ap.error(("--confirm" if args.confirm else "--calibration-check")
+                 + " takes its wave, points, feeds and seeds from the rules: --wave, --seeds and --feed do not apply")
+    if args.document and (args.confirm or args.check or args.wave is not None or args.seeds is not None or args.feed):
+        ap.error("--document reads the folder: --confirm, --calibration-check, --wave, --seeds and --feed do not apply")
     if args.output is not None and not args.document:
         ap.error("--output goes with --document")
-    if not args.document and not args.confirm and (args.wave is None or not args.seeds):
+    if not args.document and not args.confirm and not args.check and (args.wave is None or not args.seeds):
         ap.error("--wave and --seeds are required")
     try:
-        seeds = [] if args.confirm or args.document else [int(s) for s in args.seeds.split(",")]
+        seeds = [] if args.confirm or args.check or args.document else [int(s) for s in args.seeds.split(",")]
     except ValueError:
         ap.error("--seeds takes integers separated by commas")
     try:
@@ -317,6 +373,8 @@ def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, me
         runner = runner or SeedRunner(args.runs, args.jobs, args.threads)
         if args.confirm:
             run_confirmation(args.runs, runner, space=space, measured_for=measured_for)
+        elif args.check:
+            run_calibration_check(args.runs, runner, space=space, measured_for=measured_for)
         else:
             run_replicates(args.runs, args.wave, args.feed or list(hm.FEEDS), seeds, runner, space=space, measured_for=measured_for)
     except (hm.PackageTooOld, ValueError) as exc:

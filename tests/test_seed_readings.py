@@ -83,7 +83,7 @@ def test_adversarial_a_measured_noise_is_held_and_widens_the_region_and_the_defa
 
 class _Seeds:
     """The run function of the replicates: the ratios a table states for (feed, point, seed), and the wave's own ones times a spread of the
-    seed for the calibration feed."""
+    seed for the calibration feed. A held-out point at the calibration feed takes the table's ratios for (calibration feed, point, seed)."""
 
     def __init__(self, folder, table):
         self.table, self.own = table, {}
@@ -94,10 +94,21 @@ class _Seeds:
     def key(self, job):
         return f"{job.feed}|{job.seed}|{json.dumps(job.values, sort_keys=True)}"
 
+    def find(self, job):
+        """The index of the job's point in its wave, and that run; None for a held-out point at the calibration feed."""
+        values = json.dumps(job.values, sort_keys=True)
+        return self.own.get((job.feed, values)) or (self.own[(HELD_OUT[0], values)][0], None)
+
     def run(self, jobs):
         out = []
         for j in jobs:
-            i, r = self.own[(j.feed, json.dumps(j.values, sort_keys=True))]
+            i, r = self.find(j)
+            if r is None:
+                t, e = self.table.get((FEED, i, j.seed), (1.0, 1.0))
+                m = _measured_for(FEED)
+                out.append({"status": "complete", "error": None, "throughput_whole_run_kg_h": m.throughput_kg_h * t,
+                            "net_power_whole_run_kw": m.net_power_kw * t * e, "wall_s": 1.0, "origin": "ran"})
+                continue
             f = math.exp(0.08 * (j.seed - 2) + 0.01 * i)
             q, p = r["throughput_whole_run_kg_h"] * f, r["net_power_whole_run_kw"] / f
             if j.feed != FEED:
@@ -196,6 +207,61 @@ def test_adversarial_a_point_that_fails_with_new_seeds_is_not_confirmed_and_noth
         path.write_text(json.dumps(doc), encoding="utf-8")
         with pytest.raises(ValueError, match=says):
             rd.read(study, _space())
+
+
+CHOSEN = {(f, i, s): (0.3, 1.0) for f in HELD_OUT for i in (4, 6) for s in (2, 3, 4, 5, 6)}      # p4 and p6 meet and are confirmed
+
+
+def test_adversarial_a_confirmed_point_is_read_at_the_calibration_feed_and_no_outcome_moves_with_it(study):
+    """p4 lies in the box on its mean although one seed does not, p6 outside it; neither changes the result or the acceptance."""
+    table = CHOSEN | {(FEED, 4, 1): (1.4, 1.0), (FEED, 4, 2): (1.0, 1.0), (FEED, 4, 3): (1.0, 1.0)} | {(FEED, 6, s): (1.6, 1.0) for s in (1, 2, 3)}
+    _study(study, table)
+    seeds = _Seeds(study, table)
+    sr.run_confirmation(study, seeds, space=_space(), measured_for=_measured_for, log=lambda s: None)
+    before = rd.read(study, _space())
+    assert before["outcome"] == "confirmed" and before["calibration_check"] is None
+    doc = sr.run_calibration_check(study, seeds, space=_space(), measured_for=_measured_for, log=lambda s: None)
+    assert doc["feed_class"] == FEED and [(r["id"].rsplit("-", 1)[1], r["seed"]) for r in doc["runs"]] == [(p, s) for p in ("p4", "p6") for s in (1, 2, 3)]
+    held = {r["id"]: r["values"] for r in hm.read_wave(hm.wave_path(study, 4, HELD_OUT[0]))["runs"]}
+    assert all(r["values"] == held[r["id"]] for r in doc["runs"])                                # the held-out point's, never those of the feed's own p4
+    after = rd.read(study, _space())
+    check = after.pop("calibration_check")
+    before.pop("calibration_check")
+    assert after == before                                                                      # the outcome, the region and accepted stand
+    rows = {r["id"]: r for r in check["points"]}
+    assert rows["p4"]["reading"] == "inside" and rows["p4"]["mean_ratios"]["throughput"] == pytest.approx(1.4 ** (1 / 3))
+    assert rows["p6"]["reading"] == "outside" and rows["p6"]["entered"] == 3
+
+
+def test_adversarial_the_calibration_check_needs_a_confirmed_point_and_refuses_another_file(study, capsys):
+    kw = {"space": _space(), "measured_for": _measured_for}
+    table = CHOSEN | {(HELD_OUT[0], 6, s): (9.0, 1.0) for s in (4, 5, 6)}                         # p6 is chosen and fails with the new seeds
+    _study(study, table)
+    seeds = _Seeds(study, table)
+    assert sr.main(["--calibration-check", "--runs", str(study)], runner=seeds, **kw) == 1 and "only a confirmed point" in capsys.readouterr().err
+    sr.run_confirmation(study, seeds, log=lambda s: None, **kw)
+    for extra in (["--seeds", "7"], ["--wave", "4"], ["--feed", FEED], ["--confirm"], ["--document"]):
+        with pytest.raises(SystemExit):
+            sr.main(["--calibration-check", "--runs", str(study), *extra], runner=seeds, **kw)
+    assert sr.main(["--calibration-check", "--runs", str(study)], runner=seeds, **kw) == 0
+    path = sr.calibration_check_path(study, 4)
+    good = path.read_text(encoding="utf-8")
+    assert json.loads(good)["points"] == ["w04-31.5-26.5-p4"]
+    other = hm.read_wave(hm.wave_path(study, 4, FEED))["runs"][4]["values"]
+    for plant, says in ((lambda d: [r.update(values=other) for r in d["runs"]], "other values"), (lambda d: d["runs"].pop(), "every point asked for"),
+                        (lambda d: d.update(seeds=[4, 5, 6]), "with the seeds"), (lambda d: d.update(feed_class=HELD_OUT[0]), "was run at"),
+                        (lambda d: d.update(points=[], runs=[]), "the confirmed ones are")):
+        doc = json.loads(good)
+        plant(doc)
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        with pytest.raises(ValueError, match=says):
+            rd.read(study, _space())
+    doc = json.loads(good)
+    for r in doc["runs"][1:]:
+        r.update(emulator_entry="choked")
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    row = rd.read(study, _space())["calibration_check"]["points"][0]
+    assert row == {"id": "p4", "entered": 1, "mean_ratios": None, "reading": "no_reading"}
 
 
 def test_adversarial_the_confirmation_command_takes_nothing_from_its_caller_and_runs_nothing_before_the_readings_choose(study, capsys):

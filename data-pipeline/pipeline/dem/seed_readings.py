@@ -18,6 +18,10 @@ wave's own run) and from the four calibration wave files, and were written befor
 meet B. Those points were chosen by their result, so new seeds decide them, never these (requirement DM-063): with both files of
 ``seed_replicates.run_confirmation`` present the outcome is ``confirmed`` when one point meets reading B's condition at both feeds on the new
 runs alone, else ``not_confirmed``. ``accepted`` is true only when it is confirmed and reading C's region holds a candidate in the acceptance box.
+
+The points held out are not the points of the calibration feed, so a confirmed point had never run there. ``calibration_check`` reads the
+file of ``seed_replicates.run_calibration_check`` when it is there: the geometric means of each confirmed point at the calibration feed and
+whether they lie ``inside`` or ``outside`` the acceptance box (requirement DM-071). It enters neither the outcome nor ``accepted``.
 """
 from __future__ import annotations
 
@@ -118,6 +122,16 @@ def held_out(doc: Mapping[str, Any]) -> list[dict]:
     return rows
 
 
+def calibration_check(doc: Mapping[str, Any]) -> list[dict]:
+    """For each confirmed point at the calibration feed: the runs that entered, the geometric means of their ratios and where they lie."""
+    rows = []
+    for pid, g in _entered(doc).items():
+        means = None if len(g) < LEAST_RUNS else {q: float(np.exp(np.mean(np.log([r["ratios"][q] for r in g])))) for q in QUANTITIES}
+        where = "no_reading" if means is None else "inside" if bool(hd.in_box(means["throughput"], means["net_power"])) else "outside"
+        rows.append({"id": pid.rsplit("-", 1)[1], "entered": len(g), "mean_ratios": means, "reading": where})
+    return rows
+
+
 def _region(waves: Sequence[dict], space: hm.Space, v_sim: Mapping[str, float] | None) -> dict:
     r = hm.analyse(waves, space, WAVE, v_sim=v_sim)
     box = 0
@@ -147,7 +161,7 @@ def read(runs_dir: str | Path, space: hm.Space) -> dict:
     out: dict[str, Any] = {"wave": WAVE, "missing": missing, "spread": {f: None if d is None else spread(d) for f, d in reps.items()},
                            "held_out": {f: None if reps[f] is None else held_out(reps[f]) for f in hd.HELD_OUT_FEEDS},
                            "readings_that_differ": None, "points_meeting_on_mean": None, "region": None, "confirmation": None,
-                           "accepted": None, "outcome": "pending"}
+                           "calibration_check": None, "accepted": None, "outcome": "pending"}
     if missing:
         return out
     values = [{r["id"].rsplit("-", 1)[1]: r["values"] for r in reps[f]["runs"]} for f in hd.HELD_OUT_FEEDS]
@@ -169,7 +183,22 @@ def read(runs_dir: str | Path, space: hm.Space) -> dict:
     out["outcome"] = "confirmed" if out["confirmation"]["points_meeting"] else "not_confirmed"
     with_spread = out["region"]["with_spread"]
     out["accepted"] = out["outcome"] == "confirmed" and with_spread is not None and with_spread["in_box"] > 0
+    if out["outcome"] == "confirmed":
+        out["calibration_check"] = _calibration_check(folder, space, out["confirmation"]["points_meeting"])
     return out
+
+
+def _calibration_check(folder: Path, space: hm.Space, confirmed: Sequence[str]) -> dict | None:
+    """The confirmed points at the calibration feed, ``None`` without their file."""
+    path = sr.calibration_check_path(folder, WAVE)
+    doc = hm.read_wave(path)
+    if doc is None:
+        return None
+    hm._check_space(doc, space, path)
+    sr.validate_calibration_check(doc, hm.read_wave(hm.wave_path(folder, WAVE, hd.HELD_OUT_FEEDS[0])))
+    if [i.rsplit("-", 1)[1] for i in doc["points"]] != list(confirmed):
+        raise ValueError(f"{path.name} holds the points {doc['points']}, and the confirmed ones are {list(confirmed)}")
+    return {"feed_class": doc["feed_class"], "seeds": doc["seeds"], "points": calibration_check(doc)}
 
 
 def _confirmation(folder: Path, space: hm.Space, chosen: Sequence[str]) -> dict | None:

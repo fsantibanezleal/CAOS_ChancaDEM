@@ -123,6 +123,31 @@ export function matchSentence(doc: DemSeedReplicates, num: Num): Text | null {
   );
 }
 
+/** What each confirmed set gives at the calibration feed, where the study had not run it: its mean ratios and whether they lie in the acceptance box. Null without that check. */
+export function calibrationSentence(doc: DemSeedReplicates, num: Num): Text | null {
+  const check = doc.calibration_check;
+  if (check === null) return null;
+  const two = (v: number) => num(v, { digits: 3 });
+  const feed = `${feedClassText(check.feed_class, num)} mm`;
+  const { throughput: t, net_power: p } = doc.thresholds.calibration_box;
+  const parts = check.points.map((x): Text => {
+    const m = x.mean_ratios;
+    if (m === null || x.reading === 'no_reading') {
+      const n = whole(doc.thresholds.least_runs, num);
+      return both(`${x.id} has no reading there: fewer than ${n} of its runs entered.`, `${x.id} no tiene lectura allí: menos de ${n} de sus corridas fueron admitidas.`);
+    }
+    const inside = x.reading === 'inside';
+    return both(
+      `There ${x.id} passes ${two(m.throughput)} times the measured throughput and draws ${two(m.net_power)} times the measured net power, ${inside ? 'inside' : 'outside'} the acceptance box (${two(t[0])} to ${two(t[1])} and ${two(p[0])} to ${two(p[1])})${inside ? '' : ', so it does not match the measurement of that feed'}.`,
+      `Allí ${x.id} deja pasar ${two(m.throughput)} veces la capacidad medida y consume ${two(m.net_power)} veces la potencia neta medida, ${inside ? 'dentro' : 'fuera'} de la caja de aceptación (${two(t[0])} a ${two(t[1])} y ${two(p[0])} a ${two(p[1])})${inside ? '' : ', así que no coincide con la medición de esa alimentación'}.`,
+    );
+  });
+  return both(
+    `At its calibration feed, ${feed}, the study ran other parameter sets. ${parts.map((x) => x.en).join(' ')}`,
+    `En su alimentación de calibración, ${feed}, el estudio corrió otros conjuntos de parámetros. ${parts.map((x) => x.es).join(' ')}`,
+  );
+}
+
 /** What a seed is, and which seeds were read (and which confirmed, when there is a confirmation). */
 export function seedsSentence(doc: DemSeedReplicates, num: Num): Text {
   const list = (seeds: readonly number[], and: string) => join(seeds.map((s) => whole(s, num)), and);

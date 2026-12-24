@@ -14,7 +14,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 FIGURES = ROOT / "manuscripts" / "comminution-studio" / "figures"
-PLANTED = ROOT / "docs" / "contracts" / "fixtures" / "data" / "derived" / "dem" / "seed-replicates.json"
+PLANTED = ROOT / "tests" / "fixtures" / "dem" / "seed-replicates-planted.json"
+COMMITTED = ROOT / "data" / "derived" / "dem" / "seed-replicates.json"
 sys.path.insert(0, str(FIGURES))
 gen = importlib.import_module("make_seed_replicates")
 
@@ -44,6 +45,12 @@ def doc() -> dict:
     return {**json.loads(PLANTED.read_text(encoding="utf-8")), "study": gen.STUDY}
 
 
+@pytest.fixture(params=[PLANTED, COMMITTED], ids=["planted", "committed"])
+def either(request) -> dict:
+    """The planted document and the one the report is written from."""
+    return {**json.loads(request.param.read_text(encoding="utf-8")), "study": gen.STUDY}
+
+
 def _rows(tables: Path, name: str) -> list[list[str]]:
     body = (tables / f"{name}.tex").read_text(encoding="utf-8").split(r"\midrule", 1)[1].split(r"\bottomrule")[0]
     return [[c.strip() for c in line.replace(r"\midrule", "").replace(r"\\", "").split("&")] for line in body.strip().split("\n")]
@@ -65,14 +72,19 @@ def test_every_macro_is_the_documents_number(run, doc):
     assert m["hmsNConfirmMeet"] == str(len(doc["confirmation"]["points_meeting"]))
 
 
-def test_the_held_out_table_has_a_row_for_each_point_and_feed_with_its_own_mean(run, doc):
+def test_the_held_out_table_has_a_row_for_each_point_and_feed_with_its_own_mean(run, either):
+    doc = either
     tables, _ = run(doc)
     rows = _rows(tables, "tab-hms-held")
     points = [(f["feed_class"], p) for f in doc["feeds"] if f["kind"] == "held_out" for p in f["points"]]
     assert [(r[0], r[1]) for r in rows] == [(feed, p["id"]) for feed, p in points]
     for r, (_, p) in zip(rows, points):
-        assert r[5] == f"${p['mean_ratios']['throughput']:.2f}$" and r[7] == ("yes" if p["meets_on_mean"] else "no")
-        assert (r[8] == "yes") is p["seeds_disagree"]
+        if p["mean_ratios"] is None:
+            assert r[5:8] == ["--", "--", "no reading"] and p["meets_on_mean"] is None
+            continue
+        shown, x = float(r[5].strip("$")), p["mean_ratios"]["throughput"]
+        assert shown == pytest.approx(x, abs=0.0051) and (shown > 1.5) is (x > 1.5)          # never rounded onto the limit or across it
+        assert r[7] == ("yes" if p["meets_on_mean"] else "no") and (r[8] == "yes") is p["seeds_disagree"]
 
 
 @pytest.mark.parametrize("x, limit, shown", [(1.500339, 1.5, "1.5003"), (1.4996, 1.5, "1.4996"), (1.497, 1.5, "1.497"), (1.5, 1.5, "1.50"), (0.4999, 0.5, "0.4999"), (2.0374, 1.5, "2.04")])

@@ -23,7 +23,8 @@
     "data/examples/history-match-size-law/replicates-wave-04-31.5-26.5.json",
     "data/examples/history-match-size-law/replicates-wave-04-16-13.2.json",
     "data/examples/history-match-size-law/confirmation-wave-04-31.5-26.5.json",
-    "data/examples/history-match-size-law/confirmation-wave-04-16-13.2.json"
+    "data/examples/history-match-size-law/confirmation-wave-04-16-13.2.json",
+    "data/examples/history-match-size-law/calibration-check-wave-04.json"
   ],
   "stage_engine_versions": {},
   "readiness_exceptions": {"api": "missing"},

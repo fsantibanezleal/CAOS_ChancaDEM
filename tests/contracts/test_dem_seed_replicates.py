@@ -33,8 +33,9 @@ PROVIDER = cs.FIXTURE_ROOT / "data" / "derived" / "dem" / "seed-replicates.json"
 FIXTURE = cs.ROOT / "tests" / "fixtures" / "dem" / "seed-replicates-planted.json"      # the planted study; no bake writes it
 PATH_LIKE = re.compile(r"[A-Za-z]:[\\/]|\\|^/|/Users/|/home/")
 ENTERING = ("complete", "drained")
-# p4 meets at both feeds with every seed read and confirmed; the rest passes nine times the measured rate
+# p4 meets at both feeds with every seed read and is confirmed; the rest passes nine times the measured rate
 TABLE = {(f, 4, s): (0.3, 1.0) for f in HELD_OUT for s in (2, 3, 4, 5, 6)}
+TABLE |= {(FEED, 4, 1): (1.5, 0.9), (FEED, 4, 2): (1.4, 0.8), (FEED, 4, 3): (1.6, 0.9)}      # and it lies outside the box at the calibration feed
 CHOKED = (HELD_OUT[0], 0, 2)            # (feed, point, seed): stalled with half of its batch passed
 NO_READING = (HELD_OUT[1], 1, 3)        # a worker error: no ratios
 
@@ -45,7 +46,7 @@ class _Rough(planted._Seeds):
     def run(self, jobs):
         out = super().run(jobs)
         for job, oc in zip(jobs, out):
-            where = (job.feed, self.own[(job.feed, json.dumps(job.values, sort_keys=True))][0], job.seed)
+            where = (job.feed, self.find(job)[0], job.seed)
             oc.update(mass_fed_kg=6.0, mass_passed_kg=6.0, pending_kg=0.0)
             if where == CHOKED:
                 oc.update(status="stalled", mass_passed_kg=3.0)
@@ -59,7 +60,8 @@ def build_fixture(folder, monkeypatch) -> dict:
     """The fixture: the planted study in ``folder`` with its replicates and its confirmation, read by the real builder."""
     monkeypatch.setattr(planted, "_Seeds", _Rough)
     planted._study(folder, TABLE)
-    sr.run_confirmation(folder, _Rough(folder, TABLE), space=_space(), measured_for=_measured_for, log=lambda s: None)
+    for run in (sr.run_confirmation, sr.run_calibration_check):
+        run(folder, _Rough(folder, TABLE), space=_space(), measured_for=_measured_for, log=lambda s: None)
     return sd.build(folder, _space(), VERSION)
 
 
@@ -123,6 +125,17 @@ def _point_errors(where: str, point: dict, held: bool, seeds: list[int], thresho
             found.append(f"{where}: meets at seed {r['seed']} does not follow the thresholds")
     if not held:
         return found
+    found += _mean_errors(where, point, thresholds)
+    mean = point["mean_ratios"]
+    if point["meets_on_mean"] != (None if mean is None else _meets("complete", mean, thresholds["held_out"])):
+        found.append(f"{where}: meets_on_mean does not follow the thresholds")
+    if point["seeds_disagree"] != (len({r["meets"] for r in point["runs"] if r["meets"] is not None}) == 2):
+        found.append(f"{where}: seeds_disagree does not follow the runs")
+    return found
+
+
+def _mean_errors(where: str, point: dict, thresholds: dict) -> list[str]:
+    found = []
     g = _entered(point)
     if point["entered"] != len(g):
         found.append(f"{where}: entered is not the number of complete and drained runs")
@@ -133,11 +146,6 @@ def _point_errors(where: str, point: dict, held: bool, seeds: list[int], thresho
         for q, v in point["mean_ratios"].items():
             if not _close(v, math.exp(sum(math.log(r["ratios"][q]) for r in g) / len(g))):
                 found.append(f"{where}: the mean {q} is not the geometric mean of the entered runs")
-    mean = point["mean_ratios"]
-    if point["meets_on_mean"] != (None if mean is None else _meets("complete", mean, thresholds["held_out"])):
-        found.append(f"{where}: meets_on_mean does not follow the thresholds")
-    if point["seeds_disagree"] != (len({r["meets"] for r in point["runs"] if r["meets"] is not None}) == 2):
-        found.append(f"{where}: seeds_disagree does not follow the runs")
     return found
 
 
@@ -187,7 +195,7 @@ def cross_field_errors(doc: dict) -> list[str]:
         found.append("result, pending_reason and files.missing disagree")
     nulls = [v[k] for k in ("readings", "readings_that_differ", "points_meeting_on_mean", "accepted")]
     if pending:
-        if nulls != [None] * 4 or doc["region"] is not None or c is not None:
+        if nulls != [None] * 4 or doc["region"] is not None or c is not None or doc["calibration_check"] is not None:
             found.append("a pending document states a reading")
         return found
     if v["readings"] != sum(len(points) for points in held) or v["readings_that_differ"] != sum(p["seeds_disagree"] for x in held for p in x):
@@ -208,6 +216,22 @@ def cross_field_errors(doc: dict) -> list[str]:
         new = _common([f["points"] for f in c["feeds"]])
         if c["points_meeting"] != new or (v["result"] == "confirmed") != bool(new):
             found.append("the confirmation's intersection or result does not follow from its runs")
+    check = doc["calibration_check"]
+    if bool(doc["files"]["calibration_check"]) != (check is not None) or bool(doc["files"]["confirmation"]) != (c is not None):
+        found.append("a file is named for a block that is not stated, or the reverse")
+    if check is not None:
+        if c is None or [p["id"] for p in check["points"]] != c["points_meeting"]:
+            found.append("the calibration check: the points are not the confirmed ones")
+        own = {p["id"]: p["values"] for p in held[0]}
+        for p in check["points"]:
+            where = f"calibration check/{p['id']}"
+            found += _point_errors(where, p, False, doc["seeds"]["read"], th) + _mean_errors(where, p, th)
+            if p["values"] != own[p["id"]]:
+                found.append(f"{where}: the values are not those of the held-out point")
+            box, m = th["calibration_box"], p["mean_ratios"]
+            inside = m is not None and all(box[q][0] <= m[q] <= box[q][1] for q in ("throughput", "net_power"))
+            if p["reading"] != ("no_reading" if m is None else "inside" if inside else "outside"):
+                found.append(f"{where}: the reading does not follow the box")
     with_spread = doc["region"]["with_spread"]
     for region in (doc["region"]["as_read"], with_spread):
         if region is not None and region["non_implausible"] is not None and region["in_box"] > region["non_implausible"]:
@@ -240,6 +264,7 @@ def test_the_fixture_holds_every_shape() -> None:
     runs = [r for f in doc["feeds"] for p in f["points"] for r in p["runs"]]
     assert doc["verdict"]["result"] == "confirmed" and doc["confirmation"]["points_meeting"]
     assert any(r["emulator_entry"] == "choked" for r in runs) and any(r["ratios"] is None for r in runs)
+    assert [p["reading"] for p in doc["calibration_check"]["points"]] == ["outside"]
 
 
 @pytest.mark.parametrize("path", [PROVIDER, FIXTURE], ids=["provider", "planted"])
@@ -309,6 +334,11 @@ def test_adversarial_a_document_that_breaks_a_rule_the_schema_cannot_state_is_re
         "a seed missing": lambda d: _first(d, 0)["runs"].pop(),
         "a seed twice": lambda d: _first(d, 0)["runs"][2].update(seed=2),
         "a confirmation seed missing": lambda d: d["confirmation"]["feeds"][0]["points"][0]["runs"].pop(),
+        "a calibration check of another point": lambda d: d["calibration_check"]["points"][0].update(id="p5"),
+        "a calibration check with the calibration feed's own point": lambda d: d["calibration_check"]["points"][0].update(values=_first(d, 0)["values"]),
+        "a calibration check read inside the box": lambda d: d["calibration_check"]["points"][0].update(reading="inside"),
+        "a calibration check with a mean that is not its runs'": lambda d: d["calibration_check"]["points"][0]["mean_ratios"].update(throughput=1.0),
+        "a calibration check whose file is not named": lambda d: d["files"].update(calibration_check=[]),
         "a result pending with no file missing": lambda d: d["verdict"].update(result="pending", pending_reason="x"),
         "a local path": lambda d: d["files"]["waves"].__setitem__(0, "D:/_Training/chancadem/wave-01.json"),
     }
@@ -326,9 +356,20 @@ def test_adversarial_a_document_that_breaks_the_schema_is_rejected() -> None:
         "a negative ratio": lambda d: _first(d)["runs"][0]["ratios"].update(throughput=-1.0),
         "meets at the calibration feed": lambda d: _first(d, 0)["runs"][0].update(meets=True),
         "a held-out point without its mean": lambda d: _first(d).pop("mean_ratios"),
+        "a calibration check with a held-out condition": lambda d: d["calibration_check"]["points"][0].update(meets_on_mean=True),
+        "a calibration check at another feed": lambda d: d["calibration_check"].update(feed_class="16/13.2"),
         "other seeds": lambda d: d["seeds"].update(read=[1, 2, 7]),
         "a choked entry outside the enum": lambda d: _first(d)["runs"][0].update(emulator_entry="stalled"),
         "an origin outside the enum": lambda d: _first(d)["runs"][0].update(origin="copied"),
     }
     for name, edit in breaks.items():
         assert cs.errors("dem-seed-replicates", _mut(good, edit)), name
+
+
+def test_a_share_is_one_to_the_rounding_of_its_masses_and_never_more() -> None:
+    """A batch that passed whole has a share of one to the last digits of two sums of masses, as in dem-history-match."""
+    good = _fixture()
+    for share, accepted in ((1.0, True), (1.0000000000000033, True), (1.0001, False), (-1e-6, False)):
+        for feed in (0, 1):
+            doc = _mut(good, lambda d, s=share, f=feed: _first(d, f)["runs"][0].update(passed_share=s))
+            assert (cs.errors("dem-seed-replicates", doc) == []) is accepted, (share, feed)
