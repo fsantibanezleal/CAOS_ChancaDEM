@@ -239,7 +239,7 @@ def test_the_rolling_table_and_macros_are_the_package_records(run, rolling):
     cells = _rows(tables, "tab-hms-rolling")
     assert len(cells) == len(rows)
     for c, r in zip(cells, rows):
-        assert (c[0], c[2]) == (r["feed_class"], f"${r['step_share']:g}$") and c[3] == f"{r['completed']} of 3"
+        assert (c[0], c[2]) == (r["feed_class"], f"${r['step_share']:g}$") and c[3] == f"{r['completed']} of {r['seeds']}"
         stem = f"hmsRoll{gen.LAW[r['law']][0]}{gen.FEED_STEM[r['feed_class']]}{gen.SHARE[r['step_share']]}"
         for q, x in (("throughput", "T"), ("net_power", "P")):
             e = r[q]

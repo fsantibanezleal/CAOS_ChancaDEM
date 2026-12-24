@@ -220,7 +220,7 @@ def tab_rolling(rows: list[dict]) -> None:
             return [mt.DASH if e["mean_ratio"] is None else f"${e['mean_ratio']:.2f}$",
                     mt.DASH if e["reading"] is None else f"${e['change']:+.3f}$ (${e['standard_error']:.3f}$), {e['reading']}"]
         key = (r["feed_class"], r["law"])
-        out.append([("\\midrule " if last and last != key else "") + r["feed_class"], LAW[r["law"]][1], f"${r['step_share']:g}$", f"{r['completed']} of 3", *cell("throughput"), *cell("net_power")])
+        out.append([("\\midrule " if last and last != key else "") + r["feed_class"], LAW[r["law"]][1], f"${r['step_share']:g}$", f"{r['completed']} of {r['seeds']}", *cell("throughput"), *cell("net_power")])
         last = key
     head = ["Feed (mm)", "Rolling resistance", "Step", "Runs", "$\\bar T$", "change of $\\ln T$", "$\\bar P$", "change of $\\ln P$"]
     mt.write("tab-hms-rolling", mt.tabular("@{}l l r l r l r l@{}", head, out))
