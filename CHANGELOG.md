@@ -4,7 +4,6 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
-## [0.20.000] · 2026-12-23
 ## [Unreleased]
 
 - Added: the history-matching section of the Particle simulation view shows the replicates over seeds when the build holds them and they repeat the study on screen (#193, DM-067 and DM-068):
@@ -20,7 +19,7 @@ open industrial data.
 - Added: `make_seed_replicates.py` (#193) writes the report's macros, tables and figure on the replicates over seeds from that document, and nothing while its
   result is pending or it repeats another study.
 
-## [0.20.000] · 2026-12-22
+## [0.20.000] · 2026-12-23
 
 - Added: the size-law study is released (#185, #187): the six wave files, their product readings and `dem/history-match-size-law.json`. Its result is `killed`. Two
   runs fall inside the acceptance box at the 63/52 mm feed, three points meet the held-out condition at each finer feed, and none meets it at both. The technical report
