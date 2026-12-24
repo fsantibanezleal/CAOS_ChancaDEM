@@ -46,6 +46,7 @@ INK, GRID = "#1a1a2e", "#d8d8e0"
 GREEN, RED, GREY = "#3fa34d", "#b23a48", "#8c8c9a"
 plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor": INK, "axes.labelcolor": INK, "text.color": INK,
                      "xtick.color": INK, "ytick.color": INK, "axes.linewidth": 0.8, "pdf.fonttype": 42, "figure.dpi": 200})
+DIGIT = ("Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight")
 ENTERED = ("complete", "drained")       # the entries that enter a mean and a spread; a choked run's throughput is an upper bound
 
 
@@ -72,6 +73,14 @@ def _names(points: list[str]) -> str:
     if not points:
         return "none"
     return points[0] if len(points) == 1 else ", ".join(points[:-1]) + " and " + points[-1]
+
+
+def against(x: float, limit: float) -> str:
+    """A ratio with the fewest decimals, two or more, at which it does not round onto the limit it is read against: 1.5003 beside 1.5."""
+    for digits in range(2, 6):
+        if float(f"{x:.{digits}f}") != limit:
+            break
+    return f"{x:.{digits}f}" if x != limit else f"{x:.2f}"
 
 
 def held(doc: dict) -> list[dict]:
@@ -130,6 +139,13 @@ def numbers(doc: dict) -> list[str]:
         _mac(m, f"hmsDiffer{s}", _names([p["id"] for p in f["points"] if p["seeds_disagree"]]))
         _mac(m, f"hmsNDiffer{s}", sum(1 for p in f["points"] if p["seeds_disagree"]))
         _mac(m, f"hmsNoReading{s}", _names([p["id"] for p in f["points"] if p["meets_on_mean"] is None]))
+    limits = {"throughput": th["held_out"]["throughput_max"], "energy": th["held_out"]["energy_min"], "net_power": math.nan}
+    for lead, feeds in (("hms", held(doc)), ("hmsConfirm", doc["confirmation"]["feeds"] if doc["confirmation"] else [])):
+        for f in feeds:                                      # the means of every point that has one: \\hmsMidPFourT, \\hmsConfirmFinePFourE
+            for p in f["points"]:
+                for q, (stem, _) in QUANTITY.items():
+                    if p["mean_ratios"] is not None:
+                        _mac(m, f"{lead}{FEED_STEM[f['feed_class']]}P{DIGIT[int(p['id'][1:])]}{stem}", against(p["mean_ratios"][q], limits[q]))
     _mac(m, "hmsReadings", v["readings"])
     _mac(m, "hmsDiffer", v["readings_that_differ"])
     _mac(m, "hmsMeetBoth", _names(v["points_meeting_on_mean"]))
@@ -176,29 +192,29 @@ def tab_spread(doc: dict) -> None:
                                           r" & & & \multicolumn{3}{c}{$e^{s_q}$ and its $95$ percent interval} \\ \cmidrule(l){4-6}"))
 
 
-def _run_cell(r: dict | None) -> str:
+def _run_cell(r: dict | None, limits: dict) -> str:
     """One run of a point: its throughput and energy ratios, marked when the run enters no mean."""
     if r is None or r["ratios"] is None:
         return "no entry"
-    pair = f"${r['ratios']['throughput']:.2f}$, ${r['ratios']['energy']:.2f}$"
+    pair = f"${against(r['ratios']['throughput'], limits['throughput_max'])}$, ${against(r['ratios']['energy'], limits['energy_min'])}$"
     return "choked" if r["emulator_entry"] == "choked" else pair
 
 
-def _held_rows(points: list[dict], seeds: list[int], feed: str) -> list[list[str]]:
+def _held_rows(points: list[dict], seeds: list[int], feed: str, limits: dict) -> list[list[str]]:
     rows = []
     for p in points:
         by = {r["seed"]: r for r in p["runs"]}
         mean = p["mean_ratios"]
-        rows.append([feed, p["id"]] + [_run_cell(by.get(s)) for s in seeds]
-                    + (["--", "--"] if mean is None else [f"${mean['throughput']:.2f}$", f"${mean['energy']:.2f}$"])
+        rows.append([feed, p["id"]] + [_run_cell(by.get(s), limits) for s in seeds]
+                    + (["--", "--"] if mean is None else [f"${against(mean['throughput'], limits['throughput_max'])}$", f"${against(mean['energy'], limits['energy_min'])}$"])
                     + [{True: "yes", False: "no", None: "no reading"}[p["meets_on_mean"]], "yes" if p["seeds_disagree"] else "no"])
     return rows
 
 
-def _held_table(name: str, feeds: list[dict], seeds: list[int]) -> None:
+def _held_table(name: str, feeds: list[dict], seeds: list[int], limits: dict) -> None:
     rows: list[list[str]] = []
     for k, f in enumerate(feeds):
-        block = _held_rows(f["points"], seeds, f["feed_class"])
+        block = _held_rows(f["points"], seeds, f["feed_class"], limits)
         if k and block:
             block[0][0] = "\\midrule " + block[0][0]
         rows += block
@@ -292,10 +308,11 @@ def main() -> None:
         return
     mt.write("numbers-seed-replicates", "\n".join(numbers(doc)))
     tab_spread(doc)
-    _held_table("tab-hms-held", held(doc), doc["seeds"]["read"])
+    limits = doc["thresholds"]["held_out"]
+    _held_table("tab-hms-held", held(doc), doc["seeds"]["read"], limits)
     tab_region(doc)
     if doc["confirmation"]:
-        _held_table("tab-hms-confirm", doc["confirmation"]["feeds"], doc["seeds"]["confirm"])
+        _held_table("tab-hms-confirm", doc["confirmation"]["feeds"], doc["seeds"]["confirm"], limits)
     figure(doc)
     print("replicates over seeds: numbers, tables and figure written to", mt.OUT, "and", HERE)
 

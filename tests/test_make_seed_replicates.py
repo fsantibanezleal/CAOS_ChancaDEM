@@ -75,6 +75,34 @@ def test_the_held_out_table_has_a_row_for_each_point_and_feed_with_its_own_mean(
         assert (r[8] == "yes") is p["seeds_disagree"]
 
 
+@pytest.mark.parametrize("x, limit, shown", [(1.500339, 1.5, "1.5003"), (1.4996, 1.5, "1.4996"), (1.497, 1.5, "1.497"), (1.5, 1.5, "1.50"), (0.4999, 0.5, "0.4999"), (2.0374, 1.5, "2.04")])
+def test_adversarial_a_ratio_is_never_rounded_onto_the_limit_it_is_read_against(x, limit, shown):
+    assert gen.against(x, limit) == shown
+
+
+def test_adversarial_a_mean_just_over_the_limit_does_not_read_as_the_limit(run, doc):
+    feed = next(f for f in doc["feeds"] if f["kind"] == "held_out")
+    point = next(p for p in feed["points"] if p["mean_ratios"] is not None)
+    limit = doc["thresholds"]["held_out"]["throughput_max"]
+    point["mean_ratios"]["throughput"], point["meets_on_mean"] = limit * 1.0002, False
+    tables, m = run(doc)
+    row = next(r for r in _rows(tables, "tab-hms-held") if r[:2] == [feed["feed_class"], point["id"]])
+    name = f"hms{gen.FEED_STEM[feed['feed_class']]}P{gen.DIGIT[int(point['id'][1:])]}T"
+    assert row[5] == "$1.5003$" and m[name] == "1.5003"
+
+
+def test_the_mean_of_every_point_has_its_macro_and_a_confirmation_has_its_own(run, doc):
+    _, m = run(doc)
+    for lead, feeds in (("hms", [f for f in doc["feeds"] if f["kind"] == "held_out"]), ("hmsConfirm", doc["confirmation"]["feeds"])):
+        for f in feeds:
+            for p in f["points"]:
+                names = [f"{lead}{gen.FEED_STEM[f['feed_class']]}P{gen.DIGIT[int(p['id'][1:])]}{s}" for s in "TPE"]
+                if p["mean_ratios"] is None:
+                    assert not set(names) & set(m)
+                else:
+                    assert [float(m[n]) for n in names] == pytest.approx([p["mean_ratios"][q] for q in ("throughput", "net_power", "energy")], abs=0.0051)
+
+
 def test_adversarial_a_choked_run_and_a_failed_run_are_never_shown_as_readings(run, doc):
     held = [p for f in doc["feeds"] if f["kind"] == "held_out" for p in f["points"]]
     states = {r["emulator_entry"] for p in held for r in p["runs"]}
