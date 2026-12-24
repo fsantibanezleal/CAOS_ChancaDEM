@@ -14,7 +14,7 @@ wave's own run) and from the four calibration wave files, and were written befor
 * Reading C, the region. ``analyse`` on the four stored calibration waves with the spread of the calibration feed as the noise of the
   emulators and as a term of the implausibility, beside the region as the study read it.
 
-``outcome``: ``pending`` while a file is missing; ``spread_not_carrying`` when B does not hold; otherwise ``to_confirm`` with the points that
+``outcome``: ``pending`` until every file is there; ``spread_not_carrying`` when B does not hold; otherwise ``to_confirm`` with the points that
 meet B. Those points were chosen by their result, so new seeds decide them, never these (requirement DM-063): with both files of
 ``seed_replicates.run_confirmation`` present the outcome is ``confirmed`` when one point meets reading B's condition at both feeds on the new
 runs alone, else ``not_confirmed``. ``accepted`` is true only when it is confirmed and reading C's region holds a candidate in the acceptance box.
@@ -58,7 +58,9 @@ def _gamma_p(a: float, x: float) -> float:
     if x < a + 1.0:
         term = total = 1.0 / a
         n = a
-        while abs(term) > abs(total) * 1e-16:
+        for _ in range(10_000):
+            if abs(term) <= abs(total) * 1e-16:
+                break
             n += 1.0
             term *= x / n
             total += term
@@ -84,9 +86,7 @@ def chi_square_quantile(p: float, dof: int) -> float:
     """The quantile of the chi-square distribution with ``dof`` degrees of freedom, by bisection on its distribution function."""
     if not 0.0 < p < 1.0 or dof < 1:
         raise ValueError(f"a quantile needs a probability inside (0, 1) and at least one degree of freedom, not {p} and {dof}")
-    lo, hi = 0.0, float(dof)
-    while _gamma_p(dof / 2.0, hi / 2.0) < p:
-        hi *= 2.0
+    lo, hi = 0.0, next(h for h in (dof * 2.0 ** k for k in range(1000)) if _gamma_p(dof / 2.0, h / 2.0) >= p)
     for _ in range(200):
         mid = 0.5 * (lo + hi)
         lo, hi = (mid, hi) if _gamma_p(dof / 2.0, mid / 2.0) < p else (lo, mid)
@@ -240,7 +240,7 @@ def _step_check(folder: Path, space: hm.Space, confirmed: Sequence[str], reps: M
     """The confirmed points at half the time step, ``None`` until both held-out feeds have their file; a file that is there is validated."""
     docs = {}
     for f in hd.HELD_OUT_FEEDS:
-        path = sr.step_check_path(folder, WAVE, f)
+        path = sr.path_of_step_check(folder, WAVE, f)
         doc = hm.read_wave(path)
         if doc is None:
             continue

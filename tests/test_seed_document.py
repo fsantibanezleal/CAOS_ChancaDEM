@@ -106,7 +106,7 @@ def test_adversarial_the_step_check_is_stated_with_its_runs_and_changes_nothing_
         for p, r in zip(feed["points"], reading["feeds"][feed["feed_class"]], strict=True):
             assert {k: v for k, v in p.items() if k != "runs"} == r
             assert [x["seed"] for x in p["runs"]] == [1, 2, 3] and all("meets" not in x for x in p["runs"])
-    sr.step_check_path(study, 4, HELD_OUT[1]).unlink()
+    sr.path_of_step_check(study, 4, HELD_OUT[1]).unlink()
     alone = _document(study)
     assert alone["step_check"] is None and alone["files"]["step_check"] is None
 

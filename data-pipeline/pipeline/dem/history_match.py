@@ -574,7 +574,7 @@ def _max_contacts(n: int | None):
         barrios2020.Simulation = original
 
 
-def step_share_key(base: str, share: float) -> str:
+def share_key(base: str, share: float) -> str:
     """The key of a run at ``share`` times the case's time step, ``base`` the key of the same run at the case's step (which it keeps)."""
     return hashlib.sha256(json.dumps({"base": base, "step_share": share}, sort_keys=True).encode("utf-8")).hexdigest()
 
@@ -643,7 +643,7 @@ def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict
         key = hm_run_key(point, st, values, max_contacts=max_contacts)
         if step_share != 1.0:
             _check_step(raw.record, built)
-            key = step_share_key(key, step_share)
+            key = share_key(key, step_share)
         raw = dataclasses.replace(raw, key=key)
         R.save_raw(Path(runs_dir), raw)
         return {**outcome_of_record(raw.record, point, values["throw_m"]), "wall_s": raw.wall_s, "origin": "ran"}

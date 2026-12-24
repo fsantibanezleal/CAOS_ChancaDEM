@@ -70,7 +70,7 @@ class SeedRunner:
 
     def key(self, job: Job) -> str:
         key = hm.hm_run_key(hm.point_for(job.feed), self._settings(job), job.values, max_contacts=job.max_contacts)
-        return key if job.step_share == 1.0 else hm.step_share_key(key, job.step_share)
+        return key if job.step_share == 1.0 else hm.share_key(key, job.step_share)
 
     def run(self, jobs: Sequence[Job]) -> list[dict]:
         out: list[dict | None] = [None] * len(jobs)
@@ -113,7 +113,7 @@ def calibration_check_path(runs_dir: str | Path, wave: int) -> Path:
     return path.with_name("calibration-check-" + path.name)
 
 
-def step_check_path(runs_dir: str | Path, wave: int, feed: str) -> Path:
+def path_of_step_check(runs_dir: str | Path, wave: int, feed: str) -> Path:
     """``step-check-wave-NN-<feed>.json`` for a held-out feed."""
     path = hm.wave_path(runs_dir, wave, feed)
     return path.with_name("step-check-" + path.name)
@@ -365,7 +365,7 @@ def run_step_check(runs_dir: str | Path, runner, *, space: hm.Space, measured_fo
                "parameters": src["parameters"], "measured": src["measured"], "failed_run_rule": src["failed_run_rule"], "step_share": STEP_SHARE,
                "seeds": list(READ_SEEDS), "points": [i for i in order if i.rsplit("-", 1)[1] in chosen], "runs": rows}
         validate_step_check(doc, src, hm.read_wave(replicates_path(runs_dir, wave, f)), f)
-        path = step_check_path(runs_dir, wave, f)
+        path = path_of_step_check(runs_dir, wave, f)
         docs.append(hm.write_wave(path, doc))
         log(f"seed-replicates: {len(chosen)} confirmed points ran at {f} at {STEP_SHARE:g} of the time step with seeds "
             f"{', '.join(map(str, READ_SEEDS))} -> {path}")

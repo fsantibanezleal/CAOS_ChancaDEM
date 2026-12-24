@@ -364,7 +364,7 @@ def test_adversarial_the_step_check_takes_nothing_from_its_caller_and_needs_a_co
         with pytest.raises(SystemExit) as exc:
             sr.main(["--step-check", "--runs", str(study), *extra], runner=_Never(), **kw)
         assert exc.value.code == 2, extra
-    assert not any(sr.step_check_path(study, 4, f).exists() for f in HELD_OUT)
+    assert not any(sr.path_of_step_check(study, 4, f).exists() for f in HELD_OUT)
 
 
 def test_adversarial_every_confirmed_point_runs_at_both_held_out_feeds_and_seeds_1_to_3_at_half_the_step(study):
@@ -374,7 +374,7 @@ def test_adversarial_every_confirmed_point_runs_at_both_held_out_feeds_and_seeds
     assert {j.step_share for j in seeds.asked} == {0.5} and sr.STEP_SHARE == 0.5
     assert sorted((j.feed, j.seed) for j in seeds.asked) == sorted((f, s) for f in HELD_OUT for s in (1, 2, 3) for _ in ("p4", "p6"))
     for f in HELD_OUT:
-        path = sr.step_check_path(study, 4, f)
+        path = sr.path_of_step_check(study, 4, f)
         assert path.name == f"step-check-wave-04-{f.replace('/', '-')}.json"
         doc = json.loads(path.read_text(encoding="utf-8"))
         wave = {r["id"]: r for r in hm.read_wave(hm.wave_path(study, 4, f))["runs"]}
@@ -407,7 +407,7 @@ def test_adversarial_the_step_check_is_read_beside_the_outcome_and_never_moves_i
 def test_adversarial_one_file_alone_is_no_reading_and_is_still_validated_and_other_files_are_refused(study):
     _confirmed(study)
     sr.run_step_check(study, _Seeds(study, CHOSEN), space=_space(), measured_for=_measured_for, log=lambda s: None)
-    path, other = sr.step_check_path(study, 4, HELD_OUT[0]), sr.step_check_path(study, 4, HELD_OUT[1])
+    path, other = sr.path_of_step_check(study, 4, HELD_OUT[0]), sr.path_of_step_check(study, 4, HELD_OUT[1])
     good, both = path.read_text(encoding="utf-8"), other.read_text(encoding="utf-8")
     other.unlink()
     assert rd.read(study, _space())["step_check"] is None

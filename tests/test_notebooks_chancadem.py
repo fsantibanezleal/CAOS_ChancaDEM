@@ -40,9 +40,9 @@ LEVELS = {
     "06-crushercal": [1, 2, 3, 3, 3],  # 06-05, the three reparameterisations held out (gap A, #134)
     "07-learned-models": [1, 2, 3],
     "08-crusherbayes": [1, 2, 4, 4],   # 08-04, the theory study (0.14.000)
-    "09-discrete-element": [1, 2, 3, 3],  # the particle engine and the three answers for the laboratory jaw (0.15.000)
+    "09-discrete-element": [1, 2, 3, 3, 3],  # the particle engine and the three answers for the laboratory jaw (0.15.000); 09-05, the replicates over seeds (0.21.000)
 }
-PER_LANGUAGE = 28          # the sum of LEVELS
+PER_LANGUAGE = 29          # the sum of LEVELS
 ORACLE_USERS = {           # the notebooks that import the oracles, read from notebooks/en on 2026-10-27
     "02-size-distributions/01-rosin-rammler-feed.ipynb",
     "02-size-distributions/02-grid-interpolation-and-the-oracle.ipynb",

@@ -118,7 +118,7 @@ def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str,
         step = {"step_share": read["step_share"], "seeds": read["seeds"], "feeds": [], "points_meeting": read["points_meeting"]}
         step_files = []
         for f in hd.HELD_OUT_FEEDS:
-            path = sr.step_check_path(folder, rd.WAVE, f)
+            path = sr.path_of_step_check(folder, rd.WAVE, f)
             step_files.append(path.name)
             runs = {p["id"]: p["runs"] for p in _points(space, hm.read_wave(path), None)}
             step["feeds"].append({"feed_class": f, "points": [{"id": r["id"], "runs": runs[r["id"]], **{k: r[k] for k in STEP_FIELDS}}
