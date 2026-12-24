@@ -158,6 +158,10 @@ def test_adversarial_the_index_lists_the_document_and_no_other_document_changes_
     _planted(study, "to_confirm")
     root = tmp_path / "derived"
     shutil.copytree(ROOT / "data" / "derived", root)
+    (root / sd.DOCUMENT_REL).unlink(missing_ok=True)         # a build that never had the document: the committed one is taken out of the copy
+    index = json.loads((root / "manifests" / "index.json").read_text(encoding="utf-8"))
+    index["files"] = [f for f in index["files"] if f != sd.DOCUMENT_REL]
+    (root / "manifests" / "index.json").write_text(json.dumps(index), encoding="utf-8")
 
     def snapshot():
         return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
@@ -192,3 +196,39 @@ def test_adversarial_the_row_is_missing_without_the_document_and_stale_when_anot
     assert row("c", json.dumps({"engine_version": current}))["state"] == "available"
     old = row("d", json.dumps({"engine_version": "0.0.001"}))
     assert old["state"] == "stale" and "0.0.001" in old["reason"]["en"]
+
+
+COMMITTED = ROOT / "data" / "examples" / "history-match-size-law"
+COMMITTED_FILES = ("replicates-wave-04.json", "replicates-wave-04-31.5-26.5.json", "replicates-wave-04-16-13.2.json",
+                   "confirmation-wave-04-31.5-26.5.json", "confirmation-wave-04-16-13.2.json")
+
+
+def test_the_release_generation_builds_the_replicates_document_from_its_committed_files():
+    """The generation workflow builds the document from the committed files, after the size-law document whose wave they repeat (DM-070)."""
+    config = json.loads((ROOT / "scripts" / "local" / "workflow.json").read_text(encoding="utf-8"))
+    args = [s["args"] for s in config["generation"] if s["script"] == "data-pipeline/run.py"]
+    step = ["seed-replicates", "--document", "--space", "size-law", "--runs", "data/examples/history-match-size-law", "--output", "{derived}"]
+    size_law = ["history-match", "--document", *step[2:]]
+    assert args.index(step) > args.index(size_law)
+    found = [p.name for pattern in ("replicates-*.json", "confirmation-*.json") for p in COMMITTED.glob(pattern)]
+    assert sorted(found) == sorted(COMMITTED_FILES)
+    assert {f"data/examples/history-match-size-law/{n}" for n in COMMITTED_FILES} <= set(config["stage_inputs"])
+
+
+def test_adversarial_the_committed_replicate_files_rebuild_the_committed_document_and_a_missing_one_is_caught(tmp_path):
+    """The committed files rebuild the committed document (all but its release stamp); without one of them the document is pending (DM-070)."""
+
+    def built(folder, out):
+        assert sr.main(["--document", "--space", "size-law", "--runs", str(folder), "--output", str(out)]) == 0
+        doc = json.loads((out / "dem" / "seed-replicates.json").read_text(encoding="utf-8"))
+        doc.pop("engine_version")
+        return doc
+
+    committed = json.loads((ROOT / "data" / "derived" / "dem" / "seed-replicates.json").read_text(encoding="utf-8"))
+    committed.pop("engine_version")
+    assert built(COMMITTED, tmp_path / "a") == committed
+    planted = tmp_path / "planted"
+    shutil.copytree(COMMITTED, planted)
+    (planted / "replicates-wave-04-16-13.2.json").unlink()
+    rebuilt = built(planted, tmp_path / "b")
+    assert rebuilt != committed and rebuilt["verdict"]["result"] == "pending"

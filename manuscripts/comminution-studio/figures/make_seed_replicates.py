@@ -92,7 +92,7 @@ def entered(point: dict) -> list[dict]:
 
 
 def factor(entry: dict) -> tuple[float, float, float]:
-    """The typical factor between two seeds of a setting, e^s, and the ends of its 95 percent interval."""
+    """The typical factor between a run and the mean of its setting, e^s, and the ends of its 95 percent interval."""
     return tuple(math.exp(math.sqrt(entry[k])) for k in ("variance", "variance_low", "variance_high"))
 
 

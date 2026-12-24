@@ -231,6 +231,9 @@ with and without the spread, the confirmation when it was run, the measurements,
 missing the outcome is `pending` with its name. With no replicate file, or an invalid one, it exits with status 3 and writes nothing. When the root
 has an index, the index lists the document and readiness states it.
 
+The replicate files and the two confirmation files of the released study are committed in `data/examples/history-match-size-law/` beside the wave files, and the generation workflow builds the
+document from them after the size-law one (requirement DM-070).
+
 ## Check
 
 ```bash
