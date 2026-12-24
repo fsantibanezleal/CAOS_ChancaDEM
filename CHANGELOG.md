@@ -20,6 +20,9 @@ open industrial data.
   every run they rest on (contract `dem-seed-replicates` 1.0.0); the index lists it when it exists and readiness states it.
 - Changed: the documents, the App and the technical report say that the chamber the source paper draws is not the simulated one (#197). The paper prints no nip angle; its section of the
   machine shows plates 32 to 35 degrees apart, partly curved and grooved, where every run so far has two flat plates at an assumed 20 degrees, and both history matchings searched 15 to 25.
+- Added: notebook 09-05 (en, es) works the replicates over seeds (#193): what a seed draws, the variance between seeds built from the runs with its
+  interval, the held-out condition on geometric means and on the new seeds, the region read with the measured spread, where the pooled variance
+  breaks and how to plan replicates.
 - Added: `make_seed_replicates.py` (#193) writes the report's macros, tables and figure on the replicates over seeds from that document, and nothing while its
   result is pending or it repeats another study.
 
