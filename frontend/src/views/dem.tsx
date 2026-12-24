@@ -52,6 +52,7 @@ import {
   isComplete,
   labMachine,
   limitRows,
+  rollingNote,
   MARK_COLORS,
   modelRows,
   nearerSentence,
@@ -1181,6 +1182,7 @@ export function ThirdCaseTable({ run, point }: { run: DemRun; point: DemPoint })
 export function LimitsList({ run }: { run: DemRun }) {
   const lang = useShellLang();
   const t = useT();
+  const rolling = rollingNote(run);
   return (
     <section className="cdem-limits" data-limits="">
       <h3 className="cdem-vt-heading">{t('What this comparison cannot settle', 'Lo que esta comparación no puede zanjar')}</h3>
@@ -1195,6 +1197,7 @@ export function LimitsList({ run }: { run: DemRun }) {
           </li>
         ))}
       </ul>
+      {rolling ? <p data-limit-note="rolling">{pick(rolling, lang)}</p> : null}
     </section>
   );
 }

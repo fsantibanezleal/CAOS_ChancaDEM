@@ -190,6 +190,10 @@ Reproduce: `python data-pipeline/run.py dem --runs <folder> --jobs 3` in `.venv-
   that arches never stands, and every run of the document completes; of the 25 runs fed by level in the package's study, one
   did not complete, a nip angle of 25 degrees, which ended with a single piece of 22.2 mm in the chamber, touching no wall and
   still moving. Nothing was tuned to that end: the level is the one the study's rule chose before its runs.
+- The rolling resistance of `crushdem` 0.11.0 is a torque of constant size against the spin. On a small loaded sphere one time step of it changes
+  the spin by more than the spin itself, so it turns the spin round at every step: the sphere loses its rolling resistance and a part of the grip
+  of the plates, by an amount that depends on the step ([card 21](../21_history-matching/history-matching.md)). These runs were made with it, at one step.
+  How much they change with the spring that replaces it in 0.12.0 is not known until they are made again.
 - Two readings of the paper are ours: the throw is the horizontal opening of the swing plate's bottom edge (open side 17.5 mm),
   and the net power is the motor power less the no-load power; the DEM power is the work the swing plate delivers to the bed. The
   second case reads the open side from the measured product, a third reading, named as a calibration.

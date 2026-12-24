@@ -1864,6 +1864,18 @@ export interface LimitRow {
 /** One row per limit of the document, in its order: the view's sentence of the code and the document's source. */
 export const limitRows = (run: DemRun): LimitRow[] => run.limits.map((l) => ({ code: l.code, sentence: LIMIT_SENTENCE[l.code], source: l.source }));
 
+/** What the runs carry from the package version that made them: up to crushdem 0.11 the rolling resistance turns the spin of a small loaded sphere round at every step, so
+ * it and a part of the plates' grip are lost by an amount that depends on the time step. Null from 0.12.0 on, whose law holds the sphere at any stable step. */
+export function rollingNote(run: DemRun): Text | null {
+  const [major, minor] = run.package.version.split('.').map(Number);
+  if (major > 0 || minor >= 12) return null;
+  const v = `${run.package.name} ${run.package.version}`;
+  return {
+    en: `The rolling resistance of ${v} turns the spin of a small loaded rock round at every time step instead of holding it, so that rock loses its rolling resistance and a part of the grip of the plates, by an amount that depends on the time step. These runs were made with it at one step. How much they change with the law that replaces it in 0.12.0 is not known until they are made again.`,
+    es: `La resistencia a la rodadura de ${v} invierte el giro de una roca pequeña cargada en cada paso de tiempo en vez de sujetarla, así que esa roca pierde su resistencia a la rodadura y una parte del agarre de las placas, en una cantidad que depende del paso de tiempo. Estas corridas se hicieron con ella y con un solo paso. Cuánto cambian con la ley que la reemplaza en la 0.12.0 no se sabe hasta que se hagan otra vez.`,
+  };
+}
+
 /** The observation the calibration reads from the measured product (M3 of the review of 2026-12-02): the quantity in the reader's words, the sieve [mm] as the page writes it and the document's source text as written. */
 export function calibrationObservation(run: DemRun, num: Num = plain): { quantity: Text; sieve: string; source: string; text: Text } {
   const o = run.second_case.observation;

@@ -856,7 +856,7 @@ describe('R2: the size scale reads in both themes', () => {
 // The second case (a calibration), the model of each case and the limits (DM-014, DM-020): every expected value is read from the loaded
 // document; a run that did not complete is planted in a copy, with the shape the schema gives it.
 // ----------------------------------------------------------------------------------------------------------------------------------
-import { LIMIT_SENTENCE, QUANTITY_NAME, SECOND_PAIR, limitRows, modelRows, ruleRows, secondCaseCounts, secondCaseName, secondCaseRows, secondCaseSentence, secondCaseSummary } from './demModel';
+import { LIMIT_SENTENCE, QUANTITY_NAME, rollingNote, SECOND_PAIR, limitRows, modelRows, ruleRows, secondCaseCounts, secondCaseName, secondCaseRows, secondCaseSentence, secondCaseSummary } from './demModel';
 
 const schema = JSON.parse(readFileSync(new URL('../../../docs/contracts/schemas/dem-run.schema.json', import.meta.url), 'utf8')) as { $defs: { limit: { properties: { code: { enum: string[] } } } } };
 const QS = ['throughput', 'net_power', 'reduction_ratio'] as const;
@@ -1099,6 +1099,18 @@ describe('DM-014: the model of each case, the rules and the limits are the docum
     expect(LIMIT_SENTENCE.feed_protocol_not_stated.en).not.toMatch(/at once|choked/i);
     expect(LIMIT_SENTENCE.feed_protocol_not_stated.es).not.toMatch(/de una vez|atorad/i);
     expect(LIMIT_SENTENCE.plates_toothed_modelled_flat.en).toContain('flat');
+  });
+  it('says that the rolling resistance of the runs depends on the time step while the package is older than 0.12.0, and stops saying it after', () => {
+    const at = (version: string) => rollingNote({ ...run, package: { ...run.package, version } } as DemRun);
+    for (const version of ['0.9.1', '0.11.0', '0.11.12']) {
+      const note = at(version)!;
+      expect(note.en).toContain(`crushdem ${version}`);
+      expect(note.es).toContain(`crushdem ${version}`);
+      expect(note.en).toMatch(/time step/);
+      expect(note.es).toMatch(/paso de tiempo/);
+      expect(`${note.en} ${note.es}`).not.toMatch(/\b(classical|state of the art|SOTA|beyond|tier|decision)\b/i);
+    }
+    for (const version of ['0.12.0', '0.13.2', '1.0.0']) expect(at(version)).toBeNull();
   });
   it('the source of the view types no value of a model: no modulus, failure overlap, retained fraction, throw, open side or nip angle of either case as a literal', () => {
     const found = (src: string): string[] => {

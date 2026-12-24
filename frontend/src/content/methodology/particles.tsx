@@ -8,7 +8,7 @@ import type { Tone } from '@fasl-work/caos-app-shell';
 import { loadDemRun, loadIndex, useArtifact } from '../../api/artifacts';
 import type { DemRun } from '../../lib/contract.types';
 import { ReadinessNote } from '../../readiness/ReadinessNote';
-import { LIMIT_SENTENCE, runStatusText } from '../../views/demModel';
+import { LIMIT_SENTENCE, rollingNote, runStatusText } from '../../views/demModel';
 import { Ready, TableWrap } from '../benchmark/shared';
 import { P, L, useT } from '../bi';
 import { BASIS_TEXT, QUANTITIES, completingLimit, energyShareOfMeasured, errorBars, incompletePoints, injectedShare, throughputRatio, verdictCounts, windowOverlapShare, type DemPoint, type DemQuantity } from './demdata';
@@ -483,6 +483,8 @@ function NotReproduced({ d }: { d: DemRun }) {
     es: <>Lo que halló el estudio del paquete de crushdem 0.7.0 sobre las causas, frente a lo que su diseño esperaba: que con el contacto solo los solapes se mantendrían bajo el límite durante más tiempo de la corrida mientras las esferas retenidas seguirían sin reemplazo queda confirmado, y en los dos alimentos más gruesos esas corridas se completan bajo el límite, de modo que el contacto es lo que elimina las corridas fallidas; que la capacidad se mantiene sobre la medida en todos los alimentos, con una descarga por golpe que casi no depende del alimento, queda confirmado, y el segundo caso confirma que el lado abierto fija la descarga en los dos alimentos más gruesos; las dos reglas del reemplazo hacen lo que enuncian y cambian poco el resultado en esos alimentos. Ese estudio alimentó cada lote de una vez. El estudio del paquete sobre la alimentación, con sus predicciones escritas antes de sus corridas, halló que alimentadas por nivel hasta la parte superior de las placas todas las semillas gruesas se completan, donde alimentadas de una vez algunas semillas se detienen con sus esferas formando un arco sobre las placas; que la capacidad en los alimentos intermedio y fino cambia menos que la dispersión entre las semillas gruesas, aunque la potencia y la energía por kilogramo de la ventana se mueven más que su propia dispersión entre esas semillas y cambia una decisión, la potencia neta del segundo caso en el alimento fino; y que alimentada a la capacidad medida la cámara la sigue en los tres alimentos, con su retención acotada, mientras su energía por kilogramo queda muy por debajo de la medida. Cómo entra el lote a la cámara elimina por lo tanto la detención y no explica el déficit de energía; las corridas alimentadas a una tasa fijan su propia capacidad, de modo que no pueden decir qué fija su exceso. Cuál de los límites siguientes explica la desviación respecto de la medición no lo decide este documento.</>,
   });
   d.limits.forEach((l) => items.push({ en: <>{LIMIT_SENTENCE[l.code].en}</>, es: <>{LIMIT_SENTENCE[l.code].es}</> }));
+  const rolling = rollingNote(d);
+  if (rolling) items.push({ en: <>{rolling.en}</>, es: <>{rolling.es}</> });
   return (
     <>
       <p>{lang === 'es' ? 'Lo que la comparación con la medición deja abierto, en los términos del documento:' : 'What the comparison with the measurement leaves open, in the document’s terms:'}</p>
