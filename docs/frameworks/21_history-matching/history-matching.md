@@ -132,7 +132,8 @@ is run at both finer feeds with half the time step, with the same seeds. A quant
   it changes the spin by more than the spin itself, so it turns the spin round at every step. The sphere loses its rolling resistance and a
   part of the grip of the plates, by an amount that depends on the step. Every particle run of this product so far used the torque.
 - `crushdem` 0.12.0 replaces the torque by a spring. The study of the package ran p4 with it at both finer feeds: the throughput is the same at the
-  step and at half of it, and over the limit (1.95 at 31.5/26.5 mm; 1.82 and 1.75 at 16/13.2 mm). The spring has a limit of its own, which a
+  step and at half of it, and over the limit (1.95 at 31.5/26.5 mm; 1.82 and 1.75 at 16/13.2 mm). At 63/52 mm the throughput holds too; whether the
+  net power does is open, because it falls by 10 percent at half the step and its seeds are few. The spring has a limit of its own, which a
   restitution as low as the 0.139 of p4 can pass; the package computes it (`spin_step_number`) and warns.
 - The region of wave 4 grows from 7983 to 15363 candidates of 100,000 when a difference between seeds is no longer read as an effect of the settings.
   It nearly doubles with a longer climb of the emulators' likelihood too (6173 to 11559), but the number of candidates in the box does not hold: 942 and
