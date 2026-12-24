@@ -96,7 +96,7 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
   },
   {
     id: 'dem-run',
-    version: '4.0.1',
+    version: '4.0.2',
     schema: 'chancadem.dem.run/v4',
     governs: [
       'The particle simulation (the discrete element method of the package crushdem) on the laboratory jaw crusher at three operating points, beside the measurement and the population balance with a laboratory preset: nine verdicts per point against bands set before the runs, each run’s feed (the level it kept, the rate it released the batch at), what left the jaw over the walls and is not product, the rate the chamber kept beside the rate it was given, two calibrations judged apart (the open side read from the measured product, and the product’s case fed at the measured throughput, whose throughput is imposed by its feed while the chamber keeps up with it and held back when it does not), and one replay file of particle frames per point, with, as context that no verdict uses, what the source paper reports for its own simulation where it states it.',
@@ -118,6 +118,19 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     missing: [
       'Missing: no view shows a history-matching number, never one from an older build; the size-law study’s document missing leaves the view with the seven-parameter study only. Pending: a wave file is absent, so the result says pending with the files and the clauses that need them are empty.',
       'Ausente: ninguna vista muestra un número del emparejamiento histórico, nunca uno de una versión anterior; sin el documento del estudio de la ley de tamaño la vista queda solo con el estudio de los siete parámetros. Pendiente: falta un archivo de oleada, así que el resultado dice pendiente con los archivos y las cláusulas que los necesitan quedan vacías.',
+    ],
+  },
+  {
+    id: 'dem-seed-replicates',
+    version: '1.0.0',
+    schema: 'chancadem.dem.seed-replicates/v1',
+    governs: [
+      'The replicates over seeds of wave 4 of the history matching with every run their readings rest on and those readings: per feed the variance between seeds and every point with its runs, the held-out condition on the mean, the calibration region read with and without the spread, the confirmation of the chosen points with new seeds, the runs of the confirmed points at the calibration feed, their runs at half the time step and the verdict.',
+      'Las réplicas con distintas semillas de la oleada 4 del emparejamiento histórico, con todas las corridas en que se basan sus lecturas y esas lecturas: por alimentación la varianza entre semillas y cada punto con sus corridas, la condición reservada sobre el promedio, la región de calibración leída con y sin la dispersión, la confirmación de los puntos elegidos con semillas nuevas, las corridas de los puntos confirmados en la alimentación de calibración, sus corridas con la mitad del paso de tiempo y el veredicto.',
+    ],
+    missing: [
+      'Missing: no view shows a number of the replicates, never one from an older build; every other document and view is unaffected. Pending: a replicate file, a calibration wave or the wave file of a feed with replicates is absent, so the result says pending with the files and the readings that need them are empty.',
+      'Ausente: ninguna vista muestra un número de las réplicas, nunca uno de una versión anterior; los demás documentos y vistas no cambian. Pendiente: falta un archivo de réplicas, una oleada de calibración o el archivo de oleada de una alimentación con réplicas, así que el resultado dice pendiente con los archivos y las lecturas que los necesitan quedan vacías.',
     ],
   },
   {

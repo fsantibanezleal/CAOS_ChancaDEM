@@ -96,7 +96,7 @@ The App is built around a catalog of six views, each of which answers one questi
 contracts of Section~\ref{sec:data}, and a guided story of five steps that walks a reader through them on the real surveys
 (Table~\ref{tab:views}). The catalog is fixed in the design document of the product, which names for each view its question, the
 contracts it reads, its kind of drawing, its interactions, the views it is linked to and where it is placed; the App and the story
-are built on the shared application shell \texttt{@fasl-work/\allowbreak{}caos-app-shell} $0.26.7$ over the product template
+are built on the shared application shell \texttt{@fasl-work/\allowbreak{}caos-app-shell} $0.26.8$ over the product template
 \texttt{CAOS\_PRODUCT\_TEMPLATE} $0.15.019$, both pinned to the exact release, so that the workbench, the charts, the anchored callouts,
 the linked-view store, the story frame and the measured layout checks come from the shell and are not re-implemented by the product.
 Every number a view or a story step shows is read from the committed artifacts or computed by the live engine from them.
@@ -236,6 +236,17 @@ The nine runs on \texttt{crushdem} 0.11.0 took $33{,}047$~s of wall time summed,
 beside the waves of the study, and the longest was again the second case's run at the fine feed, $8{,}583$~s. Every value of
 their raw records equals that of the runs on 0.10.0. The two sums were taken under different loads and do not compare the two
 versions of the package. The memory of the runs was not monitored.
+
+\emph{What release 0.21.000 measured again.} Release 0.21.000 adds one document to the bake, the replicates over seeds of the
+size-law study (\texttt{dem/\allowbreak{}seed-replicates.json}), which the generation builds from the committed files of those runs;
+its particle document stays on \texttt{crushdem} 0.11.0, from the stored runs. Its release bake ran in a separate copy of the
+repository, from the training of the learned models to the documents, in $3{,}047$~s with a peak of $1{,}478$~MB over the processes
+and $91$ documents valid. The operating system had kept it on the slower half of the logical processors, shared with other work, so
+that time does not compare with the one above. A key-by-key comparison with release 0.20.000 finds no number changed in any
+document and the exported networks the same byte for byte. What changes are $65$ version stamps in $55$ documents, $45$ in $40$ documents
+of the bake and $20$ in $15$ contract fixtures; the source of one limit of the particle document, which now says that the paper
+draws its chamber and prints no angle; the entries of the new document in the index and in the readiness document; and, in the
+latter, the version of the contract of the particle document (now 4.0.2, a change of its description) and the digest of the catalog.
 
 \begin{table}[!t]
 \centering

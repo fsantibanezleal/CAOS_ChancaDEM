@@ -1141,6 +1141,135 @@ export const DEM_HISTORY_MATCH = {
 export type DemHistoryMatch = Of<{ readonly object: typeof DEM_HISTORY_MATCH }>;
 
 /** Every way `value` departs from `kind`, with its path; empty when it conforms. Booleans are not numbers. */
+const SR_RATIOS_OR_NULL = { nullable: HM_RATIOS } as const;
+const SR_RUN_MEMBERS = {
+  seed: 'integer',
+  origin: { enum: ['wave', 'ran', 'loaded'] },
+  status: HM_STATUS,
+  emulator_entry: HM_ENTRY,
+  passed_share: NULLABLE_NUMBER,
+  ratios: SR_RATIOS_OR_NULL,
+} as const;
+const SR_HELD_POINT = {
+  object: {
+    id: 'string',
+    values: HM_VALUES,
+    runs: { array: { object: { ...SR_RUN_MEMBERS, meets: { nullable: 'boolean' } } } },
+    entered: 'integer',
+    mean_ratios: SR_RATIOS_OR_NULL,
+    meets_on_mean: { nullable: 'boolean' },
+    seeds_disagree: 'boolean',
+  },
+} as const;
+const SR_CHANGE = { object: { throughput: { nullable: 'number' }, net_power: { nullable: 'number' } } } as const;
+const SR_STEP_READING = { enum: ['moves', 'holds', 'no_reading'] } as const;
+const SR_STEP_POINT = {
+  object: {
+    id: 'string',
+    runs: { array: { object: SR_RUN_MEMBERS } },
+    entered: 'integer',
+    mean_ratios: SR_RATIOS_OR_NULL,
+    change: SR_CHANGE,
+    standard_error: SR_CHANGE,
+    reading: { object: { throughput: SR_STEP_READING, net_power: SR_STEP_READING } },
+    meets_on_mean: { nullable: 'boolean' },
+  },
+} as const;
+const SR_QUANTITY = { nullable: { object: { variance: 'number', sd: 'number', variance_low: 'number', variance_high: 'number' } } } as const;
+const SR_SPREAD = { object: { points: 'integer', runs: 'integer', degrees_of_freedom: 'integer', throughput: SR_QUANTITY, net_power: SR_QUANTITY, energy: SR_QUANTITY } } as const;
+const SR_REGION = {
+  object: {
+    candidates: NULLABLE_INTEGER,
+    non_implausible: NULLABLE_INTEGER,
+    screened_out: NULLABLE_INTEGER,
+    in_box: 'integer',
+    reason: { nullable: 'string' },
+    noise_variance: { nullable: { object: { throughput: 'number', net_power: 'number' } } },
+  },
+} as const;
+const SR_NAMES = { array: 'string' } as const;
+/** The replicates over seeds (catalog row dem-seed-replicates), written by data-pipeline/pipeline/dem/seed_document.py: the descriptor of docs/contracts/schemas/dem-seed-replicates.schema.json. */
+export const DEM_SEED_REPLICATES = {
+  schema: { enum: ['chancadem.dem.seed-replicates/v1'] },
+  engine_version: 'string',
+  crushdem: 'string',
+  study: { enum: ['seven', 'size-law'] },
+  wave: 'integer',
+  thresholds: {
+    object: {
+      held_out: { object: { throughput_max: 'number', energy_min: 'number' } },
+      least_runs: 'integer',
+      calibration_box: { object: { throughput: { tuple: ['number', 'number'] }, net_power: { tuple: ['number', 'number'] } } },
+    },
+  },
+  seeds: { object: { read: { array: 'integer' }, confirm: { array: 'integer' } } },
+  files: { object: { replicates: SR_NAMES, confirmation: SR_NAMES, calibration_check: SR_NAMES, step_check: { nullable: SR_NAMES }, waves: SR_NAMES, missing: SR_NAMES } },
+  measured: {
+    array: {
+      object: {
+        feed_class: { enum: ['63/52', '31.5/26.5', '16/13.2'] },
+        throughput_kg_h: 'number',
+        throughput_noise_kg_h: 'number',
+        net_power_kw: 'number',
+        net_power_noise_kw: 'number',
+        net_power_source: 'string',
+      },
+    },
+  },
+  feeds: {
+    array: {
+      union: [
+        { object: { feed_class: { enum: ['63/52'] }, kind: { enum: ['calibration'] }, spread: SR_SPREAD, points: { array: { object: { id: 'string', values: HM_VALUES, runs: { array: { object: SR_RUN_MEMBERS } } } } } } },
+        { object: { feed_class: HM_FEEDS, kind: { enum: ['held_out'] }, spread: SR_SPREAD, points: { array: SR_HELD_POINT } } },
+      ],
+    },
+  },
+  region: { nullable: { object: { as_read: SR_REGION, with_spread: { nullable: SR_REGION } } } },
+  confirmation: {
+    nullable: {
+      object: {
+        seeds: { array: 'integer' },
+        feeds: { array: { object: { feed_class: HM_FEEDS, points: { array: SR_HELD_POINT } } } },
+        points_meeting: SR_NAMES,
+      },
+    },
+  },
+  calibration_check: {
+    nullable: {
+      object: {
+        feed_class: { enum: ['63/52'] },
+        seeds: { array: 'integer' },
+        points: {
+          array: {
+            object: { id: 'string', values: HM_VALUES, runs: { array: { object: SR_RUN_MEMBERS } }, entered: 'integer', mean_ratios: SR_RATIOS_OR_NULL, reading: { enum: ['inside', 'outside', 'no_reading'] } },
+          },
+        },
+      },
+    },
+  },
+  step_check: {
+    nullable: {
+      object: {
+        step_share: 'number',
+        seeds: { array: 'integer' },
+        feeds: { array: { object: { feed_class: { enum: ['31.5/26.5', '16/13.2'] }, points: { array: SR_STEP_POINT } } } },
+        points_meeting: { array: 'string' },
+      },
+    },
+  },
+  verdict: {
+    object: {
+      result: { enum: ['pending', 'spread_not_carrying', 'to_confirm', 'confirmed', 'not_confirmed'] },
+      pending_reason: { nullable: 'string' },
+      readings: NULLABLE_INTEGER,
+      readings_that_differ: NULLABLE_INTEGER,
+      points_meeting_on_mean: { nullable: SR_NAMES },
+      accepted: { nullable: 'boolean' },
+    },
+  },
+} as const satisfies Record<string, Kind>;
+export type DemSeedReplicates = Of<{ readonly object: typeof DEM_SEED_REPLICATES }>;
+
 export function conform(value: unknown, kind: Kind, path = '$'): string[] {
   if (kind === 'string') return typeof value === 'string' ? [] : [`${path}: expected a string`];
   if (kind === 'number') return typeof value === 'number' && Number.isFinite(value) ? [] : [`${path}: expected a finite number`];

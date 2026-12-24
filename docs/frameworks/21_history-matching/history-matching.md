@@ -14,7 +14,9 @@ Two studies were made with one tool, `python data-pipeline/run.py history-match`
 | Seven settings | the scale of the fracture energy, the damage coefficient, two coefficients of restitution, the scale of the rolling friction, the throw and the nip angle | `crushdem` 0.10.0 | `data/derived/dem/history-match.json` |
 | Size law | the same seven and the exponent of the size law of the fracture energy | `crushdem` 0.11.0 | `data/derived/dem/history-match-size-law.json` |
 
-Both documents follow the catalog row `dem-history-match` and are shown in the Particle simulation tab of the App.
+Both documents follow the catalog row `dem-history-match` and are shown in the Particle simulation tab of the App. A third document,
+`data/derived/dem/seed-replicates.json` (row `dem-seed-replicates`), repeats the last wave of the size-law study over seeds and checks
+what the replicates found with half the time step; its section is below.
 
 ## Theory and equations
 
@@ -86,31 +88,90 @@ drawn from a wider pool, written in the wave file (guide [01](../../guides/01_pr
   completed or drained, the product is coarser than the measured one (`products.json` beside the wave files; requirement DM-069).
 - **No calibrated particle model is claimed.** The App and the comparison of card 07 keep the released settings.
 
+## The size-law study over seeds, and with half the time step
+
+A seed draws the size and the place of every sphere fed, its fracture energy and the fragments of every break, so one run is one sample.
+The nine points of wave 4 at each feed were run again with seeds 2 and 3 (81 runs read, 54 of them new).
+
+**Spread.** With $`z_{ik}`$ the logarithm of a ratio in run $`k`$ of point $`i`$, the variance between seeds is pooled within the points
+that have two or more usable runs (complete or drained):
+
+```math
+s^2 = \frac{1}{\nu}\sum_i\sum_{k=1}^{n_i}\left(z_{ik}-\bar z_i\right)^2,\qquad \nu = \sum_i (n_i-1)
+```
+
+**The readings.** The condition of clause 2 is read on the geometric means, $`\bar T = e^{\bar z^{(T)}} \le 1.5`$ and
+$`\bar E \ge 0.5`$. A point that meets it at both finer feeds was chosen by its own result, so it is run again there with three new seeds and
+read on those alone. The region of wave 4 is read a second time with $`s^2`$ as the noise of the emulators and as a term of the implausibility
+(the constant form of Andrianakis et al. 2015). A set of settings is accepted when a point is confirmed and that region holds a candidate in
+the box of clause 1.
+
+**Two checks on a confirmed point.** It is run at the calibration feed, where the study never ran it, and read against the box of clause 1. And it
+is run at both finer feeds with half the time step, with the same seeds. A quantity moves with the step when the change of its mean logarithm is above
+0.05 and above two standard errors:
+
+```math
+\Delta = \bar z_{1/2}-\bar z_1,\qquad \mathrm{se} = \sqrt{\frac{s_{1/2}^2}{n_{1/2}}+\frac{s_1^2}{n_1}},\qquad \lvert\Delta\rvert \gt \max(0.05,\ 2\,\mathrm{se})
+```
+
+| Reading | 63/52 mm | 31.5/26.5 mm | 16/13.2 mm |
+|---|---|---|---|
+| Spread of the throughput between seeds, as a factor | 1.045 | 1.049 | 1.082 |
+| Spread of the net power between seeds, as a factor | 1.036 | 1.063 | 1.091 |
+| Points that meet clause 2 on the mean | not read | p3, p4, p7 | p0, p4, p5, p6 |
+| Points whose answer changes with the seed | not read | p0, p6 | p4 |
+| p4 on its three new seeds, T and E | not read | 1.36, 2.09 | 1.44, 0.60 |
+| p4 on the seeds of the replicates, T and P | 1.63, 1.64 | 1.35, 2.75 | 1.46, 0.84 |
+| p4 with half the time step, T and P | not read | 1.63, 3.13 | 1.51, 1.34 |
+
+- **One point meets the condition at both finer feeds, and new seeds confirm it.** By the rule written before the replicates the outcome is
+  `confirmed`, and the size-law study keeps its own result, `killed`.
+- **It does not stand.** p4 is outside the box at the calibration feed, and with half the time step it fails the condition at 31.5/26.5 mm (1.63
+  against 1.5). At 16/13.2 mm its 1.51 is then too close to the limit for three runs to tell.
+- The cause is the rolling resistance of `crushdem` 0.11.0, a torque of constant size against the spin. On a small loaded sphere one step of
+  it changes the spin by more than the spin itself, so it turns the spin round at every step. The sphere loses its rolling resistance and a
+  part of the grip of the plates, by an amount that depends on the step. Every particle run of this product so far used the torque.
+- `crushdem` 0.12.0 replaces the torque by a spring. The study of the package ran p4 with it at both finer feeds: the throughput is the same at the
+  step and at half of it, and over the limit (1.95 at 31.5/26.5 mm; 1.82 and 1.75 at 16/13.2 mm). At 63/52 mm the throughput holds too; whether the
+  net power does is open, because it falls by 10 percent at half the step and its seeds are few. The spring has a limit of its own, which a
+  restitution as low as the 0.139 of p4 can pass; the package computes it (`spin_step_number`) and warns.
+- The region of wave 4 grows from 7983 to 15363 candidates of 100,000 when a difference between seeds is no longer read as an effect of the settings.
+  It nearly doubles with a longer climb of the emulators' likelihood too (6173 to 11559), but the number of candidates in the box does not hold: 942 and
+  934 with the study's fit, 753 and 2516 with the longer one. No conclusion rests on that number.
+
 ## Constants and where they are
 
 `data-pipeline/pipeline/dem/history_match.py` holds the ranges, the cutoff, the variances, the seeds, the emulator, the screen and the
 design of the waves; `hm_document.py` in the same folder reads the wave files and applies the rule. The emulator is numpy only.
+`seed_replicates.py` makes the replicates, the confirmation and the two checks, `seed_readings.py` reads them (the two seed sets, the least
+number of runs and the floor of 0.05 are constants there), and `seed_document.py` writes the document.
 
 ## Where it runs
 
 Offline, on a workstation, never in CI, in the browser or in a release bake. A wave is nine runs of one thread each, about an hour at
 the coarse feed and several hours at the fine one. The wave files are committed in `data/examples/history-match/` and
-`data/examples/history-match-size-law/`, and the bake rebuilds both documents from them in seconds.
+`data/examples/history-match-size-law/`, and the bake rebuilds both documents, and that of the replicates, from them in seconds.
 
 ## Tests
 
 `tests/test_history_match.py` (the emulator, the screen, the design of a wave, the rule), `tests/contracts/test_dem_history_match.py`
 (the schema and the statements of both documents), `tests/test_hm_products.py` (the product size of the runs) and
-`tests/test_documentation_facts.py` (the table above against the documents).
+`tests/test_documentation_facts.py` (the two tables above against the documents). For the replicates: `tests/test_seed_replicates.py`,
+`tests/test_seed_readings.py` and `tests/contracts/test_dem_seed_replicates.py`.
 
 ## Where it stops being valid
 
-- Each point is run once, with one seed. A seed draws the size and the place of every sphere fed, its fracture energy and the
-  fragments of every break, so part of a difference between two points is chance; how much is not measured here.
+- Every run used the rolling torque that depends on the time step, and only two of the settings were run at a smaller step: p4
+  and the calibration run w04-p4. The other points of both studies are what they are at theirs.
+- The two studies read each point on one run. The replicates measured what a seed is worth for wave 4 of the size-law study only; three
+  runs per point give one pooled variance per feed and cannot show one that changes with the settings.
 - The region is a statement about emulators fitted to at most 36 runs in seven or eight dimensions. At a length scale near its lower
   bound they cannot map an output, and the region is then wider than the measurement warrants.
 - The discrepancy variances and the cutoff are choices, not measurements. The technical report varies both.
 - One laboratory jaw, one ore, three feeds. Nothing here is about a plant machine.
+- One chamber: two flat plates, 15 to 25 degrees apart. The paper prints no angle, and its section of the machine draws the plates 32 to
+  35 degrees apart with the lower part of the swing plate curved ([card 07](../07_dem_pbm_landscape/dem-pbm.md)). A setting ruled out
+  here is ruled out for the simulated chamber, not for the machine.
 
 ## What it is not
 
@@ -124,6 +185,8 @@ the coarse feed and several hours at the fine one. The wave files are committed 
 - Craig, Goldstein, Seheult and Smith 1997, [doi:10.1007/978-1-4612-2290-3_2](https://doi.org/10.1007/978-1-4612-2290-3_2)
 - Vernon, Goldstein and Bower 2010, [doi:10.1214/10-BA524](https://doi.org/10.1214/10-BA524)
 - Rasmussen and Williams 2006, *Gaussian Processes for Machine Learning*, [gaussianprocess.org/gpml](https://gaussianprocess.org/gpml/)
+- Andrianakis et al. 2015, [doi:10.1371/journal.pcbi.1003968](https://doi.org/10.1371/journal.pcbi.1003968) (the variance between runs of a
+  stochastic simulator in the implausibility)
 - Pukelsheim 1994, [doi:10.1080/00031305.1994.10476030](https://doi.org/10.1080/00031305.1994.10476030)
 - Barrios et al. 2020, [doi:10.3390/min10080717](https://doi.org/10.3390/min10080717) (the machine and its measurements)
 - Tavares 2022, [doi:10.14356/kona.2022012](https://doi.org/10.14356/kona.2022012) (the size law)

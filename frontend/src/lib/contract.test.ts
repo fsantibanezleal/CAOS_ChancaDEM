@@ -12,6 +12,7 @@ import {
   conform,
   DEM_LIMIT_CODES,
   DEM_RUN,
+  DEM_SEED_REPLICATES,
   FLAG_CODES,
   HP500_BACKBONE,
   HP500_COMPARISON,
@@ -588,7 +589,7 @@ describe('CONTRACT 2: the checker', () => {
     (bad.loo.kW.strict.Morrell as Record<string, unknown>).mape_pct = 'x';
     expect(conform(bad, { object: HP500_LOO }).join(' ')).toMatch(/Morrell\.mape_pct: expected a finite number/);
   });
-  it('the catalog table is parsed: seventeen rows, readiness among them', () => {
+  it('the catalog table is parsed: eighteen rows, readiness among them', () => {
     expect(catalogIds()).toEqual([
       'params-record',
       'hp500-survey',
@@ -605,6 +606,7 @@ describe('CONTRACT 2: the checker', () => {
       'model-metrics',
       'dem-run',
       'dem-history-match',
+      'dem-seed-replicates',
       'readiness',
       'api',
     ]);
@@ -613,5 +615,26 @@ describe('CONTRACT 2: the checker', () => {
     const named = catalogRows().flatMap((r) => [r['consumer test'], r['swap test']]).flatMap((c) => c.split(', ')).map((c) => c.split('::')[0]).filter((p) => p.startsWith('frontend/'));
     expect(named.length).toBeGreaterThan(0);
     for (const rel of new Set(named)) expect(existsSync(new URL(`../../../${rel}`, import.meta.url)), rel).toBe(true);
+  });
+});
+
+describe('the replicates over seeds against the descriptor (dem-seed-replicates 1.0.0, DM-065)', () => {
+  const load = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8')) as Record<string, unknown>;
+  const planted = load('../../../tests/fixtures/dem/seed-replicates-planted.json');
+  it('the planted document and the provider tree conform in both directions', () => {
+    expect(conform(planted, { object: DEM_SEED_REPLICATES })).toEqual([]);
+    expect(conform(load('../../../docs/contracts/fixtures/data/derived/dem/seed-replicates.json'), { object: DEM_SEED_REPLICATES })).toEqual([]);
+  });
+  it('adversarial: a value of the wrong type, an extra key and an unknown result are refused', () => {
+    type Bad = { feeds: { spread: Record<string, unknown>; points: { runs: Record<string, unknown>[] }[] }[]; verdict: Record<string, unknown> };
+    const wrong = structuredClone(planted) as unknown as Bad;
+    wrong.feeds[1].points[0].runs[0].meets = 'yes';
+    expect(conform(wrong, { object: DEM_SEED_REPLICATES }).join(' ')).toContain('meets');
+    const extra = structuredClone(planted) as unknown as Bad;
+    extra.feeds[0].spread.median = 1;
+    expect(conform(extra, { object: DEM_SEED_REPLICATES }).join(' ')).toContain('median');
+    const result = structuredClone(planted) as unknown as Bad;
+    result.verdict.result = 'accepted';
+    expect(conform(result, { object: DEM_SEED_REPLICATES }).join(' ')).toContain('result');
   });
 });

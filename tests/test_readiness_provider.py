@@ -66,6 +66,10 @@ def test_the_workflow_names_the_product_and_its_real_bake():
                                     # the size-law document from its own committed wave files (0.20.000), after the seven-parameter one
                                     {"script": "data-pipeline/run.py", "args": ["history-match", "--document", "--space", "size-law",
                                                                                 "--runs", "data/examples/history-match-size-law",
+                                                                                "--output", "{derived}"]},
+                                    # the replicates over seeds of its fourth wave, from the replicate files beside those wave files (0.21.000)
+                                    {"script": "data-pipeline/run.py", "args": ["seed-replicates", "--document", "--space", "size-law",
+                                                                                "--runs", "data/examples/history-match-size-law",
                                                                                 "--output", "{derived}"]}]
     assert {"crushdem", "numba"} <= set(config["generation_modules"])
     assert [row["script"] for row in config["validators"]] == ["scripts/check_artifacts.py", "scripts/check_documents.py"]
@@ -79,10 +83,14 @@ def test_the_bake_inputs_are_the_source_tables_and_the_models_are_trained_in_the
     inputs = config["stage_inputs"]
     waves = {f"data/examples/{study}/{name}.json" for study in ("history-match", "history-match-size-law") for name in
              ("wave-01", "wave-02", "wave-03", "wave-04", "wave-04-31.5-26.5", "wave-04-16-13.2")}   # DM-050; the size-law study 0.20.000
-    assert set(inputs) == {"data/examples/params.csv", "data/examples/hp500-surveys.csv"} | waves
+    replicates = {f"data/examples/history-match-size-law/{name}.json" for name in
+                  ("replicates-wave-04", "replicates-wave-04-31.5-26.5", "replicates-wave-04-16-13.2",
+                   "confirmation-wave-04-31.5-26.5", "confirmation-wave-04-16-13.2", "calibration-check-wave-04",
+                   "step-check-wave-04-31.5-26.5", "step-check-wave-04-16-13.2")}   # DM-064, DM-071, DM-072, 0.21.000
+    assert set(inputs) == {"data/examples/params.csv", "data/examples/hp500-surveys.csv"} | waves | replicates
     carried = [i for i in inputs if i.startswith("data/derived/models/") or i == "data/derived/model-metrics.json"]
     assert not carried, f"the release generation trains the models and writes their metrics; carrying {carried} mixes versions"
-    assert [row["args"][0] for row in config["generation"]] == ["models", "all", "dem", "history-match", "history-match"]
+    assert [row["args"][0] for row in config["generation"]] == ["models", "all", "dem", "history-match", "history-match", "seed-replicates"]
     assert all((ROOT / name).is_file() for name in inputs)
 
 

@@ -193,6 +193,67 @@ python data-pipeline/run.py history-match --products --space size-law --runs <th
 
 The file is committed beside the wave files in `data/examples/`. No rule of the study reads it: the technical report states it beside the result.
 
+### Replicates over seeds
+
+A wave runs each point once, with the random draws of seed 1 (every sphere fed, its fracture energy and the fragments of every break). `seed-replicates` runs the points of an analysed wave again with other seeds and
+changes nothing else (requirements DM-060 and DM-061):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --wave 4 --seeds 2,3 --runs <folder>                        # the three feed classes
+python data-pipeline/run.py seed-replicates --space size-law --wave 4 --seeds 2,3 --runs <folder> --feed 63/52 --jobs 9   # one feed class
+```
+
+The folder holds the wave files; the runs are stored in it by key, so an interrupted command resumes when it is run again. It writes
+`replicates-wave-04.json` for the 63/52 mm feed and `replicates-wave-04-<feed>.json` for the others: every point at every seed, the wave's own run
+included, with its status, its entry under the wave's failed-run rule and its ratios to the measurement. It reads no verdict and changes no wave file.
+
+`pipeline.dem.seed_readings.read(<folder>, <space>)` reads those files with the four calibration waves (requirement DM-062): the spread between seeds
+at each feed with its interval, how many held-out readings change with the seed, the held-out condition on the geometric mean of each point's runs, and
+the calibration region with that spread as the emulators' noise and as a term of the implausibility. Its outcome is `pending`, `spread_not_carrying` or
+`to_confirm`; these runs never accept a point, because they chose it. The points to confirm run again with seeds nobody read (requirement DM-063):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --confirm --runs <folder>      # the points, both held-out feeds and seeds 4, 5 and 6 come from the rules
+```
+
+It writes `confirmation-wave-04-<feed>.json`, and the outcome becomes `confirmed` or `not_confirmed` on those runs alone. A confirmed point was never run at
+the calibration feed, whose nine points are others; it runs there with the seeds 1, 2 and 3 (requirement DM-071):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --calibration-check --runs <folder>
+```
+
+It writes `calibration-check-wave-04.json`. Its reading, `inside` or `outside` the acceptance box, changes neither the outcome nor the acceptance.
+
+Whether the throughput and the power of a confirmed point depend on the time step of the simulation is read by running it at both held-out feeds with
+the seeds 1, 2 and 3 at half the step of the case, with the feed, breakage and discharge services keeping their interval of simulated time
+(requirement DM-072):
+
+```bash
+python data-pipeline/run.py seed-replicates --space size-law --step-check --runs <folder>
+```
+
+It writes `step-check-wave-04-31.5-26.5.json` and `step-check-wave-04-16-13.2.json`; until both exist the document states no step check. A quantity
+`moves` when the mean of the logarithm of its ratio at half the step differs from that of the same point, seeds and feed at the case's step by more
+than both 0.05 and two standard errors of the difference, and `holds` otherwise; the reading also states whether the point still meets the held-out
+condition at half the step. It changes neither the outcome nor the acceptance.
+
+The product reads one document of all of it (requirements DM-064 to DM-066, contract `dem-seed-replicates`):
+
+```bash
+python data-pipeline/run.py seed-replicates --document --space size-law --runs <folder>                    # data/derived/dem/seed-replicates.json
+python data-pipeline/run.py seed-replicates --document --space size-law --runs <folder> --output <root>    # <root>/dem/seed-replicates.json
+```
+
+It runs nothing and reads the folder only. It states the outcome, the variance between seeds at each feed, every point with each of its runs
+(seed, origin, status, entry, share passed and ratios, the wave's own run included), the held-out condition on the mean, the calibration region
+with and without the spread, the confirmation when it was run, the measurements, the thresholds and the names of the files. While a file is
+missing the outcome is `pending` with its name. With no replicate file, or an invalid one, it exits with status 3 and writes nothing. When the root
+has an index, the index lists the document and readiness states it.
+
+The replicate files and the two confirmation files of the released study are committed in `data/examples/history-match-size-law/` beside the wave files, and the generation workflow builds the
+document from them after the size-law one (requirement DM-070).
+
 ## Check
 
 ```bash

@@ -69,8 +69,11 @@ async function context(browser, { size, lang = 'en', theme = 'dark', reduced = t
 async function openTarget(page, base, url, minCallouts = 3) {
   await page.goto(base + url, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction((n) => [...document.querySelectorAll('[data-caos-callout]')].filter((c) => c.getBoundingClientRect().width > 0).length >= n, minCallouts, { timeout: 25000 });
-  // the charts are built once sized; the staged entry of a story step ends within 2.5 s
+  // the charts are built once sized; the staged entry of a story step ends within 2.5 s on an idle machine. On a busy one it was seen to
+  // take 12 s (2026-12-24), and a leader measured while it moves reads as a miss: the entry's own end is waited for, then a settled frame
   await page.waitForTimeout(2600);
+  await page.waitForFunction(() => !document.querySelector('[data-entry="on"]'), null, { timeout: 60000 });
+  await page.waitForTimeout(300);
 }
 
 /** The callouts of the visible callout layers, with each leader's end in page pixels. */
