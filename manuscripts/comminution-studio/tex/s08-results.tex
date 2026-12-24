@@ -979,3 +979,82 @@ The runs that satisfy what the rules ask are not an exception. At the coarse fee
 The calibration runs show how that can happen. Over the $\hmpRunsCoarse$ runs of the coarse feed the fracture energy scale has a rank correlation of $\hmpRhoEnergyScale$ with the energy ratio and of $\hmpRhoPassScale$ with the percentage passing $6.7$~mm: a harder ore brings the energy per kilogram up to the measurement and takes the product away from it. The throw ($\hmpRhoPassThrow$ with the same percentage) and the nip angle ($\hmpRhoPassNip$) take it away too, and both are high in the two runs of the box: throws of $\hmpMatchThrowMin$ and $\hmpMatchThrowMax$~mm in a range of $6$ to $12$, and nip angles of $\hmpMatchNipMin$ and $\hmpMatchNipMax$ degrees in one of $15$ to $25$.
 
 At the fine feed it is the reverse: the $\hmpMatchFine$ runs that meet the condition have the $\hmpMatchFine$ smallest gaps of the $\hmpRunsFine$ runs, $\hmpMatchGapMinFine$ to $\hmpMatchGapMaxFine$ points against a median of $\hmpGapMedFine$, and still miss the measured curve by at least $\hmpMatchGapMinFine$ points. The lower sieve of that feed is $13.2$~mm, and the machine passed all of its product through it. In the runs that meet the condition there, $\hmpMatchTopMinFine$ to $\hmpMatchTopMaxFine$ percent of the product does; the rest left above that sieve, through an open side of more than $13.2$~mm, without being broken below the lower sieve of its feed. Over the runs of that feed the throw has a rank correlation of $\hmpRhoTopThrowFine$ with the percentage passing $13.2$~mm.
+
+\subsection{Replicates over seeds: one point meets the condition at both feeds, and at neither with half the time step}\label{sec:results-hm-seeds}
+
+The replicates of Section~\ref{sec:m-hm-seeds} run the points of wave 4 of the size-law study again with the seeds \hmsSeeds{}, at the feed where each was run. Every number of this subsection comes from \texttt{dem/\allowbreak{}seed-replicates.json} (contract version \cver{dem-seed-replicates}) through \texttt{figures/\allowbreak{}make\_seed\_replicates.py}. Of the $\hmsNRuns$ runs, $\hmsNNew$ are new. The outcome of Equation~\eqref{eq:hms-outcome} is \emph{\hmsResult}.
+
+\emph{How far one seed stands from another.} Table~\ref{tab:hms-spread} gives the spread of each quantity at each feed as the factor $e^{s_q}$. In the throughput it is $\hmsFactorTCoarse$ at $63/52$~mm, $\hmsFactorTMid$ at $31.5/26.5$~mm and $\hmsFactorTFine$ at $16/13.2$~mm: a run typically stands five to eight percent from the mean of its setting for no other reason than its seed. In the net power the factors are $\hmsFactorPCoarse$, $\hmsFactorPMid$ and $\hmsFactorPFine$. At the finest feed the energy per kilogram spreads less than either, with a factor of $\hmsFactorEFine$: there a run that passes more also draws more power, and their ratio keeps little of what the draws do to both. At the two coarser feeds it spreads as much as the throughput. The intervals are wide, as $\hmsDofCoarse$ to $\hmsDofFine$ degrees of freedom allow, and no difference between two feeds is claimed from them. At the finest feed the spread is not shared by the points either: \hmsLeadPointTFine{} alone carries $\hmsLeadShareTFine$ percent of the sum of squares of the throughput there, and without it the factor is $\hmsLeadFactorTFine$.
+
+\begin{table}[!t]
+\centering
+\caption{The spread between seeds of the points of wave 4 of the size-law study, pooled within points by Equation~\eqref{eq:hms-spread}: the points with two or more runs that completed or drained, the degrees of freedom, and the factor $e^{s_q}$ with its $95$ percent interval. Generated from \texttt{seed-replicates.json}.}
+\label{tab:hms-spread}
+\footnotesize
+\input{tables/tab-hms-spread}
+\end{table}
+
+\emph{The held-out condition on the mean.} Table~\ref{tab:hms-held} and Figure~\ref{fig:hms-held} give every run of the nine points at the two finer feeds. The condition holds with one seed and fails with another in $\hmsDiffer$ of the $\hmsReadings$ readings: \hmsDifferMid{} at $31.5/26.5$~mm and \hmsDifferFine{} at $16/13.2$~mm. In the other readings the seed changes the ratios and not the answer. On the means, \hmsMeetMeanMid{} meet the condition at the middle feed and \hmsMeetMeanFine{} at the fine feed, and \hmsMeetBoth{} meets it at both. With the study's own seed p4 had failed at the fine feed; its mean throughput ratio there, $\hmsFinePFourT$, is under the limit of $\hmHeldT$, with an energy ratio of $\hmsFinePFourE$, and at the middle feed they are $\hmsMidPFourT$ and $\hmsMidPFourE$.
+
+Point p0 is the nearest of the others. It has the best match of all at the fine feed, with mean ratios of throughput and net power of $\hmsFinePZeroT$ and $\hmsFinePZeroP$. At the middle feed its run with the study's seed had been stopped by the overlap limit; with the other two seeds it completes, meets the condition once and fails once, and its mean throughput ratio is $\hmsMidPZeroT$ against a limit of $\hmHeldT$. That is no difference a mean of two runs can resolve. The rule is read as it was written and p0 does not meet it. Points \hmsNoReadingMid{} have no reading at the middle feed, because fewer than two of their runs completed or drained.
+
+\begin{table}[!t]
+\centering
+\caption{The nine held-out points of the size-law study at both finer feeds with each seed: the throughput ratio $T$ and the energy ratio $E$ of every run, their geometric means, whether the condition of Equation~\eqref{eq:hms-mean} holds on the means, and whether it holds with one seed and fails with another. A choked run enters no mean. Generated from \texttt{seed-replicates.json}.}
+\label{tab:hms-held}
+\footnotesize
+\input{tables/tab-hms-held}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-seed-replicates.pdf}
+\caption{The two ratios of the held-out condition at each finer feed, one row per point of the size-law study: every run, the geometric mean, and the side of the limit that meets the condition (shaded). The run with the study's own seed is filled. Generated from \texttt{seed-replicates.json}.}
+\label{fig:hms-held}
+\end{figure}
+
+\emph{The region read with the spread.} Table~\ref{tab:hms-region} sets the region of wave 4 as the study read it beside the region with the measured spread. The study's throughput emulator had fitted itself a noise variance of $\hmsNoiseTRead$, so it passed through its runs almost exactly; two seeds of one setting differ with a variance of $\hmsNoiseTSpread$. With that variance held as the noise and added to the implausibility, the region grows from $\hmsRegionReadPct$ to $\hmsRegionSpreadPct$ percent of the space. It is nearly twice as large when a difference that the draws can make is not read as an effect of the parameters. The candidates predicted in the box hardly change in number, $\hmsBoxRead$ against $\hmsBoxSpread$, because the box is read on the means of the emulators, which the noise moves little. The runs of the study and its held-out points were drawn from the narrower region, and nothing here says what points of the wider one would have given.
+
+\begin{table}[!t]
+\centering
+\caption{The region of wave 4 of the size-law study as the study read it and with the spread between seeds of the calibration feed: the noise variance of each emulator, the candidates the choke screen removes beyond the cutoff, those not implausible and those of them with emulated ratios in the box of clause 1. Generated from \texttt{seed-replicates.json}.}
+\label{tab:hms-region}
+\footnotesize
+\input{tables/tab-hms-region}
+\end{table}
+
+\emph{The confirmation.} Because p4 meets the condition on the mean at both feeds, it was run again at both with the seeds \hmsSeedsConfirm{}, and the condition was read on those three runs alone (Table~\ref{tab:hms-confirm}). It meets it at both: ratios of throughput and energy of $\hmsConfirmMidPFourT$ and $\hmsConfirmMidPFourE$ at the middle feed and of $\hmsConfirmFinePFourT$ and $\hmsConfirmFinePFourE$ at the fine feed. The outcome is therefore \emph{\hmsResult}, and the region holds candidates in the box, so by the rule written before the replicates the setting is \hmsAccepted. The two checks that follow say what that is worth.
+
+\begin{table}[!t]
+\centering
+\caption{The confirmation runs: the point that met the condition on the mean of the first three seeds, at both finer feeds with three further seeds. Columns as in Table~\ref{tab:hms-held}. Generated from \texttt{seed-replicates.json}.}
+\label{tab:hms-confirm}
+\footnotesize
+\input{tables/tab-hms-confirm}
+\end{table}
+
+\emph{What the confirmed setting is.} It multiplies the measured fracture energy by $\hmsCheckPFourSetFracture$ with a size exponent of $\hmsCheckPFourSetExponent$ and the rolling friction of the paper by $\hmsCheckPFourSetRolling$, near the upper end of its range, with a damage coefficient of $\hmsCheckPFourSetDamage$, a throw of $\hmsCheckPFourSetThrow$~mm where the paper prints $10$, a nip angle of $\hmsCheckPFourSetNip$ degrees and restitutions of $\hmsCheckPFourSetRestitutionOre$ between ore and ore and $\hmsCheckPFourSetRestitutionSteel$ between ore and steel. It meets the condition at the middle feed while it draws $\hmsMidPFourP$ times the measured net power, which the condition does not bound from above.
+
+\emph{At the calibration feed.} The point had been drawn from a region where the emulators predict the measurement at $63/52$~mm, and had never been run there. Run with the seeds \hmsSeeds, its mean ratios are $\hmsCheckPFourT$ in throughput and $\hmsCheckPFourP$ in net power (Table~\ref{tab:hms-checks}), outside the box of clause~1 in both. The setting that holds out at the two finer feeds does not match the coarse feed it was calibrated on, so no single setting of either study has been seen to do both.
+
+\emph{At half the time step.} At half the step p4 meets the condition at neither feed. At the middle feed its throughput ratio goes from $\hmsMidPFourT$ to $\hmsStepMidPFourT$, $\hmsStepMidPFourPctT$ percent more, and its net power rises by $\hmsStepMidPFourPctP$ percent; both move by the rule of Equation~\eqref{eq:hms-step}. At the fine feed the throughput holds, at $\hmsStepFinePFourT$ just over the limit, and the net power rises by $\hmsStepFinePFourPctP$ percent. What the replicates confirmed is a property of the model solved at one time step and not of the model.
+
+\begin{table}[!t]
+\centering
+\caption{The confirmed point beyond the runs that confirmed it: at its calibration feed, read against the box of clause~1, and at each finer feed at the step of the case (step $1$) and at half of it, read against the held-out condition. The change is that of the mean logarithm, with its standard error and its reading by Equation~\eqref{eq:hms-step}. Generated from \texttt{seed-replicates.json}.}
+\label{tab:hms-checks}
+\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/tab-hms-checks}}
+\end{table}
+
+\emph{Why it depends on the step.} Table~\ref{tab:hms-rolling} separates the cause. It is read from a record of the package, made with release 0.12.0, which runs the same setting with the constant torque of Section~\ref{sec:m-dem}, with no rolling resistance and with the spring that replaces the torque. With the torque, the throughput at the middle feed goes on rising, to $\hmsRollTorqueMidQuarterT$ times the measured one at a quarter of the step. With no rolling resistance it is $\hmsRollFreeMidT$, $\hmsRollFreeMidHalfT$ and $\hmsRollFreeMidQuarterT$ at the three steps, and neither quantity moves. With the spring it is $\hmsRollSpringMidT$ and $\hmsRollSpringMidHalfT$, and neither moves. The contact, the friction, the breakage and the flow are therefore solved well enough at the step of the case, and what depended on it was the torque, by Equation~\eqref{eq:dem-rolling-step}. At the step of the case the throughput with the torque is below both of the others. A torque that had only been lost would have given the run without rolling resistance; this one also takes from the plates their grip on the small fragments (Section~\ref{sec:m-dem}), and a chamber that does not hold its fragments passes less. The low throughput that let p4 meet the condition was therefore an error of the solution. With the resistance that its settings ask for, p4 passes nearly twice the measured throughput at the middle feed and is further from the measurement than the study had read.
+
+\begin{table}[!t]
+\centering
+\caption{The confirmed setting at shares of the time step of the case with each rolling resistance: the constant torque that every run of this report uses, none, and the spring of crushdem~0.12.0. Runs that completed of three seeds, means of the ratios to the measurement, and the change of the mean logarithm against step $1$ with its standard error and its reading. Generated from the copy of the package's record.}
+\label{tab:hms-rolling}
+\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/tab-hms-rolling}}
+\end{table}
+
+\emph{What stands.} The spread between seeds, the readings that differ and the region of Table~\ref{tab:hms-region} are facts about the model as it was run, at the step of the case. The size-law study keeps the result of its own rule. The confirmation of p4 is a correct application of a rule that did not ask about the time step, and it is not evidence for the setting. No calibrated model of this jaw is claimed.

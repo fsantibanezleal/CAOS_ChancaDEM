@@ -2,10 +2,15 @@
 """The tables, the macros and the figure of the technical report on the replicates over seeds of the size-law study (CAOS_ChancaDEM#193),
 from the committed document of the contract dem-seed-replicates, so that no number of that text is typed.
 
-Reads (nothing else):
+Reads:
   data/derived/dem/seed-replicates.json   every run of the three feeds at the seeds of the study and of the replicates, the pooled variance
                                           of each feed, the condition of a held-out point on each run and on the geometric mean, the region
-                                          under both readings, the confirmation when one was called for, and the outcome
+                                          under both readings, the confirmation when one was called for, the confirmed points at their
+                                          calibration feed and at half the time step, and the outcome
+  data/examples/history-match-size-law/   the files that document names, for the wall time of their runs only
+  manuscripts/comminution-studio/data/crushdem-rolling-step.json
+                                          a copy of the record of the package crushdem (validation/results/rolling_step.json of 0.12.0) on the
+                                          confirmed point at shares of the time step with each law of rolling resistance
 
 Writes (nothing when the document is absent, pending or of another study: one line says why):
   tex/tables/numbers-seed-replicates.tex  the macros \\hms<Quantity> the text cites (letters only, as TeX requires)
@@ -13,6 +18,9 @@ Writes (nothing when the document is absent, pending or of another study: one li
   tex/tables/tab-hms-held.tex             the nine points at the two held-out feeds: the ratio of every seed, the mean and the condition
   tex/tables/tab-hms-region.tex           the region of wave 4 as the study read it and with the measured spread
   tex/tables/tab-hms-confirm.tex          the confirmation runs, only when the document holds a confirmation
+  tex/tables/tab-hms-checks.tex           the confirmed points at their calibration feed, and at each held-out feed at the step of the case and
+                                          at the smaller one, only when the document holds both checks
+  tex/tables/tab-hms-rolling.tex          the confirmed point at shares of the step with each rolling law, only when the record is beside the report
   figures/fig-seed-replicates.pdf         the two ratios of the condition at each held-out feed, one row per point, every seed and the mean
 
 Run:  python manuscripts/comminution-studio/figures/make_seed_replicates.py     (any working directory; numpy and matplotlib)
@@ -37,9 +45,13 @@ sys.path.insert(0, str(HERE))
 import make_tables as mt  # noqa: E402
 
 DOC = ROOT / "data" / "derived" / "dem" / "seed-replicates.json"
+FILES = ROOT / "data" / "examples" / "history-match-size-law"       # the files the document was built from, for their wall times
+ROLLING = HERE.parent / "data" / "crushdem-rolling-step.json"
 STUDY = "size-law"                       # the study whose wave 4 the report's section repeats
 FEED_STEM = {"63/52": "Coarse", "31.5/26.5": "Mid", "16/13.2": "Fine"}
 QUANTITY = {"throughput": ("T", "throughput"), "net_power": ("P", "net power"), "energy": ("E", "energy per kg")}
+LAW = {"directional": ("Torque", "constant torque"), "none": ("Free", "none"), "spring": ("Spring", "spring")}      # the rolling laws of the package's record
+SHARE = {1.0: "", 0.5: "Half", 0.25: "Quarter"}
 RESULT_WORDS = {"spread_not_carrying": "spread not carrying", "to_confirm": "to confirm", "confirmed": "confirmed",
                 "not_confirmed": "not confirmed", "pending": "pending"}
 INK, GRID = "#1a1a2e", "#d8d8e0"
@@ -47,6 +59,9 @@ GREEN, RED, GREY = "#3fa34d", "#b23a48", "#8c8c9a"
 plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor": INK, "axes.labelcolor": INK, "text.color": INK,
                      "xtick.color": INK, "ytick.color": INK, "axes.linewidth": 0.8, "pdf.fonttype": 42, "figure.dpi": 200})
 DIGIT = ("Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight")
+SETTING = {"fracture_energy_scale": ("Fracture", ".2f"), "damage_gamma": ("Damage", ".1f"), "restitution_ore_ore": ("RestitutionOre", ".2f"),
+           "restitution_ore_steel": ("RestitutionSteel", ".2f"), "rolling_friction_scale": ("Rolling", ".2f"), "throw_m": ("Throw", ".1f"),
+           "nip_angle_deg": ("Nip", ".1f"), "size_exponent": ("Exponent", ".2f")}     # the throw in millimetres
 ENTERED = ("complete", "drained")       # the entries that enter a mean and a spread; a choked run's throughput is an upper bound
 
 
@@ -91,9 +106,144 @@ def entered(point: dict) -> list[dict]:
     return [r for r in point["runs"] if r["emulator_entry"] in ENTERED]
 
 
+def _point(p: dict) -> str:
+    return "P" + DIGIT[int(p["id"][1:])]
+
+
+def shown(value: float, limits: tuple[float, ...]) -> str:
+    """A ratio read against a box or a limit, never rounded onto an end of it."""
+    return max((against(value, x) for x in limits), key=len)
+
+
+def check_numbers(doc: dict) -> list[str]:
+    """The macros of the two checks on the confirmed points: the calibration feed, and a smaller time step at both held-out feeds."""
+    m: list[str] = []
+    th = doc["thresholds"]
+    box, limits = th["calibration_box"], {"throughput": (th["held_out"]["throughput_max"],), "net_power": (), "energy": (th["held_out"]["energy_min"],)}
+    c = doc["calibration_check"]
+    if c:
+        for p in c["points"]:
+            stem = f"hmsCheck{_point(p)}"
+            for key, value in p["values"].items():
+                name, digits = SETTING[key]
+                _mac(m, f"{stem}Set{name}", format(1000 * value if key == "throw_m" else value, digits))
+            _mac(m, f"{stem}Entered", p["entered"])
+            if p["mean_ratios"] is not None:
+                for q, (letter, _) in QUANTITY.items():
+                    ends = tuple(box[q]) if q in box else ()
+                    _mac(m, f"{stem}{letter}", shown(p["mean_ratios"][q], ends) if ends else f"{p['mean_ratios'][q]:.2f}")
+        _mac(m, "hmsCheckInside", _names([p["id"] for p in c["points"] if p["reading"] == "inside"]))
+        _mac(m, "hmsCheckOutside", _names([p["id"] for p in c["points"] if p["reading"] == "outside"]))
+    c = doc["step_check"]
+    if c:
+        _mac(m, "hmsStepShare", f"{c['step_share']:g}")
+        for f in c["feeds"]:
+            for p in f["points"]:
+                stem = f"hmsStep{FEED_STEM[f['feed_class']]}{_point(p)}"
+                if p["mean_ratios"] is not None:
+                    for q, (letter, _) in QUANTITY.items():
+                        _mac(m, f"{stem}{letter}", shown(p["mean_ratios"][q], limits[q]) if limits[q] else f"{p['mean_ratios'][q]:.2f}")
+                for q in p["change"] or {}:
+                    letter = QUANTITY[q][0]
+                    _mac(m, f"{stem}Change{letter}", f"{p['change'][q]:+.3f}")
+                    _mac(m, f"{stem}Pct{letter}", f"{100 * (math.exp(p['change'][q]) - 1):.0f}")
+                    _mac(m, f"{stem}Se{letter}", f"{p['standard_error'][q]:.3f}")
+                    _mac(m, f"{stem}Reads{letter}", p["reading"][q])
+            _mac(m, f"hmsStepMeet{FEED_STEM[f['feed_class']]}", _names([p["id"] for p in f["points"] if p["meets_on_mean"]]))
+        _mac(m, "hmsStepMeetBoth", _names(c["points_meeting"]))
+        _mac(m, "hmsNStepMeetBoth", len(c["points_meeting"]))
+    return m
+
+
+def rolling(doc: dict) -> list[dict]:
+    """The readings of the package's record on the point of the step check; nothing when the record is not beside the report. A record of another
+    parameter set is refused."""
+    if not ROLLING.exists() or not doc["calibration_check"]:
+        return []
+    rec = json.loads(ROLLING.read_text(encoding="utf-8"))
+    values = doc["calibration_check"]["points"][0]["values"]
+    if rec["points"]["strong"]["settings"] != values:
+        raise ValueError(f"{ROLLING.name} is about another parameter set than the confirmed point of the document")
+    return [r for r in rec["readings"] if r["point"] == "strong"]
+
+
+def weak_numbers() -> list[str]:
+    """The calibration run of the same record, whose rolling friction is weak: its scale and its ratios at the step and at half of it."""
+    if not ROLLING.exists():
+        return []
+    rec = json.loads(ROLLING.read_text(encoding="utf-8"))
+    m: list[str] = []
+    _mac(m, "hmsWeakRolling", f"{rec['points']['weak']['settings']['rolling_friction_scale']:.2f}")
+    for r in rec["readings"]:
+        if r["point"] == "weak":
+            for q, letter in (("throughput", "T"), ("net_power", "P")):
+                _mac(m, f"hmsWeak{SHARE[r['step_share']]}{letter}", f"{r[q]['mean_ratio']:.2f}")
+                if r[q]["reading"]:
+                    _mac(m, f"hmsWeak{SHARE[r['step_share']]}Reads{letter}", r[q]["reading"])
+    return m
+
+
+def wall_numbers(doc: dict) -> list[str]:
+    """The wall time summed over the runs that the replicates, the confirmation and the checks made, from the files the document names; a run of the wave is not one of them."""
+    f = doc["files"]
+    m: list[str] = []
+    for stem, names in (("Replicates", f["replicates"]), ("Confirm", f["confirmation"]), ("Checks", f["calibration_check"] + f["step_check"])):
+        paths = [FILES / n for n in names]
+        if paths and all(p.exists() for p in paths):
+            wall = sum(r["wall_s"] for p in paths for r in json.loads(p.read_text(encoding="utf-8"))["runs"] if r["origin"] != "wave")
+            _mac(m, f"hmsWall{stem}", f"{wall:,.0f}".replace(",", "{,}"))
+    return m
+
+
+def rolling_numbers(rows: list[dict]) -> list[str]:
+    """\\hmsRoll<law><feed><share><quantity>: the ratio of the mean and, below the step of the case, its change, standard error and reading."""
+    m: list[str] = []
+    for r in rows:
+        stem = f"hmsRoll{LAW[r['law']][0]}{FEED_STEM[r['feed_class']]}{SHARE[r['step_share']]}"
+        for q, letter in (("throughput", "T"), ("net_power", "P")):
+            e = r[q]
+            if e["mean_ratio"] is None:
+                continue
+            _mac(m, stem + letter, f"{e['mean_ratio']:.2f}")
+            if e["reading"] is not None:
+                _mac(m, f"{stem}Change{letter}", f"{e['change']:+.3f}")
+                _mac(m, f"{stem}Se{letter}", f"{e['standard_error']:.3f}")
+                _mac(m, f"{stem}Reads{letter}", e["reading"])
+    return m
+
+
+def tab_rolling(rows: list[dict]) -> None:
+    out, last = [], None
+    for r in rows:
+        def cell(q: str) -> list[str]:
+            e = r[q]
+            return [mt.DASH if e["mean_ratio"] is None else f"${e['mean_ratio']:.2f}$",
+                    mt.DASH if e["reading"] is None else f"${e['change']:+.3f}$ (${e['standard_error']:.3f}$), {e['reading']}"]
+        key = (r["feed_class"], r["law"])
+        out.append([("\\midrule " if last and last != key else "") + r["feed_class"], LAW[r["law"]][1], f"${r['step_share']:g}$", f"{r['completed']} of 3", *cell("throughput"), *cell("net_power")])
+        last = key
+    head = ["Feed (mm)", "Rolling resistance", "Step", "Runs", "$\\bar T$", "change of $\\ln T$", "$\\bar P$", "change of $\\ln P$"]
+    mt.write("tab-hms-rolling", mt.tabular("@{}l l r l r l r l@{}", head, out))
+
+
 def factor(entry: dict) -> tuple[float, float, float]:
     """The typical factor between a run and the mean of its setting, e^s, and the ends of its 95 percent interval."""
     return tuple(math.exp(math.sqrt(entry[k])) for k in ("variance", "variance_low", "variance_high"))
+
+
+def leading(feed: dict, q: str) -> tuple[str, float, float] | None:
+    """The point that carries most of the pooled sum of squares of ``q`` at a feed: its name, its share, and the typical factor of the others."""
+    parts = {}
+    for p in feed["points"]:
+        z = [math.log(r["ratios"][q]) for r in entered(p)]
+        if len(z) > 1:
+            parts[p["id"]] = (sum((x - sum(z) / len(z)) ** 2 for x in z), len(z) - 1)
+    total = sum(v for v, _ in parts.values())
+    if len(parts) < 2 or not total:
+        return None
+    top = max(parts, key=lambda k: parts[k][0])
+    rest = sum(n for k, (_, n) in parts.items() if k != top)
+    return top, parts[top][0] / total, math.exp(math.sqrt((total - parts[top][0]) / rest))
 
 
 def numbers(doc: dict) -> list[str]:
@@ -120,6 +270,11 @@ def numbers(doc: dict) -> list[str]:
         _mac(m, f"hmsNMixed{s}", len(mixed))
         if sp is None:
             continue
+        lead = leading(f, "throughput")
+        if lead is not None:
+            _mac(m, f"hmsLeadPointT{s}", lead[0])
+            _mac(m, f"hmsLeadShareT{s}", f"{100 * lead[1]:.0f}")
+            _mac(m, f"hmsLeadFactorT{s}", f"{lead[2]:.2f}")
         _mac(m, f"hmsPoints{s}", sp["points"])
         _mac(m, f"hmsDof{s}", sp["degrees_of_freedom"])
         for q, (stem, _) in QUANTITY.items():
@@ -165,7 +320,7 @@ def numbers(doc: dict) -> list[str]:
     if c:
         _mac(m, "hmsConfirmMeet", _names(c["points_meeting"]))
         _mac(m, "hmsNConfirmMeet", len(c["points_meeting"]))
-    return m
+    return m + check_numbers(doc) + rolling_numbers(rolling(doc)) + weak_numbers() + wall_numbers(doc)
 
 
 def _sci(x: float) -> str:
@@ -223,6 +378,38 @@ def _held_table(name: str, feeds: list[dict], seeds: list[int], limits: dict) ->
     mt.write(name, mt.tabular("@{}l l " + "l " * n + "r r l l@{}", head, rows,
                               rf" & & \multicolumn{{{n}}}{{c}}{{$T$, $E$ of each run}} & \multicolumn{{4}}{{c}}{{on the mean}} \\"
                               rf" \cmidrule(lr){{3-{2 + n}}}\cmidrule(l){{{3 + n}-{6 + n}}}"))
+
+
+def tab_checks(doc: dict) -> None:
+    """The confirmed points beyond the runs that confirmed them: at the calibration feed, and at a smaller time step beside the step of the case."""
+    th = doc["thresholds"]
+    held_ends = {"throughput": (th["held_out"]["throughput_max"],), "net_power": (), "energy": (th["held_out"]["energy_min"],)}
+    box_ends = {"throughput": tuple(th["calibration_box"]["throughput"]), "net_power": tuple(th["calibration_box"]["net_power"]), "energy": ()}
+
+    def means(p: dict | None, ends: dict) -> list[str]:
+        if p is None or p["mean_ratios"] is None:
+            return ["--"] * 3
+        return [f"${shown(p['mean_ratios'][q], ends[q]) if ends[q] else format(p['mean_ratios'][q], '.2f')}$" for q in QUANTITY]
+
+    share = f"${doc['step_check']['step_share']:g}$"
+    rows = []
+    for p in doc["calibration_check"]["points"]:
+        rows.append([doc["calibration_check"]["feed_class"], p["id"], "$1$", *means(p, box_ends), "--", "--",
+                     {"inside": "in the box", "outside": "outside the box"}.get(p["reading"], "no reading")])
+    read = {f["feed_class"]: {p["id"]: p for p in f["points"]} for f in held(doc)}
+    for f in doc["step_check"]["feeds"]:
+        for k, p in enumerate(f["points"]):
+            at_case = read[f["feed_class"]][p["id"]]
+            words = {True: "meets", False: "does not meet", None: "no reading"}
+            moved = ["--", "--"] if not p["change"] else [f"${p['change'][q]:+.3f}$ (${p['standard_error'][q]:.3f}$), {p['reading'][q]}"
+                                                         for q in ("throughput", "net_power")]
+            rows.append([("" if k else "\\midrule ") + f["feed_class"], p["id"], "$1$", *means(at_case, held_ends), "--", "--",
+                         words[at_case["meets_on_mean"]]])
+            rows.append([f["feed_class"], p["id"], share, *means(p, held_ends), *moved, words[p["meets_on_mean"]]])
+    head = ["Feed (mm)", "Point", "Step", "$\\bar T$", "$\\bar P$", "$\\bar E$", "$\\ln T$", "$\\ln P$", "Reading"]
+    mt.write("tab-hms-checks", mt.tabular("@{}l l r r r r l l l@{}", head, rows,
+                                          r" & & & \multicolumn{3}{c}{on the mean} & \multicolumn{2}{c}{change from step $1$ (standard error)} & \\"
+                                          r" \cmidrule(lr){4-6}\cmidrule(lr){7-8}"))
 
 
 def tab_region(doc: dict) -> None:
@@ -313,6 +500,10 @@ def main() -> None:
     tab_region(doc)
     if doc["confirmation"]:
         _held_table("tab-hms-confirm", doc["confirmation"]["feeds"], doc["seeds"]["confirm"], limits)
+    if doc["calibration_check"] and doc["step_check"]:
+        tab_checks(doc)
+    if rolling(doc):
+        tab_rolling(rolling(doc))
     figure(doc)
     print("replicates over seeds: numbers, tables and figure written to", mt.OUT, "and", HERE)
 

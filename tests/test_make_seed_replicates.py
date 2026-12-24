@@ -18,12 +18,13 @@ PLANTED = ROOT / "tests" / "fixtures" / "dem" / "seed-replicates-planted.json"
 COMMITTED = ROOT / "data" / "derived" / "dem" / "seed-replicates.json"
 sys.path.insert(0, str(FIGURES))
 gen = importlib.import_module("make_seed_replicates")
+ROLLING = gen.ROLLING
 
 
 @pytest.fixture
 def run(tmp_path, monkeypatch):
     """Run the generator on a document in a temporary tree: the tables folder and the macros it wrote."""
-    def _run(doc: dict | None) -> tuple[Path, dict[str, str]]:
+    def _run(doc: dict | None, rolling: dict | None = None) -> tuple[Path, dict[str, str]]:
         tables, figures = tmp_path / "tables", tmp_path / "figures"
         figures.mkdir(exist_ok=True)
         path = tmp_path / "seed-replicates.json"
@@ -33,6 +34,11 @@ def run(tmp_path, monkeypatch):
         monkeypatch.setattr(gen.mt, "OUT", tables)
         monkeypatch.setattr(gen, "HERE", figures)
         monkeypatch.setattr(gen, "DOC", path)
+        record = tmp_path / "crushdem-rolling-step.json"
+        record.unlink(missing_ok=True)
+        if rolling is not None:
+            record.write_text(json.dumps(rolling), encoding="utf-8")
+        monkeypatch.setattr(gen, "ROLLING", record)
         gen.main()
         f = tables / "numbers-seed-replicates.tex"
         return tables, dict(re.findall(r"\\newcommand\{\\([A-Za-z]+)\}\{(.*)\}", f.read_text(encoding="utf-8"))) if f.exists() else {}
@@ -156,3 +162,137 @@ def test_adversarial_no_confirmation_writes_no_confirmation_table_or_macro(run, 
     tables, m = run(d)
     assert not (tables / "tab-hms-confirm.tex").exists() and "hmsConfirmMeet" not in m
     assert (m["hmsResult"], m["hmsMeetBoth"], m["hmsAccepted"]) == ("spread not carrying", "none", "not accepted")
+
+
+def _checks(d: dict) -> tuple[list[dict], list[tuple[str, dict]]]:
+    return d["calibration_check"]["points"], [(gen.FEED_STEM[f["feed_class"]], p) for f in d["step_check"]["feeds"] for p in f["points"]]
+
+
+def test_the_two_checks_of_a_confirmed_point_have_the_documents_numbers(run, either):
+    tables, m = run(either)
+    calibration, steps = _checks(either)
+    for p in calibration:
+        stem = "hmsCheckP" + gen.DIGIT[int(p["id"][1:])]
+        assert [float(m[stem + x]) for x in "TPE"] == pytest.approx([p["mean_ratios"][q] for q in ("throughput", "net_power", "energy")], abs=0.005)
+        assert float(m[stem + "SetThrow"]) == pytest.approx(1000 * p["values"]["throw_m"], abs=0.05)
+        assert (p["id"] in m["hmsCheckOutside"], p["id"] in m["hmsCheckInside"]) == (p["reading"] == "outside", p["reading"] == "inside")
+    for feed, p in steps:
+        stem = f"hmsStep{feed}P" + gen.DIGIT[int(p["id"][1:])]
+        for q, x in (("throughput", "T"), ("net_power", "P")):
+            assert float(m[f"{stem}Change{x}"]) == pytest.approx(p["change"][q], abs=0.0005) and m[f"{stem}Reads{x}"] == p["reading"][q]
+            assert int(m[f"{stem}Pct{x}"]) == round(100 * (math.exp(p["change"][q]) - 1))
+        assert (p["id"] in m[f"hmsStepMeet{feed}"]) is p["meets_on_mean"]
+    assert int(m["hmsNStepMeetBoth"]) == len(either["step_check"]["points_meeting"])
+    rows = _rows(tables, "tab-hms-checks")
+    assert [r[2] for r in rows] == ["$1$"] * len(calibration) + ["$1$", "$0.5$"] * len(steps)
+    assert [r[-1] for r in rows[len(calibration) + 1::2]] == ["meets" if p["meets_on_mean"] else "does not meet" for _, p in steps]
+
+
+def test_the_row_at_the_step_of_the_case_is_the_mean_the_condition_was_read_on(run, either):
+    tables, m = run(either)
+    rows = _rows(tables, "tab-hms-checks")
+    for k, (feed, p) in enumerate(_checks(either)[1]):
+        row = rows[len(either["calibration_check"]["points"]) + 2 * k]
+        stem = f"hms{feed}P" + gen.DIGIT[int(p["id"][1:])]
+        assert [row[3], row[5]] == [f"${m[stem + 'T']}$", f"${m[stem + 'E']}$"]
+
+
+def test_adversarial_a_check_without_a_reading_prints_no_number_and_no_verdict(run, doc):
+    d = copy.deepcopy(doc)
+    p = d["step_check"]["feeds"][0]["points"][0]
+    p.update(mean_ratios=None, change=None, standard_error=None, reading=None, meets_on_mean=None)
+    d["calibration_check"]["points"][0].update(mean_ratios=None, reading=None)
+    tables, m = run(d)
+    rows = _rows(tables, "tab-hms-checks")
+    assert "hmsStepMidPFourT" not in m and "hmsStepMidPFourChangeT" not in m and "hmsCheckPFourT" not in m
+    assert m["hmsStepMeetMid"] == "none" and m["hmsCheckOutside"] == m["hmsCheckInside"] == "none"
+    assert rows[0][3:] == ["--"] * 5 + ["no reading"] and rows[2][3:] == ["--"] * 5 + ["no reading"]
+
+
+def test_adversarial_no_checks_write_no_table_of_them_and_no_macro(run, doc):
+    d = {**doc, "calibration_check": None, "step_check": None}
+    tables, m = run(d)
+    assert not (tables / "tab-hms-checks.tex").exists() and not [k for k in m if k.startswith(("hmsCheck", "hmsStep", "hmsNStep"))]
+
+
+def test_adversarial_a_ratio_of_a_check_is_not_rounded_onto_the_box_or_the_limit(run, doc):
+    d = copy.deepcopy(doc)
+    d["calibration_check"]["points"][0]["mean_ratios"]["throughput"] = 1.2503
+    d["step_check"]["feeds"][1]["points"][0]["mean_ratios"]["throughput"] = 1.5002
+    _, m = run(d)
+    assert m["hmsCheckPFourT"] == "1.2503" and m["hmsStepFinePFourT"] == "1.5002"
+
+
+@pytest.fixture
+def rolling() -> dict:
+    """The record of the package beside the report."""
+    return json.loads(ROLLING.read_text(encoding="utf-8"))
+
+
+def _committed() -> dict:
+    return json.loads(COMMITTED.read_text(encoding="utf-8"))
+
+
+def test_the_rolling_table_and_macros_are_the_package_records(run, rolling):
+    tables, m = run(_committed(), rolling)
+    rows = [r for r in rolling["readings"] if r["point"] == "strong"]
+    cells = _rows(tables, "tab-hms-rolling")
+    assert len(cells) == len(rows)
+    for c, r in zip(cells, rows):
+        assert (c[0], c[2]) == (r["feed_class"], f"${r['step_share']:g}$") and c[3] == f"{r['completed']} of 3"
+        stem = f"hmsRoll{gen.LAW[r['law']][0]}{gen.FEED_STEM[r['feed_class']]}{gen.SHARE[r['step_share']]}"
+        for q, x in (("throughput", "T"), ("net_power", "P")):
+            e = r[q]
+            assert (stem + x in m) is (e["mean_ratio"] is not None) and (f"{stem}Reads{x}" in m) is (e["reading"] is not None)
+            if e["reading"] is not None:
+                assert m[f"{stem}Reads{x}"] == e["reading"] and float(m[f"{stem}Change{x}"]) == pytest.approx(e["change"], abs=0.0005)
+
+
+def test_the_runs_of_the_document_and_of_the_package_record_agree(rolling):
+    """The confirmed point with the law of the document's package: both files hold the same means, at the step of the case and at half of it."""
+    doc = _committed()
+    mean = {(r["feed_class"], r["step_share"]): [r[q]["mean_ratio"] for q in ("throughput", "net_power")]
+            for r in rolling["readings"] if (r["point"], r["law"]) == ("strong", "directional")}
+    pairs = [(f["feed_class"], 1.0, next(p for p in f["points"] if p["id"] == "p4")) for f in doc["feeds"] if f["kind"] == "held_out"]
+    pairs += [(f["feed_class"], doc["step_check"]["step_share"], f["points"][0]) for f in doc["step_check"]["feeds"]]
+    pairs += [(doc["calibration_check"]["feed_class"], 1.0, doc["calibration_check"]["points"][0])]
+    assert len(pairs) == 5
+    for feed, share, p in pairs:
+        assert mean[feed, share] == pytest.approx([p["mean_ratios"][q] for q in ("throughput", "net_power")], rel=1e-9)
+
+
+def test_the_record_beside_the_report_holds_every_run(rolling):
+    assert rolling["complete"], rolling["missing"]
+
+
+def test_adversarial_a_record_of_another_parameter_set_is_refused(run, rolling):
+    rolling["points"]["strong"]["settings"]["throw_m"] = 0.010
+    with pytest.raises(ValueError, match="another parameter set"):
+        run(_committed(), rolling)
+
+
+def test_adversarial_without_the_record_nothing_of_it_is_written(run):
+    tables, m = run(_committed())
+    assert not (tables / "tab-hms-rolling.tex").exists() and not [k for k in m if k.startswith("hmsRoll")]
+
+
+def test_the_point_that_carries_most_of_the_spread_is_found_and_the_rest_pooled_without_it(run):
+    feed = {"points": [{"id": "p1", "runs": [{"emulator_entry": "complete", "ratios": {"throughput": math.exp(v)}} for v in (0.0, 0.2)]},
+                       {"id": "p2", "runs": [{"emulator_entry": "drained", "ratios": {"throughput": math.exp(v)}} for v in (0.0, 0.02, 0.04)]},
+                       {"id": "p3", "runs": [{"emulator_entry": "choked", "ratios": {"throughput": 9.0}}, {"emulator_entry": "complete", "ratios": {"throughput": 1.0}}]}]}
+    top, share, factor = gen.leading(feed, "throughput")                 # sums of squares 0.02 and 0.0008; p3 has one usable run
+    assert (top, share) == ("p1", pytest.approx(0.02 / 0.0208)) and factor == pytest.approx(math.exp(math.sqrt(0.0008 / 2)))
+    _, m = run(_committed())
+    assert (m["hmsLeadPointTFine"], m["hmsLeadShareTFine"], m["hmsLeadFactorTFine"]) == ("p2", "83", "1.04")
+
+
+def test_the_weak_set_and_the_wall_times_come_from_their_files(run, rolling):
+    _, m = run(_committed(), rolling)
+    weak = {r["step_share"]: r for r in rolling["readings"] if r["point"] == "weak"}
+    assert m["hmsWeakRolling"] == f"{rolling['points']['weak']['settings']['rolling_friction_scale']:.2f}"
+    assert float(m["hmsWeakHalfT"]) == pytest.approx(weak[0.5]["throughput"]["mean_ratio"], abs=0.005) and m["hmsWeakHalfReadsT"] == "holds" and m["hmsWeakHalfReadsP"] == "holds"
+    waves = ROOT / "data" / "examples" / "history-match-size-law"
+    wall = {n: sum(r["wall_s"] for r in json.loads((waves / n).read_text(encoding="utf-8"))["runs"]) for n in
+            ("replicates-wave-04.json", "wave-04.json", "replicates-wave-04-31.5-26.5.json", "wave-04-31.5-26.5.json", "replicates-wave-04-16-13.2.json", "wave-04-16-13.2.json")}
+    new = sum(v if n.startswith("replicates") else -v for n, v in wall.items())        # the runs of the wave are in the replicate files and are not new
+    assert int(m["hmsWallReplicates"].replace("{,}", "")) == pytest.approx(new, abs=1.0)
