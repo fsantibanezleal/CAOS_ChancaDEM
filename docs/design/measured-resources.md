@@ -1,7 +1,29 @@
 # Measured resources of ChancaDEM
 
 The evidence behind the numbers of the [`SDD.md`](SDD.md) sections Resources, Lanes and Deploy driver, for release 0.17.000,
-and what releases 0.20.000, 0.19.000 and 0.18.000 measured again (the next three sections).
+and what releases 0.21.000, 0.20.000, 0.19.000 and 0.18.000 measured again (the next four sections).
+
+## Release 0.21.000
+
+Release 0.21.000 adds one document to the bake: the replicates over seeds of the size-law study (`dem/seed-replicates.json`), which
+the generation builds from its committed replicate, confirmation and check files in `data/examples/history-match-size-law/`
+(requirement DM-070). Its particle document stays on `crushdem` 0.11.0 and is built from the stored runs of 0.20.000. Measured on
+2026-12-24 with `tools/audit/measure_command.py`:
+
+```
+$ (cwd .) bash scripts/local/02_generate-data.sh --release      # models, all, dem, both history matchings and the replicates in one staged tree, then promoted
+bake: exit 0, 3047 s, peak 1478 MB over the processes; 91 documents valid, the set promoted
+```
+
+The time is not comparable with the 1748 s of 0.20.000. The workstation has 8 performance and 16 efficiency cores, and Windows kept this
+bake, a process without a window, on the efficiency cores at 1.6 GHz, shared with other processes, for all of the CrusherBayes sampler.
+Asking for normal speed for a process (`SetProcessInformation`, `ProcessPowerThrottling` with the execution-speed bit cleared) took five simulations
+beside it from 0.4 to 1.0 of a core each.
+
+The bake ran in a separate copy of the repository, from the training of the models to the documents. Compared key by key with release
+0.20.000, no number of any document changes and the `.onnx` files are the same bytes. What changes: 65 version stamps in 55 documents (45 in
+40 of the bake, 20 in 15 of the contract fixtures), the source of one limit of the particle document (the paper draws its chamber
+without printing the angle), and the entries of the new document in the index and the readiness.
 
 ## Release 0.20.000
 

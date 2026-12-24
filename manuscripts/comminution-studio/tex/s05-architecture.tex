@@ -237,6 +237,16 @@ beside the waves of the study, and the longest was again the second case's run a
 their raw records equals that of the runs on 0.10.0. The two sums were taken under different loads and do not compare the two
 versions of the package. The memory of the runs was not monitored.
 
+\emph{What release 0.21.000 measured again.} Release 0.21.000 adds one document to the bake, the replicates over seeds of the
+size-law study (\texttt{dem/\allowbreak{}seed-replicates.json}), which the generation builds from the committed files of those runs;
+its particle document stays on \texttt{crushdem} 0.11.0, from the stored runs. Its release bake ran in a separate copy of the
+repository, from the training of the learned models to the documents, in $3{,}047$~s with a peak of $1{,}478$~MB over the processes
+and $91$ documents valid. The operating system had kept it on the slower half of the processors, shared with other work, so
+that time does not compare with the one above. A key-by-key comparison with release 0.20.000 finds no number changed in any
+document and the exported networks the same byte for byte. What changes are $65$ version stamps in $55$ documents, $45$ in $40$ documents
+of the bake and $20$ in $15$ contract fixtures; the source of one limit of the particle document, which now says that the paper
+draws its chamber and prints no angle; and the entries of the new document in the index and in the readiness document.
+
 \begin{table}[!t]
 \centering
 \caption{Measured resources of each stage of the pipeline and the web on the development workstation, recorded on \resDate: peak
