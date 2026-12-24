@@ -6,7 +6,7 @@ import { formatNumber } from '@fasl-work/caos-app-shell';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DemSeedReplicates } from '../lib/contract.types';
-import { confirmationRows, heldOutRows, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows } from './demSeedReplicatesModel';
+import { confirmationRows, heldOutRows, matchSentence, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows } from './demSeedReplicatesModel';
 
 const doc = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/seed-replicates-planted.json', import.meta.url), 'utf8')) as DemSeedReplicates;
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
@@ -63,6 +63,27 @@ describe('the verdict of the replicates (DM-068)', () => {
       const s = seedVerdict(planted(result, true), en);
       expect(`${s.headline.en} ${s.headline.es}`, result).not.toMatch(ACCEPTED);
     }
+  });
+  it('a confirmed set is said with its ratios on the new seeds and its rock, and only a confirmed one, never as a match', () => {
+    const s = matchSentence(doc, en)!;
+    const sEs = matchSentence(doc, es)!;
+    expect(s.en).toContain('Meeting the condition is not a match');
+    expect(sEs.es).toContain('no es una coincidencia con la medición');
+    const [id] = doc.confirmation!.points_meeting;
+    for (const f of doc.confirmation!.feeds) {
+      const p = f.points.find((x) => x.id === id)!;
+      for (const v of [p.mean_ratios!.throughput, p.mean_ratios!.net_power, p.values.fracture_energy_scale]) {
+        expect(s.en).toContain(en(v, { digits: 3 }));
+        expect(sEs.es).toContain(es(v, { digits: 3 }));
+      }
+    }
+    for (const r of ['pending', 'spread_not_carrying', 'to_confirm', 'not_confirmed'] as const) expect(matchSentence(planted(r, null), en), r).toBeNull();
+  });
+  it('adversarial: the ratios of the sentence follow the new seeds and not the runs that chose the set', () => {
+    const d = copy();
+    const [id] = d.confirmation!.points_meeting;
+    for (const f of d.confirmation!.feeds) f.points.find((x) => x.id === id)!.mean_ratios!.net_power = 7.77;
+    expect(matchSentence(d, en)!.en).toContain('draws 7.77 and 7.77 times');
   });
   it('the evidence counts the readings on which the seeds disagree, and says not evaluated while pending', () => {
     expect(seedVerdict(doc, en).evidence.en).toContain(`${en(doc.verdict.readings_that_differ!)} of ${en(doc.verdict.readings!)}`);

@@ -126,6 +126,7 @@ describe('the card of the replicates over seeds (DM-067)', () => {
         const html = card(planted(result, accepted), lang);
         const text = textOf(html);
         expect(html).toContain(`data-seeds-result="${result}"`);
+        expect(html.includes('data-seeds-match'), `${result} ${accepted} ${lang}`).toBe(result === 'confirmed');
         expect(ACCEPTED.test(text), `${result} ${accepted} ${lang}`).toBe(accepted === true);
         expect(text).not.toMatch(INTERNAL_WORDS);
       }

@@ -100,6 +100,29 @@ export function seedVerdict(doc: DemSeedReplicates, num: Num): SeedVerdict {
   return { result: v.result, accepted, headline: headline(doc, accepted), evidence };
 }
 
+/** What a confirmed parameter set gives and costs: the condition bounds each quantity on one side only, so meeting it is not a match. Null unless confirmed. */
+export function matchSentence(doc: DemSeedReplicates, num: Num): Text | null {
+  if (doc.verdict.result !== 'confirmed' || doc.confirmation === null) return null;
+  const two = (v: number) => num(v, { digits: 3 });
+  const feeds = HM_FEEDS.flatMap((f) => doc.confirmation!.feeds.filter((x) => x.feed_class === f));
+  const parts = doc.confirmation.points_meeting.flatMap((id): Text[] => {
+    const at = feeds.flatMap((f) => f.points.filter((p) => p.id === id && p.mean_ratios !== null).map((p) => ({ feed: `${feedClassText(f.feed_class, num)} mm`, mean: p.mean_ratios!, values: p.values })));
+    if (at.length === 0) return [];
+    const said = (and: string, q: SeedQuantity) => join(at.map((x) => two(x.mean[q])), and);
+    const scale = two(at[0].values.fracture_energy_scale);
+    return [
+      both(
+        `With the new seeds ${id} passes ${said('and', 'throughput')} times the measured throughput and draws ${said('and', 'net_power')} times the measured net power, at ${join(at.map((x) => x.feed), 'and')} in that order, with rock whose fracture energy is ${scale} times the one fitted to the single-particle tests.`,
+        `Con las semillas nuevas ${id} deja pasar ${said('y', 'throughput')} veces la capacidad medida y consume ${said('y', 'net_power')} veces la potencia neta medida, a ${join(at.map((x) => x.feed), 'y')} en ese orden, con roca cuya energía de fractura es ${scale} veces la ajustada a los ensayos de partícula individual.`,
+      ),
+    ];
+  });
+  return both(
+    `Meeting the condition is not a match: it asks only that the throughput is not too high and the energy per kilogram not too low. ${parts.map((x) => x.en).join(' ')}`.trim(),
+    `Cumplir la condición no es una coincidencia con la medición: solo pide que la capacidad no sea demasiado alta ni la energía por kilogramo demasiado baja. ${parts.map((x) => x.es).join(' ')}`.trim(),
+  );
+}
+
 /** What a seed is, and which seeds were read (and which confirmed, when there is a confirmation). */
 export function seedsSentence(doc: DemSeedReplicates, num: Num): Text {
   const list = (seeds: readonly number[], and: string) => join(seeds.map((s) => whole(s, num)), and);

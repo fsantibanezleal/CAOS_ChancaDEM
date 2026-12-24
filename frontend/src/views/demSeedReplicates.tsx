@@ -16,6 +16,7 @@ import {
   feedsPresent,
   heldFeeds,
   heldOutRows,
+  matchSentence,
   regionRows,
   seedPlot,
   seedsSentence,
@@ -275,6 +276,7 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
   const feed = picked !== undefined && present.includes(picked) ? picked : present[0];
   const plots = useMemo(() => (feed === undefined ? [] : (['throughput', 'energy'] as const).flatMap((q) => seedPlot(doc, feed, q) ?? [])), [doc, feed]);
   const verdict = seedVerdict(doc, num);
+  const match = matchSentence(doc, num);
   const spread = spreadRows(doc, num);
   const region = regionRows(doc, num);
   const confirm = confirmationRows(doc, num);
@@ -286,6 +288,11 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
         <p className="cdem-vt-summary" data-seeds-headline="">
           {pick(verdict.headline, lang)}
         </p>
+        {match !== null && (
+          <p className="cdem-vt-summary" data-seeds-match="">
+            {pick(match, lang)}
+          </p>
+        )}
         {doc.verdict.result === 'pending' && doc.verdict.pending_reason !== null && (
           <p className="cdem-vt-summary" data-seeds-pending="">
             {t('The document says: ', 'El documento dice: ')}
