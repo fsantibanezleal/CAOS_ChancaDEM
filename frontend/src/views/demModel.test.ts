@@ -1100,7 +1100,7 @@ describe('DM-014: the model of each case, the rules and the limits are the docum
     expect(LIMIT_SENTENCE.feed_protocol_not_stated.es).not.toMatch(/de una vez|atorad/i);
     expect(LIMIT_SENTENCE.plates_toothed_modelled_flat.en).toContain('flat');
   });
-  it('says that the rolling resistance of the runs depends on the time step while the package is older than 0.12.0, and stops saying it after', () => {
+  it('adversarial: says that the rolling resistance of the runs depends on the time step while the package is older than 0.12.0, and stops saying it after', () => {
     const at = (version: string) => rollingNote({ ...run, package: { ...run.package, version } } as DemRun);
     for (const version of ['0.9.1', '0.11.0', '0.11.12']) {
       const note = at(version)!;
