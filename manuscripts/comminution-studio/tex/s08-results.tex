@@ -980,7 +980,7 @@ The calibration runs show how that can happen. Over the $\hmpRunsCoarse$ runs of
 
 At the fine feed it is the reverse: the $\hmpMatchFine$ runs that meet the condition have the $\hmpMatchFine$ smallest gaps of the $\hmpRunsFine$ runs, $\hmpMatchGapMinFine$ to $\hmpMatchGapMaxFine$ points against a median of $\hmpGapMedFine$, and still miss the measured curve by at least $\hmpMatchGapMinFine$ points. The lower sieve of that feed is $13.2$~mm, and the machine passed all of its product through it. In the runs that meet the condition there, $\hmpMatchTopMinFine$ to $\hmpMatchTopMaxFine$ percent of the product does; the rest left above that sieve, through an open side of more than $13.2$~mm, without being broken below the lower sieve of its feed. Over the runs of that feed the throw has a rank correlation of $\hmpRhoTopThrowFine$ with the percentage passing $13.2$~mm.
 
-\subsection{Replicates over seeds: one point meets the condition at both feeds, and at neither with half the time step}\label{sec:results-hm-seeds}
+\subsection{Replicates over seeds: one point meets the condition at both feeds, and fails it with half the time step}\label{sec:results-hm-seeds}
 
 The replicates of Section~\ref{sec:m-hm-seeds} run the points of wave 4 of the size-law study again with the seeds \hmsSeeds{}, at the feed where each was run. Every number of this subsection comes from \texttt{dem/\allowbreak{}seed-replicates.json} (contract version \cver{dem-seed-replicates}) through \texttt{figures/\allowbreak{}make\_seed\_replicates.py}. Of the $\hmsNRuns$ runs, $\hmsNNew$ are new. The outcome of Equation~\eqref{eq:hms-outcome} is \emph{\hmsResult}.
 
@@ -1013,7 +1013,7 @@ Point p0 is the nearest of the others. It has the best match of all at the fine 
 \label{fig:hms-held}
 \end{figure}
 
-\emph{The region read with the spread.} Table~\ref{tab:hms-region} sets the region of wave 4 as the study read it beside the region with the measured spread. The study's throughput emulator had fitted itself a noise variance of $\hmsNoiseTRead$, so it passed through its runs almost exactly; two seeds of one setting differ with a variance of $\hmsNoiseTSpread$. With that variance held as the noise and added to the implausibility, the region grows from $\hmsRegionReadPct$ to $\hmsRegionSpreadPct$ percent of the space. It is nearly twice as large when a difference that the draws can make is not read as an effect of the parameters. The candidates predicted in the box hardly change in number, $\hmsBoxRead$ against $\hmsBoxSpread$, because the box is read on the means of the emulators, which the noise moves little. The runs of the study and its held-out points were drawn from the narrower region, and nothing here says what points of the wider one would have given.
+\emph{The region read with the spread.} Table~\ref{tab:hms-region} sets the region of wave 4 as the study read it beside the region with the measured spread. The study's throughput emulator had fitted itself a noise variance of $\hmsNoiseTRead$, so it passed through its runs almost exactly; two seeds of one setting differ with a variance of $\hmsNoiseTSpread$. With that variance held as the noise and added to the implausibility, the region grows from $\hmsRegionReadPct$ to $\hmsRegionSpreadPct$ percent of the space. It is nearly twice as large when a difference that the draws can make is not read as an effect of the parameters. Little of that growth is the noise by itself. With the measured variance put into the study's own emulators, and their length scales left as they were, $\emfNoiseOnly$ candidates remain, and $\emfNoiseOnlyTerm$ with the term in the implausibility. The rest comes from the fit, which with the noise held settles on other length scales. The runs of the study and its held-out points were drawn from the narrower region, and nothing here says what points of the wider one would have given.
 
 \begin{table}[!t]
 \centering
@@ -1021,6 +1021,16 @@ Point p0 is the nearest of the others. It has the best match of all at the fine 
 \label{tab:hms-region}
 \footnotesize
 \input{tables/tab-hms-region}
+\end{table}
+
+\emph{What the counts owe to the fit.} The hyperparameters of an emulator are found by climbing its likelihood from several starts. The study fixed $\emfStudyStarts$ starts of $\emfStudySteps$ steps before its runs, and with $\emfRuns$ runs in eight dimensions that climb stops below the maximum. Table~\ref{tab:emulator-fit} repeats both readings with $\emfStarts$ starts of $\emfSteps$ steps. The region still nearly doubles when the spread between seeds is held, from $\emfLongerRegionRead$ to $\emfLongerRegionSpread$ candidates. The number of candidates in the box does not hold: it is $\emfBoxRead$ and $\emfBoxSpread$ with the study's procedure, and $\emfLongerBoxRead$ and $\emfLongerBoxSpread$ with the longer climb. That the box is not empty, which is all the rule asks, holds in the four rows, and no conclusion of this report rests on how many candidates it holds. What the emulators expect of p4 at the coarse feed does not hold either: read with the spread, the study's fit does not rule it out and the longer one does. The study's procedure is kept throughout, because it was fixed before the runs.
+
+\begin{table}[!t]
+\centering
+\caption{The region of wave 4 of the size-law study by how far the likelihood of its emulators is climbed: the log marginal likelihood of the throughput emulator, the candidates not implausible, those of them in the box of clause~1, and what the emulators expect of p4 at $63/52$~mm, as its throughput over the measured one and its implausibility. Generated from \texttt{history-match-size-law.json} and \texttt{seed-replicates.json} by \texttt{figures/\allowbreak{}make\_emulator\_fit.py}.}
+\label{tab:emulator-fit}
+\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/tab-emulator-fit}}
 \end{table}
 
 \emph{The confirmation.} Because p4 meets the condition on the mean at both feeds, it was run again at both with the seeds \hmsSeedsConfirm{}, and the condition was read on those three runs alone (Table~\ref{tab:hms-confirm}). It meets it at both: ratios of throughput and energy of $\hmsConfirmMidPFourT$ and $\hmsConfirmMidPFourE$ at the middle feed and of $\hmsConfirmFinePFourT$ and $\hmsConfirmFinePFourE$ at the fine feed. The outcome is therefore \emph{\hmsResult}, and the region holds candidates in the box, so by the rule written before the replicates the setting is \hmsAccepted. The two checks that follow say what that is worth.
@@ -1037,7 +1047,7 @@ Point p0 is the nearest of the others. It has the best match of all at the fine 
 
 \emph{At the calibration feed.} The point had been drawn from a region where the emulators predict the measurement at $63/52$~mm, and had never been run there. Run with the seeds \hmsSeeds, its mean ratios are $\hmsCheckPFourT$ in throughput and $\hmsCheckPFourP$ in net power (Table~\ref{tab:hms-checks}), outside the box of clause~1 in both. The setting that holds out at the two finer feeds does not match the coarse feed it was calibrated on, so no single setting of either study has been seen to do both.
 
-\emph{At half the time step.} At half the step p4 meets the condition at neither feed. At the middle feed its throughput ratio goes from $\hmsMidPFourT$ to $\hmsStepMidPFourT$, $\hmsStepMidPFourPctT$ percent more, and its net power rises by $\hmsStepMidPFourPctP$ percent; both move by the rule of Equation~\eqref{eq:hms-step}. At the fine feed the throughput holds, at $\hmsStepFinePFourT$ just over the limit, and the net power rises by $\hmsStepFinePFourPctP$ percent. What the replicates confirmed is a property of the model solved at one time step and not of the model.
+\emph{At half the time step.} At half the step p4 fails the condition at the middle feed. Its throughput ratio there goes from $\hmsMidPFourT$ to $\hmsStepMidPFourT$, $\hmsStepMidPFourPctT$ percent more, and its net power rises by $\hmsStepMidPFourPctP$ percent; both move by the rule of Equation~\eqref{eq:hms-step}. At the fine feed no change of the throughput is seen. Its mean there, $\hmsStepFinePFourT$, is over the limit by less than three runs can resolve, and the net power rises by $\hmsStepFinePFourPctP$ percent. The condition asks for both feeds, so the failure at the middle one decides it. With three runs a side the rule of the two standard errors is a rule of reading and not a $95$ percent interval, and a quantity that holds is one in which no change was seen. What the replicates confirmed is a property of the model solved at one time step and not of the model.
 
 \begin{table}[!t]
 \centering

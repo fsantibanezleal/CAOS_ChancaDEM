@@ -24,10 +24,12 @@ open industrial data.
   interval, the held-out condition on geometric means and on the new seeds, the region read with the measured spread, where the pooled variance
   breaks and how to plan replicates.
 - Added: `run.py seed-replicates --calibration-check` and `--step-check` (#193, DM-071 and DM-072) run a confirmed point at the calibration feed and, at both finer feeds, with
-  half the time step. The confirmed point is outside the acceptance box at the calibration feed and meets the held-out condition at neither finer feed with half the step. The document keeps the outcome
+  half the time step. The confirmed point is outside the acceptance box at the calibration feed and with half the step it fails the held-out condition at 31.5/26.5 mm. The document keeps the outcome
   of its rule and the App says that it does not stand.
 - Changed: the App, the method cards 07 and 21, notebook 09-05 and the technical report say what the rolling resistance of `crushdem` 0.11.0 does to small loaded spheres, and that
   every particle run so far was made with it (#193, DM-073).
+- Added: `make_emulator_fit.py` and the table it writes in the report (#193, #204). The study's emulators were fitted by a climb that stops below the maximum of the likelihood: with a longer one the
+  region still nearly doubles when the spread between seeds is held, and the number of candidates in the acceptance box does not hold. No conclusion rests on that number, in the report or in notebook 09-05.
 - Added: `make_seed_replicates.py` (#193) writes the report's macros, tables and figure on the replicates over seeds from that document, and nothing while its
   result is pending or it repeats another study.
 
