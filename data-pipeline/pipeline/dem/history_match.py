@@ -429,6 +429,13 @@ class GaussianProcess:
                 "max_abs": float(np.abs(e).max()), "rmse": float(math.sqrt(float(np.mean(err ** 2))))}
 
 
+def start_point(s: int, d: int, rng: np.random.Generator) -> np.ndarray:
+    """The point the climb number ``s`` begins from, for ``d`` parameters: the first a fixed one, the rest drawn from ``rng`` in turn."""
+    if s == 0:
+        return np.r_[np.zeros(d), 0.0, math.log(1e-3)]
+    return np.r_[rng.uniform(math.log(0.2), math.log(3.0), d), rng.uniform(math.log(0.3), math.log(3.0)), rng.uniform(math.log(1e-4), math.log(1e-1))]
+
+
 def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = GP_STARTS, iterations: int = GP_ITERATIONS,
            noise_variance: float | None = None) -> GaussianProcess:
     """Fit the emulator by maximising the log marginal likelihood from ``starts`` starts (the first a fixed one, the rest drawn from the
@@ -444,12 +451,7 @@ def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = G
     rng = np.random.default_rng(seed)
     best, best_theta, best_start = -np.inf, None, 0
     for s in range(starts):
-        if s == 0:
-            theta0 = np.r_[np.zeros(d), 0.0, math.log(1e-3)]
-        else:
-            theta0 = np.r_[rng.uniform(math.log(0.2), math.log(3.0), d), rng.uniform(math.log(0.3), math.log(3.0)),
-                           rng.uniform(math.log(1e-4), math.log(1e-1))]
-        f, theta = _ascend(theta0, x, ys, iterations, None if noise_variance is None else noise_variance / sd ** 2)
+        f, theta = _ascend(start_point(s, d, rng), x, ys, iterations, None if noise_variance is None else noise_variance / sd ** 2)
         if f > best:
             best, best_theta, best_start = f, theta, s
     if best_theta is None:
@@ -785,24 +787,31 @@ def training_set(waves: Sequence[dict], space: Space, rule: str = FAILED_RUN_RUL
     return ids, (np.array(xs) if xs else np.zeros((0, space.dimension))), {j: np.array(v) for j, v in zs.items()}
 
 
-def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_RUN_RULE, v_sim: Mapping[str, float] | None = None) -> Region:
+def candidates(wave: int, dimension: int) -> np.ndarray:
+    """The uniform candidates the region of ``wave`` is counted on (a seed fixed by the wave)."""
+    return np.random.default_rng(CANDIDATE_SEED + wave).random((N_CANDIDATES, dimension))
+
+
+def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_RUN_RULE, v_sim: Mapping[str, float] | None = None,
+            fit: Callable[..., GaussianProcess] = fit_gp) -> Region:
     """Fit an emulator per output to the runs of ``waves`` (calibration waves up to ``wave``, each with its ``runs``) that enter under the
     failed-run ``rule`` and find the non-implausible points of ``N_CANDIDATES`` uniform candidates (a seed fixed by the wave). The
     measurement is the one the waves' files state. ``v_sim`` is the variance between seeds of each output, in log terms: when it is given it
-    is the noise of the emulators, held and not fitted, and a term of the implausibility (DM-062)."""
+    is the noise of the emulators, held and not fitted, and a term of the implausibility (DM-062). ``fit`` makes an emulator from the
+    coordinates and the outputs: the fixed climb every study so far was made with, or the one that checks itself (``emulator_fit``, DM-074)."""
     ids, x, z = training_set(waves, space, rule)
     region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids, v_sim=dict(v_sim or {}))
     if rule == SCREEN_RULE:
         s_ids, s_x, s_y = screen_set(waves, space)
         if len(s_ids) >= MIN_COMPLETED and (s_y > 0).any() and (s_y < 0).any():
-            region.screen, region.screen_ids = fit_gp(s_x, s_y), s_ids
+            region.screen, region.screen_ids = fit(s_x, s_y), s_ids
     if len(ids) < MIN_COMPLETED:
         region.reason = f"fewer than {MIN_COMPLETED} completed or admitted runs ({len(ids)}): no emulator is fitted"
         return region
     meas = waves[0]["measured"]
     region.v_obs = observation_variances(SimpleNamespace(**meas))
-    region.emulators = {j: fit_gp(x, z[j], noise_variance=None if v_sim is None else v_sim[j]) for j in OUTPUTS}
-    u = np.random.default_rng(CANDIDATE_SEED + wave).random((N_CANDIDATES, space.dimension))
+    region.emulators = {j: fit(x, z[j], noise_variance=None if v_sim is None else v_sim[j]) for j in OUTPUTS}
+    u = candidates(wave, space.dimension)
     imp = region.implausibility(u)
     keep = imp <= THRESHOLD
     if region.screen is not None:

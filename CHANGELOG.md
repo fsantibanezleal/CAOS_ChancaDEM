@@ -4,6 +4,12 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [Unreleased]
+
+- Added: `pipeline/dem/emulator_fit.py` (#204, DM-074 and DM-075), the fit of the emulators for the next history matching: at least 48 climbs of the likelihood and three of them within 0.01 of the best, and the
+  region stated with the least and the most candidates over every fit the runs do not tell apart from the best. Agreement alone accepts a value below the best on the runs of the size-law study. The two published studies keep the fit
+  they were made with, and no document changes.
+
 ## [0.21.000] · 2026-12-24
 
 - Changed: shell 0.26.8. Only its gate changes; the components and their styles are those of 0.26.7.
