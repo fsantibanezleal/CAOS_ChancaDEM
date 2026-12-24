@@ -15,15 +15,16 @@ $ (cwd .) bash scripts/local/02_generate-data.sh --release      # models, all, d
 bake: exit 0, 3047 s, peak 1478 MB over the processes; 91 documents valid, the set promoted
 ```
 
-The time is not comparable with the 1748 s of 0.20.000. The workstation has 8 performance and 16 efficiency cores, and Windows kept this
-bake, a process without a window, on the efficiency cores at 1.6 GHz, shared with other processes, for all of the CrusherBayes sampler.
-Asking for normal speed for a process (`SetProcessInformation`, `ProcessPowerThrottling` with the execution-speed bit cleared) took five simulations
-beside it from 0.4 to 1.0 of a core each.
+The time is not comparable with the 1748 s of 0.20.000. The workstation has 8 performance and 16 efficiency cores (32 logical processors), and
+the power throttling of Windows kept this bake, a process without a window, on the efficiency cores, shared with other processes. It was read as
+processor time gained per second of wall time: the CrusherBayes sampler got about a sixth of a core per process, and five simulations beside it went
+from 0.4 to 1.0 of a core each when the throttling was turned off for them (`SetProcessInformation`, `ProcessPowerThrottling`).
 
 The bake ran in a separate copy of the repository, from the training of the models to the documents. Compared key by key with release
 0.20.000, no number of any document changes and the `.onnx` files are the same bytes. What changes: 65 version stamps in 55 documents (45 in
 40 of the bake, 20 in 15 of the contract fixtures), the source of one limit of the particle document (the paper draws its chamber
-without printing the angle), and the entries of the new document in the index and the readiness.
+without printing the angle), the entries of the new document in the index and the readiness, and, in the readiness, the version of the
+contract `dem-run` (4.0.1 to 4.0.2, a change of its description) and the digest of the catalog.
 
 ## Release 0.20.000
 

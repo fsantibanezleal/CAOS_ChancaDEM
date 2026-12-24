@@ -19,19 +19,20 @@ open industrial data.
 - Added: `run.py seed-replicates --document` (#193, DM-064 to DM-066) writes `dem/seed-replicates.json`, the readings of the replicates over seeds with
   every run they rest on (contract `dem-seed-replicates` 1.0.0); the index lists it when it exists and readiness states it.
 - Changed: the documents, the App and the technical report say that the chamber the source paper draws is not the simulated one (#197). The paper prints no nip angle; its section of the
-  machine shows plates 32 to 35 degrees apart, partly curved and grooved, where every run so far has two flat plates at an assumed 20 degrees, and both history matchings searched 15 to 25.
+  machine shows plates 32 to 35 degrees apart, partly curved and grooved, where every run so far has two flat plates, at an assumed 20 degrees in the product's three cases and between 15 and 25 in both history matchings.
+  Contract `dem-run` 4.0.2 (patch): its description states which chamber is simulated; no field, type or bound changes. Notebooks 09-01, 09-03 and 09-04 state it too.
 - Added: notebook 09-05 (en, es) works the replicates over seeds (#193): what a seed draws, the variance between seeds built from the runs with its
   interval, the held-out condition on geometric means and on the new seeds, the region read with the measured spread, where the pooled variance
   breaks and how to plan replicates.
 - Added: `run.py seed-replicates --calibration-check` and `--step-check` (#193, DM-071 and DM-072) run a confirmed point at the calibration feed and, at both finer feeds, with
   half the time step. The confirmed point is outside the acceptance box at the calibration feed and with half the step it fails the held-out condition at 31.5/26.5 mm. The document keeps the outcome
   of its rule and the App says that it does not stand.
-- Changed: the App, the method cards 07 and 21, notebook 09-05 and the technical report say what the rolling resistance of `crushdem` 0.11.0 does to small loaded spheres, and that
-  every particle run so far was made with it (#193, DM-073).
+- Changed: the App, the method cards 07 and 21, notebooks 09-01 and 09-05 and the technical report say what the rolling resistance of `crushdem` 0.11.0 does to small loaded spheres, and that
+  every particle run of this product so far was made with it (#193, DM-073).
 - Added: `make_emulator_fit.py` and the table it writes in the report (#193, #204). The study's emulators were fitted by a climb that stops below the maximum of the likelihood: with a longer one the
   region still nearly doubles when the spread between seeds is held, and the number of candidates in the acceptance box does not hold. No conclusion rests on that number, in the report or in notebook 09-05.
 - Added: `make_spin_step.py`, the equation of the step that keeps the spin of a loaded sphere and its table in the report (#193). A low restitution asks for a smaller step than the package's default: at the overlap
-  limit 28 of the 45 settings of the seven-parameter study and 27 of the 45 of the size-law study pass it, none does at half the step, and the product's three cases stay inside it.
+  limit the step of the case is too large for 28 of the 45 settings of the seven-parameter study and 27 of the 45 of the size-law study, half of it is too large for none, and the product's three cases stay inside the limit.
 - Added: `make_seed_replicates.py` (#193) writes the report's macros, tables and figure on the replicates over seeds from that document, and nothing while its
   result is pending or it repeats another study.
 

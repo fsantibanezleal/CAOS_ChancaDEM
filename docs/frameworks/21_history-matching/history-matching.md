@@ -161,8 +161,8 @@ the coarse feed and several hours at the fine one. The wave files are committed 
 
 ## Where it stops being valid
 
-- Every run used the rolling torque that depends on the time step, and only p4 was run at a smaller step. The other points of both studies are
-  what they are at theirs.
+- Every run used the rolling torque that depends on the time step, and only two of the settings were run at a smaller step: p4
+  and the calibration run w04-p4. The other points of both studies are what they are at theirs.
 - The two studies read each point on one run. The replicates measured what a seed is worth for wave 4 of the size-law study only; three
   runs per point give one pooled variance per feed and cannot show one that changes with the settings.
 - The region is a statement about emulators fitted to at most 36 runs in seven or eight dimensions. At a length scale near its lower
