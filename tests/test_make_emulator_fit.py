@@ -62,7 +62,18 @@ def test_the_report_s_sentences_on_the_longer_climb_hold_in_the_committed_macros
         assert 1.8 < n[f"{stem}RegionSpread"] / n[f"{stem}RegionRead"] < 2.0
         assert n[f"{stem}BoxRead"] > 0 and n[f"{stem}BoxSpread"] > 0
     assert n["LongerBoxSpread"] > 2 * n["BoxSpread"]
+    assert n["BelowRead"] == 100 and n["LongerBelowSpread"] < 60                      # the preference for low exponents is gone in the last row
+    scales = [n[f"{stem}Scale{key}"] for stem in ("", "Longer") for key in ("Read", "Spread")]
+    assert (n["ScaleLowest"], n["ScaleHighest"]) == (min(scales), max(scales)) and n["ScaleLowest"] > 1.5
+    assert n["ThroughputRead"] > 1.25 and n["NetPowerRead"] > 1.3                      # p4 was not expected in the box at the coarse feed
     assert n["ImpSpread"] <= gen.hm.THRESHOLD < n["LongerImpSpread"]
+
+
+def test_the_composition_of_the_box_is_read_on_its_own_candidates():
+    space = gen.hm.Space((gen.hm.Parameter("fracture_energy_scale", 1.0, 4.0, True, 1.0), gen.hm.Parameter("size_exponent", 1.0, 3.0, False, 2.0)))
+    got = gen.composition(space, np.array([[0.0, 0.1], [0.5, 0.4], [1.0, 0.9]]))
+    assert got == pytest.approx({"scale_low": 1.0, "scale_high": 4.0, "exponent_median": 1.8, "exponent_high": 2.8, "exponent_below": 200 / 3})
+    assert set(gen.composition(space, np.empty((0, 2))).values()) == {None}
 
 
 def test_adversarial_a_document_with_another_count_is_refused(docs):

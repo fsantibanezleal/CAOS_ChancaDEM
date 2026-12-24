@@ -72,12 +72,25 @@ def noise_only(region: hm.Region, v_sim: Mapping[str, float]) -> hm.Region:
     return replace(region, emulators=fits)
 
 
-def counts(region: hm.Region, u: np.ndarray, where: np.ndarray) -> dict:
+def composition(space: hm.Space, u: np.ndarray) -> dict:
+    """Which settings the candidates in the box are: the ends of their fracture energy scale, the median and the largest size exponent and the
+    percent of them below the released exponent. None for an empty box."""
+    if not len(u):
+        return dict.fromkeys(("scale_low", "scale_high", "exponent_median", "exponent_high", "exponent_below"))
+    at = {p.name: (p, p.to_value(u[:, i])) for i, p in enumerate(space.parameters)}
+    scale, (exponent, phi) = at["fracture_energy_scale"][1], at["size_exponent"]
+    return {"scale_low": float(scale.min()), "scale_high": float(scale.max()), "exponent_median": float(np.median(phi)), "exponent_high": float(phi.max()),
+            "exponent_below": 100 * float((phi < exponent.released).mean())}
+
+
+def counts(region: hm.Region, u: np.ndarray, where: np.ndarray, space: hm.Space) -> dict:
     keep = (region.implausibility(u) <= hm.THRESHOLD) & (region.screen.predict(u)[0] >= 0.0)
     ratios = [np.exp(region.emulators[j].predict(u)[0]) for j in hm.OUTPUTS]
-    return {"region": int(keep.sum()), "box": int((keep & hd.in_box(*ratios)).sum()),
+    box = keep & hd.in_box(*ratios)
+    return {"region": int(keep.sum()), "box": int(box.sum()), **composition(space, u[box]),
             "likelihood": region.emulators["throughput"].hyper["log_marginal_likelihood"],
-            "throughput": float(np.exp(region.emulators["throughput"].predict(where)[0][0])), "implausibility": float(region.implausibility(where)[0])}
+            "throughput": float(np.exp(region.emulators["throughput"].predict(where)[0][0])), "net_power": float(np.exp(region.emulators["net_power"].predict(where)[0][0])),
+            "implausibility": float(region.implausibility(where)[0])}
 
 
 def readings(study: Mapping, seeds: Mapping, starts: int = LONGER["starts"], iterations: int = LONGER["iterations"]) -> dict:
@@ -88,15 +101,15 @@ def readings(study: Mapping, seeds: Mapping, starts: int = LONGER["starts"], ite
     for key, _, _ in READINGS:
         region = hm.analyse(waves, space, WAVE, v_sim=v_sim if key == "with_spread" else None)
         out["runs"] = len(region.training_ids)
-        out["study"][key] = counts(region, u, where)
+        out["study"][key] = counts(region, u, where, space)
         said = seeds["region"][key]
         if (out["study"][key]["region"], out["study"][key]["box"]) != (said["non_implausible"], said["in_box"]):
             raise ValueError(f"the study's procedure gives {out['study'][key]} and the document states {said['non_implausible']} and {said['in_box']}")
-        out["longer"][key] = counts(refit(region, starts, iterations), u, where)
+        out["longer"][key] = counts(refit(region, starts, iterations), u, where, space)
         if key == "as_read":
             swapped = noise_only(region, v_sim)
-            out["noise_only"] = counts(swapped, u, where)["region"]
-            out["noise_only_with_term"] = counts(replace(swapped, v_sim=v_sim), u, where)["region"]
+            out["noise_only"] = counts(swapped, u, where, space)["region"]
+            out["noise_only_with_term"] = counts(replace(swapped, v_sim=v_sim), u, where, space)["region"]
     return out
 
 
@@ -111,7 +124,11 @@ def numbers(r: Mapping) -> str:
         for key, _, name in READINGS:
             c = r[procedure][key]
             lines += [(f"{stem}Region{name}", _count(c["region"])), (f"{stem}Box{name}", _count(c["box"])),
-                      (f"{stem}Imp{name}", f"{c['implausibility']:.2f}"), (f"{stem}Throughput{name}", f"{c['throughput']:.2f}")]
+                      (f"{stem}Imp{name}", f"{c['implausibility']:.2f}"), (f"{stem}Throughput{name}", f"{c['throughput']:.2f}"),
+                      (f"{stem}NetPower{name}", f"{c['net_power']:.2f}"), (f"{stem}Scale{name}", f"{c['scale_low']:.2f}"),
+                      (f"{stem}Exponent{name}", f"{c['exponent_median']:.2f}"), (f"{stem}Below{name}", f"{c['exponent_below']:.0f}")]
+    every = [r[procedure][key] for procedure in ("study", "longer") for key, _, _ in READINGS]
+    lines += [("ScaleLowest", f"{min(c['scale_low'] for c in every):.2f}"), ("ScaleHighest", f"{max(c['scale_low'] for c in every):.2f}")]
     return "\n".join(f"\\newcommand{{\\emf{name}}}{{{value}}}" for name, value in lines)
 
 
@@ -121,12 +138,13 @@ def table(r: Mapping) -> str:
                              ("longer", f"{LONGER['starts']} starts of {LONGER['iterations']} steps")):
         for key, reading, _ in READINGS:
             c = r[procedure][key]
-            rows.append([words, reading, f"${c['likelihood']:.3f}$", f"${_count(c['region'])}$", f"${_count(c['box'])}$", f"${c['throughput']:.2f}$",
+            rows.append([words, reading, f"${c['likelihood']:.3f}$", f"${_count(c['region'])}$", f"${_count(c['box'])}$", f"${c['scale_low']:.2f}$",
+                         f"${c['exponent_median']:.2f}$", f"${c['throughput']:.2f}$",
                          f"${c['implausibility']:.2f}$"])
             words = ""
-    head = ["Climb of the likelihood", "Reading", r"$\ln L$, throughput", "non-implausible", "in the box", "throughput", "implausibility"]
-    return mt.tabular("@{}l l r r r r r@{}", head, rows, r" & & & \multicolumn{2}{c}{candidates} & \multicolumn{2}{c}{" + POINT + r" at $63/52$~mm} \\"
-                      r" \cmidrule(lr){4-5}\cmidrule(l){6-7}")
+    head = ["Climb of the likelihood", "Reading", r"$\ln L$, throughput", "non-implausible", "in the box", "lowest $s$", "median $\\phi$", "throughput", "implausibility"]
+    return mt.tabular("@{}l l r r r r r r r@{}", head, rows, r" & & & \multicolumn{2}{c}{candidates} & \multicolumn{2}{c}{those in the box} & \multicolumn{2}{c}{" + POINT + r" at $63/52$~mm} \\"
+                      r" \cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}")
 
 
 def main() -> None:

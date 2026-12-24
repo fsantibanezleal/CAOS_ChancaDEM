@@ -233,6 +233,25 @@ def _committed() -> dict:
     return json.loads(COMMITTED.read_text(encoding="utf-8"))
 
 
+def test_the_calibration_runs_that_stay_in_the_box_with_every_seed_are_named(run, rolling):
+    doc = _committed()
+    box = doc["thresholds"]["calibration_box"]
+    feed = next(f for f in doc["feeds"] if f["feed_class"] == "63/52")
+    inside = {p["id"]: [r["ratios"] is not None and r["emulator_entry"] in gen.ENTERED and all(box[q][0] <= r["ratios"][q] <= box[q][1] for q in box) for r in p["runs"]]
+              for p in feed["points"]}
+    m = run(doc, rolling)[1]
+    assert m["hmsCalBoxEvery"] == "w04-p0" and [k for k, v in inside.items() if any(v)] == ["p0"] and all(inside["p0"])
+    assert (m["hmsCalBoxNSome"], m["hmsCalBoxNOthers"]) == ("0", "8")
+    # planted: one seed of the point leaves the box, and nothing is left that every seed holds
+    next(p for p in feed["points"] if p["id"] == "p0")["runs"][1]["ratios"]["throughput"] = box["throughput"][1] + 0.01
+    m = run(doc, rolling)[1]
+    assert (m["hmsCalBoxNEvery"], m["hmsCalBoxNSome"]) == ("0", "1") and "hmsCalBoxTLo" not in m
+
+
+def test_a_change_that_rounds_to_zero_has_no_sign():
+    assert [gen.signed(x) for x in (-0.0004, 0.0004, -0.0006, 0.191)] == ["0.000", "0.000", "-0.001", "+0.191"]
+
+
 def test_the_rolling_table_and_macros_are_the_package_records(run, rolling):
     tables, m = run(_committed(), rolling)
     rows = [r for r in rolling["readings"] if r["point"] == "strong"]

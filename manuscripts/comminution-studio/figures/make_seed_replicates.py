@@ -195,6 +195,35 @@ def wall_numbers(doc: dict) -> list[str]:
     return m
 
 
+def signed(x: float) -> str:
+    """A change with its sign and three decimals; one that rounds to zero has no sign."""
+    s = f"{x:+.3f}"
+    return "0.000" if float(s) == 0 else s
+
+
+def calibration_numbers(doc: dict) -> list[str]:
+    """What the replicates say of the calibration runs of the wave against the box of clause 1: the runs inside it with every seed and the ends of their
+    ratios, and how many of the others enter it with any seed."""
+    box = doc["thresholds"]["calibration_box"]
+    feed = next((f for f in doc["feeds"] if f["feed_class"] == "63/52"), None)
+    if feed is None:
+        return []
+    inside = {p["id"]: [bool(r["emulator_entry"] in ENTERED and all(box[q][0] <= r["ratios"][q] <= box[q][1] for q in ("throughput", "net_power"))) for r in p["runs"]]
+              for p in feed["points"]}
+    every = [k for k, v in inside.items() if all(v)]
+    m: list[str] = []
+    _mac(m, "hmsCalBoxEvery", _names([f"w04-{k}" for k in every]))
+    _mac(m, "hmsCalBoxNEvery", len(every))
+    _mac(m, "hmsCalBoxNSome", sum(any(v) and not all(v) for v in inside.values()))
+    _mac(m, "hmsCalBoxNOthers", len(inside) - len(every))
+    for q, (stem, _) in QUANTITY.items():
+        x = [r["ratios"][q] for p in feed["points"] if p["id"] in every for r in p["runs"]]
+        if x:
+            _mac(m, f"hmsCalBox{stem}Lo", f"{min(x):.2f}")
+            _mac(m, f"hmsCalBox{stem}Hi", f"{max(x):.2f}")
+    return m
+
+
 def rolling_numbers(rows: list[dict]) -> list[str]:
     """\\hmsRoll<law><feed><share><quantity>: the ratio of the mean and, below the step of the case, its change, standard error and reading."""
     m: list[str] = []
@@ -206,7 +235,7 @@ def rolling_numbers(rows: list[dict]) -> list[str]:
                 continue
             _mac(m, stem + letter, f"{e['mean_ratio']:.2f}")
             if e["reading"] is not None:
-                _mac(m, f"{stem}Change{letter}", f"{e['change']:+.3f}")
+                _mac(m, f"{stem}Change{letter}", signed(e["change"]))
                 _mac(m, f"{stem}Se{letter}", f"{e['standard_error']:.3f}")
                 _mac(m, f"{stem}Reads{letter}", e["reading"])
     return m
@@ -218,7 +247,7 @@ def tab_rolling(rows: list[dict]) -> None:
         def cell(q: str) -> list[str]:
             e = r[q]
             return [mt.DASH if e["mean_ratio"] is None else f"${e['mean_ratio']:.2f}$",
-                    mt.DASH if e["reading"] is None else f"${e['change']:+.3f}$ (${e['standard_error']:.3f}$), {e['reading']}"]
+                    mt.DASH if e["reading"] is None else f"${signed(e['change'])}$ (${e['standard_error']:.3f}$), {e['reading']}"]
         key = (r["feed_class"], r["law"])
         out.append([("\\midrule " if last and last != key else "") + r["feed_class"], LAW[r["law"]][1], f"${r['step_share']:g}$", f"{r['completed']} of {r['seeds']}", *cell("throughput"), *cell("net_power")])
         last = key
@@ -320,7 +349,7 @@ def numbers(doc: dict) -> list[str]:
     if c:
         _mac(m, "hmsConfirmMeet", _names(c["points_meeting"]))
         _mac(m, "hmsNConfirmMeet", len(c["points_meeting"]))
-    return m + check_numbers(doc) + rolling_numbers(rolling(doc)) + weak_numbers() + wall_numbers(doc)
+    return m + calibration_numbers(doc) + check_numbers(doc) + rolling_numbers(rolling(doc)) + weak_numbers() + wall_numbers(doc)
 
 
 def _sci(x: float) -> str:
