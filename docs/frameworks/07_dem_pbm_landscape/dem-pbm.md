@@ -161,8 +161,14 @@ its feed and carry the decision `imposed`, not judged; its three net powers and 
   replaces it with a fixed progeny set that the paper fitted to the product of its own jaw tests (page 7), whereas `crushdem`
   uses the energy-based model of Tavares with an ore derived from the paper's single-particle tests. The document lists what the
   comparison cannot settle, each with its place in the paper: how the batch was fed is not stated, the plates are toothed and are
-  modelled flat, where the throw is measured is not stated, the nip angle is not given, and the particles are spheres. Which of
-  them accounts for the departure is not isolated by this document.
+  modelled flat, where the throw is measured is not stated, the nip angle is not printed and is assumed, and the particles are
+  spheres. Which of them accounts for the departure is not isolated by this document.
+- **The simulated chamber is not the one the paper draws.** The paper prints no angle, plate height or pivot, but its section of the
+  machine (Fig. 3, page 4) and its view of the simulated swing plate (Fig. 8b) can be scaled by the printed openings. They show
+  plates about 32 degrees apart with the jaw open and 35 with it closed, 220 mm high, both grooved, with the lower part of the
+  swing plate curved away from the fixed one and the pivot behind the plate. The smallest distance between the plates goes from
+  about 4.0 mm to 13.6 mm, where the simulated chamber opens to 17.5 mm; all the measured product passes 13.2 mm. The three cases
+  here have two flat plates at the assumed 20 degrees. A pixel of the drawing is 0.9 mm.
 
 Reproduce: `python data-pipeline/run.py dem --runs <folder> --jobs 3` in `.venv-pipeline` (guide
 [01](../../guides/01_precompute-pipeline.md), which gives the wall times of the nine runs at each release: they are hours).

@@ -598,7 +598,7 @@
           }
         }
       ],
-      "description": "What the comparison cannot settle, one object per limit, each of the five codes once and in this order: how the batch was fed is not stated (feed_protocol_not_stated); the plates are toothed and are modelled flat (plates_toothed_modelled_flat); where the throw is measured is not stated (throw_reference_not_stated); the nip angle is not given (nip_angle_assumed); the particles are spheres (spheres)."
+      "description": "What the comparison cannot settle, one object per limit, each of the five codes once and in this order: how the batch was fed is not stated (feed_protocol_not_stated); the plates are toothed and are modelled flat (plates_toothed_modelled_flat); where the throw is measured is not stated (throw_reference_not_stated); the nip angle is not printed and is assumed, and the chamber the paper draws is not the simulated one (nip_angle_assumed); the particles are spheres (spheres)."
     },
     "third_case": {
       "type": "object",

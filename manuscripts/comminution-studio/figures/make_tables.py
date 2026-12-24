@@ -1849,7 +1849,7 @@ def tab_dem_results() -> None:
 
     # --- the limits -----------------------------------------------------------------------------------------------------
     limit_name = {"feed_protocol_not_stated": "How the batch was fed is not stated", "plates_toothed_modelled_flat": "The plates are toothed and are modelled flat",
-                  "throw_reference_not_stated": "Where the throw is measured is not stated", "nip_angle_assumed": "The nip angle is not given and is assumed",
+                  "throw_reference_not_stated": "Where the throw is measured is not stated", "nip_angle_assumed": "No nip angle is printed, one is assumed, and the drawn chamber is another",
                   "spheres": "The particles are spheres"}
     lrows = [[limit_name[x["code"]], r"\texttt{" + breakable(tex(x["code"])) + "}", tex(x["source"])] for x in d["limits"]]
     write("tab-dem-limits", tabular("@{}L{0.22\\textwidth} L{0.20\\textwidth} L{0.52\\textwidth}@{}", ["What the comparison cannot settle", "Code in the document", "Source, as the document states it"], lrows))

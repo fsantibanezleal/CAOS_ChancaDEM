@@ -18,6 +18,8 @@ open industrial data.
   them. `history_match.fit_gp` and `analyse` take that spread as an option; without it their results are bit-for-bit the same.
 - Added: `run.py seed-replicates --document` (#193, DM-064 to DM-066) writes `dem/seed-replicates.json`, the readings of the replicates over seeds with
   every run they rest on (contract `dem-seed-replicates` 1.0.0); the index lists it when it exists and readiness states it.
+- Changed: the documents, the App and the technical report say that the chamber the source paper draws is not the simulated one (#197). The paper prints no nip angle; its section of the
+  machine shows plates 32 to 35 degrees apart, partly curved and grooved, where every run so far has two flat plates at an assumed 20 degrees, and both history matchings searched 15 to 25.
 - Added: `make_seed_replicates.py` (#193) writes the report's macros, tables and figure on the replicates over seeds from that document, and nothing while its
   result is pending or it repeats another study.
 

@@ -111,6 +111,9 @@ the coarse feed and several hours at the fine one. The wave files are committed 
   bound they cannot map an output, and the region is then wider than the measurement warrants.
 - The discrepancy variances and the cutoff are choices, not measurements. The technical report varies both.
 - One laboratory jaw, one ore, three feeds. Nothing here is about a plant machine.
+- One chamber: two flat plates, 15 to 25 degrees apart. The paper prints no angle, and its section of the machine draws the plates 32 to
+  35 degrees apart with the lower part of the swing plate curved ([card 07](../07_dem_pbm_landscape/dem-pbm.md)). A setting ruled out
+  here is ruled out for the simulated chamber, not for the machine.
 
 ## What it is not
 
