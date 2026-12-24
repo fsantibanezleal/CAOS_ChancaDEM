@@ -30,6 +30,8 @@ open industrial data.
   every particle run so far was made with it (#193, DM-073).
 - Added: `make_emulator_fit.py` and the table it writes in the report (#193, #204). The study's emulators were fitted by a climb that stops below the maximum of the likelihood: with a longer one the
   region still nearly doubles when the spread between seeds is held, and the number of candidates in the acceptance box does not hold. No conclusion rests on that number, in the report or in notebook 09-05.
+- Added: `make_spin_step.py`, the equation of the step that keeps the spin of a loaded sphere and its table in the report (#193). A low restitution asks for a smaller step than the package's default: at the overlap
+  limit 28 of the 45 settings of the seven-parameter study and 27 of the 45 of the size-law study pass it, none does at half the step, and the product's three cases stay inside it.
 - Added: `make_seed_replicates.py` (#193) writes the report's macros, tables and figure on the replicates over seeds from that document, and nothing while its
   result is pending or it repeats another study.
 
