@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-run.schema.json",
   "title": "DemRun",
-  "description": "Catalog row dem-run 4.0.1: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
+  "description": "Catalog row dem-run 4.0.2: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -598,7 +598,7 @@
           }
         }
       ],
-      "description": "What the comparison cannot settle, one object per limit, each of the five codes once and in this order: how the batch was fed is not stated (feed_protocol_not_stated); the plates are toothed and are modelled flat (plates_toothed_modelled_flat); where the throw is measured is not stated (throw_reference_not_stated); the nip angle is not given (nip_angle_assumed); the particles are spheres (spheres)."
+      "description": "What the comparison cannot settle, one object per limit, each of the five codes once and in this order: how the batch was fed is not stated (feed_protocol_not_stated); the plates are toothed and are modelled flat (plates_toothed_modelled_flat); where the throw is measured is not stated (throw_reference_not_stated); the nip angle is not printed and is assumed, and the chamber the paper draws is not the simulated one (nip_angle_assumed); the particles are spheres (spheres)."
     },
     "third_case": {
       "type": "object",

@@ -54,6 +54,41 @@ export function historyMatchLayoutProblems(m) {
 }
 
 /**
+ * DM-067: the card of the replicates over seeds holds inside itself: each of its charts and every column of each of its tables lies between the
+ * card's left and right edges, and no table scrolls sideways.
+ * @param {{ card: Box, charts: { id: string, box: Box }[], tables: { id: string, columns: { name: string, left: number, right: number }[], wrapper: { scrollWidth: number, clientWidth: number } }[] }} m
+ * @returns {string[]}
+ */
+export function seedsLayoutProblems(m) {
+  const out = [];
+  const outside = (b) => b.left < m.card.left - TOL || b.right > m.card.right + TOL;
+  if (m.charts.length === 0) out.push('no chart of the replicates was measured');
+  for (const c of m.charts) if (outside(c.box)) out.push(`the chart "${c.id}" of the replicates lies outside its card (${Math.round(c.box.left)} to ${Math.round(c.box.right)} px)`);
+  if (m.tables.length === 0) out.push('no table of the replicates was measured');
+  for (const t of m.tables) {
+    for (const c of t.columns) if (outside(c)) out.push(`the column "${c.name}" of the table "${t.id}" lies outside its card (${Math.round(c.left)} to ${Math.round(c.right)} px)`);
+    if (t.wrapper.scrollWidth > t.wrapper.clientWidth + TOL) out.push(`the table "${t.id}" scrolls sideways (${t.wrapper.scrollWidth} px of content in ${t.wrapper.clientWidth} px)`);
+  }
+  return out;
+}
+
+/**
+ * DM-067: pressing the other held-out feed changes both charts: each is on the pressed feed and draws other marks than before.
+ * @param {{ id: string, feed: string, marks: string }[]} before
+ * @param {{ id: string, feed: string, marks: string }[]} after
+ * @param {string} pressed
+ * @returns {string[]}
+ */
+export function seedsChangeProblems(before, after, pressed) {
+  const out = [];
+  for (const b of before) {
+    const a = after.find((c) => c.id === b.id);
+    if (!a || a.feed !== pressed || a.marks === b.marks) out.push(`the chart "${b.id}" did not change to the feed ${pressed}`);
+  }
+  return out;
+}
+
+/**
  * B3: no two labels of one axis overlap (the boxes of the tick labels, in one coordinate system).
  * @param {{ text: string, left: number, right: number, top: number, bottom: number }[]} labels
  * @returns {string[]}

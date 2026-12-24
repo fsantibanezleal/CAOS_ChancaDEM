@@ -1,0 +1,180 @@
+{
+ "schema": "chancadem.hm.step-check/v1",
+ "wave": 4,
+ "feed_class": "31.5/26.5",
+ "source": "wave-04-31.5-26.5.json",
+ "crushdem": "0.11.0",
+ "parameters": [
+  {
+   "name": "fracture_energy_scale",
+   "low": 0.5,
+   "high": 8.0,
+   "log": true,
+   "released": 1.0
+  },
+  {
+   "name": "damage_gamma",
+   "low": 0.875,
+   "high": 14.0,
+   "log": true,
+   "released": 3.5
+  },
+  {
+   "name": "restitution_ore_ore",
+   "low": 0.1,
+   "high": 0.6,
+   "log": false,
+   "released": 0.35
+  },
+  {
+   "name": "restitution_ore_steel",
+   "low": 0.1,
+   "high": 0.6,
+   "log": false,
+   "released": 0.37
+  },
+  {
+   "name": "rolling_friction_scale",
+   "low": 0.0,
+   "high": 4.0,
+   "log": false,
+   "released": 1.0
+  },
+  {
+   "name": "throw_m",
+   "low": 0.006,
+   "high": 0.012,
+   "log": false,
+   "released": 0.01
+  },
+  {
+   "name": "nip_angle_deg",
+   "low": 15.0,
+   "high": 25.0,
+   "log": false,
+   "released": 20.0
+  },
+  {
+   "name": "size_exponent",
+   "low": 1.3,
+   "high": 2.3,
+   "log": false,
+   "released": 1.82
+  }
+ ],
+ "measured": {
+  "feed_class": "31.5/26.5",
+  "throughput_kg_h": 937.1623999999999,
+  "throughput_noise_kg_h": 0.7631999999999834,
+  "net_power_kw": 0.16555,
+  "net_power_noise_kw": 9.999999999998899e-05,
+  "net_power_source": "Fig. 14b, p. 12: the marker at the 31.5/26.5 mm feed (mean size 29 mm), the mean of two digitisation passes",
+  "v_obs": {
+   "throughput": 6.632038086235042e-07,
+   "net_power": 3.648729179552338e-07
+  },
+  "v_disc": {
+   "throughput": 0.010000000000000002,
+   "net_power": 0.0225
+  }
+ },
+ "failed_run_rule": "2026-12-12-choke-screen",
+ "step_share": 0.5,
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "points": [
+  "w04-31.5-26.5-p4"
+ ],
+ "runs": [
+  {
+   "id": "w04-31.5-26.5-p4",
+   "seed": 1,
+   "values": {
+    "fracture_energy_scale": 5.501188293051102,
+    "damage_gamma": 12.331418297985145,
+    "restitution_ore_ore": 0.13887854232063143,
+    "restitution_ore_steel": 0.5851019989830893,
+    "rolling_friction_scale": 3.9485789846224018,
+    "throw_m": 0.011230282875294526,
+    "nip_angle_deg": 22.50818640807201,
+    "size_exponent": 2.1133361334301553
+   },
+   "key": "8b7fb9cd2cf08fcca7e1eae6c243a061e2807db24978cd9f5efa038bc955a2a8",
+   "origin": "loaded",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1523.7510502536281,
+   "net_power_whole_run_kw": 0.51103646296115,
+   "wall_s": 3319.4089793000603,
+   "passed_share": 0.9999286121683081,
+   "emulator_entry": "complete",
+   "rerun": null,
+   "ratios": {
+    "throughput": 1.6259199582202917,
+    "net_power": 3.086901014564482,
+    "energy": 1.8985565672884408
+   }
+  },
+  {
+   "id": "w04-31.5-26.5-p4",
+   "seed": 2,
+   "values": {
+    "fracture_energy_scale": 5.501188293051102,
+    "damage_gamma": 12.331418297985145,
+    "restitution_ore_ore": 0.13887854232063143,
+    "restitution_ore_steel": 0.5851019989830893,
+    "rolling_friction_scale": 3.9485789846224018,
+    "throw_m": 0.011230282875294526,
+    "nip_angle_deg": 22.50818640807201,
+    "size_exponent": 2.1133361334301553
+   },
+   "key": "536c7bdef9b7014492ae877a4191ac0f16f37989c2a94bab916bee6dbd047ed8",
+   "origin": "loaded",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1520.695906740283,
+   "net_power_whole_run_kw": 0.4942482551511898,
+   "wall_s": 3247.431167199975,
+   "passed_share": 0.9999999999999977,
+   "emulator_entry": "complete",
+   "rerun": null,
+   "ratios": {
+    "throughput": 1.6226599645272612,
+    "net_power": 2.9854923295148885,
+    "energy": 1.8398755098297312
+   }
+  },
+  {
+   "id": "w04-31.5-26.5-p4",
+   "seed": 3,
+   "values": {
+    "fracture_energy_scale": 5.501188293051102,
+    "damage_gamma": 12.331418297985145,
+    "restitution_ore_ore": 0.13887854232063143,
+    "restitution_ore_steel": 0.5851019989830893,
+    "rolling_friction_scale": 3.9485789846224018,
+    "throw_m": 0.011230282875294526,
+    "nip_angle_deg": 22.50818640807201,
+    "size_exponent": 2.1133361334301553
+   },
+   "key": "75a361b04a48633432477bb4a63fa13defefea22b436a4ebcefbf33b210bc50b",
+   "origin": "loaded",
+   "status": "complete",
+   "error": null,
+   "throughput_whole_run_kg_h": 1541.145937034864,
+   "net_power_whole_run_kw": 0.5527904252650027,
+   "wall_s": 3291.7809764998965,
+   "passed_share": 0.9999999999999964,
+   "emulator_entry": "complete",
+   "rerun": null,
+   "ratios": {
+    "throughput": 1.644481188142913,
+    "net_power": 3.3391146195409402,
+    "energy": 2.030497304327178
+   }
+  }
+ ]
+}

@@ -11,8 +11,8 @@
 import { PlotCard, useShellLang, useWorkbenchState, type BiText } from '@fasl-work/caos-app-shell';
 import { UPlotChart } from '@fasl-work/caos-app-shell/chart';
 import { useMemo, useState, type ReactNode } from 'react';
-import { DEM_HISTORY_MATCH_SIZE_LAW_PATH, loadDemHistoryMatch, loadDemHistoryMatchSizeLaw, useArtifact, type Loaded } from '../api/artifacts';
-import type { DemHistoryMatch, Readiness } from '../lib/contract.types';
+import { DEM_HISTORY_MATCH_SIZE_LAW_PATH, DEM_SEED_REPLICATES_PATH, loadDemHistoryMatch, loadDemHistoryMatchSizeLaw, loadDemSeedReplicates, useArtifact, type Loaded } from '../api/artifacts';
+import type { DemHistoryMatch, DemSeedReplicates, Readiness } from '../lib/contract.types';
 import { NoteLine } from '../readiness/ReadinessNote';
 import { viewState } from '../readiness/readiness';
 import { ChartCallouts } from './callouts';
@@ -39,6 +39,7 @@ import {
   type RatioPlane,
   type RowState,
 } from './demHistoryMatchModel';
+import { SeedReplicatesCard } from './demSeedReplicates';
 import { useNum, useT, useView } from './shared';
 
 const pick = (t: { en: string; es: string }, lang: 'en' | 'es'): string => t[lang];
@@ -478,9 +479,10 @@ function StudyControl({ studies, study, onPick }: { studies: { id: Study; doc: D
 /**
  * The section for the loaded documents: four cards when one is there, the readiness state of its row and nothing drawn when none is. The size-law
  * study's document (`sizeLaw`, undefined when the case index does not list it) is the default study; with both, a control chooses; with only one,
- * that study stands alone; a size-law document that cannot be read is said so and the seven-parameter study stays.
+ * that study stands alone; a size-law document that cannot be read is said so and the seven-parameter study stays. The replicates over seeds
+ * (`seeds`, undefined when the index does not list them) add their card after the held-out card when they repeat the study shown (DM-067).
  */
-export function HistoryMatchSection({ history, sizeLaw, initialStudy, readiness }: { history: Loaded<DemHistoryMatch>; sizeLaw?: Loaded<DemHistoryMatch>; initialStudy?: Study; readiness: Readiness | null | undefined }) {
+export function HistoryMatchSection({ history, sizeLaw, seeds, initialStudy, readiness }: { history: Loaded<DemHistoryMatch>; sizeLaw?: Loaded<DemHistoryMatch>; seeds?: Loaded<DemSeedReplicates>; initialStudy?: Study; readiness: Readiness | null | undefined }) {
   const lang = useShellLang();
   const t = useT();
   const [picked, setPicked] = useState<Study>(initialStudy ?? 'size-law');
@@ -525,8 +527,32 @@ export function HistoryMatchSection({ history, sizeLaw, initialStudy, readiness 
       <RegionCard key={`r-${current.id}`} doc={doc} />
       <PlaneCard key={`p-${current.id}`} doc={doc} />
       <HeldOutCard key={`h-${current.id}`} doc={doc} />
+      <Seeds seeds={seeds} study={current.id} />
     </div>
   );
+}
+
+/** The replicates over seeds: the card for the study they repeat, one line while they load or when they cannot be read, nothing when not listed. */
+function Seeds({ seeds, study }: { seeds?: Loaded<DemSeedReplicates>; study: Study }) {
+  const lang = useShellLang();
+  const t = useT();
+  if (seeds === undefined) return null;
+  if (seeds.state === 'loading') {
+    return (
+      <p className="caos-pending" data-state="loading" data-seeds-loading="">
+        {t('Loading the replicates over seeds', 'Cargando las réplicas con distintas semillas')}
+      </p>
+    );
+  }
+  if (seeds.state !== 'ready') {
+    return (
+      <p className="caos-pending" data-seeds-missing="" data-state="unavailable" role={seeds.state === 'error' ? 'alert' : undefined}>
+        {t('The replicates over seeds are not available yet: ', 'Las réplicas con distintas semillas aún no están disponibles: ')}
+        {seeds.state === 'unavailable' ? bareReason(seeds.reason, lang) : <Q>{seeds.error.replace(/^Error:\s*/, '')}</Q>}
+      </p>
+    );
+  }
+  return seeds.data.study === study ? <SeedReplicatesCard doc={seeds.data} /> : null;
 }
 
 /** The reason of the loader without the path it prefixes it with, so the sentence reads once. */
@@ -535,10 +561,12 @@ function bareReason(reason: { en: string; es: string }, lang: 'en' | 'es'): stri
 }
 
 /** The section of the App's view: loads the documents through the case index and the readiness, and says why when it cannot; the size-law document only when the index lists it; a test hands the loaded documents in. */
-export function HistoryMatch({ readiness, history, sizeLaw }: { readiness: Readiness | null | undefined; history?: Loaded<DemHistoryMatch>; sizeLaw?: Loaded<DemHistoryMatch> }) {
+export function HistoryMatch({ readiness, history, sizeLaw, seeds }: { readiness: Readiness | null | undefined; history?: Loaded<DemHistoryMatch>; sizeLaw?: Loaded<DemHistoryMatch>; seeds?: Loaded<DemSeedReplicates> }) {
   const { index } = useView();
   const loaded = useArtifact<DemHistoryMatch>((signal) => (index ? loadDemHistoryMatch(index, signal) : new Promise<DemHistoryMatch>(() => undefined)), [index]);
   const listed = index?.files.includes(DEM_HISTORY_MATCH_SIZE_LAW_PATH) ?? false;
   const loadedSizeLaw = useArtifact<DemHistoryMatch>((signal) => (index && listed ? loadDemHistoryMatchSizeLaw(index, signal) : new Promise<DemHistoryMatch>(() => undefined)), [index, listed]);
-  return <HistoryMatchSection history={history ?? loaded} sizeLaw={sizeLaw ?? (listed ? loadedSizeLaw : undefined)} readiness={readiness} />;
+  const seedsListed = index?.files.includes(DEM_SEED_REPLICATES_PATH) ?? false;
+  const loadedSeeds = useArtifact<DemSeedReplicates>((signal) => (index && seedsListed ? loadDemSeedReplicates(index, signal) : new Promise<DemSeedReplicates>(() => undefined)), [index, seedsListed]);
+  return <HistoryMatchSection history={history ?? loaded} sizeLaw={sizeLaw ?? (listed ? loadedSizeLaw : undefined)} seeds={seeds ?? (seedsListed ? loadedSeeds : undefined)} readiness={readiness} />;
 }

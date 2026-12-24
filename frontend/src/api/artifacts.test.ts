@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CaseIndex, DemRun, Readiness, ReadinessEntry } from '../lib/contract.types';
 import { resetReadiness } from '../readiness/readiness';
-import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadHp500Loo, loadHp500Subspace, loadModelMetrics, loadSurrogate } from './artifacts';
+import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadDemSeedReplicates, DEM_SEED_REPLICATES_PATH, loadHp500Loo, loadHp500Subspace, loadModelMetrics, loadSurrogate } from './artifacts';
 
 // the product version, read from VERSION like the build does, never written here
 const VERSION = readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim();
@@ -204,5 +204,24 @@ describe('the particle-simulation document and its replay files', () => {
     const e = await loadDemFrames(index(['dem/jaw-lab.json']), coarse).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(ArtifactUnavailable);
     expect(asked.some((u) => u.includes('.frames.bin'))).toBe(false);
+  });
+});
+
+// ---- the replicates over seeds (catalog row dem-seed-replicates) ----
+describe('the replicates over seeds document', () => {
+  const planted = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/seed-replicates-planted.json', import.meta.url), 'utf8')) as { schema: string };
+  it('is read through the index from its path', async () => {
+    expect(DEM_SEED_REPLICATES_PATH).toBe('dem/seed-replicates.json');
+    host({ 'readiness.json': readiness(row('dem-seed-replicates', 'available')), 'dem/seed-replicates.json': planted });
+    await expect(loadDemSeedReplicates(index(['dem/seed-replicates.json']))).resolves.toMatchObject({ schema: planted.schema });
+  });
+  it('adversarial: a document the readiness marks missing or the index does not declare is never asked for', async () => {
+    let asked = host({ 'readiness.json': readiness(row('dem-seed-replicates', 'missing', { en: 'not built', es: 'no se generó' })), 'dem/seed-replicates.json': planted });
+    const e = await loadDemSeedReplicates(index(['dem/seed-replicates.json'])).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ArtifactUnavailable);
+    expect((e as ArtifactUnavailable).reason.es).toContain('no se generó');
+    asked = host({ 'readiness.json': readiness(row('dem-seed-replicates', 'available')), 'dem/seed-replicates.json': planted });
+    await expect(loadDemSeedReplicates(index([]))).rejects.toBeInstanceOf(ArtifactUnavailable);
+    expect(asked.some((u) => u.includes('seed-replicates.json'))).toBe(false);
   });
 });

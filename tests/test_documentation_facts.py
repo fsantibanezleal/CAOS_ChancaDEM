@@ -5,6 +5,7 @@ text, so a check that reads nothing cannot pass."""
 from __future__ import annotations
 
 import json
+import math
 import re
 from pathlib import Path
 
@@ -127,6 +128,33 @@ def history_table_problems(page: str, documents: list[dict]) -> list[str]:
     return [f"{row[0]}: {row[1:]}, and the documents say {cells}" for row, cells in zip(rows, want, strict=True) if row[1:] != cells]
 
 
+def seed_table_problems(page: str, document: dict) -> list[str]:
+    """The cells of the same card's table on the replicates over seeds that are not what their document states."""
+    order = ("63/52", "31.5/26.5", "16/13.2")
+    feeds = {f["feed_class"]: f for f in document["feeds"]}
+
+    def pair(ratios: dict, *names: str) -> str:
+        return ", ".join(f"{ratios[n]:.2f}" for n in names)
+
+    def named(feed: str, key: str) -> str:
+        return "not read" if feeds[feed]["kind"] == "calibration" else ", ".join(p["id"] for p in feeds[feed]["points"] if p[key]) or "none"
+
+    def of(feed_rows: list[dict], feed: str, point: str) -> dict | None:
+        return next((p["mean_ratios"] for f in feed_rows if f["feed_class"] == feed for p in f["points"] if p["id"] == point), None)
+
+    (point,) = document["confirmation"]["points_meeting"]
+    new, half = document["confirmation"]["feeds"], document["step_check"]["feeds"]
+    at_the_step = [document["calibration_check"], *(f for f in document["feeds"] if f["kind"] != "calibration")]
+    want = [[f"{math.exp(feeds[f]['spread'][q]['sd']):.3f}" for f in order] for q in ("throughput", "net_power")]
+    want += [[named(f, key) for f in order] for key in ("meets_on_mean", "seeds_disagree")]
+    for rows_of, names in ((new, ("throughput", "energy")), (at_the_step, ("throughput", "net_power")), (half, ("throughput", "net_power"))):
+        means = [of(rows_of, f, point) for f in order]
+        want.append(["not read" if m is None else pair(m, *names) for m in means])
+    rows = table(page, "| Reading | 63/52 mm |")
+    assert len(rows) == len(want), f"{len(rows)} rows, {len(want)} expected"
+    return [f"{row[0]}: {row[1:]}, and the document says {cells}" for row, cells in zip(rows, want, strict=True) if row[1:] != cells]
+
+
 # --- RM-016: the versions ----------------------------------------------------------------------------------------------------------------
 
 
@@ -203,6 +231,19 @@ def test_adversarial_a_point_added_to_a_document_is_reported_by_the_history_matc
     documents[0]["verdict"]["result"] = "accepted"
     problems = history_table_problems(read("docs/frameworks/21_history-matching/history-matching.md"), documents)
     assert [p.split(":")[0] for p in problems] == ["Points that meet clause 2 at 16/13.2 mm", "Result"]
+
+
+def test_the_history_matching_card_shows_what_the_replicates_document_states():
+    document = json.loads(read("data/derived/dem/seed-replicates.json"))
+    assert seed_table_problems(read("docs/frameworks/21_history-matching/history-matching.md"), document) == []
+
+
+def test_adversarial_a_changed_step_check_is_reported_by_the_history_matching_card():
+    document = json.loads(read("data/derived/dem/seed-replicates.json"))
+    document["step_check"]["feeds"][0]["points"][0]["mean_ratios"]["throughput"] = 1.42
+    document["feeds"][2]["points"][4]["seeds_disagree"] = False
+    problems = seed_table_problems(read("docs/frameworks/21_history-matching/history-matching.md"), document)
+    assert [p.split(":")[0] for p in problems] == ["Points whose answer changes with the seed", "p4 with half the time step, T and P"]
 
 
 # --- the manuscripts (RM-019) ---------------------------------------------------------------------------------------------------------------

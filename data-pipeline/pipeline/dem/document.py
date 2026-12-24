@@ -1,4 +1,4 @@
-"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 4.0.1): the measurement, the particle simulation
+"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 4.0.2): the measurement, the particle simulation
 of the product's case, of the second case and of the third case, and the population balance at the three operating points, with their
 verdicts, the model of each case as the package returns it (how it feeds included) and what the comparison cannot settle (DM-003 to DM-008,
 DM-019, DM-020, DM-032, DM-033; D1 of #119, C1 of #125).
@@ -415,7 +415,11 @@ def _limits(case, product_settings, second_settings) -> list[dict]:
                    "own simulation came from the maker's manual and measurements of the wear surfaces (section 2.4, p. 6); the package models "
                    "both plates of its jaw as flat planes"},
         {"code": "throw_reference_not_stated", "source": f"Table 2, p. 3: {machine['throw_interpretation']}"},
-        {"code": "nip_angle_assumed", "source": f"{nip} (in the package's jaw the nip angle fixes the height of the plates)"},
+        {"code": "nip_angle_assumed",
+         "source": f"{nip} (in the package's jaw the nip angle fixes the height of the plates). The paper prints no angle, but its section of the "
+                   "machine (Fig. 3, p. 4), scaled by the printed openings, draws the plates about 32 degrees apart with the jaw open and 35 "
+                   "with it closed, 220 mm high, with the lower part of the swing plate curved; the chamber simulated here has two flat "
+                   "plates at the assumed angle and is not the one that is drawn"},
         {"code": "spheres", "source": "the package's statement of its assumption: every particle is a sphere, and a sphere passes a sieve when its "
                                        "diameter is below the aperture (the notes of its comparison of the laboratory jaw case)"},
     ]

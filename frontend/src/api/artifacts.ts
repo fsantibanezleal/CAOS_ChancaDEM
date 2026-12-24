@@ -2,7 +2,7 @@
 // ?v=VERSION so a new release never reads an old cached file, and must answer JSON: a static host answering a
 // missing file with its HTML page would otherwise parse as an error far from the cause (failure classes 2, 9).
 import { useEffect, useState } from 'react';
-import type { AnomalyModel, CaseIndex, CaseManifest, DemHistoryMatch, DemRun, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, Hp500Subspace, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
+import type { AnomalyModel, CaseIndex, CaseManifest, DemHistoryMatch, DemRun, DemSeedReplicates, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, Hp500Subspace, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
 import { loadReadiness, modelAnswers, rowUnavailable, unavailableRow } from '../readiness/readiness';
 import { decodeFrames, type DemFrames, type DemReplay } from '../views/demModel';
 
@@ -108,6 +108,7 @@ export const METRICS_PATH = 'model-metrics.json';
 export const DEM_RUN_PATH = 'dem/jaw-lab.json';
 export const DEM_HISTORY_MATCH_PATH = 'dem/history-match.json';
 export const DEM_HISTORY_MATCH_SIZE_LAW_PATH = 'dem/history-match-size-law.json';
+export const DEM_SEED_REPLICATES_PATH = 'dem/seed-replicates.json';
 export const SURROGATE_PATH = 'models/surrogate.json';
 export const ANOMALY_PATH = 'models/psd-ae.json';
 
@@ -143,6 +144,9 @@ export const loadDemHistoryMatch = (index: CaseIndex, signal?: AbortSignal) => l
  * the fracture energy. The section asks for it only when the case index lists it; it rejects like the first one when it cannot be read.
  */
 export const loadDemHistoryMatchSizeLaw = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<DemHistoryMatch>(index, DEM_HISTORY_MATCH_SIZE_LAW_PATH, 'dem-history-match', signal);
+
+/** The replicates over seeds of the history matching (catalog row dem-seed-replicates): the same points run again with other seeds, and their readings. */
+export const loadDemSeedReplicates = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<DemSeedReplicates>(index, DEM_SEED_REPLICATES_PATH, 'dem-seed-replicates', signal);
 
 /**
  * The replay file of one operating point, as bytes, decoded to frames. The file is named by the document (`replay.file`, under the

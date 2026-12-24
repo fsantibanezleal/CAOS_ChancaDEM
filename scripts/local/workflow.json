@@ -18,7 +18,15 @@
     "data/examples/history-match-size-law/wave-03.json",
     "data/examples/history-match-size-law/wave-04.json",
     "data/examples/history-match-size-law/wave-04-31.5-26.5.json",
-    "data/examples/history-match-size-law/wave-04-16-13.2.json"
+    "data/examples/history-match-size-law/wave-04-16-13.2.json",
+    "data/examples/history-match-size-law/replicates-wave-04.json",
+    "data/examples/history-match-size-law/replicates-wave-04-31.5-26.5.json",
+    "data/examples/history-match-size-law/replicates-wave-04-16-13.2.json",
+    "data/examples/history-match-size-law/confirmation-wave-04-31.5-26.5.json",
+    "data/examples/history-match-size-law/confirmation-wave-04-16-13.2.json",
+    "data/examples/history-match-size-law/calibration-check-wave-04.json",
+    "data/examples/history-match-size-law/step-check-wave-04-31.5-26.5.json",
+    "data/examples/history-match-size-law/step-check-wave-04-16-13.2.json"
   ],
   "stage_engine_versions": {},
   "readiness_exceptions": {"api": "missing"},
@@ -135,6 +143,19 @@
       "script": "data-pipeline/run.py",
       "args": [
         "history-match",
+        "--document",
+        "--space",
+        "size-law",
+        "--runs",
+        "data/examples/history-match-size-law",
+        "--output",
+        "{derived}"
+      ]
+    },
+    {
+      "script": "data-pipeline/run.py",
+      "args": [
+        "seed-replicates",
         "--document",
         "--space",
         "size-law",

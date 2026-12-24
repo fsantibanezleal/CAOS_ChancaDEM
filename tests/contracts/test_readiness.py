@@ -97,7 +97,7 @@ def test_catalog_rows_in_order_without_readiness():
     rows = readiness.parse_catalog(CATALOG.read_text(encoding="utf-8"))
     assert [r["id"] for r in rows] == ["params-record", "hp500-survey", "case-index", "case-manifest", "trace", "hp500-backbone",
                                         "hp500-loo", "hp500-crusherbayes", "hp500-comparison", "hp500-subspace", "surrogate-model", "anomaly-model", "model-metrics",
-                                        "dem-run", "dem-history-match", "readiness", "api"]
+                                        "dem-run", "dem-history-match", "dem-seed-replicates", "readiness", "api"]
     assert {"id", "version", "status", "provider"} <= set(rows[0])
     doc = readiness.compute(repo_root=ROOT, derived_root=ROOT / "data" / "derived", models_dir=ROOT / "data" / "derived" / "models")
     assert [e["id"] for e in doc["contracts"]] == [r["id"] for r in rows if r["id"] != "readiness"]

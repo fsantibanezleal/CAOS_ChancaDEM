@@ -67,6 +67,7 @@ METRICS_FILE = "model-metrics.json"
 DEM_FILE = "dem/jaw-lab.json"   # the particle-simulation document (catalog row dem-run); its replay files sit beside it as *.frames.bin
 HISTORY_MATCH_FILE = "dem/history-match.json"   # the history-matching document (catalog row dem-history-match; DM-049)
 HISTORY_MATCH_SIZE_LAW_FILE = "dem/history-match-size-law.json"   # the size-law study's document of the same row (DM-056)
+SEED_REPLICATES_FILE = "dem/seed-replicates.json"   # the replicates over seeds (catalog row dem-seed-replicates; DM-066)
 DEM_SEED = 1                    # the seed of every particle run (pipeline.dem.points.SEED): the dem command takes it unless --seed says otherwise
 
 
@@ -225,7 +226,7 @@ def index_files(root: Path) -> list[str]:
     """The further files of ``root`` the index lists: the model contracts and graphs, the HP500 documents, the model metrics and the
     particle-simulation document with the replay files it names (``simulation.replay.file``, in the order of its points; never a glob of
     the folder, so a stale file is never shipped) and the history-matching documents (DM-049, DM-056: the seven-parameter study's, then the
-    size-law study's), each when present."""
+    size-law study's) and the replicates over seeds (DM-066), each when present."""
     files = [rel for rel in (*MODEL_FILES, *HP500_FILES, METRICS_FILE, DEM_FILE) if (root / rel).is_file()]
     if DEM_FILE in files:
         try:
@@ -234,7 +235,7 @@ def index_files(root: Path) -> list[str]:
         except (OSError, ValueError, AttributeError):
             named = []
         files += [r["file"] for r in named if isinstance(r, dict) and isinstance(r.get("file"), str) and (root / r["file"]).is_file()]
-    files += [rel for rel in (HISTORY_MATCH_FILE, HISTORY_MATCH_SIZE_LAW_FILE) if (root / rel).is_file()]
+    files += [rel for rel in (HISTORY_MATCH_FILE, HISTORY_MATCH_SIZE_LAW_FILE, SEED_REPLICATES_FILE) if (root / rel).is_file()]
     return files
 
 

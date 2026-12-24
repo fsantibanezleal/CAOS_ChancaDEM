@@ -39,6 +39,7 @@
     "readiness": "sec:data-readiness",
     "api": "sec:data-api",
     "dem-run": "sec:data-dem",
-    "dem-history-match": "sec:data-hm"
+    "dem-history-match": "sec:data-hm",
+    "dem-seed-replicates": "sec:data-seeds"
   }
 }

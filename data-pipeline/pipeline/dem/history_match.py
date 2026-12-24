@@ -122,6 +122,12 @@ class SpaceMismatch(ValueError):
     """A wave file states other parameters than the space the command runs (the message names both lists)."""
 
 
+class StepShareError(RuntimeError):
+    """A run at another share of the case's time step did not go as asked (``_worker``): the case did not build its simulation through the
+    wrapper, the step its record states is not the reduced one, or the service interval is not a whole number of steps. It is an error of
+    the command, never a result of the run."""
+
+
 class NoNextWave(RuntimeError):
     """The next wave cannot be designed: the non-implausible region is empty, or the wave before it has no analysed file."""
 
@@ -345,17 +351,17 @@ def _lml(theta: np.ndarray, x: np.ndarray, y: np.ndarray) -> tuple[float, np.nda
     return lml, g
 
 
-def _bounds(d: int) -> tuple[np.ndarray, np.ndarray]:
+def _bounds(d: int, noise: float | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Bounds of the logarithms of the hyperparameters on standardized outputs: length scales 0.05 to 50 on the unit cube, signal variance
-    0.01 to 100, noise variance 1e-6 to 1."""
-    lo = np.r_[np.full(d, math.log(0.05)), math.log(1e-2), math.log(1e-6)]
-    hi = np.r_[np.full(d, math.log(50.0)), math.log(1e2), math.log(1.0)]
+    0.01 to 100, noise variance 1e-6 to 1, or the one value ``noise`` when it is measured and not fitted."""
+    lo = np.r_[np.full(d, math.log(0.05)), math.log(1e-2), math.log(1e-6 if noise is None else noise)]
+    hi = np.r_[np.full(d, math.log(50.0)), math.log(1e2), math.log(1.0 if noise is None else noise)]
     return lo, hi
 
 
-def _ascend(theta0: np.ndarray, x: np.ndarray, y: np.ndarray, iterations: int) -> tuple[float, np.ndarray]:
+def _ascend(theta0: np.ndarray, x: np.ndarray, y: np.ndarray, iterations: int, noise: float | None = None) -> tuple[float, np.ndarray]:
     """Adam on the log marginal likelihood from ``theta0`` inside the bounds; the best point seen."""
-    lo, hi = _bounds(x.shape[1])
+    lo, hi = _bounds(x.shape[1], noise)
     theta = np.clip(theta0, lo, hi)
     m, v = np.zeros_like(theta), np.zeros_like(theta)
     best, best_theta = -np.inf, theta.copy()
@@ -423,9 +429,13 @@ class GaussianProcess:
                 "max_abs": float(np.abs(e).max()), "rmse": float(math.sqrt(float(np.mean(err ** 2))))}
 
 
-def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = GP_STARTS, iterations: int = GP_ITERATIONS) -> GaussianProcess:
+def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = GP_STARTS, iterations: int = GP_ITERATIONS,
+           noise_variance: float | None = None) -> GaussianProcess:
     """Fit the emulator by maximising the log marginal likelihood from ``starts`` starts (the first a fixed one, the rest drawn from the
-    seed), on the standardized output."""
+    seed), on the standardized output. ``noise_variance`` (in the units of the output, squared) holds the noise at a measured value; by
+    default it is fitted."""
+    if noise_variance is not None and not (math.isfinite(noise_variance) and noise_variance > 0.0):
+        raise ValueError(f"a measured noise variance is positive and finite, not {noise_variance}")
     x = np.asarray(x, dtype=float)
     y = np.asarray(y, dtype=float)
     n, d = x.shape
@@ -439,7 +449,7 @@ def fit_gp(x: np.ndarray, y: np.ndarray, *, seed: int = GP_SEED, starts: int = G
         else:
             theta0 = np.r_[rng.uniform(math.log(0.2), math.log(3.0), d), rng.uniform(math.log(0.3), math.log(3.0)),
                            rng.uniform(math.log(1e-4), math.log(1e-1))]
-        f, theta = _ascend(theta0, x, ys, iterations)
+        f, theta = _ascend(theta0, x, ys, iterations, None if noise_variance is None else noise_variance / sd ** 2)
         if f > best:
             best, best_theta, best_start = f, theta, s
     if best_theta is None:
@@ -564,6 +574,49 @@ def _max_contacts(n: int | None):
         barrios2020.Simulation = original
 
 
+def share_key(base: str, share: float) -> str:
+    """The key of a run at ``share`` times the case's time step, ``base`` the key of the same run at the case's step (which it keeps)."""
+    return hashlib.sha256(json.dumps({"base": base, "step_share": share}, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+@contextlib.contextmanager
+def _step_share(share: float):
+    """Inside the block the package's case builds its simulation with ``share`` times its time step, and with ``feed_every`` divided by the
+    share so that the services of the case (feed, breakage, discharge) keep their interval of simulated time (nothing changes for 1.0).
+    Yields the steps of the simulations built. Like ``_max_contacts``, the override lives in the process that opens the block."""
+    built: list[float] = []
+    if share == 1.0:
+        yield built
+        return
+    from crushdem.cases import barrios2020
+
+    original = barrios2020.Simulation
+
+    class _Simulation(original):  # type: ignore[misc, valid-type]
+        def __init__(self, *args, dt, feed_every, **kwargs):
+            every = feed_every / share
+            if abs(every - round(every)) > 1e-9:
+                raise StepShareError(f"a service interval of {feed_every} steps at {share:g} of the time step is {every:g} steps, not a "
+                                     "whole number of steps")
+            super().__init__(*args, dt=dt * share, feed_every=round(every), **kwargs)
+            built.append(dt * share)
+
+    barrios2020.Simulation = _Simulation
+    try:
+        yield built
+    finally:
+        barrios2020.Simulation = original
+
+
+def _check_step(record: Mapping[str, Any], built: Sequence[float]) -> None:
+    """``StepShareError`` unless the run built its simulation through the wrapper and its record states the step the wrapper asked for."""
+    if not built:
+        raise StepShareError("the case did not build its simulation through the wrapper that reduces the time step")
+    stated = record["attempts"][record["final_attempt"]]["dt_s"]
+    if not math.isclose(stated, built[-1], rel_tol=1e-9, abs_tol=0.0):
+        raise StepShareError(f"the run records a time step of {stated:g} s, which is not the reduced one, {built[-1]:g} s")
+
+
 @contextlib.contextmanager
 def _case_settings(named):
     """Inside the block the product's run path (``runs.run_point``) reads ``named`` as the package's settings of the product's case. The
@@ -576,19 +629,26 @@ def _case_settings(named):
         R.package_settings = original
 
 
-def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict, max_contacts: int | None = None) -> dict:
-    """The process of one run: the product's run path with the seven values (and the package's ``max_contacts`` when given), the record
-    saved under their key, its outcome."""
+def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict, max_contacts: int | None = None,
+            step_share: float = 1.0) -> dict:
+    """The process of one run: the product's run path with the seven values (and the package's ``max_contacts`` when given, at
+    ``step_share`` times the case's time step), the record saved under their key, its outcome."""
     R.limit_threads(threads)
     st = P.RunSettings(**{**settings, "overlaps": None if settings["overlaps"] is None else tuple(settings["overlaps"]),
                           "frames": None if settings["frames"] is None else tuple(settings["frames"])})
     point = point_for(feed)
     try:
-        with _case_settings(settings_for(values)), _max_contacts(max_contacts):
+        with _case_settings(settings_for(values)), _max_contacts(max_contacts), _step_share(step_share) as built:
             raw = R.run_point(point, st, P.PRODUCT_CASE)
-        raw = dataclasses.replace(raw, key=hm_run_key(point, st, values, max_contacts=max_contacts))
+        key = hm_run_key(point, st, values, max_contacts=max_contacts)
+        if step_share != 1.0:
+            _check_step(raw.record, built)
+            key = share_key(key, step_share)
+        raw = dataclasses.replace(raw, key=key)
         R.save_raw(Path(runs_dir), raw)
         return {**outcome_of_record(raw.record, point, values["throw_m"]), "wall_s": raw.wall_s, "origin": "ran"}
+    except StepShareError:
+        raise
     except Exception as exc:                               # a run that cannot finish is a result to record, never to repair
         return {"status": "worker_error", "error": f"{type(exc).__name__}: {exc}", "throughput_whole_run_kg_h": None,
                 "net_power_whole_run_kw": None, "strokes": None, "mass_fed_kg": None, "mass_passed_kg": None, "pending_kg": None,
@@ -643,6 +703,7 @@ class Region:
     survivors: np.ndarray = dataclasses.field(default_factory=lambda: np.zeros((0, 0)))
     survivor_means: dict[str, np.ndarray] = dataclasses.field(default_factory=dict)
     v_obs: dict[str, float] = dataclasses.field(default_factory=dict)
+    v_sim: dict[str, float] = dataclasses.field(default_factory=dict)      # the spread between seeds, when it was measured (DM-062)
     screen: GaussianProcess | None = None
     screen_ids: list[str] = dataclasses.field(default_factory=list)
     screened_out: int | None = None
@@ -671,7 +732,7 @@ class Region:
 
     def _one(self, j: str, u: np.ndarray) -> np.ndarray:
         mean, var = self.emulators[j].predict(u)
-        return implausibility(mean, var, self.v_obs[j], V_DISC[j])
+        return implausibility(mean, var, self.v_obs[j], V_DISC[j] + self.v_sim.get(j, 0.0))
 
 
 def enters(run: Mapping[str, Any], rule: str = FAILED_RUN_RULE) -> bool:
@@ -724,12 +785,13 @@ def training_set(waves: Sequence[dict], space: Space, rule: str = FAILED_RUN_RUL
     return ids, (np.array(xs) if xs else np.zeros((0, space.dimension))), {j: np.array(v) for j, v in zs.items()}
 
 
-def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_RUN_RULE) -> Region:
+def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_RUN_RULE, v_sim: Mapping[str, float] | None = None) -> Region:
     """Fit an emulator per output to the runs of ``waves`` (calibration waves up to ``wave``, each with its ``runs``) that enter under the
     failed-run ``rule`` and find the non-implausible points of ``N_CANDIDATES`` uniform candidates (a seed fixed by the wave). The
-    measurement is the one the waves' files state."""
+    measurement is the one the waves' files state. ``v_sim`` is the variance between seeds of each output, in log terms: when it is given it
+    is the noise of the emulators, held and not fitted, and a term of the implausibility (DM-062)."""
     ids, x, z = training_set(waves, space, rule)
-    region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids)
+    region = Region(wave=wave, waves=[int(d["wave"]) for d in waves], training_ids=ids, v_sim=dict(v_sim or {}))
     if rule == SCREEN_RULE:
         s_ids, s_x, s_y = screen_set(waves, space)
         if len(s_ids) >= MIN_COMPLETED and (s_y > 0).any() and (s_y < 0).any():
@@ -739,7 +801,7 @@ def analyse(waves: Sequence[dict], space: Space, wave: int, rule: str = FAILED_R
         return region
     meas = waves[0]["measured"]
     region.v_obs = observation_variances(SimpleNamespace(**meas))
-    region.emulators = {j: fit_gp(x, z[j]) for j in OUTPUTS}
+    region.emulators = {j: fit_gp(x, z[j], noise_variance=None if v_sim is None else v_sim[j]) for j in OUTPUTS}
     u = np.random.default_rng(CANDIDATE_SEED + wave).random((N_CANDIDATES, space.dimension))
     imp = region.implausibility(u)
     keep = imp <= THRESHOLD
