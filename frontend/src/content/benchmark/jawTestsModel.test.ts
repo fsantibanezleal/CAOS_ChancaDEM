@@ -121,25 +121,37 @@ describe('the reading of one test', () => {
 });
 
 describe('the closing note', () => {
-  it('says from the numbers whether the regression on two numbers of the feed predicts as well as the operator', () => {
+  /** The note with the regression's mean errors planted beside the operator's, both given. */
+  const planted = (two: [number, number], op: [number, number]) => {
+    const d = copy();
+    for (const [id, v] of [['two_term_regression', two], ['feed_operator', op]] as const) {
+      const p = d.methods.find((m) => m.id === id)!.protocols;
+      [p.one_out.mean_error, p.mixture_out.mean_error] = v;
+    }
+    return jtClosing(d, num);
+  };
+  it('says from the numbers that the regression on two numbers of the feed does no worse than the operator', () => {
     const c = jtClosing(doc, num);
-    expect(c.en).toContain('predicts as well as the operator');
+    expect(c.en).toContain('does no worse than the operator');
     expect(c.en).toContain(String(doc.tests.length));
     expect(c.en).toContain(num(by('two_term_regression').protocols.mixture_out.mean_error, 2));
-    expect(c.es).toContain('predice tan bien como el operador');
+    expect(c.es).toContain('no predice peor que el operador');
   });
-  it('adversarial: a changed number changes what the note says', () => {
-    const d = copy();
-    d.methods.find((m) => m.id === 'two_term_regression')!.protocols.one_out.mean_error = 3.5;
-    const c = jtClosing(d, num);
-    expect(c.en).not.toContain('predicts as well as');
-    expect(c.en).toContain('3.50');
+  it('adversarial: planted errors, at the edge and far from it, change what the note says', () => {
+    expect(planted([2.299, 2.4], [2.25, 2.4]).en).toContain('does no worse than the operator'); // 0.049 behind
+    expect(planted([2.301, 2.4], [2.25, 2.4]).en).toContain('does worse than the operator'); // 0.051 behind, equal in the other
+    expect(planted([1.0, 1.0], [2.3, 2.4]).en).toContain('does no worse than the operator');
+    expect(planted([3.2, 3.2], [2.3, 2.4]).es).toContain('predice peor que el operador');
+    const one = planted([3.5, 1.0], [2.3, 2.4]);
+    expect(one.en).toContain('the operator has the lower error with one test out and a regression on two numbers of the feed with a mixture out');
+    expect(one.en).toContain('3.50');
+    expect(planted([1.0, 3.5], [2.3, 2.4]).es).toContain('el operador tiene el menor error dejando una mezcla fuera');
   });
   it('adversarial: under an accepted outcome the note does not say the operator failed', () => {
     const d = copy();
     d.outcome.product.outcome = 'accepted';
     const c = jtClosing(d, num);
-    expect(c.en).not.toMatch(/as well as|not accepted|not pass/);
+    expect(c.en).not.toMatch(/worse|lower error|not accepted|not pass/);
     expect(c.en).toContain('met the rule');
   });
 });

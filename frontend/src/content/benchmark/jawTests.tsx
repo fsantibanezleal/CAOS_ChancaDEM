@@ -83,7 +83,7 @@ function Intro({ doc }: { doc: JawTestsStudy }) {
       <p>
         {t('These are ', 'Son ')}
         {all}
-        {t(' open laboratory tests of one granite in one jaw crusher at one setting, published by Bortnowski, Ozdoba and Król ', ' ensayos de laboratorio abiertos de un granito en una chancadora de mandíbula con un solo ajuste, publicados por Bortnowski, Ozdoba y Król ')}
+        {t(' open laboratory tests of one granite in one jaw crusher at one setting, published by Bortnowski, Ozdoba and Król ', ' ensayos de laboratorio abiertos de un granito en una chancadora de mandíbula con un solo reglaje, publicados por Bortnowski, Ozdoba y Król ')}
         <Cite id="bortnowski2026" />
         {t(' with their data ', ' con sus datos ')}
         <Cite id="bortnowski2026data" />
@@ -264,8 +264,8 @@ function MethodsTable({ doc }: { doc: JawTestsStudy }) {
     <Card
       title={{ en: 'Every method on tests held out from it', es: 'Cada método en ensayos que se dejaron fuera' }}
       summary={t(
-        'Mean over the tests of the absolute difference between predicted and measured. Lower is better. The oversize is the fraction over the sieve the paper reports.',
-        'Media sobre los ensayos de la diferencia absoluta entre lo predicho y lo medido. Menor es mejor. El sobretamaño es la fracción sobre el tamiz que informa el artículo.',
+        `Mean over the tests of the absolute difference between predicted and measured. Lower is better. The oversize is the fraction over ${JT_OVERSIZE_MM} mm, as in the paper.`,
+        `Media sobre los ensayos de la diferencia absoluta entre lo predicho y lo medido. Menor es mejor. El sobretamaño es la fracción sobre ${JT_OVERSIZE_MM} mm, como en el artículo.`,
       )}
     >
       <table className="caos-table" data-state="ready" data-jt-table="methods">

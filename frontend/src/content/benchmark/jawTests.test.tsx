@@ -233,7 +233,7 @@ describe('the jaw-test section on planted documents and absent ones', () => {
     expect([...verdict.matchAll(/data-jt-met="(true|false)"/g)].map((m) => m[1])).toEqual(['true', 'true', 'true']);
     // the specific energy is judged apart: its own sentence is excluded
     const rest = html.replace(block(html, 'data-jt-energy'), '');
-    expect(textOf(rest)).not.toMatch(/not accepted|not met|did not|not pass|as well as the operator/i);
+    expect(textOf(rest)).not.toMatch(/not accepted|not met|did not|not pass|no worse than the operator/i);
   });
   it('adversarial: one clause met alone is shown met and the others not', () => {
     const d = copy();

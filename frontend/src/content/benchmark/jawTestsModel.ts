@@ -265,15 +265,19 @@ export function jtLeftOut(doc: JawTestsStudy): { name: string; d80: number; ener
   return { name: l.name, d80: l.d80_mm, energy: l.specific_energy_j_kg, reason: l.reason, errors: ranked(doc).map((m) => ({ id: m.id, name: m.name, error: m.left_out.error })) };
 }
 
+/** Two mean errors closer than this [points of passing] are told as equal in the closing note. */
+export const JT_SAME = 0.05;
+
 /**
  * The closing note. Under an outcome that is not accepted it compares the operator with the regression on the fines and coarse of the feed
- * under both protocols: it "predicts as well" when, to a tenth of a point, its mean error is not above the operator's in either.
+ * by the difference of their mean errors under each protocol: the regression "does no worse" when neither difference reaches `JT_SAME`
+ * against it; otherwise the note names, protocol by protocol, which of the two has the lower error.
  */
 export function jtClosing(doc: JawTestsStudy, num: JtNum): Text {
   const n = doc.tests.length;
   const limits: Text = {
     en: 'The tests hold one rock, one machine and one setting, and nothing here says how the operator does with more tests.',
-    es: 'Los ensayos tienen una sola roca, una sola máquina y un solo ajuste, y nada aquí dice cómo le va al operador con más ensayos.',
+    es: 'Los ensayos tienen una sola roca, una sola máquina y un solo reglaje, y nada aquí dice cómo le va al operador con más ensayos.',
   };
   const op = method(doc, doc.rule.proposed);
   const two = method(doc, 'two_term_regression');
@@ -284,20 +288,29 @@ export function jtClosing(doc: JawTestsStudy, num: JtNum): Text {
     };
   }
   if (!op || !two) return { en: `At these ${n} tests the operator did not meet the rule written before the run. ${limits.en}`, es: `Con estos ${n} ensayos el operador no cumplió la regla escrita antes de correr. ${limits.es}` };
-  const tenth = (v: number) => Math.round(v * 10);
-  const asWell = JT_PROTOCOLS.every((p) => tenth(two.protocols[p].mean_error) <= tenth(op.protocols[p].mean_error));
+  const lower = (p: JtProtocol): 'regression' | 'operator' | 'same' => {
+    const d = two.protocols[p].mean_error - op.protocols[p].mean_error;
+    return Math.abs(d) < JT_SAME ? 'same' : d < 0 ? 'regression' : 'operator';
+  };
+  const sides = JT_PROTOCOLS.map(lower);
   const e = (m: Method, p: JtProtocol) => num(m.protocols[p].mean_error, 2);
   const figures: Text = {
     en: `its mean error is ${e(two, 'one_out')} points against ${e(op, 'one_out')} with one test out, and ${e(two, 'mixture_out')} against ${e(op, 'mixture_out')} with a mixture out.`,
     es: `su error medio es ${e(two, 'one_out')} puntos frente a ${e(op, 'one_out')} dejando un ensayo fuera, y ${e(two, 'mixture_out')} frente a ${e(op, 'mixture_out')} dejando una mezcla fuera.`,
   };
-  return asWell
-    ? {
-        en: `At these ${n} tests a regression on two numbers of the feed predicts as well as the operator, to a tenth of a point of passing: ${figures.en} ${limits.en}`,
-        es: `Con estos ${n} ensayos una regresión sobre dos números de la alimentación predice tan bien como el operador, a la décima de punto de pasante: ${figures.es} ${limits.es}`,
-      }
-    : {
-        en: `At these ${n} tests a regression on two numbers of the feed and the operator differ: ${figures.en} ${limits.en}`,
-        es: `Con estos ${n} ensayos una regresión sobre dos números de la alimentación y el operador difieren: ${figures.es} ${limits.es}`,
-      };
+  if (!sides.includes('operator'))
+    return {
+      en: `At these ${n} tests a regression on two numbers of the feed does no worse than the operator: ${figures.en} ${limits.en}`,
+      es: `Con estos ${n} ensayos una regresión sobre dos números de la alimentación no predice peor que el operador: ${figures.es} ${limits.es}`,
+    };
+  if (!sides.includes('regression'))
+    return {
+      en: `At these ${n} tests a regression on two numbers of the feed does worse than the operator: ${figures.en} ${limits.en}`,
+      es: `Con estos ${n} ensayos una regresión sobre dos números de la alimentación predice peor que el operador: ${figures.es} ${limits.es}`,
+    };
+  const byOne = sides[0] === 'operator';
+  return {
+    en: `At these ${n} tests the operator has the lower error with ${byOne ? 'one test out' : 'a mixture out'} and a regression on two numbers of the feed with ${byOne ? 'a mixture out' : 'one test out'}: for the regression, ${figures.en} ${limits.en}`,
+    es: `Con estos ${n} ensayos el operador tiene el menor error dejando ${byOne ? 'un ensayo' : 'una mezcla'} fuera y una regresión sobre dos números de la alimentación dejando ${byOne ? 'una mezcla' : 'un ensayo'} fuera: para la regresión, ${figures.es} ${limits.es}`,
+  };
 }
