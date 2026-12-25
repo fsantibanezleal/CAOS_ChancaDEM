@@ -6,6 +6,8 @@ open industrial data.
 
 ## [Unreleased]
 
+- Added: notebook `07-learned-models/04` (English and Spanish), the feed-dependent breakage operator on the open jaw tests worked by hand and held out,
+  with made-up operators of known strength and the reason the operator is not accepted; `notebooks/coverage.json` maps the three jaw contracts to it.
 - Added: the Benchmark page shows the jaw tests with a varied feed (JT-011, JT-012): the outcome of the written rule clause by clause (not accepted), the errors
   of every method under both protocols, the comparison, the ablations and the left-out test apart, and the predicted against the measured product of any test.
 - Added: the hold-out study of 23 open laboratory jaw tests with a varied feed (Bortnowski, Ozdoba and Krol 2026, CC BY 4.0): the table and contracts
