@@ -70,7 +70,9 @@ def test_the_workflow_names_the_product_and_its_real_bake():
                                     # the replicates over seeds of its fourth wave, from the replicate files beside those wave files (0.21.000)
                                     {"script": "data-pipeline/run.py", "args": ["seed-replicates", "--document", "--space", "size-law",
                                                                                 "--runs", "data/examples/history-match-size-law",
-                                                                                "--output", "{derived}"]}]
+                                                                                "--output", "{derived}"]},
+                                    # the laboratory jaw in the chamber its paper draws, from its committed record (0.22.000)
+                                    {"script": "data-pipeline/run.py", "args": ["drawn-chamber", "--output", "{derived}"]}]
     assert {"crushdem", "numba"} <= set(config["generation_modules"])
     assert [row["script"] for row in config["validators"]] == ["scripts/check_artifacts.py", "scripts/check_documents.py"]
     assert config["promote"] == ["data/derived"], "the released models live in data/derived/models; models/ holds none"

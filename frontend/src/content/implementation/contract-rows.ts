@@ -134,6 +134,19 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     ],
   },
   {
+    id: 'dem-drawn-chamber',
+    version: '1.0.0',
+    schema: 'chancadem.dem.drawn-chamber/v1',
+    governs: [
+      'The laboratory jaw in the chamber its paper draws: both chambers in section and where a rock of each feed is held, the measurement, every stored run with how it ended and whether it counts, the three feeds at each fitted friction against the acceptance box, where the energy of the corrected runs went and the least energy that two breakage laws ask for.',
+      'La mandíbula de laboratorio en la cámara que su artículo dibuja: ambas cámaras en corte y dónde queda retenida una roca de cada alimentación, la medición, cada corrida guardada con cómo terminó y si cuenta, las tres alimentaciones en cada roce ajustado contra la caja de aceptación, dónde se fue la energía de las corridas corregidas y la energía mínima que piden dos leyes de quiebre.',
+    ],
+    missing: [
+      'Missing: no view shows a number of these runs, never one from an older build; every other document and view is unaffected. Pending: a feed has fewer runs than the design, so its fitted friction says pending.',
+      'Ausente: ninguna vista muestra un número de estas corridas, nunca uno de una versión anterior; los demás documentos y vistas no cambian. Pendiente: una alimentación tiene menos corridas que el diseño, así que su roce ajustado dice pendiente.',
+    ],
+  },
+  {
     id: 'jaw-test',
     version: '1.0.0',
     schema: 'JSON Schema',

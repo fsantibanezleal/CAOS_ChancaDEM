@@ -1,0 +1,431 @@
+{
+ "package": "crushdem 0.13.000",
+ "seed": 1,
+ "smallest_sphere_mm": 4.0,
+ "least_energy": [
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 13.2,
+   "feed_class": "63/52",
+   "trees": 24,
+   "j_kg": 204.87306378121494,
+   "se_j_kg": 7.971199967570947
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 13.2,
+   "feed_class": "31.5/26.5",
+   "trees": 120,
+   "j_kg": 171.4583970644174,
+   "se_j_kg": 5.353321825392971
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 13.2,
+   "feed_class": "16/13.2",
+   "trees": 480,
+   "j_kg": 125.67470867643915,
+   "se_j_kg": 7.635841974952902
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "trees": 24,
+   "j_kg": 418.89039221467857,
+   "se_j_kg": 4.8924432348784945
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "trees": 120,
+   "j_kg": 410.68644522598055,
+   "se_j_kg": 5.867250106205054
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "trees": 480,
+   "j_kg": 389.9532232565415,
+   "se_j_kg": 8.275947432034206
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 5.0,
+   "feed_class": "63/52",
+   "trees": 24,
+   "j_kg": 769.8077606169223,
+   "se_j_kg": 5.31203382896434
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 5.0,
+   "feed_class": "31.5/26.5",
+   "trees": 120,
+   "j_kg": 784.6138428313695,
+   "se_j_kg": 5.878269219617363
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 5.0,
+   "feed_class": "16/13.2",
+   "trees": 480,
+   "j_kg": 802.3289961142355,
+   "se_j_kg": 10.281674442302814
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 13.2,
+   "feed_class": "63/52",
+   "trees": 24,
+   "j_kg": 449.6210879361692,
+   "se_j_kg": 15.766832898147369
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 13.2,
+   "feed_class": "31.5/26.5",
+   "trees": 120,
+   "j_kg": 265.6658814270052,
+   "se_j_kg": 7.464423450738287
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 13.2,
+   "feed_class": "16/13.2",
+   "trees": 480,
+   "j_kg": 104.11010798072435,
+   "se_j_kg": 4.05942167239884
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "trees": 24,
+   "j_kg": 542.0894739655944,
+   "se_j_kg": 18.002727678710794
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "trees": 120,
+   "j_kg": 377.4956341911804,
+   "se_j_kg": 6.477217736290181
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "trees": 480,
+   "j_kg": 239.223888194713,
+   "se_j_kg": 4.21767412692827
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 5.0,
+   "feed_class": "63/52",
+   "trees": 24,
+   "j_kg": 619.0398340196975,
+   "se_j_kg": 16.763433649293056
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 5.0,
+   "feed_class": "31.5/26.5",
+   "trees": 120,
+   "j_kg": 465.4126630835042,
+   "se_j_kg": 9.250238823118098
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 5.0,
+   "feed_class": "16/13.2",
+   "trees": 480,
+   "j_kg": 315.1127167006667,
+   "se_j_kg": 3.4150259322902583
+  }
+ ],
+ "median_fracture_energy": [
+  {
+   "law": "breakage forces of the paper",
+   "size_mm": 57.5,
+   "j_kg": 7.504410562615955
+  },
+  {
+   "law": "breakage forces of the paper",
+   "size_mm": 29.0,
+   "j_kg": 16.42131064859564
+  },
+  {
+   "law": "breakage forces of the paper",
+   "size_mm": 14.6,
+   "j_kg": 47.55458058459272
+  },
+  {
+   "law": "breakage forces of the paper",
+   "size_mm": 10.0,
+   "j_kg": 90.8239754295366
+  },
+  {
+   "law": "breakage forces of the paper",
+   "size_mm": 8.0,
+   "j_kg": 134.37028650605657
+  },
+  {
+   "law": "breakage forces of the paper",
+   "size_mm": 5.0,
+   "j_kg": 310.8058584715653
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "size_mm": 57.5,
+   "j_kg": 48.896378985650074
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "size_mm": 29.0,
+   "j_kg": 49.38253689684822
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "size_mm": 14.6,
+   "j_kg": 51.0799525160555
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "size_mm": 10.0,
+   "j_kg": 53.43904125920529
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "size_mm": 8.0,
+   "j_kg": 55.81322773984476
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "size_mm": 5.0,
+   "j_kg": 65.43266367618216
+  }
+ ],
+ "with_harder_blows": [
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 1.0,
+   "trees": 24,
+   "j_kg": 418.89039221467857,
+   "se_j_kg": 4.8924432348784945
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 1.5,
+   "trees": 24,
+   "j_kg": 523.5386071010706,
+   "se_j_kg": 5.731656213242466
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 2.0,
+   "trees": 24,
+   "j_kg": 623.8197889622461,
+   "se_j_kg": 8.867703559757665
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 3.0,
+   "trees": 24,
+   "j_kg": 757.720478202908,
+   "se_j_kg": 13.807190040814964
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 1.0,
+   "trees": 120,
+   "j_kg": 410.68644522598055,
+   "se_j_kg": 5.867250106205054
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 1.5,
+   "trees": 120,
+   "j_kg": 537.9059045473747,
+   "se_j_kg": 9.800310584477842
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 2.0,
+   "trees": 120,
+   "j_kg": 628.5012937977749,
+   "se_j_kg": 11.11735537809426
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 3.0,
+   "trees": 120,
+   "j_kg": 782.8000197768687,
+   "se_j_kg": 14.65913278972192
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 1.0,
+   "trees": 480,
+   "j_kg": 389.9532232565415,
+   "se_j_kg": 8.275947432034206
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 1.5,
+   "trees": 480,
+   "j_kg": 532.1461319910071,
+   "se_j_kg": 12.202114318648034
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 2.0,
+   "trees": 480,
+   "j_kg": 608.2013596971918,
+   "se_j_kg": 12.664724291982596
+  },
+  {
+   "law": "breakage forces of the paper",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 3.0,
+   "trees": 480,
+   "j_kg": 830.6050292884279,
+   "se_j_kg": 22.931341209093112
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 1.0,
+   "trees": 24,
+   "j_kg": 542.0894739655944,
+   "se_j_kg": 18.002727678710794
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 1.5,
+   "trees": 24,
+   "j_kg": 699.9075581343552,
+   "se_j_kg": 16.3961706758499
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 2.0,
+   "trees": 24,
+   "j_kg": 810.4458487429974,
+   "se_j_kg": 28.782254461568904
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "63/52",
+   "over_needed": 3.0,
+   "trees": 24,
+   "j_kg": 1034.6991281075211,
+   "se_j_kg": 40.83677960230352
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 1.0,
+   "trees": 120,
+   "j_kg": 377.4956341911804,
+   "se_j_kg": 6.477217736290181
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 1.5,
+   "trees": 120,
+   "j_kg": 482.6899769348563,
+   "se_j_kg": 8.129597494858404
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 2.0,
+   "trees": 120,
+   "j_kg": 581.8106452392697,
+   "se_j_kg": 10.902419656921689
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "31.5/26.5",
+   "over_needed": 3.0,
+   "trees": 120,
+   "j_kg": 739.1330318482024,
+   "se_j_kg": 13.975556375577767
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 1.0,
+   "trees": 480,
+   "j_kg": 239.223888194713,
+   "se_j_kg": 4.21767412692827
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 1.5,
+   "trees": 480,
+   "j_kg": 309.827892447022,
+   "se_j_kg": 5.0978537757610045
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 2.0,
+   "trees": 480,
+   "j_kg": 377.70371647639826,
+   "se_j_kg": 7.261783929914019
+  },
+  {
+   "law": "impact tests of a gneiss",
+   "down_to_mm": 7.5,
+   "feed_class": "16/13.2",
+   "over_needed": 3.0,
+   "trees": 480,
+   "j_kg": 496.443059776466,
+   "se_j_kg": 10.524749763407783
+  }
+ ]
+}

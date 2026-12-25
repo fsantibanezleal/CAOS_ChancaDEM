@@ -6,7 +6,7 @@ Reads
   the installed package crushdem (0.12.0 or later)                       the drawn measures and the machine built from them; the measured feeds
   data/examples/drawn-chamber/runs.json                                  one compact record of every stored run: how it ended, its throughput and net power over the whole run and to its last passage, its
                                                                          product and, where it was kept, its energy account (run.py drawn-chamber --collect)
-  data/examples/drawn-chamber/least-energy.json                          written by measure_least_energy.py
+  data/examples/drawn-chamber/least-energy.json                          written by measure_least_energy.py, with --over for the harder blows
 
 Which runs count, by which figures, their means and the geometry are those of pipeline/dem/drawn_chamber.py, from which the product's own document is built.
 
@@ -91,13 +91,13 @@ def resting_flat(opened: np.ndarray, d: float) -> tuple[float, float]:
     """The centre of a sphere of ``d`` that touches a vertical fixed plate at zero and the straight swing plate."""
     (x1, z1), (x0, z0) = opened
     lean = math.atan((x1 - x0) / (z1 - z0))
-    return d / 2, z0 + (d / 2 * (1 + math.cos(lean)) - x0 * math.cos(lean)) / math.sin(lean) + 0.0
+    return d / 2, z0 + (d / 2 * (1 + math.cos(lean)) - x0 * math.cos(lean)) / math.sin(lean)
 
 
 def draw_chambers(g: dict) -> None:
     """The section of both chambers on one scale. A sphere of the middle size of each feed is drawn where it touches the two open plates."""
     plt.rcParams.update({"font.family": "serif", "font.size": 9.0, "axes.edgecolor": INK, "axes.labelcolor": INK, "text.color": INK, "xtick.color": INK, "ytick.color": INK, "axes.linewidth": 0.8, "pdf.fonttype": 42})
-    fig, axes = plt.subplots(1, 2, figsize=(6.3, 4.1), sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(5.6, 4.3), sharey=True, gridspec_kw={"wspace": 0.12})
     lines = dc.outlines(g)
     for ax, title, which in ((axes[0], "two flat plates (assumed)", "flat"), (axes[1], "the chamber the paper draws", "drawn")):
         fixed, opened, closed = (np.array(lines[which][k]) for k in ("fixed", "swing_open", "swing_closed"))
@@ -106,6 +106,8 @@ def draw_chambers(g: dict) -> None:
         ax.plot(*closed.T, color=ORANGE, lw=1.4, ls=(0, (5, 2)), label="swing plate, closed")
         for d in MIDDLE_MM.values():
             centre = resting_flat(opened, d) if which == "flat" else (lambda q: (q["x_mm"], q["z_mm"]))(dc.resting(g, d))
+            if centre[1] < 0:                                          # smaller than the open side: it falls through
+                continue
             ax.add_patch(plt.Circle(centre, d / 2, facecolor="#eceff4", edgecolor=GREY, lw=0.9))
             ax.text(*centre, f"{d:g}" if d > 20 else "", ha="center", va="center", fontsize=7.5)
         ax.set_title(title, fontsize=9, loc="left")
@@ -118,7 +120,6 @@ def draw_chambers(g: dict) -> None:
             ax.spines[side].set_visible(False)
     axes[0].set_ylabel("height above the lower edge (mm)")
     axes[1].legend(loc="upper center", bbox_to_anchor=(-0.05, -0.17), ncol=2, frameon=False, fontsize=8)
-    fig.tight_layout(w_pad=1.0)
     fig.savefig(HERE / "fig-drawn-chamber.pdf", bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
 
@@ -182,8 +183,7 @@ def tab_levels(runs: list[dict]) -> str:
     return mt.tabular(r"@{}L{0.2\textwidth} l l r l r r r r r@{}", ["Set", "Feed (mm)", "Law, plates", "Friction", "Ended", "Strokes", "Held", "Waiting (kg)", "$T$", "$P$"], rows)
 
 
-FITTED_WORDS = {}
-FITTED = (("friction_from_middle_feed", 0.32, "fitted on the middle feed"), ("friction_from_coarse_feed", 0.60, "fitted on the coarse feed"), ("corrected", 0.60, "the same, corrected"))
+FITTED_WORDS = {"friction_from_middle_feed": "fitted on the middle feed", "friction_from_coarse_feed": "fitted on the coarse feed", "corrected": "the same, corrected"}
 
 
 def tab_means(rows: list[dict]) -> str:
@@ -191,7 +191,7 @@ def tab_means(rows: list[dict]) -> str:
     for r in rows:
         first = r["set"] != last
         cells = [mt.DASH] * 5 + ["no mean"] if "T" not in r else [f"${r['T']:.2f}$", f"${r['P']:.2f}$", f"${r['P'] / r['T']:.2f}$", f"${r['P80']:.2f}$", f"${r['gap']:+.1f}$", "inside" if r["inside"] else "outside"]
-        body.append([(r"\midrule " if first and last else "") + (f"${r['mu']:.2f}$, {r['words']}" if first else ""), r["feed"], f"${r['counted']}$ of ${r['runs']}$", *cells])
+        body.append([(r"\midrule " if first and last else "") + (f"${r['mu']:.2f}$, {FITTED_WORDS[r['set']]}" if first else ""), r["feed"], f"${r['counted']}$ of ${r['runs']}$", *cells])
         last = r["set"]
     return mt.tabular("@{}l l r r r r r r l@{}", ["Friction of the plates", "Feed (mm)", "Count", "$T$", "$P$", "$E$", r"$P_{80}$ (mm)", "Gap (points)", "Box"], body)
 
@@ -272,7 +272,7 @@ def draw_energy(e: dict, least: dict, m: dict) -> None:
     ax.set_axisbelow(True)
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
-    ax.legend(loc="upper right", frameon=False, fontsize=8)
+    ax.legend(loc="upper right", framealpha=1.0, edgecolor="white", fontsize=8)
     fig.tight_layout()
     fig.savefig(HERE / "fig-drawn-energy.pdf", bbox_inches="tight", metadata={"CreationDate": None})
     plt.close(fig)
@@ -286,7 +286,7 @@ def numbers(g: dict, runs: list[dict], rows: list[dict], e: dict, least: dict, m
         ("dcGrooveOpen", f"{g['groove_open']:.3f}"), ("dcGrooveClosed", f"{g['groove_closed']:.3f}"), ("dcFaces", g["faces"])]
     drawn = [r for r in runs if r["set"] not in ("published_model",)]
     hours = [r["wall_h"] for r in drawn if entry(r) and law(r) == "energy" and r["wall_h"]]
-    out += [("dcWallLow", f"{min(hours):.1f}"), ("dcWallHigh", f"{max(hours):.1f}"), ("dcRuns", len(drawn)), ("dcStoppedByRim", mt._count_word(sum(r["status"] == "overlap_error" for r in drawn if r["set"] != "corrected")).capitalize())]
+    out += [("dcWallLow", f"{min(hours):.1f}"), ("dcWallHigh", f"{max(hours):.1f}"), ("dcRuns", len(drawn)), ("dcStoppedByRim", (mt._count_word(rim) if (rim := sum(r["status"] == "overlap_error" for r in drawn if r["set"] != "corrected")) else "no").capitalize())]
     ts = [r["wall_h"] for r in runs if r["set"] == "published_model" and entry(r)]
     out += [("tsWallLow", f"{min(ts):.1f}"), ("tsWallHigh", f"{max(ts):.1f}"), ("tsRuns", sum(r["set"] == "published_model" for r in runs)), ("tsCounted", len(ts)),
             ("tsInside", sum(T_BOX[0] <= ratios(r)["T"] <= T_BOX[1] and P_BOX[0] <= ratios(r)["P"] <= P_BOX[1] for r in runs if r["set"] == "published_model" and entry(r)))]
@@ -295,7 +295,7 @@ def numbers(g: dict, runs: list[dict], rows: list[dict], e: dict, least: dict, m
         out.append((stem + "Count", r["counted"]))
         if "T" in r:
             out += [(stem + "T", f"{r['T']:.2f}"), (stem + "P", f"{r['P']:.2f}"), (stem + "E", f"{r['P'] / r['T']:.2f}"), (stem + "TWhole", f"{r['T_whole']:.2f}"), (stem + "PWhole", f"{r['P_whole']:.2f}"), (stem + "Gap", f"{r['gap']:.1f}"),
-                    (stem + "Size", f"{r['P80']:.2f}"), (stem + "Top", f"{r['top']:.1f}"), (stem + "Six", f"{r['six']:.1f}")]
+                    (stem + "Size", f"{r['P80']:.2f}"), (stem + "Top", f"{r['passing']['13.2']:.1f}"), (stem + "Six", f"{r['passing']['6.7']:.1f}")]
     for unit, stem in (("friction_from_middle_feed", "dcMid"), ("corrected", "dcFixed")):
         full = [r for r in rows if r["set"] == unit and "T" in r]
         if len(full) == 3:
@@ -336,6 +336,9 @@ def numbers(g: dict, runs: list[dict], rows: list[dict], e: dict, least: dict, m
     out.append(("leGneissRatio", f"{gneiss['63/52'] / gneiss['16/13.2']:.1f}"))
     trees = {r["feed_class"]: r["trees"] for r in least["least_energy"]}
     out += [(f"leTrees{STEM[f]}", trees[f]) for f in FEEDS]
+    harder = {(r["law"], r["feed_class"], r["over_needed"]): r["j_kg"] for r in least["with_harder_blows"]}
+    more = [100 * (v / harder[name, f, 1.0] - 1) for (name, f, over), v in harder.items() if over > 1]
+    out += [("leHarderLow", f"{min(more):.0f}"), ("leHarderHigh", f"{max(more):.0f}")]
     names = {"breakage forces of the paper": "Ours", "impact tests of a gneiss": "Gneiss"}
     out += [(f"le{names[r['law']]}{STEM[r['feed_class']]}", f"{r['j_kg']:.0f}") for r in least["least_energy"] if abs(r["down_to_mm"] - 7.5) < 1e-6]
     out += [(f"le{names[r['law']]}{STEM[r['feed_class']]}Wide", f"{r['j_kg']:.0f}") for r in least["least_energy"] if abs(r["down_to_mm"] - 13.2) < 1e-6]
@@ -356,7 +359,7 @@ def main() -> None:
     draw_chambers(g)
     draw_ratios(runs)
     draw_energy(e, least, m)
-    owed = [f"{r['words']} {r['feed']}: {r['runs']} of 3 runs" for r in rows if r["runs"] < 3]
+    owed = [f"{FITTED_WORDS[r['set']]} {r['feed']}: {r['runs']} of {dc.SEEDS} runs" for r in rows if r["runs"] < dc.SEEDS]
     print(f"the drawn chamber: {len(runs)} runs read;", "still to come: " + "; ".join(owed) if owed else "every fitted friction has its three seeds")
 
 

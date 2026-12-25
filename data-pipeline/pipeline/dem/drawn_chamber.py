@@ -326,7 +326,7 @@ def build(version: str, folder: Path | None = None) -> dict:
     rows, account = means(runs, of), energies(runs)
     doc = {
         "schema": SCHEMA, "engine_version": version, "crushdem": crushdem.__version__,
-        "source": "Barrios et al. 2020, https://doi.org/10.3390/min10080717: the chamber measured on its Figs. 3, 8b and 9, the measurements as the package reads them",
+        "source": "Barrios et al. 2020, DOI 10.3390/min10080717: the chamber measured on its Figs. 3, 8b and 9, the measurements as the package reads them",
         "rules": {"box": {"throughput": list(T_BOX), "net_power": list(P_BOX)}, "drained_share": hm.DRAINED_SHARE, "locked_share": LOCKED_SHARE, "waiting_share": WAITING_SHARE, "progress_share": hm.PROGRESS_SHARE,
                   "seeds": SEEDS},
         "chamber": {"open_deg": g["open_deg"], "closed_deg": g["closed_deg"], "flat_deg": FLAT_NIP_DEG, "height_mm": g["height_mm"], "turn_deg": g["turn_deg"], "largest_sphere_open_mm": g["gap_open"],

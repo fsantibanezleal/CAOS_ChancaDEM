@@ -11,7 +11,7 @@ import { LinkedViewProvider, PlotCard, prefersReducedMotion, runStagedTransition
 import { UPlotChart, type ChartSeries } from '@fasl-work/caos-app-shell/chart';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadDemFrames, loadDemRun, useArtifact, type Loaded } from '../api/artifacts';
-import type { DemHistoryMatch, DemRun, DemSeedReplicates, Readiness, Text } from '../lib/contract.types';
+import type { DemDrawnChamber, DemHistoryMatch, DemRun, DemSeedReplicates, Readiness, Text } from '../lib/contract.types';
 import { NoteLine } from '../readiness/ReadinessNote';
 import { viewState } from '../readiness/readiness';
 import { useReadiness } from '../readiness/useReadiness';
@@ -106,6 +106,7 @@ import {
   type QuantitySeries,
 } from './demModel';
 import { EnergyCard } from './demEnergy';
+import { DrawnChamber } from './demDrawnChamber';
 import { HistoryMatch } from './demHistoryMatch';
 import { FramesState, REDUCED_NOTE, ReplayControls, ReplayStage, StageCard } from './demReplay';
 import { useNum, useT, useView } from './shared';
@@ -1421,6 +1422,8 @@ export interface DemBodyProps {
   sizeLaw?: Loaded<DemHistoryMatch>;
   /** The replicates over seeds, handed in by a test; the view loads them itself when the case index lists them. */
   seeds?: Loaded<DemSeedReplicates>;
+  /** The runs in the chamber the paper draws, handed in by a test; the view loads them itself when the case index lists them. */
+  drawn?: Loaded<DemDrawnChamber>;
   initialPoint?: string;
   initialCursor?: number | null;
   reducedMotion?: boolean;
@@ -1429,7 +1432,7 @@ export interface DemBodyProps {
 }
 
 /** The loaded document: the stage with the operating point choice, the per-stroke series, the comparison, the distribution, the verdicts and the sources. */
-export function DemBody({ run, readiness, frames, history, sizeLaw, seeds, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
+export function DemBody({ run, readiness, frames, history, sizeLaw, seeds, drawn, initialPoint, initialCursor, reducedMotion, buildVersion }: DemBodyProps) {
   const { index } = useView();
   const lang = useShellLang();
   const [pointId, setPointId] = useState(initialPoint ?? run.points[0].id);
@@ -1499,6 +1502,7 @@ export function DemBody({ run, readiness, frames, history, sizeLaw, seeds, initi
         <ModelCard run={run} point={point} />
         <Sources run={run} point={point} />
         <HistoryMatch readiness={readiness} history={history} sizeLaw={sizeLaw} seeds={seeds} />
+        <DrawnChamber readiness={readiness} drawn={drawn} />
       </div>
     </div>
   );

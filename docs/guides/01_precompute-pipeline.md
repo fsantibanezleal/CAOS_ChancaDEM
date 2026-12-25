@@ -265,6 +265,28 @@ has an index, the index lists the document and readiness states it.
 The replicate files and the two confirmation files of the released study are committed in `data/examples/history-match-size-law/` beside the wave files, and the generation workflow builds the
 document from them after the size-law one (requirement DM-070).
 
+### The chamber the paper draws
+
+The runs of the laboratory jaw in the chamber its paper draws are made apart from the product, one set after the other, each with its rules written before its first run. Two
+commands bring them in (requirements DM-080 and DM-081, contract `dem-drawn-chamber`). The first reads the raw records of the sets into one compact file; it is run once, by
+whoever holds the records, and its result is committed:
+
+```bash
+python data-pipeline/run.py drawn-chamber --collect <set>=<folder> [<set>=<folder> ...]    # data/examples/drawn-chamber/runs.json
+```
+
+The sets are `published_model`, `paper_friction`, `friction_from_middle_feed`, `friction_from_coarse_feed` (with its second half, `account_before_correction`) and `corrected`. The
+second builds the document from that file, from `least-energy.json` beside it and from the installed package. It runs no simulation:
+
+```bash
+python data-pipeline/run.py drawn-chamber                    # data/derived/dem/drawn-chamber.json
+python data-pipeline/run.py drawn-chamber --output <root>    # <root>/dem/drawn-chamber.json
+```
+
+It states both chambers in section, every run with how it ended and whether it counts, the means at each fitted friction against the acceptance box, the energy account of the corrected
+runs, and the least energy that two breakage laws ask for. While a committed file is absent it exits with status 3 and writes nothing. `least-energy.json` is written by
+`manuscripts/comminution-studio/figures/measure_least_energy.py`, and `--over` adds to it the same rocks broken with more energy than each needs.
+
 ### The jaw tests with a varied feed
 
 `jaw-tests` reads `data/examples/jaw-tests.csv` (23 tests of one granite in one laboratory jaw at one setting, CC BY 4.0) and the stored predictions of a

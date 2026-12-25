@@ -1,0 +1,42 @@
+{
+ "schema": "chancadem.dem.last-passages/v1",
+ "progress_share": 0.001,
+ "runs": [
+  {
+   "id": "w04-16-13.2-p2",
+   "seed": 3,
+   "feed_class": "16/13.2",
+   "file": "replicates-wave-04-16-13.2.json",
+   "key": "2ad3ed7c537ca5224fcba6226a6ef43cbe2ecb3bf867d9b7209b957127248c19",
+   "stroke": 84,
+   "strokes": 124,
+   "held": 1,
+   "throughput_kgph": 1540.070394045825,
+   "net_power_kw": 0.052230815421417054
+  },
+  {
+   "id": "w04-31.5-26.5-p7",
+   "seed": 1,
+   "feed_class": "31.5/26.5",
+   "file": "replicates-wave-04-31.5-26.5.json",
+   "key": "4a4f9b463dbaab4d48bbe99ebfa82c34fcfb63abb5b7bad92aad302208fbc854",
+   "stroke": 348,
+   "strokes": 388,
+   "held": 2,
+   "throughput_kgph": 371.25361832300405,
+   "net_power_kw": 0.1827307217958718
+  },
+  {
+   "id": "w04-31.5-26.5-p7",
+   "seed": 3,
+   "feed_class": "31.5/26.5",
+   "file": "replicates-wave-04-31.5-26.5.json",
+   "key": "18e6235476013c8bedfb246bdd0702659c257fe0e213879fed4e62a7ba0b0df7",
+   "stroke": 400,
+   "strokes": 400,
+   "held": 4,
+   "throughput_kgph": 321.3480858917804,
+   "net_power_kw": 0.18075835260424722
+  }
+ ]
+}

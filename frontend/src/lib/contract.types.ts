@@ -1373,6 +1373,90 @@ export const DEM_SEED_REPLICATES = {
 } as const satisfies Record<string, Kind>;
 export type DemSeedReplicates = Of<{ readonly object: typeof DEM_SEED_REPLICATES }>;
 
+const DC_FEED = { enum: ['63/52', '31.5/26.5', '16/13.2'] } as const;
+const DC_RATIOS = { nullable: { object: { throughput: 'number', net_power: 'number', energy: 'number' } } } as const;
+const DC_LINE = { array: { tuple: ['number', 'number'] } } as const;
+const DC_SECTION = { object: { fixed: DC_LINE, swing_open: DC_LINE, swing_closed: DC_LINE } } as const;
+const DC_PARTS = { net: 'number', breaks: 'number', rolling: 'number', sliding: 'number', damping: 'number', returned: 'number', closure: 'number' } as const;
+const DC_LAW = { enum: ['breakage forces of the paper', 'impact tests of a gneiss'] } as const;
+/** The runs in the chamber the paper draws (catalog row dem-drawn-chamber), written by data-pipeline/pipeline/dem/drawn_chamber.py: the descriptor of docs/contracts/schemas/dem-drawn-chamber.schema.json. */
+export const DEM_DRAWN_CHAMBER = {
+  schema: { enum: ['chancadem.dem.drawn-chamber/v1'] },
+  engine_version: 'string',
+  crushdem: 'string',
+  source: 'string',
+  rules: {
+    object: {
+      box: { object: { throughput: { tuple: ['number', 'number'] }, net_power: { tuple: ['number', 'number'] } } },
+      drained_share: 'number',
+      locked_share: 'number',
+      waiting_share: 'number',
+      progress_share: 'number',
+      seeds: 'integer',
+    },
+  },
+  chamber: {
+    object: {
+      open_deg: 'number',
+      closed_deg: 'number',
+      flat_deg: 'number',
+      height_mm: 'number',
+      turn_deg: 'number',
+      largest_sphere_open_mm: 'number',
+      largest_sphere_closed_mm: 'number',
+      outlines_mm: { object: { flat: DC_SECTION, drawn: DC_SECTION } },
+      resting: { array: { object: { feed_class: DC_FEED, diameter_mm: 'number', angle_deg: 'number', holding_friction: 'number', x_mm: 'number', z_mm: 'number' } } },
+    },
+  },
+  measured: { array: { object: { feed_class: DC_FEED, throughput_kg_h: 'number', net_power_kw: 'number', energy_j_kg: 'number', p80_mm: 'number' } } },
+  runs: {
+    array: {
+      object: {
+        set: { enum: ['published_model', 'paper_friction', 'friction_from_middle_feed', 'friction_from_coarse_feed', 'corrected'] },
+        feed_class: DC_FEED,
+        seed: 'integer',
+        case: 'string',
+        plates: { enum: ['grooved', 'smooth', 'flat'] },
+        breakage: { enum: ['energy', 'force_threshold_set'] },
+        friction: 'number',
+        throw_mm: 'number',
+        status: { enum: ['complete', 'stalled', 'overlap_error', 'max_strokes'] },
+        entry: { nullable: { enum: ['complete', 'drained', 'locked'] } },
+        strokes: 'integer',
+        last_passage: 'integer',
+        held: 'integer',
+        held_kg: 'number',
+        waiting_kg: 'number',
+        batch_kg: 'number',
+        ratios: DC_RATIOS,
+        ratios_whole_run: { object: { throughput: 'number', net_power: 'number' } },
+        p80_mm: { nullable: 'number' },
+        passing: { nullable: { object: { '4': 'number', '4.75': 'number', '6.7': 'number', '8': 'number', '9.5': 'number', '13.2': 'number' } } },
+        account_j_kg: { nullable: { object: DC_PARTS } },
+      },
+    },
+  },
+  fitted: {
+    array: {
+      object: {
+        set: { enum: ['friction_from_middle_feed', 'friction_from_coarse_feed', 'corrected'] },
+        friction: 'number',
+        result: { enum: ['inside', 'outside', 'pending'] },
+        feeds: { array: { object: { feed_class: DC_FEED, runs: 'integer', counted: 'integer', ratios: DC_RATIOS, p80_mm: { nullable: 'number' }, largest_gap_points: { nullable: 'number' }, inside: { nullable: 'boolean' } } } },
+      },
+    },
+  },
+  account: { array: { object: { feed_class: DC_FEED, runs: 'integer', ...DC_PARTS } } },
+  least_energy: {
+    object: {
+      package: 'string',
+      rows: { array: { object: { law: DC_LAW, down_to_mm: 'number', feed_class: DC_FEED, trees: 'integer', j_kg: 'number', se_j_kg: 'number' } } },
+      median_fracture_energy: { array: { object: { law: DC_LAW, size_mm: 'number', j_kg: 'number' } } },
+    },
+  },
+} as const satisfies Record<string, Kind>;
+export type DemDrawnChamber = Of<{ readonly object: typeof DEM_DRAWN_CHAMBER }>;
+
 export function conform(value: unknown, kind: Kind, path = '$'): string[] {
   if (kind === 'string') return typeof value === 'string' ? [] : [`${path}: expected a string`];
   if (kind === 'number') return typeof value === 'number' && Number.isFinite(value) ? [] : [`${path}: expected a finite number`];

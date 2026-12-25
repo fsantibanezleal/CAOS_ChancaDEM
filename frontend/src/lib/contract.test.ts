@@ -12,6 +12,7 @@ import {
   conform,
   DEM_LIMIT_CODES,
   DEM_RUN,
+  DEM_DRAWN_CHAMBER,
   DEM_SEED_REPLICATES,
   FLAG_CODES,
   HP500_BACKBONE,
@@ -626,7 +627,7 @@ describe('CONTRACT 2: the checker', () => {
     (bad.loo.kW.strict.Morrell as Record<string, unknown>).mape_pct = 'x';
     expect(conform(bad, { object: HP500_LOO }).join(' ')).toMatch(/Morrell\.mape_pct: expected a finite number/);
   });
-  it('the catalog table is parsed: twenty-one rows, readiness among them', () => {
+  it('the catalog table is parsed: twenty-two rows, readiness among them', () => {
     expect(catalogIds()).toEqual([
       'params-record',
       'hp500-survey',
@@ -644,6 +645,7 @@ describe('CONTRACT 2: the checker', () => {
       'dem-run',
       'dem-history-match',
       'dem-seed-replicates',
+      'dem-drawn-chamber',
       'jaw-test',
       'jaw-tests-external',
       'jaw-tests-study',
@@ -676,6 +678,27 @@ describe('the replicates over seeds against the descriptor (dem-seed-replicates 
     const result = structuredClone(planted) as unknown as Bad;
     result.verdict.result = 'accepted';
     expect(conform(result, { object: DEM_SEED_REPLICATES }).join(' ')).toContain('result');
+  });
+});
+
+describe('the runs in the drawn chamber against the descriptor (dem-drawn-chamber 1.0.0, DM-081)', () => {
+  const load = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8')) as Record<string, unknown>;
+  const provider = load('../../../docs/contracts/fixtures/data/derived/dem/drawn-chamber.json');
+  it('the committed document and the provider tree conform in both directions', () => {
+    expect(conform(provider, { object: DEM_DRAWN_CHAMBER })).toEqual([]);
+    expect(conform(load('../../../data/derived/dem/drawn-chamber.json'), { object: DEM_DRAWN_CHAMBER })).toEqual([]);
+  });
+  it('adversarial: a missing key, a value of the wrong type, an extra key and an unknown result are refused, and the field is named', () => {
+    type Bad = { runs: Record<string, unknown>[]; fitted: Record<string, unknown>[]; chamber: Record<string, unknown> };
+    const refused = (edit: (d: Bad) => void) => {
+      const bad = structuredClone(provider) as unknown as Bad;
+      edit(bad);
+      return conform(bad, { object: DEM_DRAWN_CHAMBER }).join(' ');
+    };
+    expect(refused((d) => delete d.runs[0].entry)).toContain('entry');
+    expect(refused((d) => (d.runs[0].friction = 'high'))).toContain('friction');
+    expect(refused((d) => (d.chamber.note = 1))).toContain('note');
+    expect(refused((d) => (d.fitted[0].result = 'accepted'))).toContain('result');
   });
 });
 

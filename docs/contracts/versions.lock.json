@@ -77,7 +77,12 @@
   "dem-seed-replicates": {
     "version": "1.1.0",
     "schema": "docs/contracts/schemas/dem-seed-replicates.schema.json",
-    "sha256": "fdc93c95acd67355c416851e41ffb5c25a5e61b765bb843b26fd732d144aa104"
+    "sha256": "a1633930c7ccfdf77333e2161252a2fb4475ab513c86d852488b4b25893c60a4"
+  },
+  "dem-drawn-chamber": {
+    "version": "1.0.0",
+    "schema": "docs/contracts/schemas/dem-drawn-chamber.schema.json",
+    "sha256": "533b57f413a847b244193059d577a22404f98824aef538a8d7c72a6c8147ce5a"
   },
   "jaw-test": {
     "version": "1.0.0",

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CaseIndex, DemRun, Readiness, ReadinessEntry } from '../lib/contract.types';
 import { resetReadiness } from '../readiness/readiness';
-import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadDemSeedReplicates, DEM_SEED_REPLICATES_PATH, loadHp500Loo, loadHp500Subspace, loadJawTestsStudy, JAW_TESTS_STUDY_PATH, loadModelMetrics, loadSurrogate } from './artifacts';
+import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadDemSeedReplicates, DEM_SEED_REPLICATES_PATH, loadDemDrawnChamber, DEM_DRAWN_CHAMBER_PATH, loadHp500Loo, loadHp500Subspace, loadJawTestsStudy, JAW_TESTS_STUDY_PATH, loadModelMetrics, loadSurrogate } from './artifacts';
 
 // the product version, read from VERSION like the build does, never written here
 const VERSION = readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim();
@@ -243,5 +243,24 @@ describe('the replicates over seeds document', () => {
     asked = host({ 'readiness.json': readiness(row('dem-seed-replicates', 'available')), 'dem/seed-replicates.json': planted });
     await expect(loadDemSeedReplicates(index([]))).rejects.toBeInstanceOf(ArtifactUnavailable);
     expect(asked.some((u) => u.includes('seed-replicates.json'))).toBe(false);
+  });
+});
+
+// ---- the chamber the paper draws (catalog row dem-drawn-chamber) ----
+describe('the document of the drawn chamber', () => {
+  const planted = JSON.parse(readFileSync(new URL('../../../docs/contracts/fixtures/data/derived/dem/drawn-chamber.json', import.meta.url), 'utf8')) as { schema: string };
+  it('is read through the index from its path', async () => {
+    expect(DEM_DRAWN_CHAMBER_PATH).toBe('dem/drawn-chamber.json');
+    host({ 'readiness.json': readiness(row('dem-drawn-chamber', 'available')), 'dem/drawn-chamber.json': planted });
+    await expect(loadDemDrawnChamber(index(['dem/drawn-chamber.json']))).resolves.toMatchObject({ schema: planted.schema });
+  });
+  it('adversarial: a document the readiness marks missing or the index does not declare is never asked for', async () => {
+    let asked = host({ 'readiness.json': readiness(row('dem-drawn-chamber', 'missing', { en: 'not built', es: 'no se generó' })), 'dem/drawn-chamber.json': planted });
+    const e = await loadDemDrawnChamber(index(['dem/drawn-chamber.json'])).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ArtifactUnavailable);
+    expect((e as ArtifactUnavailable).reason.es).toContain('no se generó');
+    asked = host({ 'readiness.json': readiness(row('dem-drawn-chamber', 'available')), 'dem/drawn-chamber.json': planted });
+    await expect(loadDemDrawnChamber(index([]))).rejects.toBeInstanceOf(ArtifactUnavailable);
+    expect(asked.some((u) => u.includes('drawn-chamber.json'))).toBe(false);
   });
 });

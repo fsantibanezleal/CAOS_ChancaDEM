@@ -102,8 +102,10 @@ def test_the_index_lists_the_models_and_the_metrics_when_present(tmp_path: Path)
             dem.append(pipeline.HISTORY_MATCH_FILE)
         if (DERIVED / pipeline.HISTORY_MATCH_SIZE_LAW_FILE).is_file():   # with the size-law study's after it (DM-056)
             dem.append(pipeline.HISTORY_MATCH_SIZE_LAW_FILE)
-        if (DERIVED / pipeline.SEED_REPLICATES_FILE).is_file():   # with the replicates over seeds last (DM-066)
+        if (DERIVED / pipeline.SEED_REPLICATES_FILE).is_file():   # with the replicates over seeds after it (DM-066)
             dem.append(pipeline.SEED_REPLICATES_FILE)
+        if (DERIVED / pipeline.DRAWN_CHAMBER_FILE).is_file():   # and the runs in the drawn chamber last (DM-081)
+            dem.append(pipeline.DRAWN_CHAMBER_FILE)
     assert idx["files"] == [*pipeline.MODEL_FILES, *pipeline.HP500_FILES, pipeline.JAW_FILE, "model-metrics.json", *dem]
 
 

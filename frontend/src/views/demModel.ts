@@ -1848,8 +1848,8 @@ export const LIMIT_SENTENCE: Record<LimitCode, Text> = {
     es: 'No se indica dónde se mide la carrera.',
   },
   nip_angle_assumed: {
-    en: 'The paper prints no nip angle and the simulation assumes one. The paper’s section of the machine draws the plates wider apart, about 32 degrees with the jaw open and 35 with it closed, and the swing plate curved in its lower part. The simulated chamber is not the one that is drawn.',
-    es: 'El artículo no imprime un ángulo de mordida y la simulación supone uno. El corte de la máquina del artículo dibuja las placas más separadas, unos 32 grados con la mandíbula abierta y 35 con ella cerrada, y la placa móvil curva en su parte baja. La cámara simulada no es la dibujada.',
+    en: 'The paper prints no nip angle and the simulation assumes one. The paper’s section of the machine draws the plates wider apart, about 32 degrees with the jaw open and 35 with it closed, and the swing plate curved in its lower part. The simulated chamber is not the one that is drawn; the last section of this page has the runs made in that one.',
+    es: 'El artículo no imprime un ángulo de mordida y la simulación supone uno. El corte de la máquina del artículo dibuja las placas más separadas, unos 32 grados con la mandíbula abierta y 35 con ella cerrada, y la placa móvil curva en su parte baja. La cámara simulada no es la dibujada; la última sección de esta página tiene las corridas hechas en esa.',
   },
   spheres: {
     en: 'The particles are spheres, and a sphere passes a sieve when its diameter is below the aperture.',

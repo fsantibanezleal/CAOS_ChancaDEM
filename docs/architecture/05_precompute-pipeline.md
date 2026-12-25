@@ -31,6 +31,7 @@ engine, for tests and notebooks).
 | `run.py jaw-tests` | the study of the open jaw tests, with every choice searched again (three to four minutes of one core), the index and the readiness |
 | `run.py dem` | the nine runs of the laboratory jaw and their document (hours, unless `--runs` names a folder that holds them; needs `crushdem`) |
 | `run.py history-match`, `run.py seed-replicates` | the history matching of the particle simulation and its replicates over seeds (days of runs; `--document` writes the documents from the committed wave files) |
+| `run.py drawn-chamber` | the document of the runs in the chamber the paper draws, from their committed record (seconds; `--collect` writes that record from the raw runs) |
 | `run.py models` | the heavy lane: train and evaluate the two models, refresh the index and the readiness (needs torch, onnx, onnxruntime) |
 | `run.py fixtures` | regenerate the provider tree `docs/contracts/fixtures/data` from this code |
 

@@ -1,0 +1,3791 @@
+[
+ {
+  "set": "published_model",
+  "file": "single_particle-16-13.2-5553886f3a1063ef.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 9,
+  "held": 824,
+  "held_kg": 1.49678988462287,
+  "waiting_kg": 3.5729863521200427,
+  "passed_kg": 0.930223763257097,
+  "batch_kg": 6.0,
+  "max_overlap": 0.5014492047299757,
+  "overlap_limit": 0.5,
+  "breaks": 54,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_weak",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.14611940452777264,
+  "steps": 765200,
+  "reading": {
+   "whole": {
+    "stroke": 9,
+    "throughput_kg_h": 2232.5275214287294,
+    "net_power_kw": 0.08573522490603304,
+    "T": 1.8292872958638702,
+    "P": 0.6369630379348665
+   },
+   "last_passage": {
+    "stroke": 9,
+    "throughput_kg_h": 2232.5275214287294,
+    "net_power_kw": 0.08573522490603304,
+    "T": 1.8292872958638702,
+    "P": 0.6369630379348665
+   }
+  },
+  "product": {
+   "P80_mm": 15.517158493719146,
+   "passing": {
+    "4": 11.584538058101904,
+    "4.75": 12.067558558200917,
+    "6.7": 20.101394968907737,
+    "8": 20.372472429833202,
+    "9.5": 24.87104574311998,
+    "13.2": 25.202928162446856
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-16-13.2-670c6889838194ae.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 20,
+  "held": 994,
+  "held_kg": 2.20679145384733,
+  "waiting_kg": 3.0609313284261135,
+  "passed_kg": 0.7322772177265641,
+  "batch_kg": 6.0,
+  "max_overlap": 0.5010348613678183,
+  "overlap_limit": 0.5,
+  "breaks": 159,
+  "refused": 29,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.0057,
+   "open_side_mm": 13.2
+  },
+  "wall_h": 0.6549638207222193,
+  "steps": 1646500,
+  "reading": {
+   "whole": {
+    "stroke": 20,
+    "throughput_kg_h": 790.8560261614051,
+    "net_power_kw": 0.10799619527512258,
+    "T": 0.6480112194041892,
+    "P": 0.8023491476606432
+   },
+   "last_passage": {
+    "stroke": 20,
+    "throughput_kg_h": 790.8560261614051,
+    "net_power_kw": 0.10799619527512258,
+    "T": 0.6480112194041892,
+    "P": 0.8023491476606432
+   }
+  },
+  "product": {
+   "P80_mm": 8.34862868596692,
+   "passing": {
+    "4": 43.55781696906447,
+    "4.75": 46.00599498203913,
+    "6.7": 75.73524533619967,
+    "8": 77.2245022941473,
+    "9.5": 94.79199370737497,
+    "13.2": 95.20274897128316
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-16-13.2-6d4092b26a41cf4e.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 24,
+  "held": 922,
+  "held_kg": 2.1735227959433248,
+  "waiting_kg": 1.170102193818265,
+  "passed_kg": 2.656305125678562,
+  "batch_kg": 6.0,
+  "max_overlap": 0.5001968760192341,
+  "overlap_limit": 0.5,
+  "breaks": 144,
+  "refused": 3,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 1.0944450588888786,
+  "steps": 1961150,
+  "reading": {
+   "whole": {
+    "stroke": 24,
+    "throughput_kg_h": 2390.66442907185,
+    "net_power_kw": 0.0969405661336338,
+    "T": 1.958861437003072,
+    "P": 0.7202122298189733
+   },
+   "last_passage": {
+    "stroke": 24,
+    "throughput_kg_h": 2390.66442907185,
+    "net_power_kw": 0.0969405661336338,
+    "T": 1.958861437003072,
+    "P": 0.7202122298189733
+   }
+  },
+  "product": {
+   "P80_mm": 15.37422645646697,
+   "passing": {
+    "4": 11.179764878755869,
+    "4.75": 11.92261397236144,
+    "6.7": 19.421794472736334,
+    "8": 19.865222889446542,
+    "9.5": 24.23135165645976,
+    "13.2": 24.34798056341813
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-16-13.2-97d7e8647cd3f187.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 58,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.999329034073214,
+  "batch_kg": 6.0,
+  "max_overlap": 0.6320449703189939,
+  "overlap_limit": 1.0,
+  "breaks": 354,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_weak",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 1.2432368019999962,
+  "steps": 4603750,
+  "reading": {
+   "whole": {
+    "stroke": 58,
+    "throughput_kg_h": 2234.223364042395,
+    "net_power_kw": 0.09550893526828703,
+    "T": 1.8306768345455604,
+    "P": 0.7095760421120879
+   },
+   "last_passage": {
+    "stroke": 57,
+    "throughput_kg_h": 2272.5014507116302,
+    "net_power_kw": 0.09718453062387103,
+    "T": 1.862041114260776,
+    "P": 0.7220247446052825
+   }
+  },
+  "product": {
+   "P80_mm": 15.306667153522778,
+   "passing": {
+    "4": 12.57890066818712,
+    "4.75": 13.233046688175097,
+    "6.7": 21.852472545110462,
+    "8": 22.25285704711611,
+    "9.5": 27.35019566521354,
+    "13.2": 27.402610076265596
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-16-13.2-9fc94d5a5885fb65.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 160,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.993841737879106,
+  "batch_kg": 6.0,
+  "max_overlap": 0.9687793288396885,
+  "overlap_limit": 1.0,
+  "breaks": 1293,
+  "refused": 339,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.0057,
+   "open_side_mm": 13.2
+  },
+  "wall_h": 3.03427333516667,
+  "steps": 12700000,
+  "reading": {
+   "whole": {
+    "stroke": 160,
+    "throughput_kg_h": 809.1651876348348,
+    "net_power_kw": 0.10964749516563958,
+    "T": 0.6630133710729985,
+    "P": 0.8146173489274857
+   },
+   "last_passage": {
+    "stroke": 156,
+    "throughput_kg_h": 829.8796065992076,
+    "net_power_kw": 0.1124589696563498,
+    "T": 0.6799863414346267,
+    "P": 0.8355049751586167
+   }
+  },
+  "product": {
+   "P80_mm": 8.096051095875676,
+   "passing": {
+    "4": 44.46363648413893,
+    "4.75": 47.34433741855628,
+    "6.7": 77.23733430636048,
+    "8": 79.09320180323009,
+    "9.5": 96.68334300040677,
+    "13.2": 96.73581114828063
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-16-13.2-cc2e907ed9dad36d.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 50,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.999194897489943,
+  "batch_kg": 6.0,
+  "max_overlap": 0.49928754218288207,
+  "overlap_limit": 0.5,
+  "breaks": 383,
+  "refused": 65,
+  "settings": {
+   "name": "published_replacement_fig6a",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "fig6a",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 3.623028891083312,
+  "steps": 10078650,
+  "reading": {
+   "whole": {
+    "stroke": 50,
+    "throughput_kg_h": 2591.6474247830947,
+    "net_power_kw": 0.0454758217725782,
+    "T": 2.123542784583485,
+    "P": 0.33785900276804015
+   },
+   "last_passage": {
+    "stroke": 48,
+    "throughput_kg_h": 2698.5257437192095,
+    "net_power_kw": 0.04738212175709886,
+    "T": 2.2111166886704554,
+    "P": 0.3520217069621015
+   }
+  },
+  "product": {
+   "P80_mm": 15.249777375728765,
+   "passing": {
+    "4": 13.528047639138299,
+    "4.75": 14.107362931160349,
+    "6.7": 23.502744472720217,
+    "8": 23.892859232891794,
+    "9.5": 29.41661438848355,
+    "13.2": 29.469024245992095
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-16-13.2-df41926f2e9c3a38.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 56,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.99060171176337,
+  "batch_kg": 6.0,
+  "max_overlap": 0.8923520318737119,
+  "overlap_limit": 1.0,
+  "breaks": 332,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.9746164334444458,
+  "steps": 4445000,
+  "reading": {
+   "whole": {
+    "stroke": 56,
+    "throughput_kg_h": 2310.650817064304,
+    "net_power_kw": 0.09390063366305988,
+    "T": 1.8932999231866983,
+    "P": 0.6976272931876663
+   },
+   "last_passage": {
+    "stroke": 55,
+    "throughput_kg_h": 2352.327740166444,
+    "net_power_kw": 0.09560791791147914,
+    "T": 1.9274491398165787,
+    "P": 0.7103114257910783
+   }
+  },
+  "product": {
+   "P80_mm": 15.321083767209164,
+   "passing": {
+    "4": 11.766464564164071,
+    "4.75": 12.535023836888062,
+    "6.7": 20.442272986475327,
+    "8": 20.95674550130848,
+    "9.5": 25.58517960210985,
+    "13.2": 25.637676160044464
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-31.5-26.5-0d779b593db5beeb.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 4,
+  "held": 598,
+  "held_kg": 1.5284182046454418,
+  "waiting_kg": 4.276293941733912,
+  "passed_kg": 0.1952878536206445,
+  "batch_kg": 6.0,
+  "max_overlap": 0.5002064704213545,
+  "overlap_limit": 0.5,
+  "breaks": 21,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_weak",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.10894477394445048,
+  "steps": 378850,
+  "reading": {
+   "whole": {
+    "stroke": 4,
+    "throughput_kg_h": 1054.5499172533553,
+    "net_power_kw": 0.06984077834297943,
+    "T": 1.125258458142746,
+    "P": 0.4218712071457531
+   },
+   "last_passage": {
+    "stroke": 4,
+    "throughput_kg_h": 1054.5499172533553,
+    "net_power_kw": 0.06984077834297943,
+    "T": 1.125258458142746,
+    "P": 0.4218712071457531
+   }
+  },
+  "product": {
+   "P80_mm": 10.344730896168675,
+   "passing": {
+    "4": 9.0100176010992,
+    "4.75": 9.04861022737886,
+    "6.7": 61.11002991607678,
+    "8": 61.30509743005324,
+    "9.5": 61.5301753307953,
+    "13.2": 98.74328478215283
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-31.5-26.5-62846e7fa94ec951.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 58,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.996678157788775,
+  "batch_kg": 6.0,
+  "max_overlap": 0.9210741157979954,
+  "overlap_limit": 1.0,
+  "breaks": 276,
+  "refused": 21,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 1.1335658371389015,
+  "steps": 4603750,
+  "reading": {
+   "whole": {
+    "stroke": 58,
+    "throughput_kg_h": 2233.236145355732,
+    "net_power_kw": 0.0798619796208677,
+    "T": 2.382976680835394,
+    "P": 0.48240398442082577
+   },
+   "last_passage": {
+    "stroke": 57,
+    "throughput_kg_h": 2272.134394076882,
+    "net_power_kw": 0.08126306698263731,
+    "T": 2.424483092873639,
+    "P": 0.49086721221768237
+   }
+  },
+  "product": {
+   "P80_mm": 10.43672327003232,
+   "passing": {
+    "4": 5.715582783753384,
+    "4.75": 5.717333699732789,
+    "6.7": 55.91873808006567,
+    "8": 55.92763255471588,
+    "9.5": 59.718188021953985,
+    "13.2": 92.35319381757483
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-31.5-26.5-93a3eff8e5557a34.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 8,
+  "held": 595,
+  "held_kg": 2.0895610368347777,
+  "waiting_kg": 3.262855634387431,
+  "passed_kg": 0.647583328777792,
+  "batch_kg": 6.0,
+  "max_overlap": 0.5015553113740605,
+  "overlap_limit": 0.5,
+  "breaks": 42,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.6033277327222297,
+  "steps": 697750,
+  "reading": {
+   "whole": {
+    "stroke": 8,
+    "throughput_kg_h": 1748.467539368461,
+    "net_power_kw": 0.07933755537939384,
+    "T": 1.8657038944034259,
+    "P": 0.47923621491630225
+   },
+   "last_passage": {
+    "stroke": 8,
+    "throughput_kg_h": 1748.467539368461,
+    "net_power_kw": 0.07933755537939384,
+    "T": 1.8657038944034259,
+    "P": 0.47923621491630225
+   }
+  },
+  "product": {
+   "P80_mm": 10.519054056983892,
+   "passing": {
+    "4": 7.106464728379237,
+    "4.75": 7.120879695349814,
+    "6.7": 58.75795515815811,
+    "8": 58.83113299884712,
+    "9.5": 60.38941854542567,
+    "13.2": 95.62613891202652
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-31.5-26.5-c1c1799bcd417241.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 73,
+  "held": 529,
+  "held_kg": 1.386245801201896,
+  "waiting_kg": 0.0,
+  "passed_kg": 4.610432356587203,
+  "batch_kg": 6.0,
+  "max_overlap": 0.5008820716306772,
+  "overlap_limit": 0.5,
+  "breaks": 278,
+  "refused": 4,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.0057,
+   "open_side_mm": 13.2
+  },
+  "wall_h": 1.9669784505277574,
+  "steps": 5859000,
+  "reading": {
+   "whole": {
+    "stroke": 73,
+    "throughput_kg_h": 1364.1769134045041,
+    "net_power_kw": 0.06257094667059838,
+    "T": 1.455646228876131,
+    "P": 0.3779579986143062
+   },
+   "last_passage": {
+    "stroke": 73,
+    "throughput_kg_h": 1364.1769134045041,
+    "net_power_kw": 0.06257094667059838,
+    "T": 1.455646228876131,
+    "P": 0.3779579986143062
+   }
+  },
+  "product": {
+   "P80_mm": 10.081415960390185,
+   "passing": {
+    "4": 9.195632882769502,
+    "4.75": 9.19788752366411,
+    "6.7": 62.12981033749559,
+    "8": 62.1412710152575,
+    "9.5": 66.64288404092741,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-31.5-26.5-e1662c8b80e41c93.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 56,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.996530933041597,
+  "batch_kg": 6.0,
+  "max_overlap": 0.4994952665102102,
+  "overlap_limit": 0.5,
+  "breaks": 289,
+  "refused": 864,
+  "settings": {
+   "name": "published_replacement_fig6a",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "fig6a",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 4.577910889638879,
+  "steps": 11288088,
+  "reading": {
+   "whole": {
+    "stroke": 56,
+    "throughput_kg_h": 2312.943387732106,
+    "net_power_kw": 0.052114639827397745,
+    "T": 2.4680283670494103,
+    "P": 0.31479697872182266
+   },
+   "last_passage": {
+    "stroke": 55,
+    "throughput_kg_h": 2354.725502001749,
+    "net_power_kw": 0.05306217873335043,
+    "T": 2.5126120104709164,
+    "P": 0.3205205601531285
+   }
+  },
+  "product": {
+   "P80_mm": 10.354285741742736,
+   "passing": {
+    "4": 6.3630799759736405,
+    "4.75": 6.364834136341097,
+    "6.7": 57.046349225787566,
+    "8": 57.055265885980404,
+    "9.5": 60.920276560078364,
+    "13.2": 93.76593084710206
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-31.5-26.5-e75f66e4dbafbe8e.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 59,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.996678157788962,
+  "batch_kg": 6.0,
+  "max_overlap": 0.6766459916705349,
+  "overlap_limit": 1.0,
+  "breaks": 268,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_weak",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 1.0560744272221927,
+  "steps": 4683125,
+  "reading": {
+   "whole": {
+    "stroke": 59,
+    "throughput_kg_h": 2195.384685265025,
+    "net_power_kw": 0.07736604197387066,
+    "T": 2.34258724556707,
+    "P": 0.4673273450550931
+   },
+   "last_passage": {
+    "stroke": 58,
+    "throughput_kg_h": 2232.560950678944,
+    "net_power_kw": 0.07869993924928224,
+    "T": 2.382256213735148,
+    "P": 0.47538471307328445
+   }
+  },
+  "product": {
+   "P80_mm": 10.463817522990832,
+   "passing": {
+    "4": 5.272714511543088,
+    "4.75": 5.274466928401171,
+    "6.7": 55.14949850915497,
+    "8": 55.158403338407695,
+    "9.5": 58.96754087919792,
+    "13.2": 91.39023713329797
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-31.5-26.5-f1c27cc85532242b.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 96,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.996678157788972,
+  "batch_kg": 6.0,
+  "max_overlap": 0.7387287362456879,
+  "overlap_limit": 1.0,
+  "breaks": 348,
+  "refused": 3,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.0057,
+   "open_side_mm": 13.2
+  },
+  "wall_h": 1.8110082071111213,
+  "steps": 7620000,
+  "reading": {
+   "whole": {
+    "stroke": 96,
+    "throughput_kg_h": 1349.246837819132,
+    "net_power_kw": 0.05819063095170177,
+    "T": 1.4397150780047643,
+    "P": 0.35149882785685155
+   },
+   "last_passage": {
+    "stroke": 96,
+    "throughput_kg_h": 1349.246837819132,
+    "net_power_kw": 0.05819063095170177,
+    "T": 1.4397150780047643,
+    "P": 0.35149882785685155
+   }
+  },
+  "product": {
+   "P80_mm": 10.125699434243792,
+   "passing": {
+    "4": 9.252229224690277,
+    "4.75": 9.253983704859408,
+    "6.7": 62.06172128377736,
+    "8": 62.070640188388445,
+    "9.5": 66.39201335848144,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-63-52-092d968f9b00195e.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 73,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.04711009679214,
+  "batch_kg": 6.0,
+  "max_overlap": 0.7841090433935582,
+  "overlap_limit": 1.0,
+  "breaks": 341,
+  "refused": 5,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00315,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 1.2460468490833105,
+  "steps": 4341164,
+  "reading": {
+   "whole": {
+    "stroke": 73,
+    "throughput_kg_h": 1789.2819108900485,
+    "net_power_kw": 0.11423100711950028,
+    "T": 2.2403499339645996,
+    "P": 0.33597355035147136
+   },
+   "last_passage": {
+    "stroke": 72,
+    "throughput_kg_h": 1813.0733763488165,
+    "net_power_kw": 0.11581755018336594,
+    "T": 2.270139095608199,
+    "P": 0.34063985348048803
+   }
+  },
+  "product": {
+   "P80_mm": 12.112436317751362,
+   "passing": {
+    "4": 8.985169079874552,
+    "4.75": 20.517367783216585,
+    "6.7": 28.788435470496,
+    "8": 43.41029554045107,
+    "9.5": 43.42407979584742,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-63-52-4f8247b12d379739.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 4,
+  "held": 398,
+  "held_kg": 1.7949997942026203,
+  "waiting_kg": 4.112838004395999,
+  "passed_kg": 0.0921622014013818,
+  "batch_kg": 6.0,
+  "max_overlap": 0.5015715566928483,
+  "overlap_limit": 0.5,
+  "breaks": 15,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_weak",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00315,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.04492196802777471,
+  "steps": 285400,
+  "reading": {
+   "whole": {
+    "stroke": 4,
+    "throughput_kg_h": 497.67589291795144,
+    "net_power_kw": 0.08223147531237283,
+    "T": 0.6231372189304051,
+    "P": 0.24185728033050832
+   },
+   "last_passage": {
+    "stroke": 4,
+    "throughput_kg_h": 497.67589291795144,
+    "net_power_kw": 0.08223147531237283,
+    "T": 0.6231372189304051,
+    "P": 0.24185728033050832
+   }
+  },
+  "product": {
+   "P80_mm": 12.915845994222094,
+   "passing": {
+    "4": 5.113316979257589,
+    "4.75": 17.431691800503412,
+    "6.7": 17.666823041576816,
+    "8": 39.24927073221795,
+    "9.5": 39.76593197855491,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-63-52-6d246b11c2c6d808.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 73,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.052293423595479,
+  "batch_kg": 6.0,
+  "max_overlap": 0.7368798059516252,
+  "overlap_limit": 1.0,
+  "breaks": 343,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_weak",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00315,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 1.2496579465277804,
+  "steps": 4341164,
+  "reading": {
+   "whole": {
+    "stroke": 73,
+    "throughput_kg_h": 1790.8156076045118,
+    "net_power_kw": 0.10880352172752887,
+    "T": 2.2422702670949226,
+    "P": 0.3200103580221437
+   },
+   "last_passage": {
+    "stroke": 72,
+    "throughput_kg_h": 1815.5908484717859,
+    "net_power_kw": 0.11031468175152233,
+    "T": 2.2732912084586814,
+    "P": 0.3244549463280068
+   }
+  },
+  "product": {
+   "P80_mm": 12.112436317751362,
+   "passing": {
+    "4": 9.033287955986436,
+    "4.75": 20.51443354190357,
+    "6.7": 28.77833355320421,
+    "8": 43.399816195433125,
+    "9.5": 43.41358864566811,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-63-52-cce657a9f962b1ce.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 66,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.0522934235955,
+  "batch_kg": 6.0,
+  "max_overlap": 0.3293824222025724,
+  "overlap_limit": 0.5,
+  "breaks": 472,
+  "refused": 266,
+  "settings": {
+   "name": "published_replacement_fig6a",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "fig6a",
+   "min_diameter_m": 0.00315,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 4.345328989027767,
+  "steps": 9967254,
+  "reading": {
+   "whole": {
+    "stroke": 66,
+    "throughput_kg_h": 1980.7570466254922,
+    "net_power_kw": 0.06957811471550608,
+    "T": 2.480094887004101,
+    "P": 0.2046415138691355
+   },
+   "last_passage": {
+    "stroke": 65,
+    "throughput_kg_h": 2010.7478513715394,
+    "net_power_kw": 0.07064854708168104,
+    "T": 2.5176462069070276,
+    "P": 0.20778984435788542
+   }
+  },
+  "product": {
+   "P80_mm": 11.970144594575306,
+   "passing": {
+    "4": 11.764770915817197,
+    "4.75": 24.692127424443967,
+    "6.7": 33.06500810017197,
+    "8": 48.62956580552431,
+    "9.5": 48.643338255759296,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-63-52-d706d124a1d49ba6.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 9,
+  "held": 428,
+  "held_kg": 2.3342219905804598,
+  "waiting_kg": 3.125475986620043,
+  "passed_kg": 0.5403020227994962,
+  "batch_kg": 6.0,
+  "max_overlap": 0.502644113429857,
+  "overlap_limit": 0.5,
+  "breaks": 43,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00315,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.5811894331666796,
+  "steps": 576100,
+  "reading": {
+   "whole": {
+    "stroke": 9,
+    "throughput_kg_h": 1296.724868659818,
+    "net_power_kw": 0.11570459861083321,
+    "T": 1.623621999524477,
+    "P": 0.34030764297303884
+   },
+   "last_passage": {
+    "stroke": 9,
+    "throughput_kg_h": 1296.724868659818,
+    "net_power_kw": 0.11570459861083321,
+    "T": 1.623621999524477,
+    "P": 0.34030764297303884
+   }
+  },
+  "product": {
+   "P80_mm": 12.757319769962653,
+   "passing": {
+    "4": 4.604934074857782,
+    "4.75": 24.77113363108858,
+    "6.7": 25.065038141518592,
+    "8": 48.04146253495214,
+    "9.5": 48.188329126979326,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "published_model",
+  "file": "single_particle-63-52-fc8c3b95c8058088.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 40,
+  "held": 5,
+  "held_kg": 1.4406779233153297,
+  "waiting_kg": 4.559322076684671,
+  "passed_kg": 0.0,
+  "batch_kg": 6.0,
+  "max_overlap": 0.04008384972075797,
+  "overlap_limit": 0.3,
+  "breaks": 0,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement",
+   "chamber": null,
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00315,
+   "throw_m": 0.0057,
+   "open_side_mm": 13.2
+  },
+  "wall_h": 0.15502042808333905,
+  "steps": 2378720,
+  "reading": {
+   "whole": {
+    "stroke": 40,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.0033225580124225285,
+    "T": 0.0,
+    "P": 0.009772229448301554
+   },
+   "last_passage": {
+    "stroke": 1,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.00012371824403862252,
+    "T": 0.0,
+    "P": 0.00036387718834888973
+   }
+  },
+  "product": null,
+  "energy_j_kg": null
+ },
+ {
+  "set": "paper_friction",
+  "file": "single_particle-16-13.2-9d4e27071051da2b.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 125,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.00081469314647,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24283133696332573,
+  "overlap_limit": 0.3,
+  "breaks": 19246,
+  "refused": 822,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 4.5462766911111085,
+  "steps": 14866000,
+  "reading": {
+   "whole": {
+    "stroke": 125,
+    "throughput_kg_h": 1036.9394804207393,
+    "net_power_kw": 0.18300943860637423,
+    "T": 0.8496469583942352,
+    "P": 1.359654075827446
+   },
+   "last_passage": {
+    "stroke": 123,
+    "throughput_kg_h": 1052.8678146838874,
+    "net_power_kw": 0.18599043726029094,
+    "T": 0.8626983090415066,
+    "P": 1.3818011683528302
+   }
+  },
+  "product": {
+   "P80_mm": 6.531534480289524,
+   "passing": {
+    "4": 38.98523153730574,
+    "4.75": 57.10520776680377,
+    "6.7": 81.32043763276471,
+    "8": 89.86222261651653,
+    "9.5": 96.10897392275623,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "paper_friction",
+  "file": "single_particle-16-13.2-fccde7d5d29189a4.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 129,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.001302350039735,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24392699029253118,
+  "overlap_limit": 0.3,
+  "breaks": 19133,
+  "refused": 645,
+  "settings": {
+   "name": "drawn_chamber_smooth",
+   "chamber": "drawn_smooth",
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 2.844262834694463,
+  "steps": 15341712,
+  "reading": {
+   "whole": {
+    "stroke": 129,
+    "throughput_kg_h": 1004.8679723123722,
+    "net_power_kw": 0.18013280069862536,
+    "T": 0.8233682219492369,
+    "P": 1.3382823231695793
+   },
+   "last_passage": {
+    "stroke": 129,
+    "throughput_kg_h": 1004.8679723123722,
+    "net_power_kw": 0.18013280069862536,
+    "T": 0.8233682219492369,
+    "P": 1.3382823231695793
+   }
+  },
+  "product": {
+   "P80_mm": 6.48755369704222,
+   "passing": {
+    "4": 38.94988302802786,
+    "4.75": 57.52902958364113,
+    "6.7": 81.8031172687151,
+    "8": 90.3654824227285,
+    "9.5": 96.26626373070796,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "paper_friction",
+  "file": "single_particle-31.5-26.5-6108f8e1cf7cd1f9.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 40,
+  "held": 35,
+  "held_kg": 1.253588601369092,
+  "waiting_kg": 4.74641139863091,
+  "passed_kg": 0.0,
+  "batch_kg": 6.0,
+  "max_overlap": 0.008778176139198844,
+  "overlap_limit": 0.3,
+  "breaks": 0,
+  "refused": 0,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.22524868149999142,
+  "steps": 4757120,
+  "reading": {
+   "whole": {
+    "stroke": 40,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.00468560595807688,
+    "T": 0.0,
+    "P": 0.028303267641660402
+   },
+   "last_passage": {
+    "stroke": 1,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.00040277714513967274,
+    "T": 0.0,
+    "P": 0.0024329637278143927
+   }
+  },
+  "product": null,
+  "energy_j_kg": null
+ },
+ {
+  "set": "paper_friction",
+  "file": "single_particle-31.5-26.5-e02c589d771059f2.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 40,
+  "held": 35,
+  "held_kg": 1.253588601369092,
+  "waiting_kg": 4.74641139863091,
+  "passed_kg": 0.0,
+  "batch_kg": 6.0,
+  "max_overlap": 0.008702820592379557,
+  "overlap_limit": 0.3,
+  "breaks": 0,
+  "refused": 0,
+  "settings": {
+   "name": "drawn_chamber_smooth",
+   "chamber": "drawn_smooth",
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.14051787802774926,
+  "steps": 4757120,
+  "reading": {
+   "whole": {
+    "stroke": 40,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.00445774986779783,
+    "T": 0.0,
+    "P": 0.026926909500439924
+   },
+   "last_passage": {
+    "stroke": 1,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.0003763275771691339,
+    "T": 0.0,
+    "P": 0.0022731958753798485
+   }
+  },
+  "product": null,
+  "energy_j_kg": null
+ },
+ {
+  "set": "paper_friction",
+  "file": "single_particle-63-52-27687b0e80f09d1a.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 40,
+  "held": 3,
+  "held_kg": 0.882938418260502,
+  "waiting_kg": 5.117061581739499,
+  "passed_kg": 0.0,
+  "batch_kg": 6.0,
+  "max_overlap": 0.005816957395297845,
+  "overlap_limit": 0.3,
+  "breaks": 0,
+  "refused": 0,
+  "settings": {
+   "name": "drawn_chamber_smooth",
+   "chamber": "drawn_smooth",
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.1147337544166496,
+  "steps": 4757120,
+  "reading": {
+   "whole": {
+    "stroke": 40,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.0020708424459639522,
+    "T": 0.0,
+    "P": 0.006090713076364565
+   },
+   "last_passage": {
+    "stroke": 1,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.001985389432452908,
+    "T": 0.0,
+    "P": 0.005839380683685023
+   }
+  },
+  "product": null,
+  "energy_j_kg": null
+ },
+ {
+  "set": "paper_friction",
+  "file": "single_particle-63-52-6215e9e139961f7f.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 40,
+  "held": 3,
+  "held_kg": 0.882938418260502,
+  "waiting_kg": 5.117061581739499,
+  "passed_kg": 0.0,
+  "batch_kg": 6.0,
+  "max_overlap": 0.005980617519771551,
+  "overlap_limit": 0.3,
+  "breaks": 0,
+  "refused": 0,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": null,
+   "rolling_law": null,
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 17.5
+  },
+  "wall_h": 0.1549852790555451,
+  "steps": 4757120,
+  "reading": {
+   "whole": {
+    "stroke": 40,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.0025491113666007773,
+    "T": 0.0,
+    "P": 0.0074973863723552265
+   },
+   "last_passage": {
+    "stroke": 1,
+    "throughput_kg_h": 0.0,
+    "net_power_kw": 0.0020283778064532627,
+    "T": 0.0,
+    "P": 0.005965817077803713
+   }
+  },
+  "product": null,
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-16-13.2-0299111f64f1a8d3.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 119,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.001399180082201,
+  "batch_kg": 6.0,
+  "max_overlap": 0.245419362097475,
+  "overlap_limit": 0.3,
+  "breaks": 18175,
+  "refused": 668,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 4.014212936527781,
+  "steps": 14152432,
+  "reading": {
+   "whole": {
+    "stroke": 119,
+    "throughput_kg_h": 1089.3282349125552,
+    "net_power_kw": 0.2027823833246262,
+    "T": 0.8925732301280234,
+    "P": 1.506555596765425
+   },
+   "last_passage": {
+    "stroke": 118,
+    "throughput_kg_h": 1098.4742340806251,
+    "net_power_kw": 0.20450087809856374,
+    "T": 0.9000672744009579,
+    "P": 1.5193230170769967
+   }
+  },
+  "product": {
+   "P80_mm": 6.938846382831735,
+   "passing": {
+    "4": 37.21340601475595,
+    "4.75": 54.25471364004461,
+    "6.7": 78.07387360400996,
+    "8": 87.17802208055024,
+    "9.5": 94.53032076685189,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-16-13.2-2b37993ba80f2a8d.json",
+  "feed_class": "16/13.2",
+  "seed": 2,
+  "status": "complete",
+  "strokes": 118,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.998554058607651,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24581114096165263,
+  "overlap_limit": 0.3,
+  "breaks": 18258,
+  "refused": 669,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.68034096386109,
+  "steps": 14033504,
+  "reading": {
+   "whole": {
+    "stroke": 118,
+    "throughput_kg_h": 1098.0390288788394,
+    "net_power_kw": 0.20537553313337134,
+    "T": 0.8997106761780562,
+    "P": 1.5258211971275732
+   },
+   "last_passage": {
+    "stroke": 116,
+    "throughput_kg_h": 1116.4832426507758,
+    "net_power_kw": 0.20892347895306332,
+    "T": 0.9148234869323929,
+    "P": 1.5521803785517334
+   }
+  },
+  "product": {
+   "P80_mm": 6.971741428129433,
+   "passing": {
+    "4": 37.47906893507888,
+    "4.75": 54.29065564093616,
+    "6.7": 77.94794928518786,
+    "8": 86.80874458817233,
+    "9.5": 94.06531381354623,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-16-13.2-78670392da250201.json",
+  "feed_class": "16/13.2",
+  "seed": 3,
+  "status": "complete",
+  "strokes": 121,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.001225143189089,
+  "batch_kg": 6.0,
+  "max_overlap": 0.2463468748119593,
+  "overlap_limit": 0.3,
+  "breaks": 18546,
+  "refused": 687,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 4.831441442722248,
+  "steps": 14390288,
+  "reading": {
+   "whole": {
+    "stroke": 121,
+    "throughput_kg_h": 1071.291741838103,
+    "net_power_kw": 0.1974452743577206,
+    "T": 0.877794497357053,
+    "P": 1.4669039699682067
+   },
+   "last_passage": {
+    "stroke": 119,
+    "throughput_kg_h": 1089.2772836027732,
+    "net_power_kw": 0.2007636823301193,
+    "T": 0.8925314816690246,
+    "P": 1.4915578182029665
+   }
+  },
+  "product": {
+   "P80_mm": 6.92429113984701,
+   "passing": {
+    "4": 37.35588451364337,
+    "4.75": 54.66674334158338,
+    "6.7": 78.39262206477872,
+    "8": 87.19747869255681,
+    "9.5": 94.29934980375124,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-115acf8500aadcbd.json",
+  "feed_class": "31.5/26.5",
+  "seed": 3,
+  "status": "complete",
+  "strokes": 124,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.017222049700074,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24486096432612997,
+  "overlap_limit": 0.3,
+  "breaks": 14921,
+  "refused": 465,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.257457269555566,
+  "steps": 14747072,
+  "reading": {
+   "whole": {
+    "stroke": 124,
+    "throughput_kg_h": 1048.1599476640204,
+    "net_power_kw": 0.20414281629304037,
+    "T": 1.1184400352212385,
+    "P": 1.2331187936758705
+   },
+   "last_passage": {
+    "stroke": 120,
+    "throughput_kg_h": 1082.409064625292,
+    "net_power_kw": 0.21094757090241198,
+    "T": 1.1549855869434071,
+    "P": 1.274222717622543
+   }
+  },
+  "product": {
+   "P80_mm": 7.458633199300308,
+   "passing": {
+    "4": 37.80972449500366,
+    "4.75": 51.780145286775046,
+    "6.7": 73.61917958279386,
+    "8": 83.76415896105735,
+    "9.5": 92.12860475438994,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-3676d2f4c2903f7b.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 149,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.9901857071948905,
+  "batch_kg": 6.0,
+  "max_overlap": 0.2453226962697336,
+  "overlap_limit": 0.3,
+  "breaks": 15732,
+  "refused": 377,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.3,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.1578280278611217,
+  "steps": 17720272,
+  "reading": {
+   "whole": {
+    "stroke": 149,
+    "throughput_kg_h": 868.3748271379036,
+    "net_power_kw": 0.18417180884479645,
+    "T": 0.9266001571743634,
+    "P": 1.1124844992135092
+   },
+   "last_passage": {
+    "stroke": 149,
+    "throughput_kg_h": 868.3748271379036,
+    "net_power_kw": 0.18417180884479645,
+    "T": 0.9266001571743634,
+    "P": 1.1124844992135092
+   }
+  },
+  "product": {
+   "P80_mm": 7.064056891640543,
+   "passing": {
+    "4": 39.090825689529616,
+    "4.75": 54.466288101208164,
+    "6.7": 77.28441451854432,
+    "8": 86.92192675802747,
+    "9.5": 94.22884739345417,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-370cb0f53560ce5d.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 165,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.9888418290398695,
+  "batch_kg": 6.0,
+  "max_overlap": 1.7426191320329985,
+  "overlap_limit": 2.0,
+  "breaks": 342,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_drawn",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.35,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 4.2847986368888975,
+  "steps": 13096875,
+  "reading": {
+   "whole": {
+    "stroke": 165,
+    "throughput_kg_h": 783.990499701255,
+    "net_power_kw": 0.13010578873161294,
+    "T": 0.8365577830494,
+    "P": 0.7859002641595466
+   },
+   "last_passage": {
+    "stroke": 158,
+    "throughput_kg_h": 818.4908021909366,
+    "net_power_kw": 0.13586996924503883,
+    "T": 0.8733713625204518,
+    "P": 0.8207186302931974
+   }
+  },
+  "product": {
+   "P80_mm": 10.196322100741208,
+   "passing": {
+    "4": 9.247271386905751,
+    "4.75": 9.249029170327292,
+    "6.7": 62.05318829925109,
+    "8": 62.06212279898326,
+    "9.5": 65.85655338889387,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-448741b18346ac2e.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 164,
+  "held": 8,
+  "held_kg": 0.1228663311357944,
+  "waiting_kg": 1.5578906530475736,
+  "passed_kg": 4.317529939013089,
+  "batch_kg": 6.0,
+  "max_overlap": 1.744537600136578,
+  "overlap_limit": 2.0,
+  "breaks": 246,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_drawn",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.4,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.6390475064166496,
+  "steps": 13017500,
+  "reading": {
+   "whole": {
+    "stroke": 164,
+    "throughput_kg_h": 568.6478622561885,
+    "net_power_kw": 0.09701776986024169,
+    "T": 0.606776223903337,
+    "P": 0.5860330405330214
+   },
+   "last_passage": {
+    "stroke": 124,
+    "throughput_kg_h": 752.0826565323783,
+    "net_power_kw": 0.12831382465386804,
+    "T": 0.8025104896786068,
+    "P": 0.775075956833996
+   }
+  },
+  "product": {
+   "P80_mm": 10.210211970503318,
+   "passing": {
+    "4": 9.247176844194566,
+    "4.75": 9.249615063970692,
+    "6.7": 62.03741132390733,
+    "8": 62.04980436031319,
+    "9.5": 65.75846490484054,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-4f6327d889d9b266.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 121,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.990185707194881,
+  "batch_kg": 6.0,
+  "max_overlap": 0.2440674746018645,
+  "overlap_limit": 0.3,
+  "breaks": 14828,
+  "refused": 486,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 4.182189157583343,
+  "steps": 14390288,
+  "reading": {
+   "whole": {
+    "stroke": 121,
+    "throughput_kg_h": 1069.321068128491,
+    "net_power_kw": 0.21108064413856995,
+    "T": 1.1410200282560325,
+    "P": 1.2750265426672904
+   },
+   "last_passage": {
+    "stroke": 120,
+    "throughput_kg_h": 1077.2036375302685,
+    "net_power_kw": 0.21283964950639134,
+    "T": 1.1494311311788314,
+    "P": 1.2856517638561844
+   }
+  },
+  "product": {
+   "P80_mm": 7.509380538636003,
+   "passing": {
+    "4": 37.89254851949931,
+    "4.75": 52.151653088572935,
+    "6.7": 73.8271874437313,
+    "8": 83.13324923582479,
+    "9.5": 91.82032761932521,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-627eda0148e2bc60.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 160,
+  "held": 2,
+  "held_kg": 0.0637584133393251,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.926302540222592,
+  "batch_kg": 6.0,
+  "max_overlap": 0.26578465367282217,
+  "overlap_limit": 0.3,
+  "breaks": 15150,
+  "refused": 450,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.4,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.175425896277787,
+  "steps": 19028480,
+  "reading": {
+   "whole": {
+    "stroke": 160,
+    "throughput_kg_h": 800.049841030983,
+    "net_power_kw": 0.16068042473679098,
+    "T": 0.8536939179708694,
+    "P": 0.9705854710769615
+   },
+   "last_passage": {
+    "stroke": 120,
+    "throughput_kg_h": 1066.0381433632808,
+    "net_power_kw": 0.21424129197312777,
+    "T": 1.1375169803689102,
+    "P": 1.2941183447485822
+   }
+  },
+  "product": {
+   "P80_mm": 7.378348908147473,
+   "passing": {
+    "4": 38.33923401589195,
+    "4.75": 52.75724754324287,
+    "6.7": 74.82830368862766,
+    "8": 84.35700590403725,
+    "9.5": 93.00456331320923,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-63b67b85536b33cf.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 127,
+  "held": 6,
+  "held_kg": 0.06317157212312256,
+  "waiting_kg": 3.007622071483566,
+  "passed_kg": 2.888959782108983,
+  "batch_kg": 6.0,
+  "max_overlap": 1.719713990849499,
+  "overlap_limit": 2.0,
+  "breaks": 164,
+  "refused": 2,
+  "settings": {
+   "name": "published_replacement_drawn",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.8058394969166773,
+  "steps": 10080625,
+  "reading": {
+   "whole": {
+    "stroke": 127,
+    "throughput_kg_h": 491.3485470012962,
+    "net_power_kw": 0.10973461511615652,
+    "T": 0.5242939185367406,
+    "P": 0.6628487775062308
+   },
+   "last_passage": {
+    "stroke": 87,
+    "throughput_kg_h": 716.6067537230863,
+    "net_power_kw": 0.16018731172128597,
+    "T": 0.7646558949901173,
+    "P": 0.9676068361297854
+   }
+  },
+  "product": {
+   "P80_mm": 10.245652884467482,
+   "passing": {
+    "4": 9.268055556795334,
+    "4.75": 9.271699458986879,
+    "6.7": 62.10178299172764,
+    "8": 62.120304296887,
+    "9.5": 65.7387035856735,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-7def4f36e162e44e.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 123,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.990185707194861,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24597640188012887,
+  "overlap_limit": 0.3,
+  "breaks": 14757,
+  "refused": 463,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.35,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.714005843500005,
+  "steps": 14628144,
+  "reading": {
+   "whole": {
+    "stroke": 123,
+    "throughput_kg_h": 1051.933733687374,
+    "net_power_kw": 0.21173248904251252,
+    "T": 1.1224668570648737,
+    "P": 1.2789639930082302
+   },
+   "last_passage": {
+    "stroke": 122,
+    "throughput_kg_h": 1059.8861840551303,
+    "net_power_kw": 0.21346800124777904,
+    "T": 1.1309525265366285,
+    "P": 1.2894473044263306
+   }
+  },
+  "product": {
+   "P80_mm": 7.450467747806483,
+   "passing": {
+    "4": 37.912460731686735,
+    "4.75": 52.0825415092004,
+    "6.7": 74.53025123893259,
+    "8": 83.91587987061719,
+    "9.5": 92.44605085756677,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-987c5210533322d4.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 77,
+  "held": 3,
+  "held_kg": 0.09826746353916423,
+  "waiting_kg": 4.432618615524335,
+  "passed_kg": 1.469113920936504,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24507273184637626,
+  "overlap_limit": 0.3,
+  "breaks": 3898,
+  "refused": 83,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.5,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 0.8794562118611066,
+  "steps": 9157456,
+  "reading": {
+   "whole": {
+    "stroke": 77,
+    "throughput_kg_h": 412.1145578357096,
+    "net_power_kw": 0.07880042783599475,
+    "T": 0.4397472175961281,
+    "P": 0.475991711482904
+   },
+   "last_passage": {
+    "stroke": 37,
+    "throughput_kg_h": 857.2689129142553,
+    "net_power_kw": 0.16399007955058365,
+    "T": 0.9147495811977256,
+    "P": 0.9905773455184756
+   }
+  },
+  "product": {
+   "P80_mm": 7.127752695360236,
+   "passing": {
+    "4": 39.08957172068328,
+    "4.75": 53.98620800929613,
+    "6.7": 76.81999645859793,
+    "8": 86.26939926432108,
+    "9.5": 94.5985305306417,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-a0021c4f6f8d9ae9.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 78,
+  "held": 4,
+  "held_kg": 0.09268941616980336,
+  "waiting_kg": 4.74641139863091,
+  "passed_kg": 1.1571717366879408,
+  "batch_kg": 6.0,
+  "max_overlap": 1.7344793880727678,
+  "overlap_limit": 2.0,
+  "breaks": 64,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_drawn",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.5,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 1.3304628115555777,
+  "steps": 6191250,
+  "reading": {
+   "whole": {
+    "stroke": 78,
+    "throughput_kg_h": 320.4461927769477,
+    "net_power_kw": 0.059769648764608156,
+    "T": 0.3419324044337969,
+    "P": 0.3610368394117074
+   },
+   "last_passage": {
+    "stroke": 38,
+    "throughput_kg_h": 655.515187917393,
+    "net_power_kw": 0.12441759986342801,
+    "T": 0.6994680835652316,
+    "P": 0.7515409233671279
+   }
+  },
+  "product": {
+   "P80_mm": 10.30046156762886,
+   "passing": {
+    "4": 9.251390919852318,
+    "4.75": 9.260488175296395,
+    "6.7": 62.042271659944575,
+    "8": 62.08851138739482,
+    "9.5": 64.84699869857235,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-b2be8b473f96db9e.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 155,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.989750578330677,
+  "batch_kg": 6.0,
+  "max_overlap": 1.6890499469263154,
+  "overlap_limit": 2.0,
+  "breaks": 342,
+  "refused": 0,
+  "settings": {
+   "name": "published_replacement_drawn",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.3,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": "force_threshold_set",
+   "contact": "table3",
+   "min_diameter_m": 0.00236,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 4.091964757055587,
+  "steps": 12303125,
+  "reading": {
+   "whole": {
+    "stroke": 155,
+    "throughput_kg_h": 834.6971700114254,
+    "net_power_kw": 0.12195660187073173,
+    "T": 0.8906643821939778,
+    "P": 0.7366753359754258
+   },
+   "last_passage": {
+    "stroke": 153,
+    "throughput_kg_h": 844.9605745510123,
+    "net_power_kw": 0.12355425900372059,
+    "T": 0.9016159574381264,
+    "P": 0.7463259378056212
+   }
+  },
+  "product": {
+   "P80_mm": 10.196322100741208,
+   "passing": {
+    "4": 9.250008907899751,
+    "4.75": 9.251766424634988,
+    "6.7": 62.05894549026763,
+    "8": 62.06787863448087,
+    "9.5": 65.86173354330718,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-e0fdb383b53fd05c.json",
+  "feed_class": "31.5/26.5",
+  "seed": 2,
+  "status": "complete",
+  "strokes": 126,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.982198734175844,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24327308148760146,
+  "overlap_limit": 0.3,
+  "breaks": 14879,
+  "refused": 416,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 4.262229290694457,
+  "steps": 14984928,
+  "reading": {
+   "whole": {
+    "stroke": 126,
+    "throughput_kg_h": 1025.51849874905,
+    "net_power_kw": 0.19796804038529023,
+    "T": 1.0942804563531892,
+    "P": 1.1958202379057097
+   },
+   "last_passage": {
+    "stroke": 124,
+    "throughput_kg_h": 1041.3032678285463,
+    "net_power_kw": 0.2011610736994059,
+    "T": 1.1111236087027674,
+    "P": 1.2151076635421678
+   }
+  },
+  "product": {
+   "P80_mm": 7.544227013727345,
+   "passing": {
+    "4": 37.484955723647836,
+    "4.75": 51.610765613148615,
+    "6.7": 73.81696381910125,
+    "8": 82.97065636590969,
+    "9.5": 91.92833655034968,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-31.5-26.5-f74dd91865806517.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 148,
+  "held": 2,
+  "held_kg": 0.047528824987429476,
+  "waiting_kg": 1.356320341880056,
+  "passed_kg": 4.596150833132512,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24593492497044628,
+  "overlap_limit": 0.3,
+  "breaks": 12611,
+  "refused": 278,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.6166783550277857,
+  "steps": 17601344,
+  "reading": {
+   "whole": {
+    "stroke": 148,
+    "throughput_kg_h": 670.7887410258395,
+    "net_power_kw": 0.13679749710212416,
+    "T": 0.7157657424431876,
+    "P": 0.8263213355610036
+   },
+   "last_passage": {
+    "stroke": 108,
+    "throughput_kg_h": 918.4409127953729,
+    "net_power_kw": 0.18747467105984328,
+    "T": 0.9800232198766969,
+    "P": 1.1324353431582197
+   }
+  },
+  "product": {
+   "P80_mm": 6.971729140455465,
+   "passing": {
+    "4": 39.85760208301625,
+    "4.75": 54.99508685427471,
+    "6.7": 77.775418184358,
+    "8": 87.306404395334,
+    "9.5": 94.62674347648986,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-63-52-16831816e58aff7a.json",
+  "feed_class": "63/52",
+  "seed": 2,
+  "status": "stalled",
+  "strokes": 106,
+  "held": 10,
+  "held_kg": 1.1883555445938543,
+  "waiting_kg": 4.449747902722495,
+  "passed_kg": 0.36189655268364945,
+  "batch_kg": 6.0,
+  "max_overlap": 0.23795449726886378,
+  "overlap_limit": 0.3,
+  "breaks": 855,
+  "refused": 10,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 0.822753588138892,
+  "steps": 12606368,
+  "reading": {
+   "whole": {
+    "stroke": 106,
+    "throughput_kg_h": 73.744865554961,
+    "net_power_kw": 0.033591216213804176,
+    "T": 0.09233553621189969,
+    "P": 0.09879769474648287
+   },
+   "last_passage": {
+    "stroke": 66,
+    "throughput_kg_h": 118.23345231448874,
+    "net_power_kw": 0.05037713271120035,
+    "T": 0.1480394483803892,
+    "P": 0.14816803738588336
+   }
+  },
+  "product": {
+   "P80_mm": 7.154300727639367,
+   "passing": {
+    "4": 41.76702867416675,
+    "4.75": 54.54838956377593,
+    "6.7": 76.38318571045794,
+    "8": 85.2575963973508,
+    "9.5": 92.09640437901582,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-63-52-41e99b4df1083ede.json",
+  "feed_class": "63/52",
+  "seed": 3,
+  "status": "stalled",
+  "strokes": 53,
+  "held": 9,
+  "held_kg": 1.1908225951562097,
+  "waiting_kg": 4.698266685403628,
+  "passed_kg": 0.11091071944016093,
+  "batch_kg": 6.0,
+  "max_overlap": 0.23871657466693236,
+  "overlap_limit": 0.3,
+  "breaks": 302,
+  "refused": 5,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 0.3740335296111233,
+  "steps": 6303184,
+  "reading": {
+   "whole": {
+    "stroke": 53,
+    "throughput_kg_h": 45.20129320418476,
+    "net_power_kw": 0.022252743617038627,
+    "T": 0.056596287945892436,
+    "P": 0.06544924593246655
+   },
+   "last_passage": {
+    "stroke": 13,
+    "throughput_kg_h": 176.85650463154093,
+    "net_power_kw": 0.056156298933549384,
+    "T": 0.22144104629962383,
+    "P": 0.16516558509867466
+   }
+  },
+  "product": {
+   "P80_mm": 6.698245015704076,
+   "passing": {
+    "4": 45.194782135585726,
+    "4.75": 60.10755990952935,
+    "6.7": 80.03093352797134,
+    "8": 89.5638528286833,
+    "9.5": 97.28096324711674,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_middle_feed",
+  "file": "single_particle-63-52-97cc4a22192765d9.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 57,
+  "held": 11,
+  "held_kg": 0.8943269735681599,
+  "waiting_kg": 4.559322076684671,
+  "passed_kg": 0.5463509497471692,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24258254600079548,
+  "overlap_limit": 0.3,
+  "breaks": 1265,
+  "refused": 21,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.32,
+   "rolling_law": "spring",
+   "feed": "by_level",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 0.5502930319166626,
+  "steps": 6778896,
+  "reading": {
+   "whole": {
+    "stroke": 57,
+    "throughput_kg_h": 207.0379953682176,
+    "net_power_kw": 0.0464194578841394,
+    "T": 0.2592311230713896,
+    "P": 0.13652781730629235
+   },
+   "last_passage": {
+    "stroke": 17,
+    "throughput_kg_h": 688.7881392802766,
+    "net_power_kw": 0.1443372245246605,
+    "T": 0.8624278002031355,
+    "P": 0.4245212486019426
+   }
+  },
+  "product": {
+   "P80_mm": 7.146935980389888,
+   "passing": {
+    "4": 41.50322483967654,
+    "4.75": 54.26317807929217,
+    "6.7": 76.57690501785432,
+    "8": 85.29411051013112,
+    "9.5": 93.97422222079406,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-31.5-26.5-268fe35db5c94cd2.json",
+  "feed_class": "31.5/26.5",
+  "seed": 2,
+  "status": "overlap_error",
+  "strokes": 43,
+  "held": 352,
+  "held_kg": 1.564249997832072,
+  "waiting_kg": 2.5873409441678072,
+  "passed_kg": 1.8484090580001182,
+  "batch_kg": 6.0,
+  "max_overlap": 0.45276354533782,
+  "overlap_limit": 0.3,
+  "breaks": 5184,
+  "refused": 164,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 1.4711712465277782,
+  "steps": 5205449,
+  "reading": {
+   "whole": {
+    "stroke": 43,
+    "throughput_kg_h": 928.5019919571805,
+    "net_power_kw": 0.23092050727078858,
+    "T": 0.9907589036405863,
+    "P": 1.3948686636713294
+   },
+   "last_passage": {
+    "stroke": 43,
+    "throughput_kg_h": 928.5019919571805,
+    "net_power_kw": 0.23092050727078858,
+    "T": 0.9907589036405863,
+    "P": 1.3948686636713294
+   }
+  },
+  "product": {
+   "P80_mm": 7.101438226856867,
+   "passing": {
+    "4": 40.55385642074475,
+    "4.75": 55.078597178238006,
+    "6.7": 76.96283666350205,
+    "8": 85.75430079433747,
+    "9.5": 94.05980226253644,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-31.5-26.5-63ca783821d2f4ac.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 163,
+  "held": 3,
+  "held_kg": 0.07476381448529405,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.882896943608069,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24536482218839992,
+  "overlap_limit": 0.3,
+  "breaks": 15436,
+  "refused": 572,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.4,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.75839992636113,
+  "steps": 19385264,
+  "reading": {
+   "whole": {
+    "stroke": 163,
+    "throughput_kg_h": 779.5730972526728,
+    "net_power_kw": 0.16712830969127337,
+    "T": 0.8318441897078594,
+    "P": 1.0095337341665562
+   },
+   "last_passage": {
+    "stroke": 123,
+    "throughput_kg_h": 1033.0928036763062,
+    "net_power_kw": 0.22147897950957365,
+    "T": 1.1023626253852121,
+    "P": 1.3378373875540541
+   }
+  },
+  "product": {
+   "P80_mm": 7.283024683475319,
+   "passing": {
+    "4": 38.72964435043854,
+    "4.75": 53.06441322111029,
+    "6.7": 75.64888604050637,
+    "8": 84.6506125880947,
+    "9.5": 92.73720196611033,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-31.5-26.5-80ff9ae3db9544be.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 118,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.987605698860373,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24525493141091242,
+  "overlap_limit": 0.3,
+  "breaks": 15195,
+  "refused": 606,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.35,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.8904409442222097,
+  "steps": 14033504,
+  "reading": {
+   "whole": {
+    "stroke": 118,
+    "throughput_kg_h": 1096.0349248585605,
+    "net_power_kw": 0.2272298380141238,
+    "T": 1.1695250736249776,
+    "P": 1.372575282477341
+   },
+   "last_passage": {
+    "stroke": 117,
+    "throughput_kg_h": 1105.1983424627624,
+    "net_power_kw": 0.2291719733817659,
+    "T": 1.1793029067990377,
+    "P": 1.3843066951480876
+   }
+  },
+  "product": {
+   "P80_mm": 7.388870718014311,
+   "passing": {
+    "4": 38.20125704201401,
+    "4.75": 52.76789346170753,
+    "6.7": 74.59662012153376,
+    "8": 84.05776718776484,
+    "9.5": 92.16570798481175,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-31.5-26.5-a82e0249647264bd.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 86,
+  "held": 376,
+  "held_kg": 1.5633840117122195,
+  "waiting_kg": 0.5688126279622935,
+  "passed_kg": 3.823385457014335,
+  "batch_kg": 6.0,
+  "max_overlap": 0.523253867700687,
+  "overlap_limit": 0.3,
+  "breaks": 10678,
+  "refused": 444,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.225758170972242,
+  "steps": 10307928,
+  "reading": {
+   "whole": {
+    "stroke": 86,
+    "throughput_kg_h": 960.2909587282758,
+    "net_power_kw": 0.2169676765085575,
+    "T": 1.0246793498419013,
+    "P": 1.3105869918970552
+   },
+   "last_passage": {
+    "stroke": 86,
+    "throughput_kg_h": 960.2909587282758,
+    "net_power_kw": 0.2169676765085575,
+    "T": 1.0246793498419013,
+    "P": 1.3105869918970552
+   }
+  },
+  "product": {
+   "P80_mm": 7.161326862763527,
+   "passing": {
+    "4": 39.85386392381168,
+    "4.75": 54.576261904126085,
+    "6.7": 76.62401792240284,
+    "8": 85.43365658282467,
+    "9.5": 93.77532660718634,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-31.5-26.5-a90c1c0226997fbb.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 168,
+  "held": 3,
+  "held_kg": 0.06670497149029557,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.945069229172818,
+  "batch_kg": 6.0,
+  "max_overlap": 0.26960683080975023,
+  "overlap_limit": 0.3,
+  "breaks": 16033,
+  "refused": 509,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.5,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.9954495740277665,
+  "steps": 19979904,
+  "reading": {
+   "whole": {
+    "stroke": 168,
+    "throughput_kg_h": 764.3650865395925,
+    "net_power_kw": 0.16498006286450972,
+    "T": 0.8156164679031005,
+    "P": 0.9965573111719102
+   },
+   "last_passage": {
+    "stroke": 128,
+    "throughput_kg_h": 1002.7377790244996,
+    "net_power_kw": 0.21653991181077542,
+    "T": 1.0699722684398132,
+    "P": 1.3080030915782266
+   }
+  },
+  "product": {
+   "P80_mm": 7.158379464395275,
+   "passing": {
+    "4": 39.11399678241524,
+    "4.75": 53.667524784710544,
+    "6.7": 76.5472490774476,
+    "8": 85.9794551150027,
+    "9.5": 93.3962266390088,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-31.5-26.5-c62691bb12a0ce2e.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 176,
+  "held": 4,
+  "held_kg": 0.056841066104189084,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.943922750564624,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24714019434530896,
+  "overlap_limit": 0.3,
+  "breaks": 16622,
+  "refused": 579,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.63,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.6680724737777686,
+  "steps": 20931328,
+  "reading": {
+   "whole": {
+    "stroke": 176,
+    "throughput_kg_h": 729.4805149529903,
+    "net_power_kw": 0.16651947654066346,
+    "T": 0.7783928537391069,
+    "P": 1.0058560950810236
+   },
+   "last_passage": {
+    "stroke": 136,
+    "throughput_kg_h": 943.4649262057634,
+    "net_power_kw": 0.21549581868296697,
+    "T": 1.0067251163787232,
+    "P": 1.3016962771547385
+   }
+  },
+  "product": {
+   "P80_mm": 6.907408398643175,
+   "passing": {
+    "4": 40.58580193154735,
+    "4.75": 55.85435543227334,
+    "6.7": 78.28367281946122,
+    "8": 87.55636842303387,
+    "9.5": 95.00085328167584,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-63-52-1386c43d39a57813.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 177,
+  "held": 1,
+  "held_kg": 0.0454615882141852,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.037615624856139,
+  "batch_kg": 6.0,
+  "max_overlap": 0.2464439901148202,
+  "overlap_limit": 0.3,
+  "breaks": 15983,
+  "refused": 400,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.63,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.6924474302777606,
+  "steps": 21050256,
+  "reading": {
+   "whole": {
+    "stroke": 177,
+    "throughput_kg_h": 736.7928484862847,
+    "net_power_kw": 0.14593618417123583,
+    "T": 0.9225342297406545,
+    "P": 0.42922407109187005
+   },
+   "last_passage": {
+    "stroke": 137,
+    "throughput_kg_h": 951.8899715765839,
+    "net_power_kw": 0.18854528903874992,
+    "T": 1.191856141831979,
+    "P": 0.5545449677610291
+   }
+  },
+  "product": {
+   "P80_mm": 6.703536032923969,
+   "passing": {
+    "4": 42.67679960983027,
+    "4.75": 57.58182523185555,
+    "6.7": 79.94944974011445,
+    "8": 88.72095226563843,
+    "9.5": 95.49780521409369,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-63-52-4aa2bae74daeed13.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "complete",
+  "strokes": 122,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.898729263455827,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24594822689426787,
+  "overlap_limit": 0.3,
+  "breaks": 14603,
+  "refused": 454,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.5,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.418005194083315,
+  "steps": 14509216,
+  "reading": {
+   "whole": {
+    "stroke": 122,
+    "throughput_kg_h": 1044.363873218361,
+    "net_power_kw": 0.20946368221341388,
+    "T": 1.307642200013023,
+    "P": 0.6160696535688643
+   },
+   "last_passage": {
+    "stroke": 120,
+    "throughput_kg_h": 1060.8852404980018,
+    "net_power_kw": 0.21295512623533353,
+    "T": 1.3283285121411863,
+    "P": 0.6263386065745103
+   }
+  },
+  "product": {
+   "P80_mm": 6.885766686248126,
+   "passing": {
+    "4": 42.93538657102465,
+    "4.75": 56.99982193782906,
+    "6.7": 78.65882773185162,
+    "8": 87.5513700600685,
+    "9.5": 94.72160599416792,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-63-52-b1c0bee0d385b582.json",
+  "feed_class": "63/52",
+  "seed": 3,
+  "status": "stalled",
+  "strokes": 172,
+  "held": 1,
+  "held_kg": 0.0219843895126899,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.966268315833726,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24641482592335712,
+  "overlap_limit": 0.3,
+  "breaks": 15420,
+  "refused": 448,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.7059688274166547,
+  "steps": 20455616,
+  "reading": {
+   "whole": {
+    "stroke": 172,
+    "throughput_kg_h": 749.251361843612,
+    "net_power_kw": 0.15189653117162877,
+    "T": 0.9381334650581911,
+    "P": 0.44675450344596696
+   },
+   "last_passage": {
+    "stroke": 132,
+    "throughput_kg_h": 976.2584126403376,
+    "net_power_kw": 0.1979257827891571,
+    "T": 1.22236773142316,
+    "P": 0.5821346552622267
+   }
+  },
+  "product": {
+   "P80_mm": 6.809924235778891,
+   "passing": {
+    "4": 42.49085125400615,
+    "4.75": 57.33476865546635,
+    "6.7": 79.18063897610006,
+    "8": 87.85616612657223,
+    "9.5": 94.3071594234487,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-63-52-d92a7df097a69ed9.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 136,
+  "held": 6,
+  "held_kg": 0.8684554099572129,
+  "waiting_kg": 0.5686667599413527,
+  "passed_kg": 4.551660124275511,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24564791644688636,
+  "overlap_limit": 0.3,
+  "breaks": 11611,
+  "refused": 346,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.7616090607222414,
+  "steps": 16174208,
+  "reading": {
+   "whole": {
+    "stroke": 136,
+    "throughput_kg_h": 722.9098203232863,
+    "net_power_kw": 0.15069158288774742,
+    "T": 0.9051513673538489,
+    "P": 0.4432105379051394
+   },
+   "last_passage": {
+    "stroke": 96,
+    "throughput_kg_h": 1023.6286265747115,
+    "net_power_kw": 0.21346184316993136,
+    "T": 1.28167971295824,
+    "P": 0.627828950499798
+   }
+  },
+  "product": {
+   "P80_mm": 6.652760683298356,
+   "passing": {
+    "4": 44.36810385012018,
+    "4.75": 58.818494980814044,
+    "6.7": 80.38574201924766,
+    "8": 88.94428403783374,
+    "9.5": 95.25859746727093,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-63-52-ec3258017f7dad9c.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 203,
+  "held": 5,
+  "held_kg": 0.6984169856043887,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.190951336092255,
+  "batch_kg": 6.0,
+  "max_overlap": 0.2457716056885966,
+  "overlap_limit": 0.3,
+  "breaks": 12677,
+  "refused": 419,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.4,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.38438288377779,
+  "steps": 24142384,
+  "reading": {
+   "whole": {
+    "stroke": 203,
+    "throughput_kg_h": 552.3369874219968,
+    "net_power_kw": 0.12386420633459758,
+    "T": 0.6915780714965919,
+    "P": 0.3643064892194046
+   },
+   "last_passage": {
+    "stroke": 163,
+    "throughput_kg_h": 687.4701367837162,
+    "net_power_kw": 0.15268165697030958,
+    "T": 0.8607775366039995,
+    "P": 0.4490636969714987
+   }
+  },
+  "product": {
+   "P80_mm": 7.050219817424704,
+   "passing": {
+    "4": 41.53123363649959,
+    "4.75": 55.507024798013525,
+    "6.7": 77.11163460904925,
+    "8": 86.38463455171595,
+    "9.5": 93.87055275423961,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "friction_from_coarse_feed",
+  "file": "single_particle-63-52-f53f8ac76dd0a237.json",
+  "feed_class": "63/52",
+  "seed": 2,
+  "status": "complete",
+  "strokes": 142,
+  "held": 0,
+  "held_kg": 0.0,
+  "waiting_kg": 0.0,
+  "passed_kg": 6.114942989249018,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24556658336049839,
+  "overlap_limit": 0.3,
+  "breaks": 15964,
+  "refused": 502,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.494291654777771,
+  "steps": 16887776,
+  "reading": {
+   "whole": {
+    "stroke": 142,
+    "throughput_kg_h": 930.1591771921671,
+    "net_power_kw": 0.1898699358317114,
+    "T": 1.1646471349852554,
+    "P": 0.5584409877403277
+   },
+   "last_passage": {
+    "stroke": 140,
+    "throughput_kg_h": 942.6667573926464,
+    "net_power_kw": 0.1925840459462861,
+    "T": 1.1803078066243389,
+    "P": 0.5664236645479002
+   }
+  },
+  "product": {
+   "P80_mm": 6.773795643904401,
+   "passing": {
+    "4": 42.56554769979607,
+    "4.75": 57.30978120089417,
+    "6.7": 79.46406500341062,
+    "8": 87.97765538294175,
+    "9.5": 95.02897062973102,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": null
+ },
+ {
+  "set": "account_before_correction",
+  "file": "single_particle-16-13.2-dc146c015240ac88.json",
+  "feed_class": "16/13.2",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 79,
+  "held": 550,
+  "held_kg": 1.5691155039453637,
+  "waiting_kg": 1.3038657933486184,
+  "passed_kg": 3.1270187027060223,
+  "batch_kg": 6.0,
+  "max_overlap": 0.9931789862606659,
+  "overlap_limit": 0.3,
+  "breaks": 9990,
+  "refused": 209,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 4.237297795694451,
+  "steps": 9496652,
+  "reading": {
+   "whole": {
+    "stroke": 79,
+    "throughput_kg_h": 854.9812581516896,
+    "net_power_kw": 0.17857357596261134,
+    "T": 0.700554120263517,
+    "P": 1.3266981869436207
+   },
+   "last_passage": {
+    "stroke": 79,
+    "throughput_kg_h": 854.9812581516896,
+    "net_power_kw": 0.17857357596261134,
+    "T": 0.700554120263517,
+    "P": 1.3266981869436207
+   }
+  },
+  "product": {
+   "P80_mm": 6.75497495843903,
+   "passing": {
+    "4": 38.381676464351436,
+    "4.75": 55.382577639688364,
+    "6.7": 79.42442010779189,
+    "8": 88.03961801729719,
+    "9.5": 96.04984007418471,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": {
+   "net": 759.5692663522693,
+   "breaks": 531.4319057309225,
+   "rolling": 126.57327106228816,
+   "sliding_plates": 24.305435124551778,
+   "sliding_spheres": 24.549627734871354,
+   "damping": 49.10820506573825,
+   "returned": 41.74216005284013,
+   "closure": 8.22668815124673e-18
+  }
+ },
+ {
+  "set": "account_before_correction",
+  "file": "single_particle-31.5-26.5-553de8af966b58af.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "overlap_error",
+  "strokes": 86,
+  "held": 376,
+  "held_kg": 1.5633840117122195,
+  "waiting_kg": 0.5688126279622935,
+  "passed_kg": 3.823385457014335,
+  "batch_kg": 6.0,
+  "max_overlap": 0.523253867700687,
+  "overlap_limit": 0.3,
+  "breaks": 10678,
+  "refused": 444,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.8669545625833175,
+  "steps": 10307928,
+  "reading": {
+   "whole": {
+    "stroke": 86,
+    "throughput_kg_h": 960.2909587282758,
+    "net_power_kw": 0.2169676765085575,
+    "T": 1.0246793498419013,
+    "P": 1.3105869918970552
+   },
+   "last_passage": {
+    "stroke": 86,
+    "throughput_kg_h": 960.2909587282758,
+    "net_power_kw": 0.2169676765085575,
+    "T": 1.0246793498419013,
+    "P": 1.3105869918970552
+   }
+  },
+  "product": {
+   "P80_mm": 7.161326862763527,
+   "passing": {
+    "4": 39.85386392381168,
+    "4.75": 54.576261904126085,
+    "6.7": 76.62401792240284,
+    "8": 85.43365658282467,
+    "9.5": 93.77532660718634,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": {
+   "net": 816.9237035312409,
+   "breaks": 550.521700070465,
+   "rolling": 147.3953002101618,
+   "sliding_plates": 63.68035880721028,
+   "sliding_spheres": 33.44722814907979,
+   "damping": 23.316696486310995,
+   "returned": 43.622007654489714,
+   "closure": 3.1269800747387495e-15
+  }
+ },
+ {
+  "set": "account_before_correction",
+  "file": "single_particle-63-52-14d291e2ebb789a2.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 136,
+  "held": 6,
+  "held_kg": 0.8684554099572129,
+  "waiting_kg": 0.5686667599413527,
+  "passed_kg": 4.551660124275511,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24564791644688636,
+  "overlap_limit": 0.3,
+  "breaks": 11611,
+  "refused": 346,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.2943077050833383,
+  "steps": 16174208,
+  "reading": {
+   "whole": {
+    "stroke": 136,
+    "throughput_kg_h": 722.9098203232863,
+    "net_power_kw": 0.15069158288774742,
+    "T": 0.9051513673538489,
+    "P": 0.4432105379051394
+   },
+   "last_passage": {
+    "stroke": 96,
+    "throughput_kg_h": 1023.6286265747115,
+    "net_power_kw": 0.21346184316993136,
+    "T": 1.28167971295824,
+    "P": 0.627828950499798
+   }
+  },
+  "product": {
+   "P80_mm": 6.652760683298356,
+   "passing": {
+    "4": 44.36810385012018,
+    "4.75": 58.818494980814044,
+    "6.7": 80.38574201924766,
+    "8": 88.94428403783374,
+    "9.5": 95.25859746727093,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": {
+   "net": 752.3924646971942,
+   "breaks": 578.3506637313873,
+   "rolling": 99.67277072422253,
+   "sliding_plates": 47.94274426323231,
+   "sliding_spheres": 12.69575600754376,
+   "damping": 15.556927397953693,
+   "returned": 34.562693732089485,
+   "closure": 1.2715921762010146e-14
+  }
+ },
+ {
+  "set": "corrected",
+  "file": "single_particle-31.5-26.5-2b2b958d48b4ed5b.json",
+  "feed_class": "31.5/26.5",
+  "seed": 3,
+  "status": "stalled",
+  "strokes": 170,
+  "held": 1,
+  "held_kg": 0.035178756741784195,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.952908895689762,
+  "batch_kg": 6.0,
+  "max_overlap": 0.2450889850293006,
+  "overlap_limit": 0.3,
+  "breaks": 16527,
+  "refused": 551,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.6324760181666673,
+  "steps": 20217760,
+  "reading": {
+   "whole": {
+    "stroke": 170,
+    "throughput_kg_h": 756.3686536668121,
+    "net_power_kw": 0.16673752906213174,
+    "T": 0.807083866858948,
+    "P": 1.0071732350476095
+   },
+   "last_passage": {
+    "stroke": 130,
+    "throughput_kg_h": 988.9162021432146,
+    "net_power_kw": 0.21804138415817226,
+    "T": 1.0552239421291494,
+    "P": 1.3170726919853353
+   }
+  },
+  "product": {
+   "P80_mm": 6.980352056977818,
+   "passing": {
+    "4": 39.65814764296316,
+    "4.75": 54.8257972992375,
+    "6.7": 77.76678792348116,
+    "8": 87.55315405863958,
+    "9.5": 94.87509582929478,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": {
+   "net": 794.7631608976453,
+   "breaks": 551.0559267090003,
+   "rolling": 139.34838608282854,
+   "sliding_plates": 54.347658212579624,
+   "sliding_spheres": 31.782392012558326,
+   "damping": 19.746780545152063,
+   "returned": 46.34342084284624,
+   "closure": 5.2496765489099855e-15
+  }
+ },
+ {
+  "set": "corrected",
+  "file": "single_particle-31.5-26.5-c6dc4386b26cb212.json",
+  "feed_class": "31.5/26.5",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 187,
+  "held": 4,
+  "held_kg": 0.04777083544870782,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.946478085126368,
+  "batch_kg": 6.0,
+  "max_overlap": 0.24553701695986466,
+  "overlap_limit": 0.3,
+  "breaks": 16298,
+  "refused": 467,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.732076269527768,
+  "steps": 22239536,
+  "reading": {
+   "whole": {
+    "stroke": 187,
+    "throughput_kg_h": 686.8650576959321,
+    "net_power_kw": 0.1533940030818024,
+    "T": 0.7329199909171902,
+    "P": 0.9265720512340827
+   },
+   "last_passage": {
+    "stroke": 147,
+    "throughput_kg_h": 873.3775747561929,
+    "net_power_kw": 0.19513386786596632,
+    "T": 0.9319383436170646,
+    "P": 1.1787005005494793
+   }
+  },
+  "product": {
+   "P80_mm": 6.87746032265955,
+   "passing": {
+    "4": 39.81754878582133,
+    "4.75": 55.220911618596226,
+    "6.7": 78.48514063002564,
+    "8": 87.92310695653906,
+    "9.5": 94.74990000059834,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": {
+   "net": 805.1157893523773,
+   "breaks": 555.4483029575116,
+   "rolling": 146.585768551641,
+   "sliding_plates": 55.49399590360239,
+   "sliding_spheres": 30.176162540831267,
+   "damping": 18.906178981226837,
+   "returned": 43.353386114782566,
+   "closure": 1.6807775863176804e-15
+  }
+ },
+ {
+  "set": "corrected",
+  "file": "single_particle-31.5-26.5-efd719a93d7734b4.json",
+  "feed_class": "31.5/26.5",
+  "seed": 2,
+  "status": "stalled",
+  "strokes": 176,
+  "held": 4,
+  "held_kg": 0.0707441159611003,
+  "waiting_kg": 0.0,
+  "passed_kg": 5.939286823875426,
+  "batch_kg": 6.0,
+  "max_overlap": 0.25871405591709795,
+  "overlap_limit": 0.3,
+  "breaks": 16147,
+  "refused": 400,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 3.6499552951388696,
+  "steps": 20931328,
+  "reading": {
+   "whole": {
+    "stroke": 176,
+    "throughput_kg_h": 728.9115610263602,
+    "net_power_kw": 0.16226721787561665,
+    "T": 0.7777857509289321,
+    "P": 0.9801704492637672
+   },
+   "last_passage": {
+    "stroke": 136,
+    "throughput_kg_h": 942.9738828993584,
+    "net_power_kw": 0.20999176676455641,
+    "T": 1.006201148167445,
+    "P": 1.2684492102963238
+   }
+  },
+  "product": {
+   "P80_mm": 7.042240671515459,
+   "passing": {
+    "4": 39.737453398157434,
+    "4.75": 54.70894696986793,
+    "6.7": 77.32057690681039,
+    "8": 87.03033006501805,
+    "9.5": 94.33832317194569,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": {
+   "net": 802.7166387567112,
+   "breaks": 552.6757318042702,
+   "rolling": 142.20884260762574,
+   "sliding_plates": 63.86936823903279,
+   "sliding_spheres": 27.20727907412892,
+   "damping": 18.20793730869114,
+   "returned": 47.178392741708926,
+   "closure": 1.3513915650803066e-15
+  }
+ },
+ {
+  "set": "corrected",
+  "file": "single_particle-63-52-4e2a680977810480.json",
+  "feed_class": "63/52",
+  "seed": 1,
+  "status": "stalled",
+  "strokes": 165,
+  "held": 10,
+  "held_kg": 0.9282206419658598,
+  "waiting_kg": 2.01287902083644,
+  "passed_kg": 3.058900337197703,
+  "batch_kg": 6.0,
+  "max_overlap": 0.2435689496608549,
+  "overlap_limit": 0.3,
+  "breaks": 7991,
+  "refused": 164,
+  "settings": {
+   "name": "drawn_chamber",
+   "chamber": "drawn",
+   "friction_ore_steel": 0.6,
+   "rolling_law": "spring",
+   "feed": "by_place",
+   "breakage_law": null,
+   "contact": "fig6a",
+   "min_diameter_m": null,
+   "throw_m": 0.01,
+   "open_side_mm": 13.642458560155251
+  },
+  "wall_h": 2.156006483250013,
+  "steps": 19623120,
+  "reading": {
+   "whole": {
+    "stroke": 165,
+    "throughput_kg_h": 400.43736085803215,
+    "net_power_kw": 0.08303673490831104,
+    "T": 0.5013853934894997,
+    "P": 0.24422569090679716
+   },
+   "last_passage": {
+    "stroke": 125,
+    "throughput_kg_h": 528.5773163326024,
+    "net_power_kw": 0.10809861524566328,
+    "T": 0.6618287194061396,
+    "P": 0.31793710366371547
+   }
+  },
+  "product": {
+   "P80_mm": 6.892098536146285,
+   "passing": {
+    "4": 42.39653965885118,
+    "4.75": 56.675132509587655,
+    "6.7": 78.61823061049746,
+    "8": 88.25927123108025,
+    "9.5": 94.85898176207398,
+    "13.2": 100.0
+   }
+  },
+  "energy_j_kg": {
+   "net": 748.9074209322216,
+   "breaks": 553.4981119936793,
+   "rolling": 104.83601776541259,
+   "sliding_plates": 63.085368826252314,
+   "sliding_spheres": 16.230946875283852,
+   "damping": 13.136440865043124,
+   "returned": 42.911500770663814,
+   "closure": 1.4033930879510777e-14
+  }
+ }
+]
