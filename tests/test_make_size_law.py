@@ -64,7 +64,7 @@ def test_the_ore_is_the_one_the_runs_of_the_product_case_break(written):
     """The energies are those of the product case's contact, the E_inf the report states for that model, and not the default route's: the
     two differ by one factor, which leaves d0, the residuals and the ratios alone, so only the energies can show a wrong route."""
     _, _, m = written
-    assert gen.case_contact() == b.SETTINGS[gen.PRODUCT_CASE].contact == "fig6a"
+    assert gen.case_contact() == b.SETTINGS[gen.STUDIED_CASE].contact == "fig6a"
     dem = (FIGURES.parent / "tex" / "tables" / "numbers-dem.tex").read_text(encoding="utf-8")
     stated = dict(re.findall(r"\\newcommand\{\\([A-Za-z]+)\}\{(.*)\}", dem))
     assert m["slEinfRel"] == stated["demEinfFig"] != stated["demEinfTable"]

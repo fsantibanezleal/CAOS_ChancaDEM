@@ -44,7 +44,7 @@ sys.path.insert(0, str(ROOT / "data-pipeline"))
 import make_tables as mt  # noqa: E402
 from crushdem.cases import barrios2020 as b  # noqa: E402
 from pipeline.dem import history_match as hm  # noqa: E402
-from pipeline.dem.points import PRODUCT_CASE  # noqa: E402
+from pipeline.dem.points import STUDIED_CASE  # noqa: E402
 
 # the low end of the span of phi over the 24 materials of Tavares (2022), Table 1 (the study's range starts higher: see the text)
 SPAN_LOW = 0.45
@@ -79,7 +79,7 @@ def exponents() -> dict[str, float]:
 
 def case_contact() -> str:
     """The contact the study's runs map the breakage force to an energy with: the setting of the product's case."""
-    return b.SETTINGS[PRODUCT_CASE].contact
+    return b.SETTINGS[STUDIED_CASE].contact
 
 
 def refits(phis: dict[str, float]) -> dict[str, dict]:

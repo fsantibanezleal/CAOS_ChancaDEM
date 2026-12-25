@@ -53,7 +53,7 @@ export const SCHEMAS = {
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
-  demRun: 'chancadem.dem.run/v4',
+  demRun: 'chancadem.dem.run/v5',
 } as const satisfies {
   trace: Trace['schema'];
   manifest: CaseManifest['schema'];
@@ -791,6 +791,27 @@ const DEM_REPLAY = {
     },
   },
 } as const;
+/** Where the energy of a run went [J], over the whole run. */
+const DEM_ENERGY = {
+  object: {
+    given_j: 'number',
+    returned_j: 'number',
+    gravity_j: 'number',
+    feed_j: 'number',
+    breaks_j: 'number',
+    sliding_rock_j: 'number',
+    sliding_plates_j: 'number',
+    damping_rock_j: 'number',
+    damping_plates_j: 'number',
+    rolling_rock_j: 'number',
+    rolling_plates_j: 'number',
+    discharge_j: 'number',
+    held_j: 'number',
+    time_step_j: 'number',
+    balance_residual_j: 'number',
+    breaks_by_size: { array: { object: { from_mm: 'number', to_mm: 'number', events: 'integer', released_j: 'number' } } },
+  },
+} as const;
 /** The members of the simulation block of a case; the product's case adds the replay, the second case has none. */
 const DEM_SIMULATION_MEMBERS = {
     status: DEM_STATUS,
@@ -844,6 +865,7 @@ const DEM_SIMULATION_MEMBERS = {
         forced_refused: 'integer',
       },
     },
+    energy: DEM_ENERGY,
     mass_balance_residual_kg: 'number',
     window_strokes_above_overlap_reference: { nullable: 'integer' },
     series: {
@@ -912,15 +934,15 @@ const DEM_MEASURED = {
 const DEM_POINT_IDS = ['63-52', '31.5-26.5', '16-13.2'] as const;
 /** The runs a document can name as not completed: <package settings>/<point id>, sorted. */
 const DEM_RUN_IDS = [
-  'fed_at_measured_rate/16-13.2',
-  'fed_at_measured_rate/31.5-26.5',
-  'fed_at_measured_rate/63-52',
-  'open_side_from_product/16-13.2',
-  'open_side_from_product/31.5-26.5',
-  'open_side_from_product/63-52',
-  'single_particle/16-13.2',
-  'single_particle/31.5-26.5',
-  'single_particle/63-52',
+  'fed_at_measured_rate_spring/16-13.2',
+  'fed_at_measured_rate_spring/31.5-26.5',
+  'fed_at_measured_rate_spring/63-52',
+  'open_side_from_product_spring/16-13.2',
+  'open_side_from_product_spring/31.5-26.5',
+  'open_side_from_product_spring/63-52',
+  'single_particle_spring/16-13.2',
+  'single_particle_spring/31.5-26.5',
+  'single_particle_spring/63-52',
 ] as const;
 const DEM_CASE_MODEL = {
   object: {
@@ -947,6 +969,8 @@ const DEM_CASE_MODEL = {
     feed_source: { nullable: 'string' },
     feed_level_source: { nullable: 'string' },
     feed_rate_source: { nullable: 'string' },
+    rolling_law: { enum: ['spring', 'directional'] },
+    rolling_law_source: { nullable: 'string' },
     time_step_s: 'number',
     service_interval_s: 'number',
   },
@@ -956,7 +980,7 @@ export const DEM_LIMIT_CODES = ['feed_protocol_not_stated', 'plates_toothed_mode
 
 /** dem-run: the discrete element method with particle-replacement breakage on the laboratory jaw crusher at three operating points, beside the measurement and the population balance, with the model of each case as the package returns it (how it feeds included), a second case and a third case fed at the measured throughput, both named calibrations, the limits of the comparison, fifteen verdicts per point and a replay of particle frames per point. */
 export const DEM_RUN = {
-  schema: { enum: ['chancadem.dem.run/v4'] },
+  schema: { enum: ['chancadem.dem.run/v5'] },
   engine_version: 'string',
   machine: { object: { name: 'string', gape_mm: 'number', width_mm: 'number', throw_mm: 'number', source: 'string' } },
   source: { object: { paper: 'string', doi: 'string', license: 'string', digitised: 'string' } },

@@ -105,6 +105,7 @@ import {
   type Num,
   type QuantitySeries,
 } from './demModel';
+import { EnergyCard } from './demEnergy';
 import { HistoryMatch } from './demHistoryMatch';
 import { FramesState, REDUCED_NOTE, ReplayControls, ReplayStage, StageCard } from './demReplay';
 import { useNum, useT, useView } from './shared';
@@ -1494,6 +1495,7 @@ export function DemBody({ run, readiness, frames, history, sizeLaw, seeds, initi
         </ViewsRow>
         <DistributionCard run={run} point={point} />
         <VerdictCard run={run} point={point} />
+        <EnergyCard run={run} point={point} />
         <ModelCard run={run} point={point} />
         <Sources run={run} point={point} />
         <HistoryMatch readiness={readiness} history={history} sizeLaw={sizeLaw} seeds={seeds} />

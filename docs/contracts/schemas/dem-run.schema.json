@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-run.schema.json",
   "title": "DemRun",
-  "description": "Catalog row dem-run 4.0.2: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
+  "description": "Catalog row dem-run 5.0.0: the discrete element method with particle-replacement breakage on the laboratory jaw crusher of Barrios et al. 2020 at the three operating points that have a measured throughput, net power and product, run with three named settings of the package (the product's case, a second case and a third case fed at the measured throughput, the last two calibrations named as such), each stating how it feeds, beside the measurement and the prediction of the product's population-balance engine with a laboratory preset, with the verdicts against bands set before the runs, the model of each case as the package returns it, where the energy of each run went and what the comparison cannot settle. Written by data-pipeline/pipeline/stages/dem.py to data/derived/dem/jaw-lab.json from runs of the pinned package crushdem. A function of the package version, the seed and the committed inputs: it holds no wall time and no date.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -26,8 +26,8 @@
   ],
   "properties": {
     "schema": {
-      "const": "chancadem.dem.run/v4",
-      "description": "The document schema identifier, chancadem.dem.run/v4."
+      "const": "chancadem.dem.run/v5",
+      "description": "The document schema identifier, chancadem.dem.run/v5."
     },
     "engine_version": {
       "type": "string",
@@ -426,18 +426,18 @@
       "uniqueItems": true,
       "items": {
         "enum": [
-          "fed_at_measured_rate/16-13.2",
-          "fed_at_measured_rate/31.5-26.5",
-          "fed_at_measured_rate/63-52",
-          "open_side_from_product/16-13.2",
-          "open_side_from_product/31.5-26.5",
-          "open_side_from_product/63-52",
-          "single_particle/16-13.2",
-          "single_particle/31.5-26.5",
-          "single_particle/63-52"
+          "fed_at_measured_rate_spring/16-13.2",
+          "fed_at_measured_rate_spring/31.5-26.5",
+          "fed_at_measured_rate_spring/63-52",
+          "open_side_from_product_spring/16-13.2",
+          "open_side_from_product_spring/31.5-26.5",
+          "open_side_from_product_spring/63-52",
+          "single_particle_spring/16-13.2",
+          "single_particle_spring/31.5-26.5",
+          "single_particle_spring/63-52"
         ]
       },
-      "description": "The runs that did not complete, each named <package settings>/<point id> (for example single_particle/31.5-26.5), sorted; empty when the state is available."
+      "description": "The runs that did not complete, each named <package settings>/<point id> (for example single_particle_spring/31.5-26.5), sorted; empty when the state is available."
     },
     "points": {
       "type": "array",
@@ -452,10 +452,10 @@
       "$ref": "#/$defs/case_model",
       "properties": {
         "package_settings": {
-          "const": "single_particle"
+          "const": "single_particle_spring"
         }
       },
-      "description": "The model of the product's case: the package's settings single_particle."
+      "description": "The model of the product's case: the package's settings single_particle_spring."
     },
     "second_case": {
       "type": "object",
@@ -472,10 +472,10 @@
           "$ref": "#/$defs/case_model",
           "properties": {
             "package_settings": {
-              "const": "open_side_from_product"
+              "const": "open_side_from_product_spring"
             }
           },
-          "description": "The model of the second case: the package's settings open_side_from_product."
+          "description": "The model of the second case: the package's settings open_side_from_product_spring."
         },
         "observation": {
           "type": "object",
@@ -614,13 +614,13 @@
           "$ref": "#/$defs/case_model",
           "properties": {
             "package_settings": {
-              "const": "fed_at_measured_rate"
+              "const": "fed_at_measured_rate_spring"
             },
             "feed_rate": {
               "const": "measured"
             }
           },
-          "description": "The model of the third case: the package's settings fed_at_measured_rate."
+          "description": "The model of the third case: the package's settings fed_at_measured_rate_spring."
         },
         "rate_source": {
           "type": "string",
@@ -1141,6 +1141,7 @@
         "largest_product_mm",
         "spheres_above_open_side",
         "breakage",
+        "energy",
         "mass_balance_residual_kg",
         "window_strokes_above_overlap_reference",
         "series",
@@ -1551,6 +1552,9 @@
             }
           },
           "description": "The breakage summary of the final attempt."
+        },
+        "energy": {
+          "$ref": "#/$defs/energy_account"
         },
         "mass_balance_residual_kg": {
           "type": "number",
@@ -2329,6 +2333,8 @@
         "feed_source",
         "feed_level_source",
         "feed_rate_source",
+        "rolling_law",
+        "rolling_law_source",
         "time_step_s",
         "service_interval_s"
       ],
@@ -2556,6 +2562,25 @@
             }
           ],
           "description": "The package's source of the rate; null when there is no rate."
+        },
+        "rolling_law": {
+          "enum": [
+            "spring",
+            "directional"
+          ],
+          "description": "The law of the rolling resistance of the case: spring (a spring, a dashpot and a slider with the limit of the rolling friction, which hold a loaded sphere) or directional (a constant torque against the spin, which lets a small loaded sphere roll by an amount that depends on the time step)."
+        },
+        "rolling_law_source": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the package says of the law; null for settings that state none."
         }
       },
       "description": "The model of one case as the package returns it, never retyped in the product.",
@@ -2626,6 +2651,131 @@
         }
       ]
     },
+    "energy_account": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "given_j",
+        "returned_j",
+        "gravity_j",
+        "feed_j",
+        "breaks_j",
+        "sliding_rock_j",
+        "sliding_plates_j",
+        "damping_rock_j",
+        "damping_plates_j",
+        "rolling_rock_j",
+        "rolling_plates_j",
+        "discharge_j",
+        "held_j",
+        "time_step_j",
+        "balance_residual_j",
+        "breaks_by_size"
+      ],
+      "properties": {
+        "given_j": {
+          "type": "number",
+          "minimum": 0,
+          "description": "What the plates gave to the rock [J]."
+        },
+        "returned_j": {
+          "type": "number",
+          "maximum": 0,
+          "description": "What the plates got back from the contacts they unloaded [J], zero or below."
+        },
+        "gravity_j": {
+          "type": "number",
+          "description": "The work of gravity [J]."
+        },
+        "feed_j": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The kinetic energy the rock was fed with [J]."
+        },
+        "breaks_j": {
+          "type": "number",
+          "description": "What the breaks took [J]: the elastic energy of the contacts of the rocks that broke less that of their pieces, and the kinetic energy they lost."
+        },
+        "sliding_rock_j": {
+          "type": "number",
+          "description": "Friction between rocks [J]: the work against the tangential forces of the contacts between spheres."
+        },
+        "sliding_plates_j": {
+          "type": "number",
+          "description": "Friction on the plates and the cheeks [J]: the work against the tangential forces of the contacts with the walls."
+        },
+        "damping_rock_j": {
+          "type": "number",
+          "description": "The normal damping of the contacts between spheres [J], which the restitution sets."
+        },
+        "damping_plates_j": {
+          "type": "number",
+          "description": "The normal damping of the contacts with the walls [J], which the restitution sets."
+        },
+        "rolling_rock_j": {
+          "type": "number",
+          "description": "The work against the rolling resistance between spheres [J]."
+        },
+        "rolling_plates_j": {
+          "type": "number",
+          "description": "The work against the rolling resistance on the walls [J]."
+        },
+        "discharge_j": {
+          "type": "number",
+          "description": "What the rock that left took with it [J], kinetic and elastic."
+        },
+        "held_j": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The kinetic energy of the rock in the chamber and the elastic energy of its contacts at the end of the run [J]."
+        },
+        "time_step_j": {
+          "type": "number",
+          "description": "What the time step leaves [J]: the elastic work into the contacts less the elastic energy they held when the rock broke or left, or hold at the end."
+        },
+        "balance_residual_j": {
+          "type": "number",
+          "description": "What is left of the balance [J]: round-off."
+        },
+        "breaks_by_size": {
+          "type": "array",
+          "description": "The elastic energy the breaks released by the size of the rock that broke, the classes without a break left out, from the smallest up.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from_mm",
+              "to_mm",
+              "events",
+              "released_j"
+            ],
+            "properties": {
+              "from_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "The lower limit of the class [mm]."
+              },
+              "to_mm": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "The upper limit of the class [mm]."
+              },
+              "events": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "The rocks of the class that broke."
+              },
+              "released_j": {
+                "type": "number",
+                "description": "The elastic energy their breaks released [J]."
+              }
+            },
+            "description": "One class of a ratio of the square root of two."
+          }
+        }
+      },
+      "description": "Where the energy of the final attempt went, over the whole run: the plates, gravity and the feed on one side; the breaks, friction, damping, rolling, what left and what is held on the other. It says where the model spends the energy and not where a rock does."
+    },
     "limit": {
       "type": "object",
       "additionalProperties": false,
@@ -2693,6 +2843,7 @@
         "largest_product_mm",
         "spheres_above_open_side",
         "breakage",
+        "energy",
         "mass_balance_residual_kg",
         "window_strokes_above_overlap_reference",
         "series"
@@ -3102,6 +3253,9 @@
             }
           },
           "description": "The breakage summary of the final attempt."
+        },
+        "energy": {
+          "$ref": "#/$defs/energy_account"
         },
         "mass_balance_residual_kg": {
           "type": "number",

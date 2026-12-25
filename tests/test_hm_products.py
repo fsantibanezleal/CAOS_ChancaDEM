@@ -43,8 +43,8 @@ def _plant(folder: Path, records) -> Path:
         doc = json.loads(f.read_text(encoding="utf-8"))
         point = hm.point_for(doc["feed_class"])
         for r in doc["runs"]:
-            js = R._paths(folder, point, r["key"], P.PRODUCT_CASE)[0]
-            js.write_text(json.dumps({"key": r["key"], "case": P.PRODUCT_CASE, "point": point.id, "record": records(doc, r), "frames_meta": None}),
+            js = R._paths(folder, point, r["key"], P.STUDIED_CASE)[0]
+            js.write_text(json.dumps({"key": r["key"], "case": P.STUDIED_CASE, "point": point.id, "record": records(doc, r), "frames_meta": None}),
                           encoding="utf-8")
     return folder
 
@@ -75,7 +75,7 @@ def test_adversarial_a_run_that_passed_nothing_keeps_its_row_without_a_product(t
 def test_adversarial_a_missing_record_an_open_wave_and_an_empty_folder_are_refused_and_nothing_is_written(folder, tmp_path):
     space = hm.parameter_space()
     wave = json.loads((folder / "wave-02.json").read_text(encoding="utf-8"))
-    record = R._paths(folder, hm.point_for("63/52"), wave["runs"][3]["key"], P.PRODUCT_CASE)[0]
+    record = R._paths(folder, hm.point_for("63/52"), wave["runs"][3]["key"], P.STUDIED_CASE)[0]
     kept = record.read_text(encoding="utf-8")
     record.unlink()
     with pytest.raises(ValueError, match="record of w02-p3 is not in the folder"):

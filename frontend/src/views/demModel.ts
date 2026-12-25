@@ -1712,7 +1712,7 @@ export function secondCaseSentence(run: DemRun, pointIndex: number, q: ChartQuan
 // The model of each case: the package's settings of the two cases, side by side, every value from the document.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type ModelId = 'package_settings' | 'contact' | 'retained_load_fraction' | 'failure_overlap' | 'throw_mm' | 'open_side_mm' | 'nip_angle_deg' | 'feed' | 'feed_level' | 'feed_rate' | 'time_step_s' | 'service_interval_s';
+export type ModelId = 'package_settings' | 'contact' | 'retained_load_fraction' | 'failure_overlap' | 'throw_mm' | 'open_side_mm' | 'nip_angle_deg' | 'feed' | 'feed_level' | 'feed_rate' | 'rolling_law' | 'time_step_s' | 'service_interval_s';
 
 export interface ModelCell {
   /** The value as the document holds it (what two cells are compared by). */
@@ -1766,6 +1766,8 @@ export function modelRows(run: DemRun, num: Num = plain): ModelRow[] {
       : m.feed_rate === 'measured'
         ? bi('the measured throughput of the feed class', 'la capacidad medida de la clase de alimentación')
         : bi(`${num(m.feed_rate * 3600, { digits: 3 })} kg/h`);
+  const rollingText = (m: M): Text =>
+    m.rolling_law === 'spring' ? bi('A spring with a limit: it holds a loaded sphere', 'Un resorte con un límite: retiene una esfera cargada') : bi('A constant torque: a small loaded sphere rolls by an amount that depends on the time step', 'Un torque constante: una esfera pequeña y cargada rueda en una cantidad que depende del paso de tiempo');
   const mm = (v: number) => bi(`${num(v, { digits: 3 })} mm`);
   const micro = (v: number) => bi(`${num(v * 1e6, { digits: 3 })} µs`);
   return [
@@ -1789,6 +1791,7 @@ export function modelRows(run: DemRun, num: Num = plain): ModelRow[] {
     row('feed', bi('How the batch is fed', 'Cómo se alimenta el lote'), (m) => cell(m.feed, feedText(m), src(m.feed_source)), (m) => [m.feed, m.feed_source]),
     row('feed_level', bi('The level kept', 'El nivel mantenido'), (m) => cell(m.feed_level, levelText(m), src(m.feed_level_source)), (m) => [m.feed_level, m.feed_level_source]),
     row('feed_rate', bi('The rate the batch is released at', 'La tasa a la que se entrega el lote'), (m) => cell(m.feed_rate, rateText(m), src(m.feed_rate_source)), (m) => [m.feed_rate, m.feed_rate_source]),
+    row('rolling_law', bi('Rolling resistance', 'Resistencia a la rodadura'), (m) => cell(m.rolling_law, rollingText(m), src(m.rolling_law_source)), (m) => [m.rolling_law, m.rolling_law_source]),
     row('time_step_s', bi('Time step', 'Paso de tiempo'), (m) => cell(m.time_step_s, micro(m.time_step_s)), (m) => m.time_step_s),
     row('service_interval_s', bi('Service interval', 'Intervalo de servicio'), (m) => cell(m.service_interval_s, micro(m.service_interval_s)), (m) => m.service_interval_s),
   ];

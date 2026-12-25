@@ -9,7 +9,7 @@ Reads:
                                           calibration feed and at half the time step, and the outcome
   data/examples/history-match-size-law/   the files that document names, for the wall time of their runs only
   manuscripts/comminution-studio/data/crushdem-rolling-step.json
-                                          a copy of the record of the package crushdem (validation/results/rolling_step.json of 0.12.0) on the
+                                          a copy of the record of the package crushdem (validation/results/rolling_step.json of 0.13.0) on the
                                           confirmed point at shares of the time step with each law of rolling resistance
 
 Writes (nothing when the document is absent, pending or of another study: one line says why):

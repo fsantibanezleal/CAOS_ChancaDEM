@@ -192,7 +192,7 @@ def test_the_released_point_gives_the_settings_of_the_products_case():
 
     space = hm.parameter_space()
     values = space.released_values()
-    product = case.SETTINGS[points.PRODUCT_CASE]
+    product = case.SETTINGS[points.STUDIED_CASE]
     st = hm.settings_for(values)
     assert st.energy_parameters() == product.energy_parameters()
     assert (st.throw_m, st.nip_angle_deg) == (product.throw_m, product.nip_angle_deg)
@@ -208,15 +208,15 @@ def test_the_released_point_gives_the_settings_of_the_products_case():
 def test_adversarial_a_different_parameter_value_never_matches_a_stored_run(tmp_path):
     base = _midpoint()
     key = hm.hm_run_key(POINT, hm.RUN_SETTINGS, base, package_id=PACKAGE_ID)
-    raw = runs.RawRun(point=POINT, case=points.PRODUCT_CASE, record={"marker": 1}, frames=None, key=key, wall_s=1.0)
+    raw = runs.RawRun(point=POINT, case=points.STUDIED_CASE, record={"marker": 1}, frames=None, key=key, wall_s=1.0)
     runs.save_raw(tmp_path, raw)
-    found = runs.load_raw(tmp_path, POINT, key, points.PRODUCT_CASE)
+    found = runs.load_raw(tmp_path, POINT, key, points.STUDIED_CASE)
     assert found is not None and found.record == {"marker": 1} and found.origin == "loaded"
     for name in hm.PARAMETER_NAMES:
         changed = dict(base)
         changed[name] = base[name] * (1.0 + 1e-6) if base[name] else 1e-6
         other = hm.hm_run_key(POINT, hm.RUN_SETTINGS, changed, package_id=PACKAGE_ID)
-        assert runs.load_raw(tmp_path, POINT, other, points.PRODUCT_CASE) is None, name
+        assert runs.load_raw(tmp_path, POINT, other, points.STUDIED_CASE) is None, name
 
 
 # --- the emulator: DM-037 -----------------------------------------------------------------------------------------------------------
@@ -655,7 +655,8 @@ def test_a_short_real_run_goes_through_the_runner_and_is_found_again(tmp_path):
 
     rec = json.loads(stored[0].read_text(encoding="utf-8"))["record"]
     _, comparison = document._package()
-    sim, _ = document._simulation_block(comparison, POINT, rec, 1.0, 17.5, None, False)
+    sim, _ = document._simulation_block(comparison, POINT, rec, 1.0, 17.5, None, False, with_energy=False)
+    assert "energy" not in rec["attempts"][-1] and sim["energy"] is None                                  # a study's run keeps no account
     assert out["status"] == sim["status"] == rec["attempts"][-1]["status"]
     assert out["throughput_whole_run_kg_h"] == sim["throughput_whole_run_kg_h"] and out["net_power_whole_run_kw"] == sim["net_power_whole_run_kw"]
     assert rec["settings"]["energy_parameters"]["damage_gamma"] == pytest.approx(values["damage_gamma"])      # the record is of the seven values
@@ -1007,7 +1008,7 @@ def test_adversarial_a_size_law_design_out_of_range_or_with_two_points_in_a_stra
 def _key_payload_digest(values, package_id=PACKAGE_ID):
     import hashlib
 
-    payload = {"case": points.PRODUCT_CASE, "point": dataclasses.asdict(POINT), "settings": dataclasses.asdict(hm.RUN_SETTINGS),
+    payload = {"case": points.STUDIED_CASE, "point": dataclasses.asdict(POINT), "settings": dataclasses.asdict(hm.RUN_SETTINGS),
                "parameters": {n: float(values[n]) for n in sorted(hm.PARAMETER_NAMES)}, "package": package_id[0], "files": package_id[1]}
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
@@ -1029,7 +1030,7 @@ def test_adversarial_a_seven_value_key_that_gains_a_field_is_caught_and_eight_va
 def test_settings_for_carries_the_size_exponent_and_never_runs_the_released_ore_silently():
     from crushdem.cases import barrios2020 as case
 
-    product = case.SETTINGS[points.PRODUCT_CASE]
+    product = case.SETTINGS[points.STUDIED_CASE]
     values = hm.parameter_space(kind="size-law").released_values()
     st = hm.settings_for(values)
     assert st.size_exponent == pytest.approx(1.82)

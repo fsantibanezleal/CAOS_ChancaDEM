@@ -1,8 +1,8 @@
 """The bake stage of the discrete element runs: ``run.py dem`` (catalog row dem-run, DM-001 to DM-010).
 
 The nine runs through the published package ``crushdem`` (``pipeline.dem.runs``: the three named settings of the package, the product's
-case ``single_particle``, the second case ``open_side_from_product`` and the third case ``fed_at_measured_rate``, at three operating points; raw records kept outside the
-repository so a later bake of the same inputs does not run the simulation again), the replay files of the product's case, the document
+case ``single_particle_spring``, the second case ``open_side_from_product_spring`` and the third case ``fed_at_measured_rate_spring``, at three
+operating points, each keeping the account of its energy (DM-077); raw records kept outside the repository so a later bake of the same inputs does not run the simulation again), the replay files of the product's case, the document
 (``pipeline.dem.document``), the laboratory units gate (``core.unit_gate.enforce_lab``), then the files: ``<root>/dem/jaw-lab.json``
 through ``write_json`` and one ``<root>/dem/jaw-lab-<point id>.frames.bin`` per replay. Nothing is written after a refusal. The
 simulation never runs in CI or in the browser (ADR-0074, DM-018); a bake takes hours and is an explicit release operation.

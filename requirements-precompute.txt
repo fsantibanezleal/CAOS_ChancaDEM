@@ -11,12 +11,14 @@ onnxruntime==1.32.0
 # on PyPI 3.1.6 (2024-04-19, MIT; checked 2026-10-30); it needs numpy only. CI never runs the sampler (ADR-0074).
 emcee==3.1.6
 # The discrete element runs of the laboratory jaw crusher (data-pipeline/pipeline/dem, run.py dem; DM-002: the product holds no particle
-# engine, the runs come from the published package). crushdem 0.10.0 with its compiled CPU kernels, the release whose Barrios et al. case takes
-# named settings that state how the batch is fed (single_particle, open_side_from_product and fed_at_measured_rate: the contact, the bounds
-# of the replacement, the throw, the overlap ladder and the feed of a case are read from the package, DM-002) and whose Settings carry the five
+# engine, the runs come from the published package). crushdem with its compiled CPU kernels: its Barrios et al. case takes named settings, from
+# 0.13.0 (2026-12-25) single_particle_spring, open_side_from_product_spring and fed_at_measured_rate_spring (the contact, the bounds of the
+# replacement, the throw, the overlap ladder, the feed and the rolling law of a case are read from the package, DM-002 and DM-076), and a run keeps
+# the account of its energy (Simulation(energy_account=True), DM-077); the same settings without the rolling spring keep the names the stored
+# studies ran (single_particle, open_side_from_product, fed_at_measured_rate, from 0.10.0). Its Settings carry the five
 # parameters that set the work per kilogram (CD-029), the seven parameters of run.py history-match (DM-035 to DM-041), and, from 0.11.0 (2026-12-13), the
 # size exponent of the fracture energy (Settings.size_exponent, CD-030) that the size-law space varies (DM-051 to DM-053); numba and llvmlite at the
-# exact releases the install resolved (2026-11-21, unchanged by 0.10.0 on 2026-12-08 and 0.11.0). The runs take hours and never run in CI (ADR-0074).
-crushdem[jit]==0.11.0
+# exact releases the install resolved (2026-11-21, unchanged by 0.10.0, 0.11.0 and 0.13.0). The runs take hours and never run in CI (ADR-0074).
+crushdem[jit]==0.13.0
 numba==0.68.1
 llvmlite==0.50.0

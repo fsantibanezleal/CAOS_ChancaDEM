@@ -14,7 +14,7 @@ committed scientific evidence.
     python data-pipeline/run.py models               # train then evaluate the two model slots (heavy lane, needs torch)
     python data-pipeline/run.py fixtures             # regenerate the provider tree docs/contracts/fixtures/data
     python data-pipeline/run.py dem --runs <folder>  # the particle simulation of the laboratory jaw (hours; needs crushdem): the dem-run document
-    python data-pipeline/run.py dem --runs <folder> --only single_particle/31.5-26.5  # run and store one run only, no document
+    python data-pipeline/run.py dem --runs <folder> --only single_particle_spring/31.5-26.5  # run and store one run only, no document
 
 ``all`` never trains and never simulates: the models are read as they stand in ``<derived>/models`` and the particle-simulation
 document as the ``dem`` command left it.
@@ -400,7 +400,7 @@ def main() -> None:
                     help="dem: the threads each run may use (default 1). Only the 16/13.2 mm runs, whose pool reaches the package's "
                          "threaded kernels, use more than one; the result does not depend on it, the cores taken (jobs times threads) do")
     ap.add_argument("--only", action="append", metavar="SETTINGS/POINT",
-                    help="dem: run and store only this run, named <package settings>/<point id> (for example single_particle/31.5-26.5); "
+                    help="dem: run and store only this run, named <package settings>/<point id> (for example single_particle_spring/31.5-26.5); "
                          "repeatable; no document is written")
     ap.add_argument("--output", type=Path,
                     help="sandbox output root (for fixtures: the fixtures data folder); omit only for an intentional canonical run")

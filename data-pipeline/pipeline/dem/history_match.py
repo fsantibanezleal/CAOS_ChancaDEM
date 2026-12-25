@@ -1,6 +1,6 @@
 """History matching of the laboratory-jaw particle simulation against the measured throughput and net power (DM-035 to DM-043).
 
-The particle simulation of the laboratory jaw of Barrios et al. 2020 (``crushdem``, the product's case ``single_particle``) gives a
+The particle simulation of the laboratory jaw of Barrios et al. 2020 (``crushdem``, the case ``single_particle``, the product's until 0.21.000) gives a
 throughput of 2.2 to 2.9 times the measured one and, with the measured throughput imposed, 0.12 to 0.28 of the measured net power. The
 published package 0.10.0 exposes the parameters that set the work per kilogram as optional fields of the case's ``Settings`` (CD-029).
 History matching (Craig et al. 1997; Vernon, Goldstein and Bower 2010, https://doi.org/10.1214/10-BA524) asks which parts of the space
@@ -161,7 +161,7 @@ def require_crushdem(minimum: str = SEVEN_MIN) -> str:
 def package_released(size_law: bool = False) -> dict[str, float]:
     """The seven parameters at the values the package's product case takes (``Settings.energy_parameters`` and the throw and nip angle);
     with ``size_law`` also ``size_exponent``, the phi of the package's jaw ore."""
-    st = R.package_settings(P.PRODUCT_CASE)
+    st = R.package_settings(P.STUDIED_CASE)
     ep = st.energy_parameters()
     out = {k: float(ep[k]) for k in PARAMETER_NAMES if k in ep}
     out.update(throw_m=float(st.throw_m), nip_angle_deg=float(st.nip_angle_deg))
@@ -487,10 +487,10 @@ def outputs_of(throughput_kg_h, net_power_kw, measured) -> dict[str, float] | No
 # --- the run of a point ---------------------------------------------------------------------------------------------------------------
 
 def settings_for(values: Mapping[str, float]):
-    """The package's settings of the product's case with the seven parameters, or the eight of the size-law space (``size_exponent``
+    """The package's settings of the studied case with the seven parameters, or the eight of the size-law space (``size_exponent``
     included), replaced (``dataclasses.replace`` on its ``Settings``)."""
     names = _names_of(values, "the values")
-    return dataclasses.replace(R.package_settings(P.PRODUCT_CASE), **{n: float(values[n]) for n in names})
+    return dataclasses.replace(R.package_settings(P.STUDIED_CASE), **{n: float(values[n]) for n in names})
 
 
 def _names_of(values: Mapping[str, float], what: str) -> tuple[str, ...]:
@@ -512,7 +512,7 @@ def hm_run_key(point: P.Point, settings: P.RunSettings, values: Mapping[str, flo
     run sets it (a run that does not keeps the key it had). Another value of any of the seven never gives the same key."""
     names = _names_of(values, "the key needs the values")
     version, digest = package_id if package_id is not None else (R.package_version(), R.package_digest())
-    payload = {"case": P.PRODUCT_CASE, "point": dataclasses.asdict(point), "settings": dataclasses.asdict(settings),
+    payload = {"case": P.STUDIED_CASE, "point": dataclasses.asdict(point), "settings": dataclasses.asdict(settings),
                "parameters": {n: float(values[n]) for n in sorted(names)}, "package": version, "files": digest}
     if max_contacts is not None:
         payload["max_contacts"] = int(max_contacts)
@@ -527,7 +527,7 @@ def outcome_of_record(record: dict, point: P.Point, throw_m: float) -> dict:
 
     _, comparison = document._package()
     f80 = labjaw.class_f80_mm(point.lower_mm, point.upper_mm)
-    sim, _ = document._simulation_block(comparison, point, record, f80, P.CSS_MM + 1e3 * throw_m, None, False)
+    sim, _ = document._simulation_block(comparison, point, record, f80, P.CSS_MM + 1e3 * throw_m, None, False, with_energy=False)
     return {"status": sim["status"], "error": sim["error"], "throughput_whole_run_kg_h": sim["throughput_whole_run_kg_h"],
             "net_power_whole_run_kw": sim["net_power_whole_run_kw"], "strokes": sim["strokes"], "mass_fed_kg": sim["mass_fed_kg"],
             "mass_passed_kg": sim["mass_passed_kg"], "pending_kg": sim["pending_kg"]}
@@ -621,10 +621,10 @@ def _check_step(record: Mapping[str, Any], built: Sequence[float]) -> None:
 
 @contextlib.contextmanager
 def _case_settings(named):
-    """Inside the block the product's run path (``runs.run_point``) reads ``named`` as the package's settings of the product's case. The
+    """Inside the block the product's run path (``runs.run_point``) reads ``named`` as the package's settings of the studied case. The
     override lives in the process that opens the block (a spawned worker), and ends with it."""
     original = R.package_settings
-    R.package_settings = lambda name: named if name == P.PRODUCT_CASE else original(name)
+    R.package_settings = lambda name: named if name == P.STUDIED_CASE else original(name)
     try:
         yield
     finally:
@@ -641,7 +641,7 @@ def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict
     point = point_for(feed)
     try:
         with _case_settings(settings_for(values)), _max_contacts(max_contacts), _step_share(step_share) as built:
-            raw = R.run_point(point, st, P.PRODUCT_CASE)
+            raw = R.run_point(point, st, P.STUDIED_CASE)
         key = hm_run_key(point, st, values, max_contacts=max_contacts)
         if step_share != 1.0:
             _check_step(raw.record, built)
@@ -658,7 +658,7 @@ def _worker(values: dict, feed: str, runs_dir: str, threads: int, settings: dict
 
 
 class PackageRunner:
-    """The run function of the study: each point is the product's case with the seven values, run through the product's run path in
+    """The run function of the study: each point is the studied case with the seven values, run through the product's run path in
     spawned processes (at most ``jobs``, each of at most ``threads`` threads) and stored under its key; a run that exists is loaded."""
 
     def __init__(self, runs_dir: str | Path, jobs: int = WAVE_SIZE, threads: int = 1, run_settings: P.RunSettings = RUN_SETTINGS,
@@ -673,7 +673,7 @@ class PackageRunner:
         out: list[dict | None] = [None] * len(values_list)
         todo = []
         for i, v in enumerate(values_list):
-            raw = R.load_raw(self.runs_dir, point, self.key(v, feed, max_contacts), P.PRODUCT_CASE)
+            raw = R.load_raw(self.runs_dir, point, self.key(v, feed, max_contacts), P.STUDIED_CASE)
             if raw is None:
                 todo.append(i)
             else:

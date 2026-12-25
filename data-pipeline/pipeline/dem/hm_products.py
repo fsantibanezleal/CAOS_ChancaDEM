@@ -60,7 +60,7 @@ def build(runs_dir: str | Path, space: hm.Space) -> dict:
             raise ValueError(f"{path.name} is {doc.get('status')}, not analysed: the products are read when the study has its runs")
         point, rows = hm.point_for(feed), []
         for r in doc["runs"]:
-            raw = R.load_raw(runs_dir, point, r["key"], P.PRODUCT_CASE)
+            raw = R.load_raw(runs_dir, point, r["key"], P.STUDIED_CASE)
             if raw is None:
                 raise ValueError(f"{path.name}: the record of {r['id']} is not in the folder, so its product cannot be stated")
             rows.append({"id": r["id"], "key": r["key"], "emulator_entry": r["emulator_entry"], "passing": passing_rows(raw.record)})

@@ -304,7 +304,7 @@ def test_adversarial_state_dem_run(repo):
     runs of the three cases at the three points, and which, as ``<package settings>/<point id>``) when a run of any case did not
     complete, available otherwise; in the order of the catalog's table (absent, stale, partial)."""
     path = derived(repo, "dem/jaw-lab.json")
-    ids = ["single_particle/63-52", "open_side_from_product/31.5-26.5", "single_particle/16-13.2"]
+    ids = ["single_particle_spring/63-52", "open_side_from_product_spring/31.5-26.5", "single_particle_spring/16-13.2"]
 
     def plant(**fields) -> dict:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -324,10 +324,10 @@ def test_adversarial_state_dem_run(repo):
     assert e["reason"] == fill(template("the document's `state` is `partial`"), n=2, total=9)
     assert e["reason"]["en"].startswith("2 of 9 particle runs") and e["reason"]["es"].startswith("Hay 2 de 9 corridas")
     assert e["missing"] == sorted([ids[1], ids[2]])             # each named <package settings>/<point id>, sorted
-    one = plant(state="partial", incomplete=["open_side_from_product/63-52"])                  # a run of the second case alone makes the row partial
-    assert (one["state"], one["missing"]) == ("partial", ["open_side_from_product/63-52"])
-    rate = plant(state="partial", incomplete=["fed_at_measured_rate/16-13.2"])                 # and so does a run of the third case alone
-    assert (rate["state"], rate["missing"]) == ("partial", ["fed_at_measured_rate/16-13.2"])
+    one = plant(state="partial", incomplete=["open_side_from_product_spring/63-52"])                  # a run of the second case alone makes the row partial
+    assert (one["state"], one["missing"]) == ("partial", ["open_side_from_product_spring/63-52"])
+    rate = plant(state="partial", incomplete=["fed_at_measured_rate_spring/16-13.2"])                 # and so does a run of the third case alone
+    assert (rate["state"], rate["missing"]) == ("partial", ["fed_at_measured_rate_spring/16-13.2"])
     assert rate["reason"]["en"].startswith("1 of 9 particle runs")
     e = plant(engine_version=OLDER)
     assert (e["state"], e["provenance"], e["missing"]) == ("stale", "real", [])

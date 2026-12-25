@@ -6,6 +6,10 @@ open industrial data.
 
 ## [Unreleased]
 
+- Changed: the three cases of the laboratory jaw run with the rolling spring of `crushdem` 0.13.0 (#205, DM-076): the constant torque of the earlier runs lost its hold on small loaded rocks by an amount
+  that depends on the time step. The stored studies keep the case they ran. Contract `dem-run` 5.0.0.
+- Added: every run of the laboratory jaw keeps the account of its energy (#211, DM-077), and the Particle simulation view shows where the joules of a kilogram went, breaking, friction, damping, rolling
+  and what was left, beside the measured energy per kilogram (DM-078). A document whose account does not close is refused.
 - Added: the technical report reads its rule on products made from a known operator (#209): none of the eight sets would have been accepted, not even with the known product itself in
   the operator's place, and the scatter of the real tests puts the least gain that could be seen at 0.41 points (18 percent). It also says why one setting of the population balance does
   not follow the feed: above about 16 mm nearly every particle is broken again, so six of the eight classes give the same product. A true gain of 10 percent would pass the first clause

@@ -25,6 +25,7 @@ import test_seed_readings as planted
 from test_history_match import FEED, HELD_OUT, VERSION, _measured_for, _space, corpus, waves  # noqa: F401  (corpus and waves are fixtures)
 from test_seed_readings import study  # noqa: F401  (a fixture)
 
+from pipeline.dem import history_match as hm
 from pipeline.dem import seed_document as sd
 from pipeline.dem import seed_readings as rd
 from pipeline.dem import seed_replicates as sr
@@ -334,7 +335,8 @@ def test_the_fixture_is_the_builder_applied_to_the_planted_study_and_can_be_rebu
     doc = build_fixture(study, monkeypatch)
     if os.environ.get("REBUILD_SEED_FIXTURE"):
         FIXTURE.write_bytes(sd.write(doc, tmp_path).read_bytes())
-    _same(json.loads(json.dumps(doc)), {**_fixture(), "engine_version": VERSION})
+    # the planted study is run on whatever package is installed, and says which: the fixture keeps the one of the day it was built
+    _same(json.loads(json.dumps(doc)), {**_fixture(), "engine_version": VERSION, "crushdem": hm.installed_crushdem_version()})
 
 
 def _first(doc: dict, feed: int = 1, point: int = 4) -> dict:

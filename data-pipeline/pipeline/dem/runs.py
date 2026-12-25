@@ -4,7 +4,7 @@ package, and keep the raw run records (DM-001, DM-002, DM-008, DM-010).
 ``run_point`` calls the package's ``run_case`` with the named settings (``settings=``) and returns the raw record: what ``run_case``
 returned, with the wall times and dates removed, and, for the product's case only, the frames of the final attempt. The overlap
 ladder of a run is that of its settings (``Settings.overlap_ladder``) unless the run settings override it (the tests do, to keep a
-run short). ``run_points`` runs the nine runs (three cases, three points) in separate processes (spawn) and, with a folder, loads a
+run short). The nine runs keep the package's energy account, which changes nothing of a run (DM-077). ``run_points`` runs the nine runs (three cases, three points) in separate processes (spawn) and, with a folder, loads a
 run's record instead of running it when one exists under the same key, and saves what it ran the moment its run ends, before
 anything is encoded. The key is the sha256 digest of the settings' name, the point, the run settings, the package version and the
 bytes of every file of the installed package, so a different build never matches. A record that fails to load is run again and
@@ -99,11 +99,17 @@ def package_digest() -> str:
     return _FILES_DIGEST[str(root)]
 
 
+def keeps_energy(case: str) -> bool:
+    """Whether a run of the case keeps the package's energy account (DM-077): the nine runs of the document do, the stored studies do not."""
+    return case in CASES
+
+
 def run_key(point: Point, settings: RunSettings, case: str = PRODUCT_CASE) -> str:
-    """The key of a raw record: the settings' name, the point, the run settings, the package version and the bytes of the installed package."""
+    """The key of a raw record: the settings' name, the point, the run settings, the package version and the bytes of the installed
+    package, and, for a run that keeps it, the energy account (a record without the account never stands for one with it)."""
     require_package()
     payload = {"case": case, "point": dataclasses.asdict(point), "settings": dataclasses.asdict(settings), "package": package_version(),
-               "files": package_digest()}
+               "files": package_digest(), **({"energy_account": True} if keeps_energy(case) else {})}
     return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
@@ -161,7 +167,8 @@ def run_point(point: Point, settings: RunSettings = DEFAULT_SETTINGS, case_name:
     t0 = time.perf_counter()
     result = case.run_case(run_id(case_name, point), _spec(settings), settings.seed, settings.backend, list(ladder_for(settings, case_name)),
                            point.capacity, settings.max_strokes, settings.max_wall_s, settings.stall_strokes, case.load_digitised(), True,
-                           feed_class=point.feed_class, closed_side_setting=settings.closed_side_setting_m, frames=frame_spec, settings=named)
+                           feed_class=point.feed_class, closed_side_setting=settings.closed_side_setting_m, frames=frame_spec, settings=named,
+                           **({"energy_account": True} if keeps_energy(case_name) else {}))
     wall = time.perf_counter() - t0
     final = result["attempts"][result["final_attempt"]]
     frames = None

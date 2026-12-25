@@ -30,7 +30,7 @@ DOC_REL = "dem/jaw-lab.json"
 BUILT = "built sample"
 ROOTS = {"committed bake": cs.DERIVED_ROOTS["bake"], "provider tree": cs.DERIVED_ROOTS["fixture"], BUILT: Path("/no-such-root-the-sample-is-built-in-memory")}
 POINT_IDS = ["63-52", "31.5-26.5", "16-13.2"]
-PRODUCT, SECOND, THIRD = "single_particle", "open_side_from_product", "fed_at_measured_rate"
+PRODUCT, SECOND, THIRD = "single_particle_spring", "open_side_from_product_spring", "fed_at_measured_rate_spring"
 PAIRS = ("simulation_vs_measured", "second_case_vs_measured", "third_case_vs_measured", "population_balance_vs_measured",
          "population_balance_vs_simulation")
 SIM_PAIRS = {"simulation_vs_measured": "simulation", "second_case_vs_measured": "second_case",
@@ -249,7 +249,7 @@ def replay_errors(root: Path, doc: dict, index_files: list[str] | None = None) -
 def test_dem_run_validates(doc_root):
     root, doc = doc_root
     assert cs.errors("dem-run", doc) == []
-    assert doc["schema"] == "chancadem.dem.run/v4" and [p["id"] for p in doc["points"]] == POINT_IDS
+    assert doc["schema"] == "chancadem.dem.run/v5" and [p["id"] for p in doc["points"]] == POINT_IDS
     assert doc["state"] == ("partial" if doc["incomplete"] else "available")
     assert doc["incomplete"] == runs_that_stopped(doc)
     assert doc["package"]["name"] == "crushdem" and doc["seed"] == 1 and doc["settings"]["speed_rpm"] == 60.0 * doc["settings"]["frequency_hz"]
@@ -642,7 +642,8 @@ def model_errors(doc: dict) -> list[str]:
         want = {"role": d["role"], "retained_load_fraction": d["retained_load_fraction"], "retained_load_source": sources["retained_load_fraction"],
                 "throw_mm": d["throw_m"] * 1e3, "open_side_mm": d["open_side_mm"], "nip_angle_deg": d["nip_angle_deg"],
                 "feed": d["feed"], "feed_level": d["feed_level"], "feed_rate": d["feed_rate"], "feed_source": sources.get("feed"),
-                "feed_level_source": sources.get("feed_level"), "feed_rate_source": sources.get("feed_rate")}
+                "feed_level_source": sources.get("feed_level"), "feed_rate_source": sources.get("feed_rate"),
+                "rolling_law": d.get("rolling_law") or "directional", "rolling_law_source": sources.get("rolling_law")}
         for k, v in want.items():
             if not close(block[k], v):
                 out.append(f"{where}.{k}: {block[k]!r} is not the package's {v!r}")
@@ -703,6 +704,8 @@ def test_adversarial_the_model_of_each_case_is_the_packages_settings(doc_root, n
         "the level": lambda d: d["model"].update(feed_level=0.65),
         "the third case's rate source": lambda d: d["third_case"]["model"].update(feed_rate_source="a made-up source"),
         "the feed": lambda d: d["second_case"]["model"].update(feed="at_once"),
+        "the rolling law": lambda d: d["third_case"]["model"].update(rolling_law="directional"),
+        "the source of the rolling law": lambda d: d["model"].update(rolling_law_source=None),
     }
     for what, change in changes.items():
         bad = copy.deepcopy(doc)
@@ -745,16 +748,15 @@ def test_adversarial_every_limit_of_the_comparison_has_its_code_and_its_source(d
             assert cs.errors("dem-run", bad), what                                                  # the schema refuses these on its own
 
 
-# --- the schema at 4.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------
+# --- the schema at 5.0.0 (ADR-0080: the contract changes on both sides; the web side is frontend/src/lib/contract.test.ts) -------------------------
 
-SETTINGS_NAMES = ("single_particle", "open_side_from_product", "fed_at_measured_rate")
 LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
 
 
 def written_model(name: str, open_side_mm: float, throw_mm: float, rate: str | None = None) -> dict:
     """A model block as the schema states it, written by hand for the schema tests (the producer test compares the real block with the package)."""
     return {"feed": "by_level", "feed_level": 1.0, "feed_rate": rate, "feed_source": "the feed keeps a level", "feed_level_source": "full to the opening",
-            "feed_rate_source": None if rate is None else "Fig. 14a, p. 12","package_settings": name, "role": "the role of the settings", "contact": {"name": "fig6a", "e_star_ore_steel_pa": 3.0e8,
+            "feed_rate_source": None if rate is None else "Fig. 14a, p. 12", "rolling_law": "spring", "rolling_law_source": "the law of the package", "package_settings": name, "role": "the role of the settings", "contact": {"name": "fig6a", "e_star_ore_steel_pa": 3.0e8,
             "e_star_ore_ore_pa": 2.0e8, "source": "Fig. 6a, p. 7"}, "retained_load_fraction": 1.0, "retained_load_source": "the package's requirement",
             "failure_overlap": {"value": 0.1, "n_tests": 90, "per_class": [{"size_class": "63/53", "diameter_mm": 57.5, "largest": 0.1, "median": 0.05}],
                                 "source": "Fig. 6b, p. 7", "assumption": "taken for every size"},
@@ -766,22 +768,24 @@ def written_limits() -> list[dict]:
 
 
 def upgraded(doc: dict) -> dict:
-    """A document of the shape of 4.0.0 written by hand from a document of 1.1.1, 2.0.0 or 3.0.0 (or a copy of one already at 4.0.0): the new
-    keys with plausible values, for the tests of the schema alone."""
+    """A document of the shape of 5.0.0 written by hand from a document of 1.1.1, 2.0.0, 3.0.0 or 4.0.2 (or a copy of one already at 5.0.0): the
+    new keys with plausible values, for the tests of the schema alone."""
     d = copy.deepcopy(doc)
-    if d["schema"].endswith("/v4"):
+    if d["schema"].endswith("/v5"):
         return d
+    if d["schema"].endswith("/v4"):
+        return to_v5(d)
     if d["schema"].endswith("/v3"):
-        return to_v4(d)
+        return to_v5(to_v4(d))
     if d["schema"].endswith("/v2"):
-        return to_v4(to_v3(d))
+        return to_v5(to_v4(to_v3(d)))
     d["schema"] = "chancadem.dem.run/v2"
-    d["model"] = written_model("single_particle", 17.5, 10.0)
-    d["second_case"] = {"model": written_model("open_side_from_product", 13.2, 5.7),
+    d["model"] = written_model(PRODUCT, 17.5, 10.0)
+    d["second_case"] = {"model": written_model(SECOND, 13.2, 5.7),
                         "observation": {"quantity": "largest_sieve_with_product", "sieve_mm": 13.2, "source": "Fig. 7a, p. 7"},
                         "read": {"open_side_mm": 13.2, "throw_mm": 5.7}, "held_out": ["throughput", "net_power"], "informed": ["reduction_ratio"]}
     d["limits"] = written_limits()
-    d["incomplete"] = sorted(f"single_particle/{i}" for i in d["incomplete"])
+    d["incomplete"] = sorted(f"{PRODUCT}/{i}" for i in d["incomplete"])
     for p in d["points"]:
         p["simulation"]["breakage"].update(kept_load=3, kept_load_energy_j=1.5, forced_breaks=2, forced_fines=1, forced_refused=0)
         second = copy.deepcopy(p["simulation"])
@@ -791,7 +795,30 @@ def upgraded(doc: dict) -> dict:
         for pair, group in p["verdicts"].items():
             for q, v in group.items():
                 v["held_out"] = not (pair == "second_case_vs_measured" and q == "reduction_ratio")
-    return to_v4(to_v3(d))
+    return to_v5(to_v4(to_v3(d)))
+
+
+def written_energy(passed_kg: float) -> dict:
+    """An energy account that closes, written by hand: 700 J came in for each kilogram passed."""
+    e = {"given_j": 720.0, "returned_j": -40.0, "gravity_j": 20.0, "feed_j": 0.0, "breaks_j": 450.0, "sliding_rock_j": 40.0, "sliding_plates_j": 60.0,
+         "damping_rock_j": 30.0, "damping_plates_j": 20.0, "rolling_rock_j": 50.0, "rolling_plates_j": 45.0, "discharge_j": 1.0, "held_j": 3.9, "time_step_j": 0.1,
+         "balance_residual_j": 0.0}
+    e = {k: v * max(passed_kg, 1.0) for k, v in e.items()}
+    return {**e, "breaks_by_size": [{"from_mm": 4.0, "to_mm": 5.65685, "events": 40, "released_j": 0.25 * e["breaks_j"]},
+                                    {"from_mm": 45.2548, "to_mm": 64.0, "events": 4, "released_j": 0.75 * e["breaks_j"]}]}
+
+
+def to_v5(d: dict) -> dict:
+    """The keys of 5.0.0 added by hand to a document of 4.0.2: the names of the three cases with the rolling spring, the law of each model and
+    the energy account of each run."""
+    d["schema"] = "chancadem.dem.run/v5"
+    for name, model in ((PRODUCT, d["model"]), (SECOND, d["second_case"]["model"]), (THIRD, d["third_case"]["model"])):
+        model.update(package_settings=name, rolling_law="spring", rolling_law_source="the law of the package")
+    d["incomplete"] = sorted(r.replace("/", "_spring/") if "_spring/" not in r else r for r in d["incomplete"])
+    for p in d["points"]:
+        for block in ("simulation", "second_case", "third_case"):
+            p[block]["energy"] = written_energy(p[block]["mass_passed_kg"])
+    return d
 
 
 def to_v4(d: dict) -> dict:
@@ -819,7 +846,7 @@ def to_v3(d: dict) -> dict:
     d["schema"] = "chancadem.dem.run/v3"
     for model in (d["model"], d["second_case"]["model"]):
         model.update({k: v for k, v in written_model(model["package_settings"], model["open_side_mm"], model["throw_mm"]).items() if k.startswith("feed")})
-    d["third_case"] = {"model": written_model("fed_at_measured_rate", d["model"]["open_side_mm"], d["model"]["throw_mm"], rate="measured"),
+    d["third_case"] = {"model": written_model(THIRD, d["model"]["open_side_mm"], d["model"]["throw_mm"], rate="measured"),
                        "rate_source": "Fig. 14a, p. 12", "imposed": ["throughput"], "held_out": ["net_power", "reduction_ratio"]}
     for p in d["points"]:
         for block in ("simulation", "second_case"):
@@ -840,16 +867,16 @@ def to_v3(d: dict) -> dict:
 
 
 def new_shape_sample() -> dict:
-    """The shape of 3.0.0 on the provider tree's document (the released 2.0.0 one until the main session bakes the real one)."""
+    """The shape of 5.0.0 on the provider tree's document (the released 4.0.2 one until the runs of 5.0.0 are baked)."""
     path = cs.DERIVED_ROOTS["fixture"] / DOC_REL
     if not path.is_file():
         pytest.fail(f"missing {path}: the provider tree copies the released document (run.py fixtures)")
     return upgraded(cs.load_json(path))
 
 
-def test_the_schema_at_4_0_0_accepts_the_new_shape_and_states_its_version():
+def test_the_schema_at_5_0_0_accepts_the_new_shape_and_states_its_version():
     schema = cs.load_json(cs.SCHEMAS / "dem-run.schema.json")
-    assert "dem-run 4.0.2" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v4"
+    assert "dem-run 5.0.0" in schema["description"] and schema["properties"]["schema"]["const"] == "chancadem.dem.run/v5"
     assert {"model", "second_case", "third_case", "limits"} <= set(schema["required"])
     assert cs.errors("dem-run", new_shape_sample()) == []
 
@@ -883,13 +910,26 @@ def test_adversarial_the_schema_refuses_a_document_that_lacks_a_block_of_the_new
     refused(lambda d: d["points"][0]["simulation"]["breakage"].pop("forced_breaks"), "forced_breaks")
     refused(lambda d: d["points"][0]["second_case"]["breakage"].pop("kept_load"), "kept_load")
     refused(lambda d: d.update(incomplete=["63-52"]), "incomplete")                                  # the runs are named by case and point
-    refused(lambda d: d["model"].update(package_settings="open_side_from_product"), "package_settings")
-    refused(lambda d: d["third_case"]["model"].update(package_settings="single_particle"), "package_settings")
+    refused(lambda d: d["model"].update(package_settings=SECOND), "package_settings")
+    refused(lambda d: d["third_case"]["model"].update(package_settings=PRODUCT), "package_settings")
+    refused(lambda d: d["model"].update(package_settings="single_particle"), "package_settings")      # the name of the torque of 0.21.000
+    for model in (lambda d: d["model"], lambda d: d["second_case"]["model"], lambda d: d["third_case"]["model"]):         # 5.0.0: the law of the rolling resistance
+        refused(lambda d, model=model: model(d).pop("rolling_law"), "rolling_law")
+        refused(lambda d, model=model: model(d).pop("rolling_law_source"), "rolling_law_source")
+        refused(lambda d, model=model: model(d).update(rolling_law="none"), "rolling_law")
     refused(lambda d: d["points"][1]["verdicts"].pop("third_case_vs_measured"), "third_case_vs_measured")
     refused(lambda d: d["points"][2]["simulation"].pop("level_waits"), "level_waits")
     refused(lambda d: d["points"][1]["third_case"].pop("feed"), "feed")
     refused(lambda d: d["points"][0]["second_case"]["feed"].pop("rate_kg_h"), "rate_kg_h")
     refused(lambda d: d["third_case"].update(held_out=["net_power"]), "held_out")
+    for block in ("simulation", "second_case", "third_case"):                                   # 5.0.0: where the energy of the run went
+        refused(lambda d, block=block: d["points"][1][block].pop("energy"), "energy")
+        refused(lambda d, block=block: d["points"][1][block].update(energy=None), "energy")
+        for key in written_energy(1.0):
+            refused(lambda d, block=block, key=key: d["points"][1][block]["energy"].pop(key), key)
+        refused(lambda d, block=block: d["points"][0][block]["energy"].update(returned_j=5.0), "returned_j")                # what the plates get back is zero or below
+        refused(lambda d, block=block: d["points"][0][block]["energy"].update(siblings_j=0.0), "siblings_j")
+        refused(lambda d, block=block: d["points"][0][block]["energy"]["breaks_by_size"][0].update(events=0), "events")     # a class without a break is left out
     for block in ("simulation", "second_case", "third_case"):                                   # 4.0.0: the escape record and the rate the chamber kept
         for key in ("escaped_spheres", "escaped_kg", "rate_ratio", "kept_up"):
             refused(lambda d, block=block, key=key: d["points"][1][block].pop(key), key)

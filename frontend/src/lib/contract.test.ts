@@ -80,8 +80,9 @@ function demNewShape(): DemRun {
     service_interval_s: 5e-5,
   });
   const raw = doc as unknown as Record<string, unknown> & { points: Array<Record<string, any>>; incomplete: string[] };
-  if (raw.schema === 'chancadem.dem.run/v3') return toV4(raw as never) as unknown as DemRun;
-  if (raw.schema === 'chancadem.dem.run/v2') return toV4(toV3(raw, feedOf, model) as never) as unknown as DemRun;
+  if (raw.schema === 'chancadem.dem.run/v4') return toV5(raw as never) as unknown as DemRun;
+  if (raw.schema === 'chancadem.dem.run/v3') return toV5(toV4(raw as never) as never) as unknown as DemRun;
+  if (raw.schema === 'chancadem.dem.run/v2') return toV5(toV4(toV3(raw, feedOf, model) as never) as never) as unknown as DemRun;
   raw.schema = 'chancadem.dem.run/v3';
   raw.model = model('single_particle', 17.5, 10);
   raw.second_case = {
@@ -102,12 +103,30 @@ function demNewShape(): DemRun {
       for (const [q, v] of Object.entries(group)) v.held_out = !(pair === 'second_case_vs_measured' && q === 'reduction_ratio');
     }
   }
-  return toV4(toV3(raw, feedOf, model) as never) as unknown as DemRun;
+  return toV5(toV4(toV3(raw, feedOf, model) as never) as never) as unknown as DemRun;
+}
+
+/** The keys of 5.0.0 added by hand to a document of 4.0.2: the names of the cases with the rolling spring, the law of each model and an energy account that closes in every run. */
+function toV5(raw: Record<string, any> & { points: Array<Record<string, any>> }): Record<string, unknown> {
+  raw.schema = SCHEMAS.demRun;
+  for (const m of [raw.model, raw.second_case.model, raw.third_case.model]) {
+    Object.assign(m, { package_settings: `${m.package_settings}_spring`, rolling_law: 'spring', rolling_law_source: 'the law of the package' });
+  }
+  raw.incomplete = (raw.incomplete as string[]).map((r) => r.replace('/', '_spring/')).sort();
+  for (const p of raw.points) {
+    for (const block of ['simulation', 'second_case', 'third_case']) {
+      const kg = Math.max(p[block].mass_passed_kg as number, 1);
+      const e = { given_j: 720, returned_j: -40, gravity_j: 20, feed_j: 0, breaks_j: 450, sliding_rock_j: 40, sliding_plates_j: 60, damping_rock_j: 30, damping_plates_j: 20, rolling_rock_j: 50, rolling_plates_j: 45, discharge_j: 1, held_j: 3.9, time_step_j: 0.1, balance_residual_j: 0 };
+      const scaled = Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v * kg]));
+      p[block].energy = { ...scaled, breaks_by_size: [{ from_mm: 45.2548, to_mm: 64, events: 4, released_j: scaled.breaks_j }] };
+    }
+  }
+  return raw;
 }
 
 /** The keys of 4.0.0 added by hand to a document of 3.0.0: what left over the walls and the rate the chamber kept in every block, and the third case's throughput verdict held back where the chamber did not keep up. */
 function toV4(raw: Record<string, any> & { points: Array<Record<string, any>> }): Record<string, unknown> {
-  raw.schema = SCHEMAS.demRun;
+  raw.schema = 'chancadem.dem.run/v4';
   const band = raw.bands.throughput_relative as number;
   for (const p of raw.points) {
     for (const block of ['simulation', 'second_case', 'third_case']) {
@@ -332,14 +351,14 @@ for (const [label, root, run, why] of roots) {
       expect(d.points.map((p) => p.id)).toEqual(['63-52', '31.5-26.5', '16-13.2']);
       expect(d.state).toBe(d.incomplete.length > 0 ? 'partial' : 'available');
       const stopped = d.points.flatMap((p) =>
-        [['single_particle', p.simulation.status], ['open_side_from_product', p.second_case.status], ['fed_at_measured_rate', p.third_case.status]]
+        [['single_particle_spring', p.simulation.status], ['open_side_from_product_spring', p.second_case.status], ['fed_at_measured_rate_spring', p.third_case.status]]
           .filter(([, status]) => status !== 'complete')
           .map(([name]) => `${name}/${p.id}`),
       );
       expect(d.incomplete).toEqual(stopped.sort());
-      expect(d.model.package_settings).toBe('single_particle');
-      expect(d.second_case.model.package_settings).toBe('open_side_from_product');
-      expect(d.third_case.model.package_settings).toBe('fed_at_measured_rate');
+      expect(d.model.package_settings).toBe('single_particle_spring');
+      expect(d.second_case.model.package_settings).toBe('open_side_from_product_spring');
+      expect(d.third_case.model.package_settings).toBe('fed_at_measured_rate_spring');
       expect(d.limits.map((l) => l.code)).toEqual([...DEM_LIMIT_CODES]);
       for (const p of d.points) {
         const r = p.simulation.replay;
@@ -520,6 +539,23 @@ describe('CONTRACT 2: the checker', () => {
     (bandOnImposed.points[0].verdicts.third_case_vs_measured.throughput as { verdict: string }).verdict = 'met';
     expect(conform(bandOnImposed, { object: DEM_RUN }).join(' ')).toMatch(/third_case_vs_measured\.throughput\.verdict: expected one of imposed/);
   });
+  it('adversarial: a dem-run run without its energy account, an account without one of its terms and a rolling law of another name are refused', () => {
+    const good = demNewShape();
+    expect(conform(good, { object: DEM_RUN })).toEqual([]);
+    for (const block of ['simulation', 'second_case', 'third_case'] as const) {
+      const none = structuredClone(good) as unknown as { points: Array<Record<string, Record<string, unknown>>> };
+      delete none.points[1][block].energy;
+      expect(conform(none, { object: DEM_RUN }).join(' ')).toMatch(new RegExp(`points\\[1\\]\\.${block}\\.energy: declared by the web, not written`));
+    }
+    for (const term of Object.keys(good.points[0].simulation.energy)) {
+      const lacking = structuredClone(good) as unknown as { points: Array<{ simulation: { energy: Record<string, unknown> } }> };
+      delete lacking.points[0].simulation.energy[term];
+      expect(conform(lacking, { object: DEM_RUN }).join(' '), term).toMatch(new RegExp(`energy\\.${term}: declared by the web, not written`));
+    }
+    const law = structuredClone(good);
+    (law.model as { rolling_law: string }).rolling_law = 'constant';
+    expect(conform(law, { object: DEM_RUN }).join(' ')).toMatch(/model\.rolling_law: expected one of/);
+  });
   it('adversarial: a dem-run verdict without held_out, an unknown limit code, a replay on the second case and a run named by its point alone are refused', () => {
     const good = demNewShape();
     const noHeldOut = structuredClone(good) as unknown as { points: Array<{ verdicts: { simulation_vs_measured: { net_power: Record<string, unknown> } } }> };
@@ -536,7 +572,7 @@ describe('CONTRACT 2: the checker', () => {
     expect(conform(replay, { object: DEM_RUN }).join(' ')).toMatch(/points\[0\]\.second_case\.replay: written by the pipeline, not declared by the web/);
     const named = structuredClone(good) as unknown as { incomplete: string[] };
     named.incomplete = ['63-52'];
-    expect(conform(named, { object: DEM_RUN }).join(' ')).toMatch(/incomplete\[0\]: expected one of fed_at_measured_rate\/16-13.2/);
+    expect(conform(named, { object: DEM_RUN }).join(' ')).toMatch(/incomplete\[0\]: expected one of fed_at_measured_rate_spring\/16-13.2/);
     const noCounter = structuredClone(good) as unknown as { points: Array<{ second_case: { breakage: Record<string, unknown> } }> };
     delete noCounter.points[0].second_case.breakage.forced_refused;
     expect(conform(noCounter, { object: DEM_RUN }).join(' ')).toMatch(/second_case\.breakage\.forced_refused: declared by the web, not written/);

@@ -4,8 +4,8 @@
 
 The discrete element method (DEM) resolves a crusher chamber as flowing, colliding spheres under contact laws. Breakage is by
 particle replacement: a sphere that meets its breakage criterion is removed and replaced by smaller spheres. ChancaDEM runs
-it, offline, through the published package `crushdem` 0.11.0
-([PyPI](https://pypi.org/project/crushdem/0.11.0/), a separate repository; the product declares no package of its own), on one
+it, offline, through the published package `crushdem` 0.13.0
+([PyPI](https://pypi.org/project/crushdem/0.13.0/), a separate repository; the product declares no package of its own), on one
 laboratory jaw crusher in three cases of its model (the product's case, fed by level with the chamber kept full to its feed
 opening; a second case, a calibration of the open side; and a third case, a calibration that releases the batch at the measured
 throughput of its feed class, whose throughput is therefore imposed and not predicted), and compares it
@@ -71,9 +71,9 @@ parameters with the ranges of King for Symons cone crushers as a sensitivity ban
 power. The bands were set before any run of the product's case: throughput within 10 percent, net power within 30 percent, the
 reduction ratio F80 over P80 within 15 percent.
 
-The product's case (the package's settings `single_particle`) has the contact of the single-particle curve, the two rules of the
+The product's case (the package's settings `single_particle_spring`) has the contact of the single-particle curve, the two rules of the
 replacement, a throw of 10 mm (an open side of 17.5 mm) and a nip angle of 20 degrees, and reads no result of the jaw. The second
-case (`open_side_from_product`) changes the open side alone: it is read from the top size of the measured product (nothing
+case (`open_side_from_product_spring`) changes the open side alone: it is read from the top size of the measured product (nothing
 above 13.2 mm, Fig. 7a, p. 7), a throw of 5.7 mm. It reads one observation of the jaw, so it is a calibration, named as one
 wherever it appears: its throughput and net power are held out, its reduction ratio is not, and its decisions are counted apart
 from those of the product's case.
@@ -86,7 +86,7 @@ spheres across, and a standing column of the coarse feed can arch over it (Zurig
 jam occurs, and cite earlier work that puts it between 5 and 10); the package's study of 0.7.0 found its stalled coarse runs held
 in that column, above the chamber. The level was chosen by a rule the package's study wrote before its runs: the fullest level at
 which every coarse seed completes. All five coarse seeds of that study complete with the chamber full to its opening, so that
-is the level of the case. The third case (`fed_at_measured_rate`) is the product's case with the batch released at the
+is the level of the case. The third case (`fed_at_measured_rate_spring`) is the product's case with the batch released at the
 measured throughput of its feed class, one sphere entering once half its mass has been credited. It reads the measured
 throughput, so it is a calibration: its throughput is imposed by its feed and carries the decision `imposed`; its net power,
 energy per kilogram and product are compared, and its decisions are counted apart from the other two cases'.
@@ -225,4 +225,4 @@ verdicts follow the bands, the population-balance block is the engine at the poi
 - Quist and Evertsson 2016, [doi:10.1016/j.mineng.2015.11.004](https://doi.org/10.1016/j.mineng.2015.11.004) (bonded particles, a cone)
 - Johansson et al. 2017, [doi:10.1016/j.mineng.2016.09.015](https://doi.org/10.1016/j.mineng.2016.09.015) (DEM against laboratory experiments)
 - Tsuji et al. 1992, Mindlin 1949, Cundall and Strack 1979 (above)
-- `crushdem` 0.11.0, [pypi.org/project/crushdem/0.11.0](https://pypi.org/project/crushdem/0.11.0/), the engine of this release; `crushdem` 0.8.0, [pypi.org/project/crushdem/0.8.0](https://pypi.org/project/crushdem/0.8.0/), the release of its study of the feed; `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/), the release of its earlier study of the laboratory jaw case; the STUDY document in the `docs` folder of [its development repository](https://github.com/fsantibanezleal/CAOS_CrushDEM), which is not public at this release (copies of the study's record and of the package's earlier validation record are in `manuscripts/comminution-studio/data/`)
+- `crushdem` 0.13.0, [pypi.org/project/crushdem/0.13.0](https://pypi.org/project/crushdem/0.13.0/), the engine of this release; `crushdem` 0.8.0, [pypi.org/project/crushdem/0.8.0](https://pypi.org/project/crushdem/0.8.0/), the release of its study of the feed; `crushdem` 0.7.0, [pypi.org/project/crushdem/0.7.0](https://pypi.org/project/crushdem/0.7.0/), the release of its earlier study of the laboratory jaw case; the STUDY document in the `docs` folder of [its development repository](https://github.com/fsantibanezleal/CAOS_CrushDEM), which is not public at this release (copies of the study's record and of the package's earlier validation record are in `manuscripts/comminution-studio/data/`)

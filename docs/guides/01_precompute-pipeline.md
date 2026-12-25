@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.11.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.13.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
@@ -35,16 +35,18 @@ python data-pipeline/run.py dem --runs <folder> --jobs 3   # in .venv-pipeline: 
 python data-pipeline/run.py dem --runs <folder> --output <sandbox>   # the same into a sandbox
 ```
 
-`run.py dem` runs the laboratory-jaw case of the package `crushdem` in three named settings, `single_particle` (the product's
-case: the chamber kept full to its feed opening, one layer of spheres admitted at a time), `open_side_from_product` (the second
-case, a calibration of the open side) and `fed_at_measured_rate` (the third case, a calibration: the batch released at the
-measured throughput of its feed class, so its throughput is imposed), each at the three feed classes (63/52, 31.5/26.5 and
+`run.py dem` runs the laboratory-jaw case of the package `crushdem` in three named settings, `single_particle_spring` (the
+product's case: the chamber kept full to its feed opening, one layer of spheres admitted at a time), `open_side_from_product_spring`
+(the second case, a calibration of the open side) and `fed_at_measured_rate_spring` (the third case, a calibration: the batch
+released at the measured throughput of its feed class, so its throughput is imposed), each at the three feed classes (63/52, 31.5/26.5 and
 16/13.2 mm) with the fixed seed 1: nine runs, one process per run. `--jobs` (default 3) is the number of runs that go
 in parallel and `--threads` (default 1) the threads each run may use (only the 16/13.2 mm runs reach the package's threaded
 kernels; the result does not depend on it); `--only <settings>/<point>` runs and stores one run and writes no document. It writes
 `data/derived/dem/jaw-lab.json` (catalog row `dem-run`) and one replay file `dem/jaw-lab-<point>.frames.bin` per point (the
 product's case only). It is a release operation and never runs in CI, in the tests or in `all`, which only reads the document as
-the command left it. The nine runs of the 0.20.000 bake, on `crushdem` 0.11.0, took 2616, 1563 and 2757 s of wall time for
+the command left it. Every run keeps the account of its energy (DM-077). The
+bakes before 0.22.000 ran the same three settings without the rolling spring, `single_particle`, `open_side_from_product` and
+`fed_at_measured_rate`. The nine runs of the 0.20.000 bake, on `crushdem` 0.11.0, took 2616, 1563 and 2757 s of wall time for
 `single_particle` at 63/52, 31.5/26.5 and 16/13.2 mm, 4532, 2634 and 8583 s for `open_side_from_product` and 3852, 3300 and
 3211 s for `fed_at_measured_rate` (33047 s, about 9.2 hours, for the nine, at most five at a time with one thread each beside the
 waves of the size-law study). The nine runs of the 0.19.000 bake, on `crushdem` 0.10.0, took 5451, 3653 and 5517 s of wall time for

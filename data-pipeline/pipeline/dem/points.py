@@ -10,6 +10,10 @@ retained fraction, throw, feed level, feed rate or overlap ladder of its own (DM
 package's settings (``crushdem.cases.barrios2020.SETTINGS``). The third case is fed at the measured throughput of its feed class: the
 package reads that measurement when it builds the run's feed, which is why the third case is a calibration and its throughput is
 never compared as a prediction. A test holds the points to the package's feed classes.
+
+The three names end in ``_spring`` from 0.22.000: the same settings with the rolling resistance that holds a small loaded sphere at any
+time step of the case. ``STUDIED_CASE`` is the name the stored studies (the history matching and its seeds) ran, with the torque of the
+package up to 0.11.0: their records, keys and documents stay those of that model and are never read as runs of the product's case.
 """
 from __future__ import annotations
 
@@ -19,11 +23,12 @@ SEED = 1                          # the seed of every run [dimensionless]
 ORE = "paper"                     # the package's ore derived from the paper's single-particle tests (crushdem.cases.barrios2020.paper_ore)
 BACKEND = "numba"                 # the package's compiled CPU backend
 ROLE = "chancadem dem-run"        # the label of the run in the package's record
-PRODUCT_CASE = "single_particle"            # the package's settings of the product's case (a key of crushdem.cases.barrios2020.SETTINGS)
-SECOND_CASE = "open_side_from_product"      # the package's settings of the second case, a calibration named as one
-THIRD_CASE = "fed_at_measured_rate"         # the package's settings of the third case: the product's case with the batch released at the
-                                            # measured throughput of the feed class, a calibration named as one (its throughput is imposed)
+PRODUCT_CASE = "single_particle_spring"         # the package's settings of the product's case (a key of crushdem.cases.barrios2020.SETTINGS)
+SECOND_CASE = "open_side_from_product_spring"   # the package's settings of the second case, a calibration named as one
+THIRD_CASE = "fed_at_measured_rate_spring"      # the package's settings of the third case: the product's case with the batch released at the
+                                                # measured throughput of the feed class, a calibration named as one (its throughput is imposed)
 CASES = (PRODUCT_CASE, SECOND_CASE, THIRD_CASE)   # the cases, the product's first
+STUDIED_CASE = "single_particle"                # the package's settings the history matching and its seeds ran (crushdem 0.10.0 and 0.11.0)
 CSS_MM = 7.5                      # closed-side setting of every point [mm] (Table 2, p. 3)
 FREQUENCY_HZ = 6.0                # stroke frequency [Hz] (the paper's experiments)
 SPEED_RPM = 60.0 * FREQUENCY_HZ   # the same frequency in strokes per minute [1/min]

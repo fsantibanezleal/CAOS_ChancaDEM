@@ -214,8 +214,9 @@ def test_the_points_and_settings_are_the_definitions_and_read_no_measurement():
     """DM-007: nothing in the points, the settings or the preset texts reads a measured throughput, power or product."""
     assert [(p.id, p.feed_class, p.capacity) for p in points.POINTS] == [("63-52", "63/52", 2000), ("31.5-26.5", "31.5/26.5", 2000),
                                                                            ("16-13.2", "16/13.2", 4000)]
-    assert points.CASES == ("single_particle", "open_side_from_product", "fed_at_measured_rate") and len(points.RUN_IDS) == 9
-    assert points.RUN_IDS[0] == "single_particle/63-52" and points.RUN_IDS[-1] == "fed_at_measured_rate/16-13.2"
+    assert points.CASES == ("single_particle_spring", "open_side_from_product_spring", "fed_at_measured_rate_spring") and len(points.RUN_IDS) == 9
+    assert points.RUN_IDS[0] == "single_particle_spring/63-52" and points.RUN_IDS[-1] == "fed_at_measured_rate_spring/16-13.2"
+    assert points.STUDIED_CASE == "single_particle" and points.STUDIED_CASE not in points.CASES      # the stored studies ran another rolling law
     s = points.DEFAULT_SETTINGS
     assert (s.seed, s.ore, s.backend, s.mass_kg, s.frequency_hz, s.closed_side_setting_m) == (1, "paper", "numba", 6.0, 6.0, 0.0075)
     assert (s.overlaps, s.stall_strokes, s.max_strokes, s.frames) == (None, 40, 400, (1, 400, 12))   # no ladder of its own: the package's, per case
@@ -628,6 +629,25 @@ _ORE: dict[str, dict] = {}
 FAKE_CHAMBER_TOP_M = 0.2267        # a chamber height for the fake records' level [m]; the document reads the height from the record
 
 
+def _fake_energy(given: float) -> dict:
+    """An energy account as the package reports one, built so that it closes: ``given`` joules came from the plates."""
+    share = {"breaks": 0.60, "slide_s": 0.05, "slide_w": 0.08, "damp_s": 0.04, "damp_w": 0.03, "roll_s": 0.07, "roll_w": 0.06}
+    v = {k: x * given for k, x in share.items()}
+    returned, gravity, feed, left_k, left_e, held_k, step = -0.02 * given, 0.004 * given, 1e-6 * given, 0.001 * given, 0.0005 * given, 0.002 * given, 1e-4 * given
+    lost = 1e-4 * given                                                                              # the kinetic energy the breaks took
+    held_e = given + returned + gravity + feed - sum(v.values()) - lost - left_k - left_e - held_k - step
+    return {"enabled": True, "kinetic_start_j": 0.0, "walls_j": {"given": given, "returned": returned}, "gravity_j": gravity, "feed_j": {"kinetic": feed},
+            "discharge_j": {"kinetic": left_k, "elastic": left_e}, "breakage_j": {"elastic": v["breaks"], "kinetic": lost, "n_events": 50},
+            "breakage_by_size": [{"diameter_min_m": 0.004, "diameter_max_m": 0.0056569, "n_events": 46, "elastic_j": 0.25 * v["breaks"]},
+                                 {"diameter_min_m": 0.0056569, "diameter_max_m": 0.008, "n_events": 0, "elastic_j": 0.0},
+                                 {"diameter_min_m": 0.0452548, "diameter_max_m": 0.064, "n_events": 4, "elastic_j": 0.75 * v["breaks"]}],
+            "elastic_work_j": {"spheres": 0.1 * given, "walls": v["breaks"] + left_e + held_e + step - 0.1 * given},
+            "normal_damping_j": {"spheres": v["damp_s"], "walls": v["damp_w"]}, "tangential_j": {"spheres": v["slide_s"], "walls": v["slide_w"]},
+            "rolling_j": {"spheres": v["roll_s"], "walls": v["roll_w"]}, "siblings_j": 0.0,
+            "stored_j": {"kinetic": held_k, "elastic": held_e, "tangential": 0.0, "rolling": 0.0}, "exchanged_j": given - returned + gravity + feed,
+            "residual_j": 0.0, "elastic_residual_j": 0.0}
+
+
 def _fake_result(point: points.Point, case_name: str, status: str, strokes: int = 24, with_window: bool = True, base_w: float = 300.0) -> dict:
     """What the package's ``run_case`` returns for a run of the named settings, built here (no simulation): a series with a window of
     discharge, the record of the settings, the bounds and the service interval, and the counters of the two breakage rules."""
@@ -662,7 +682,7 @@ def _fake_result(point: points.Point, case_name: str, status: str, strokes: int 
                         "peak_particles": 300, "injected_energy_j": 1.0, "absorbed_energy_j": 40.0, "n_retained_load": 7, "retained_energy_j": 2.5,
                         "n_failure_breaks": 4, "n_failure_fines": 1, "n_failure_refused": 0, "mean_t10_percent": 20.0},
            "mass_balance_residual_kg": 0.0, "settings": describe, "bounds": {"retained_load_fraction": named.retained_load_fraction},
-           "feed_every": 50, "feed": feed, "frames": None}
+           "feed_every": 50, "feed": feed, "frames": None, "energy": _fake_energy(100.0 * strokes)}
     return {"name": f"{case_name}/{point.id}", "role": points.ROLE, "ore": _ORE[named.contact], "mass_requested_kg": 6.0, "frequency_hz": 6.0, "seed": 1,
             "attempts": [att], "final_attempt": 0, "settings": describe}
 
@@ -953,7 +973,7 @@ def test_only_runs_and_stores_the_named_runs_and_writes_no_document(spy, tmp_pat
     assert sorted(f"{c['settings'].name}/{c['point']}" for c in spy) == sorted(set(RUNS) - set(names))
     assert any("loaded from the raw records" in line and all(n in line for n in names) for line in log)
     assert (out / "dem" / "jaw-lab.json").is_file()
-    monkeypatch.setattr(sys, "argv", ["run.py", "dem", "--output", str(tmp_path / "o2"), "--runs", str(raw), "--only", "single_particle/99-1"])
+    monkeypatch.setattr(sys, "argv", ["run.py", "dem", "--output", str(tmp_path / "o2"), "--runs", str(raw), "--only", "single_particle_spring/99-1"])
     with pytest.raises(SystemExit) as refused:
         pipeline.main()
     assert "unknown run" in str(refused.value) and all(r in str(refused.value) for r in RUNS)
@@ -1334,3 +1354,99 @@ def test_adversarial_no_text_the_document_writes_for_a_reader_names_code():
     assert code_names_in("e_inf_j_kg: a fit", names) == [] or "e_inf_j_kg" in names
     with pytest.raises(ValueError, match="no reader's name"):
         document._derivation([{"name": "a_new_quantity", "source": "a source"}])
+
+
+# --- where the energy of a run went: DM-076, DM-077 -----------------------------------------------------------------------------------
+
+@needs_package
+def test_the_energy_of_every_run_is_stated_and_its_balance_closes():
+    """DM-077: every block of every point states what came in and where it went, in joules; the two sides are equal but for what the time
+    step leaves, and the breaks by size add up to the elastic energy the breaks released, the classes without a break left out."""
+    doc = document.build(_fake_runs(), VERSION)
+    for p in doc["points"]:
+        for block in ("simulation", "second_case", "third_case"):
+            e = p[block]["energy"]
+            came, went = sum(e[k] for k in document.ENERGY_IN), sum(e[k] for k in document.ENERGY_OUT)
+            assert came == pytest.approx(went + e["time_step_j"], rel=2e-5) and came > 0.0, (p["id"], block)
+            assert set(e) == {*document.ENERGY_IN, *document.ENERGY_OUT, "time_step_j", "balance_residual_j", "breaks_by_size"}
+            assert [c["events"] for c in e["breaks_by_size"]] == [46, 4] and e["breaks_by_size"][-1]["to_mm"] == pytest.approx(64.0)
+            assert sum(c["released_j"] for c in e["breaks_by_size"]) == pytest.approx(0.60 * 2400.0, rel=1e-5)
+            assert e["breaks_j"] == pytest.approx(0.6001 * 2400.0, rel=1e-5)                      # with the kinetic energy they lost
+
+
+@needs_package
+def test_adversarial_an_energy_account_that_is_absent_open_or_of_another_model_is_refused():
+    """DM-077: one term changed on either side opens the balance; an account that closes only because the time step left more than half a
+    percent, breaks by size that are not the breaks, energy in weakened contacts and a record without an account are refused too."""
+    def account(change):
+        att = _fake_record(points.POINTS[0], "complete").record["attempts"][0]
+        change(att)
+        return document._energy_of(att)
+
+    assert account(lambda a: None)["given_j"] == 2400.0
+    for key, part in (("walls_j", "given"), ("walls_j", "returned"), ("normal_damping_j", "walls"), ("tangential_j", "spheres"), ("rolling_j", "walls"),
+                      ("discharge_j", "kinetic"), ("stored_j", "kinetic"), ("feed_j", "kinetic"), ("breakage_j", "kinetic"), ("elastic_work_j", "walls")):
+        with pytest.raises(ValueError, match="does not close"):
+            account(lambda a, key=key, part=part: a["energy"][key].update({part: a["energy"][key][part] + 1.0}))
+    with pytest.raises(ValueError, match="does not close"):
+        account(lambda a: a["energy"].update(gravity_j=a["energy"]["gravity_j"] - 1.0))
+
+    def drift(a):                                                       # 20 J out of the damping and into the contacts: the sum still closes
+        a["energy"]["normal_damping_j"]["walls"] -= 20.0
+        a["energy"]["elastic_work_j"]["walls"] += 20.0
+    with pytest.raises(ValueError, match="the time step leaves"):
+        account(drift)
+    with pytest.raises(ValueError, match="by size"):
+        account(lambda a: a["energy"]["breakage_by_size"][0].update(elastic_j=0.0))
+    with pytest.raises(ValueError, match="by size"):
+        account(lambda a: a["energy"]["breakage_by_size"][0].update(n_events=45))
+    with pytest.raises(ValueError, match="weakened contacts"):
+        account(lambda a: a["energy"].update(siblings_j=0.5))
+    for gone in (lambda a: a.pop("energy"), lambda a: a.update(energy={"enabled": False, "note": "none"})):
+        with pytest.raises(ValueError, match="no energy account"):
+            account(gone)
+
+
+@needs_package
+def test_adversarial_the_nine_runs_keep_the_account_and_the_stored_studies_keep_their_runs(monkeypatch):
+    """DM-077: the package is asked for the account in the three cases and not in the case the stored studies ran, whose keys do not move; the
+    key of a run that keeps it is not the key it had without it."""
+    from crushdem.cases import barrios2020 as case
+
+    asked = []
+
+    def run_case(name, spec, seed, *a, **kw):
+        asked.append((name.split("/")[0], kw.get("energy_account", False)))
+        return {"attempts": [{"frames": None}], "final_attempt": 0}
+
+    monkeypatch.setattr(case, "run_case", run_case)
+    st = dataclasses.replace(points.DEFAULT_SETTINGS, frames=None)
+    for name in (*points.CASES, points.STUDIED_CASE):
+        runs.run_point(points.POINTS[0], st, name)
+    assert asked == [(name, name != points.STUDIED_CASE) for name in (*points.CASES, points.STUDIED_CASE)]
+    keys = {}
+    for keeps in (True, False):
+        with monkeypatch.context() as m:
+            m.setattr(runs, "keeps_energy", lambda c, keeps=keeps: keeps)
+            keys[keeps] = runs.run_key(points.POINTS[0], st, PRODUCT)
+    assert keys[True] != keys[False] and runs.run_key(points.POINTS[0], st, PRODUCT) == keys[True]
+    payload = {"case": points.STUDIED_CASE, "point": dataclasses.asdict(points.POINTS[0]), "settings": dataclasses.asdict(st),
+               "package": runs.package_version(), "files": runs.package_digest()}                    # the key a studied case always had
+    assert runs.run_key(points.POINTS[0], st, points.STUDIED_CASE) == hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+@needs_package
+def test_adversarial_the_cases_take_the_rolling_law_that_holds_and_the_document_says_which():
+    """DM-076: the three cases are the package's settings with the rolling spring, each equal to the case of 0.21.000 in everything else, and
+    the document states the law with the package's source; settings that state no law are said to use the constant torque."""
+    from crushdem.cases import barrios2020 as case
+
+    for name in points.CASES:
+        new, old = case.SETTINGS[name], case.SETTINGS[name.removesuffix("_spring")]
+        assert (new.rolling_law, old.rolling_law) == ("spring", None)
+        apart = {f.name for f in dataclasses.fields(new) if getattr(new, f.name) != getattr(old, f.name)}
+        assert apart == {"name", "role", "sources", "rolling_law"}, name
+        assert document._rolling_model(old, old.describe()) == {"rolling_law": "directional", "rolling_law_source": None}
+    doc = document.build(_fake_runs(), VERSION)
+    for model in (doc["model"], doc["second_case"]["model"], doc["third_case"]["model"]):
+        assert model["rolling_law"] == "spring" and "rolling" in model["rolling_law_source"]

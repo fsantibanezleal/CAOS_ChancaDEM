@@ -771,6 +771,10 @@
   --cdem-size-3: #c8bd72;
   --cdem-size-4: #fbceb6;
   --cdem-size-5: #fde9ea;
+  --cdem-energy-breaks: #338ced;
+  --cdem-energy-friction: #e76624;
+  --cdem-energy-damping: #00a888;
+  --cdem-energy-rolling: #d28e05;
 }
 
 [data-theme='light'] {
@@ -780,6 +784,179 @@
   --cdem-size-3: #635e16;
   --cdem-size-4: #6f3a14;
   --cdem-size-5: #3b1d10;
+  --cdem-energy-breaks: #257de0;
+  --cdem-energy-friction: #f47230;
+  --cdem-energy-damping: #00b894;
+  --cdem-energy-rolling: #f2a600;
+}
+
+/* Where the energy went (DM-078): a bar per case on one scale. The four parts have tokens of their own above, told apart by readers with any color vision when
+   they touch (checked on both surfaces); the numbers stand in the table under the bars, which the light theme's three lighter colors need. */
+.cdem-energy {
+  --cdem-energy-names: 13rem;
+  padding: 1.4rem 3rem 0 0;
+}
+
+.cdem-energy-plot {
+  position: relative;
+}
+
+.cdem-energy-row {
+  display: grid;
+  grid-template-columns: var(--cdem-energy-names) minmax(0, 1fr);
+  align-items: center;
+  min-height: 2.6rem;
+}
+
+.cdem-energy-name {
+  padding-right: 0.75rem;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: right;
+}
+
+.cdem-energy-track {
+  position: relative;
+  height: 22px;
+}
+
+.cdem-energy-bar {
+  display: flex;
+  gap: 2px;
+  height: 100%;
+}
+
+.cdem-energy-part {
+  flex: 1 1 0;
+  min-width: 1px;
+}
+
+.cdem-energy-part:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.cdem-energy-part:focus-visible {
+  outline: 2px solid var(--color-fg);
+  outline-offset: 2px;
+}
+
+/* The total stands on the card's surface above the measured line, so the line never crosses its digits. */
+.cdem-energy-total {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  margin-left: 4px;
+  padding: 0 2px;
+  background: var(--color-surface);
+  font-size: 0.8rem;
+  line-height: 22px;
+}
+
+.cdem-energy-none {
+  font-size: 0.8rem;
+  line-height: 22px;
+  color: var(--color-fg-subtle);
+}
+
+.cdem-energy-over {
+  position: absolute;
+  inset: 0 0 0 var(--cdem-energy-names);
+  pointer-events: none;
+}
+
+.cdem-energy-measured {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px dashed var(--color-fg-subtle);
+}
+
+.cdem-energy-measured-label {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  font-size: 0.8rem;
+  line-height: 1.4rem;
+  white-space: nowrap;
+}
+
+.cdem-energy-measured-label[data-side='left'] {
+  transform: translateX(-100%);
+  padding-right: 4px;
+}
+
+.cdem-energy-axis {
+  position: relative;
+  height: 1.2rem;
+  margin-left: var(--cdem-energy-names);
+  border-top: 1px solid var(--color-border);
+  font-size: 0.74rem;
+  color: var(--color-fg-subtle);
+}
+
+.cdem-energy-axis > span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.cdem-energy-unit {
+  margin: 0 0 0 var(--cdem-energy-names);
+  font-size: 0.74rem;
+  text-align: center;
+  color: var(--color-fg-subtle);
+}
+
+.cdem-energy-slot {
+  min-height: 2.4rem;
+  margin: 0.3rem 0;
+  font-size: 0.8rem;
+  line-height: 1.2rem;
+  color: var(--color-fg-subtle);
+}
+
+.cdem-energy-slot[data-state='read'] {
+  color: var(--color-fg);
+}
+
+.cdem-energy-swatch {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.cdem-energy-card [data-detail='true'] th.cdem-model-name {
+  padding-left: 2rem;
+  font-weight: 400;
+  color: var(--color-fg-subtle);
+}
+
+/* On a phone the name stands over its bar, so the bar keeps the card's width. */
+@media (max-width: 899px) {
+  .cdem-energy {
+    --cdem-energy-names: 0rem;
+  }
+
+  .cdem-energy-row {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 0.4rem;
+  }
+
+  .cdem-energy-name {
+    position: relative;
+    z-index: 1;
+    justify-self: start;
+    padding: 0 2px 2px 0;
+    background: var(--color-surface);
+    text-align: left;
+  }
+
+  /* the axis starts at the card's edge there: its first number is written from the edge, not centered on it */
+  .cdem-energy-axis > span:first-child {
+    transform: none;
+  }
 }
 
 /* Numbers of the view line up (m6): the counts change every frame while playing. */

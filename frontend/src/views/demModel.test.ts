@@ -1027,7 +1027,7 @@ describe('DM-014: the second case is a calibration, beside the product’s case 
 describe('DM-014: the model of each case, the rules and the limits are the document’s', () => {
   it('modelRows equals the document key by key and flags exactly the rows whose two values differ', () => {
     const rows = modelRows(run);
-    expect(rows.map((r) => r.id)).toEqual(['package_settings', 'contact', 'retained_load_fraction', 'failure_overlap', 'throw_mm', 'open_side_mm', 'nip_angle_deg', 'feed', 'feed_level', 'feed_rate', 'time_step_s', 'service_interval_s']);
+    expect(rows.map((r) => r.id)).toEqual(['package_settings', 'contact', 'retained_load_fraction', 'failure_overlap', 'throw_mm', 'open_side_mm', 'nip_angle_deg', 'feed', 'feed_level', 'feed_rate', 'rolling_law', 'time_step_s', 'service_interval_s']);
     const a = run.model;
     const b = run.second_case.model;
     const by = (id: string) => rows.find((r) => r.id === id)!;
@@ -1045,6 +1045,8 @@ describe('DM-014: the model of each case, the rules and the limits are the docum
     expect(by('open_side_mm').product.text.es).toBe(`${plain(a.open_side_mm, { digits: 3 })} mm`);
     expect(by('nip_angle_deg').product.raw).toBe(a.nip_angle_deg);
     expect(by('time_step_s').product.raw).toBe(a.time_step_s);
+    expect(by('rolling_law').product.raw).toBe(a.rolling_law);
+    expect(by('rolling_law').product.quoted).toEqual([a.rolling_law_source]);
     expect(by('service_interval_s').calibration.raw).toBe(b.service_interval_s);
     const differing = (id: 'package_settings' | 'contact' | 'failure_overlap' | 'throw_mm' | 'open_side_mm' | 'nip_angle_deg' | 'time_step_s' | 'service_interval_s') => JSON.stringify(a[id]) !== JSON.stringify(b[id]);
     for (const id of ['package_settings', 'contact', 'failure_overlap', 'throw_mm', 'open_side_mm', 'nip_angle_deg', 'time_step_s', 'service_interval_s'] as const) expect(by(id).differs, id).toBe(differing(id));
@@ -1957,7 +1959,7 @@ describe('D2: the third case, a calibration fed at the measured throughput', () 
     expect(by('feed_rate').third.text.en).toBe('the measured throughput of the feed class');
     expect(by('feed').product.quoted).toEqual(run.model.feed_source ? [run.model.feed_source] : []);
     expect(by('contact').thirdDiffers).toBe(JSON.stringify(run.model.contact) !== JSON.stringify(run.third_case.model.contact));
-    expect(by('package_settings').third.raw).toBe('fed_at_measured_rate');
+    expect(by('package_settings').third.raw).toBe('fed_at_measured_rate_spring');
     const d = copy();
     d.third_case.model.throw_mm = d.model.throw_mm + 1;
     expect(modelRows(d as DemRun).find((r) => r.id === 'throw_mm')!.thirdDiffers).toBe(true);

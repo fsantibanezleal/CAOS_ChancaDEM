@@ -36,6 +36,10 @@
     "nip_angle_deg": 23.690468738556515,
     "size_exponent": 2.255185365798133
    }
+  },
+  "published": {
+   "role": "the rolling friction, the restitution and the breakage of the named settings (Table 4 and the ore of Barrios et al. 2020), nothing fitted: with the spring it is single_particle_spring",
+   "settings": {}
   }
  },
  "laws": {
@@ -214,7 +218,10 @@
      "seeds": [
       1,
       2,
-      3
+      3,
+      4,
+      5,
+      6
      ]
     },
     {
@@ -222,7 +229,10 @@
      "seeds": [
       1,
       2,
-      3
+      3,
+      4,
+      5,
+      6
      ]
     }
    ]
@@ -268,6 +278,75 @@
    "point": "weak",
    "feed_class": "63/52",
    "law": "directional",
+   "steps": [
+    {
+     "step_share": 1.0,
+     "seeds": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "step_share": 0.5,
+     "seeds": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "steps": [
+    {
+     "step_share": 1.0,
+     "seeds": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "step_share": 0.5,
+     "seeds": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "steps": [
+    {
+     "step_share": 1.0,
+     "seeds": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "step_share": 0.5,
+     "seeds": [
+      1,
+      2,
+      3
+     ]
+    }
+   ]
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
    "steps": [
     {
      "step_share": 1.0,
@@ -1169,6 +1248,63 @@
    "point": "strong",
    "feed_class": "63/52",
    "law": "none",
+   "step_share": 1.0,
+   "seed": 4,
+   "crushdem_version": "0.11.0",
+   "status": "complete",
+   "error": null,
+   "strokes": 71,
+   "steps": 8443888,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.25063010806729413,
+   "passed_kg": 6.055512051549339,
+   "throughput_ratio": 2.3066559325589893,
+   "net_power_ratio": 1.6253281942729925,
+   "energy_ratio": 0.7046253285247721
+  },
+  {
+   "point": "strong",
+   "feed_class": "63/52",
+   "law": "none",
+   "step_share": 1.0,
+   "seed": 5,
+   "crushdem_version": "0.11.0",
+   "status": "complete",
+   "error": null,
+   "strokes": 68,
+   "steps": 8087104,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.2398868510518721,
+   "passed_kg": 5.955849508912086,
+   "throughput_ratio": 2.368782017793388,
+   "net_power_ratio": 1.5862527893465828,
+   "energy_ratio": 0.6696491181675883
+  },
+  {
+   "point": "strong",
+   "feed_class": "63/52",
+   "law": "none",
+   "step_share": 1.0,
+   "seed": 6,
+   "crushdem_version": "0.11.0",
+   "status": "complete",
+   "error": null,
+   "strokes": 72,
+   "steps": 8562816,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.2395442765555858,
+   "passed_kg": 5.927023645909438,
+   "throughput_ratio": 2.2263552195178855,
+   "net_power_ratio": 1.5298413725688829,
+   "energy_ratio": 0.6871506214089987
+  },
+  {
+   "point": "strong",
+   "feed_class": "63/52",
+   "law": "none",
    "step_share": 0.5,
    "seed": 1,
    "crushdem_version": "0.11.0",
@@ -1221,6 +1357,63 @@
    "throughput_ratio": 2.3254865337649817,
    "net_power_ratio": 1.6150059060161026,
    "energy_ratio": 0.694480867795607
+  },
+  {
+   "point": "strong",
+   "feed_class": "63/52",
+   "law": "none",
+   "step_share": 0.5,
+   "seed": 4,
+   "crushdem_version": "0.11.0",
+   "status": "complete",
+   "error": null,
+   "strokes": 67,
+   "steps": 15936352,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.24040415762148773,
+   "passed_kg": 6.068879613754626,
+   "throughput_ratio": 2.4497626818806437,
+   "net_power_ratio": 1.7022043675643324,
+   "energy_ratio": 0.6948445986847906
+  },
+  {
+   "point": "strong",
+   "feed_class": "63/52",
+   "law": "none",
+   "step_share": 0.5,
+   "seed": 5,
+   "crushdem_version": "0.11.0",
+   "status": "complete",
+   "error": null,
+   "strokes": 73,
+   "steps": 17363488,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.2403453319239428,
+   "passed_kg": 5.95402048777997,
+   "throughput_ratio": 2.205859054199324,
+   "net_power_ratio": 1.5058755259395842,
+   "energy_ratio": 0.6826707821938253
+  },
+  {
+   "point": "strong",
+   "feed_class": "63/52",
+   "law": "none",
+   "step_share": 0.5,
+   "seed": 6,
+   "crushdem_version": "0.11.0",
+   "status": "complete",
+   "error": null,
+   "strokes": 70,
+   "steps": 16649920,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.23985925462906818,
+   "passed_kg": 5.663436245901211,
+   "throughput_ratio": 2.188125717973882,
+   "net_power_ratio": 1.4993844356323833,
+   "energy_ratio": 0.6852368779892383
   },
   {
    "point": "strong",
@@ -1620,6 +1813,348 @@
    "throughput_ratio": 1.4933619676970311,
    "net_power_ratio": 0.9981901552737664,
    "energy_ratio": 0.668418090768116
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 1,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 55,
+   "steps": 6541040,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.23981316269114875,
+   "passed_kg": 5.996408840686662,
+   "throughput_ratio": 2.5128519252011454,
+   "net_power_ratio": 0.9166604301127084,
+   "energy_ratio": 0.3647888763040953
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 2,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 57,
+   "steps": 6778896,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.24191296782326335,
+   "passed_kg": 5.984227497389781,
+   "throughput_ratio": 2.4197560874529365,
+   "net_power_ratio": 0.8864283133855382,
+   "energy_ratio": 0.36632961395650543
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 3,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 55,
+   "steps": 6541040,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.24148801027270902,
+   "passed_kg": 5.993352816132391,
+   "throughput_ratio": 2.5115712691637255,
+   "net_power_ratio": 0.9037896958006725,
+   "energy_ratio": 0.3598503084093672
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 1,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 56,
+   "steps": 13319936,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.23736412604880205,
+   "passed_kg": 5.996678157788944,
+   "throughput_ratio": 2.468090413921728,
+   "net_power_ratio": 0.8993109461649037,
+   "energy_ratio": 0.36437520323087486
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 2,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 58,
+   "steps": 13795648,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.2413593343235485,
+   "passed_kg": 5.9841063877840694,
+   "throughput_ratio": 2.3779880278932115,
+   "net_power_ratio": 0.8608682820755846,
+   "energy_ratio": 0.3620153978816599
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 3,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 57,
+   "steps": 13557792,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.23931492679092448,
+   "passed_kg": 5.9932522727946935,
+   "throughput_ratio": 2.423405306208984,
+   "net_power_ratio": 0.9111963244197361,
+   "energy_ratio": 0.3759983202500912
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 1,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 48,
+   "steps": 5708544,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.24078661911171856,
+   "passed_kg": 5.99932903407318,
+   "throughput_ratio": 2.212074494802617,
+   "net_power_ratio": 0.44633332128608016,
+   "energy_ratio": 0.2017713790086018
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 2,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 49,
+   "steps": 5827472,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.2191290562716001,
+   "passed_kg": 5.998454095277639,
+   "throughput_ratio": 2.1666140934796396,
+   "net_power_ratio": 0.4696886824995559,
+   "energy_ratio": 0.21678465210443798
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 3,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 49,
+   "steps": 5827472,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.22607851223580822,
+   "passed_kg": 5.998241341698071,
+   "throughput_ratio": 2.1665372478629843,
+   "net_power_ratio": 0.47384990126250126,
+   "energy_ratio": 0.2187130185414049
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 1,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 48,
+   "steps": 11417088,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.2239335299521895,
+   "passed_kg": 5.999329034073182,
+   "throughput_ratio": 2.2120744948026174,
+   "net_power_ratio": 0.4946846761045203,
+   "energy_ratio": 0.2236293023886887
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 2,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 50,
+   "steps": 11892800,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.240767682901432,
+   "passed_kg": 5.99855343307732,
+   "throughput_ratio": 2.1233169743603018,
+   "net_power_ratio": 0.4598604824460546,
+   "energy_ratio": 0.21657646408850387
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 3,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 50,
+   "steps": 11892800,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.24096288804746677,
+   "passed_kg": 5.998399976528725,
+   "throughput_ratio": 2.123262655115155,
+   "net_power_ratio": 0.4930882177609762,
+   "energy_ratio": 0.2322313805939537
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 1,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 57,
+   "steps": 6778896,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.2438477691192438,
+   "passed_kg": 6.052293423595957,
+   "throughput_ratio": 2.871675837815261,
+   "net_power_ratio": 0.4737727593806661,
+   "energy_ratio": 0.16498128136256046
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 2,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 57,
+   "steps": 6778896,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.2590359451145373,
+   "passed_kg": 6.012890457815935,
+   "throughput_ratio": 2.852980025030044,
+   "net_power_ratio": 0.483492663907747,
+   "energy_ratio": 0.1694693477227046
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 1.0,
+   "seed": 3,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 57,
+   "steps": 6778896,
+   "dt_s": 1.4014098898714826e-06,
+   "feed_every": 127,
+   "max_overlap_reached": 0.23997212970463028,
+   "passed_kg": 6.131747810745244,
+   "throughput_ratio": 2.909375140842354,
+   "net_power_ratio": 0.5093749708609068,
+   "energy_ratio": 0.17508054004800047
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 1,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 55,
+   "steps": 13082080,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.23933075361157805,
+   "passed_kg": 6.051984099298848,
+   "throughput_ratio": 2.975948309383932,
+   "net_power_ratio": 0.48211818667422945,
+   "energy_ratio": 0.16200489274426796
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 2,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 59,
+   "steps": 14033504,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.24893618591591396,
+   "passed_kg": 6.012890457815919,
+   "throughput_ratio": 2.756268837740882,
+   "net_power_ratio": 0.45636371786455876,
+   "energy_ratio": 0.16557300638300862
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 0.5,
+   "seed": 3,
+   "crushdem_version": "0.12.000",
+   "status": "complete",
+   "error": null,
+   "strokes": 56,
+   "steps": 13319936,
+   "dt_s": 7.007049449357413e-07,
+   "feed_every": 254,
+   "max_overlap_reached": 0.2405407781948369,
+   "passed_kg": 6.131747810745229,
+   "throughput_ratio": 2.9613282683573887,
+   "net_power_ratio": 0.5292283547604881,
+   "energy_ratio": 0.17871316747131327
   }
  ],
  "readings": [
@@ -1908,16 +2443,16 @@
    "feed_class": "63/52",
    "law": "none",
    "step_share": 1.0,
-   "seeds": 3,
-   "completed": 3,
+   "seeds": 6,
+   "completed": 6,
    "throughput": {
-    "mean_ratio": 2.1169877500599363,
+    "mean_ratio": 2.2065286369593164,
     "change": null,
     "standard_error": null,
     "reading": null
    },
    "net_power": {
-    "mean_ratio": 1.4202166586016725,
+    "mean_ratio": 1.4979728640650616,
     "change": null,
     "standard_error": null,
     "reading": null
@@ -1928,18 +2463,18 @@
    "feed_class": "63/52",
    "law": "none",
    "step_share": 0.5,
-   "seeds": 3,
-   "completed": 3,
+   "seeds": 6,
+   "completed": 6,
    "throughput": {
-    "mean_ratio": 2.2496086940920637,
-    "change": 0.06076208168073871,
-    "standard_error": 0.10265245670605369,
+    "mean_ratio": 2.263857909390302,
+    "change": 0.025649869403881143,
+    "standard_error": 0.052800590610987824,
     "reading": "holds"
    },
    "net_power": {
-    "mean_ratio": 1.547400453200153,
-    "change": 0.08576695955703667,
-    "standard_error": 0.11434160143499178,
+    "mean_ratio": 1.5568746796004829,
+    "change": 0.038567631083102294,
+    "standard_error": 0.05998585226449212,
     "reading": "holds"
    }
   },
@@ -2040,6 +2575,126 @@
     "mean_ratio": 1.0117197077866709,
     "change": -0.017114843534415992,
     "standard_error": 0.03984085460854696,
+    "reading": "holds"
+   }
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 1.0,
+   "seeds": 3,
+   "completed": 3,
+   "throughput": {
+    "mean_ratio": 2.481007050098502,
+    "change": null,
+    "standard_error": null,
+    "reading": null
+   },
+   "net_power": {
+    "mean_ratio": 0.902207631727504,
+    "change": null,
+    "standard_error": null,
+    "reading": null
+   }
+  },
+  {
+   "point": "published",
+   "feed_class": "31.5/26.5",
+   "law": "spring",
+   "step_share": 0.5,
+   "seeds": 3,
+   "completed": 3,
+   "throughput": {
+    "mean_ratio": 2.4228819870021807,
+    "change": -0.02370681101629235,
+    "standard_error": 0.0164776726884218,
+    "reading": "holds"
+   },
+   "net_power": {
+    "mean_ratio": 0.8901971138435242,
+    "change": -0.013401769525516305,
+    "standard_error": 0.01973437141366723,
+    "reading": "holds"
+   }
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 1.0,
+   "seeds": 3,
+   "completed": 3,
+   "throughput": {
+    "mean_ratio": 2.181637001055862,
+    "change": null,
+    "standard_error": null,
+    "reading": null
+   },
+   "net_power": {
+    "mean_ratio": 0.46313051847573566,
+    "change": null,
+    "standard_error": null,
+    "reading": null
+   }
+  },
+  {
+   "point": "published",
+   "feed_class": "16/13.2",
+   "law": "spring",
+   "step_share": 0.5,
+   "seeds": 3,
+   "completed": 3,
+   "throughput": {
+    "mean_ratio": 2.152481531006557,
+    "change": -0.013454135888267715,
+    "standard_error": 0.0153115231329664,
+    "reading": "holds"
+   },
+   "net_power": {
+    "mean_ratio": 0.4822731211356125,
+    "change": 0.04050168321375647,
+    "standard_error": 0.03024383674788774,
+    "reading": "holds"
+   }
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 1.0,
+   "seeds": 3,
+   "completed": 3,
+   "throughput": {
+    "mean_ratio": 2.877914956632003,
+    "change": null,
+    "standard_error": null,
+    "reading": null
+   },
+   "net_power": {
+    "mean_ratio": 0.48865145039274543,
+    "change": null,
+    "standard_error": null,
+    "reading": null
+   }
+  },
+  {
+   "point": "published",
+   "feed_class": "63/52",
+   "law": "spring",
+   "step_share": 0.5,
+   "seeds": 3,
+   "completed": 3,
+   "throughput": {
+    "mean_ratio": 2.8960841066869465,
+    "change": 0.0062934579051285855,
+    "standard_error": 0.025440827966199626,
+    "reading": "holds"
+   },
+   "net_power": {
+    "mean_ratio": 0.4883178234485673,
+    "change": -0.0006829835207307067,
+    "standard_error": 0.04832194567430017,
     "reading": "holds"
    }
   }

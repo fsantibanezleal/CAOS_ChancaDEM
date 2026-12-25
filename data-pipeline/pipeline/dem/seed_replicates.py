@@ -77,7 +77,7 @@ class SeedRunner:
         todo = []
         for i, job in enumerate(jobs):
             point = hm.point_for(job.feed)
-            raw = R.load_raw(self.runs_dir, point, self.key(job), P.PRODUCT_CASE)
+            raw = R.load_raw(self.runs_dir, point, self.key(job), P.STUDIED_CASE)
             if raw is None:
                 todo.append(i)
             else:

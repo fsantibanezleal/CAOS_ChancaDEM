@@ -1,7 +1,7 @@
-"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 4.0.2): the measurement, the particle simulation
+"""The document of the catalog row dem-run (``docs/contracts/schemas/dem-run.schema.json``, 5.0.0): the measurement, the particle simulation
 of the product's case, of the second case and of the third case, and the population balance at the three operating points, with their
 verdicts, the model of each case as the package returns it (how it feeds included) and what the comparison cannot settle (DM-003 to DM-008,
-DM-019, DM-020, DM-032, DM-033; D1 of #119, C1 of #125).
+DM-019, DM-020, DM-032, DM-033, DM-076, DM-077).
 
 ``build`` is a pure function of the raw run records (``runs.RawRun``, nine: three cases at three points), the package's ``measured()``, its
 named settings and the laboratory-jaw module of the canonical engine: no clock, no host, no path, no wall time, so two bakes of the same
@@ -26,6 +26,10 @@ is stated in both, no band decides either, and neither is ever read as a predict
 and its rate, is read from the run's record, never recomputed here, and so is what left the jaw by another way than its discharge opening
 (``escaped_spheres``, ``escaped_kg``: the spheres the package removed for leaving the jaw over its walls, never product); a record made by
 a package that does not state it is refused.
+
+Where the energy of a run went is the package's account of the whole run (``energy``, DM-077), restated in joules: what the plates gave and
+got back, what the breaks took in total and by the size of the rock that broke, sliding, damping, rolling, what left with the product and what
+is held at the end. An account whose balance does not close is refused, and so is a record without one.
 """
 from __future__ import annotations
 
@@ -43,7 +47,7 @@ from ..model.crusher.sieve import passing_at_size
 from . import points as P
 from .runs import MISSING_PACKAGE, PackageMissing, RawRun, ladder_for, package_settings
 
-SCHEMA = "chancadem.dem.run/v4"
+SCHEMA = "chancadem.dem.run/v5"
 KW_PER_W = 1.0e-3                 # [kW/W]
 WH_PER_J = 1.0 / 3600.0           # J/kg to kWh/t: 1 kWh/t = 3600 J/kg [(kWh/t)/(J/kg)]
 J_PER_KG_PER_KW_H_KG = 3600.0     # net power [W] times 3600 s/h over throughput [kg/h] is the specific energy [J/kg] [s/h]
@@ -53,6 +57,9 @@ INFORMED = ("reduction_ratio",)                 # the quantity the second case's
 OBSERVATION = "largest_sieve_with_product"      # the one observation of the jaw the second case reads
 IMPOSED = ("throughput",)                       # the quantity the third case's feed sets: the batch is released at the measured throughput, which the chamber may not keep up with
 THIRD_HELD_OUT = ("net_power", "reduction_ratio")   # the quantities of the third case no setting of it read
+ENERGY_IN = ("given_j", "returned_j", "gravity_j", "feed_j")     # what came into the bed of a run [J]; what the plates got back is zero or below
+ENERGY_OUT = ("breaks_j", "sliding_rock_j", "sliding_plates_j", "damping_rock_j", "damping_plates_j", "rolling_rock_j", "rolling_plates_j",
+              "discharge_j", "held_j")                           # where it went [J]
 # what each quantity of the ore's derivation is, for a reader of the document (the package names them as code; BL-043). A quantity the
 # package adds without a label here is refused when the document is built, never printed under its code name.
 ORE_QUANTITY = {
@@ -67,6 +74,9 @@ ORE_QUANTITY = {
     "force_to_energy": "how a breakage force becomes an energy",
     "min_diameter_m": "the smallest sphere kept",
 }
+ENERGY_BALANCE = 1.0e-6           # the largest residual of a run's energy account, as a share of the energy exchanged [dimensionless]: the balance
+                                  # closes to round-off, so a larger one is an account of other things than the run
+ENERGY_STEP = 5.0e-3              # the largest share of the energy exchanged that the time step may leave between the work into the contacts and what they held
 LIMIT_CODES = ("feed_protocol_not_stated", "plates_toothed_modelled_flat", "throw_reference_not_stated", "nip_angle_assumed", "spheres")
 
 
@@ -173,9 +183,10 @@ def _whole_run(rows: list[dict]) -> tuple[float | None, float | None]:
 
 
 def _simulation_block(comparison, point: P.Point, rec: dict, f80: float, open_side_mm: float, replay: dict | None,
-                      with_replay: bool) -> tuple[dict, dict]:
+                      with_replay: bool, with_energy: bool = True) -> tuple[dict, dict]:
     """The particle simulation of a run from its raw record, and the facts the verdicts need. ``open_side_mm`` is the open side of the
-    run's own settings; the second case's block has no ``replay`` key (``with_replay`` false)."""
+    run's own settings; the second case's block has no ``replay`` key (``with_replay`` false). A stored study reads its runs, which keep no
+    energy account, with ``with_energy`` false."""
     final = rec["attempts"][rec["final_attempt"]]
     flow, prod, brk = final["flow"], final["product"], final["breakage"]
     rows = final["series"]
@@ -232,7 +243,7 @@ def _simulation_block(comparison, point: P.Point, rec: dict, f80: float, open_si
                          "absorbed_energy_j": brk["absorbed_energy_j"], "kept_load": brk["n_retained_load"],
                          "kept_load_energy_j": brk["retained_energy_j"], "forced_breaks": brk["n_failure_breaks"],
                          "forced_fines": brk["n_failure_fines"], "forced_refused": brk["n_failure_refused"]},
-               mass_balance_residual_kg=final["mass_balance_residual_kg"],
+               energy=_energy_of(final) if with_energy else None, mass_balance_residual_kg=final["mass_balance_residual_kg"],
                series={"stroke": [r["stroke"] for r in rows], "t_s": [r["t_s"] for r in rows], "plate_power_w": [r["swing_plate_w"] for r in rows],
                        "passed_kg": [r["passed_kg"] for r in rows], "held": [r["n_hold"] for r in rows],
                        "hold_up_kg": [r["hold_up_kg"] for r in rows], "pending_kg": [r["pending_kg"] for r in rows],
@@ -240,6 +251,45 @@ def _simulation_block(comparison, point: P.Point, rec: dict, f80: float, open_si
     if with_replay:
         sim["replay"] = replay
     return sim, {"complete": complete, "window": window is not None, "rows": rows, "period": period}
+
+
+def _energy_of(attempt: dict) -> dict:
+    """Where the energy of the run went [J], from the package's account of the whole run (DM-077). What came in (the plates, gravity and the
+    feed) is what the breaks, sliding, damping and rolling took, what left with the product and what is held at the end, but for what the
+    time step leaves between the work into the contacts and the energy they hold or held when they ended (``time_step_j``) and round-off
+    (``balance_residual_j``). A record without an account, one whose balance does not close, one in which the time step leaves more than
+    half a percent of what was exchanged and one with energy in the weakened contacts of a broken rock (no case has them) are refused."""
+    a = attempt.get("energy")
+    if not a or not a.get("enabled"):
+        raise ValueError("the run's record keeps no energy account: it was made by a package older than crushdem 0.13.0 or without it, run it again")
+    if a["siblings_j"] != 0.0:
+        raise ValueError(f"the run spent {a['siblings_j']:g} J in the weakened contacts between the pieces of a break, which no case has")
+    pair = lambda name: (float(a[name]["spheres"]), float(a[name]["walls"]))          # noqa: E731
+    slide, damp, roll = pair("tangential_j"), pair("normal_damping_j"), pair("rolling_j")
+    out = {"given_j": float(a["walls_j"]["given"]), "returned_j": float(a["walls_j"]["returned"]), "gravity_j": float(a["gravity_j"]),
+           "feed_j": float(a["feed_j"]["kinetic"]) + float(a["kinetic_start_j"]),
+           "breaks_j": float(a["breakage_j"]["elastic"]) + float(a["breakage_j"]["kinetic"]),
+           "sliding_rock_j": slide[0], "sliding_plates_j": slide[1], "damping_rock_j": damp[0], "damping_plates_j": damp[1],
+           "rolling_rock_j": roll[0], "rolling_plates_j": roll[1],
+           "discharge_j": float(a["discharge_j"]["kinetic"]) + float(a["discharge_j"]["elastic"]),
+           "held_j": float(a["stored_j"]["kinetic"]) + float(a["stored_j"]["elastic"])}
+    came = sum(out[k] for k in ENERGY_IN)
+    went = sum(out[k] for k in ENERGY_OUT)
+    work = pair("elastic_work_j")
+    step = sum(work) - float(a["breakage_j"]["elastic"]) - float(a["discharge_j"]["elastic"]) - float(a["stored_j"]["elastic"])
+    out.update(time_step_j=step, balance_residual_j=went + step - came)
+    exchanged = float(a["exchanged_j"])
+    if not abs(out["balance_residual_j"]) <= ENERGY_BALANCE * exchanged:
+        raise ValueError(f"the energy account of the run does not close: {came:g} J came in and {went + step:g} J are accounted for")
+    if not abs(step) <= ENERGY_STEP * exchanged:
+        raise ValueError(f"the time step leaves {step:g} J between the work into the contacts and the energy they held, more than {ENERGY_STEP:g} of the {exchanged:g} J exchanged")
+    sizes = a["breakage_by_size"]
+    released = sum(float(c["elastic_j"]) for c in sizes)
+    if sum(int(c["n_events"]) for c in sizes) != int(a["breakage_j"]["n_events"]) or not math.isclose(released, float(a["breakage_j"]["elastic"]), rel_tol=1e-9, abs_tol=1e-9):
+        raise ValueError("the energy of the breaks by size is not the energy of the breaks")
+    out["breaks_by_size"] = [{"from_mm": c["diameter_min_m"] * 1e3, "to_mm": c["diameter_max_m"] * 1e3, "events": int(c["n_events"]),
+                              "released_j": float(c["elastic_j"])} for c in sizes if c["n_events"]]
+    return out
 
 
 def _feed_of(attempt: dict) -> dict:
@@ -369,6 +419,13 @@ def _feed_model(settings, d: dict) -> dict:
     return out
 
 
+def _rolling_model(settings, d: dict) -> dict:
+    """The law of the rolling resistance of the case (DM-076): what its settings state with the package's source, and the constant torque of
+    the package's first versions for settings that state none."""
+    law = d.get("rolling_law")
+    return {"rolling_law": law or "directional", "rolling_law_source": _source_of(settings, "rolling_law") if law else None}
+
+
 def _model(case, name: str, attempts: list[dict]) -> dict:
     """The model block of a case: the package's settings restated key by key, the moduli of its contact, the failure overlap of its tests,
     and the time step and the service interval of its runs. ``attempts`` are the final attempts of the case's runs."""
@@ -394,7 +451,7 @@ def _model(case, name: str, attempts: list[dict]) -> dict:
                                               for cls, v in fo["per_class"].items()],
                                 "source": fo["source"], "assumption": fo["assumption"]},
             "throw_mm": d["throw_m"] * 1e3, "open_side_mm": d["open_side_mm"], "nip_angle_deg": d["nip_angle_deg"],
-            **_feed_model(s, d), "time_step_s": dt_s, "service_interval_s": feed_every * dt_s}
+            **_feed_model(s, d), **_rolling_model(s, d), "time_step_s": dt_s, "service_interval_s": feed_every * dt_s}
 
 
 def _limits(case, product_settings, second_settings) -> list[dict]:
