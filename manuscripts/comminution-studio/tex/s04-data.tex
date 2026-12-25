@@ -407,14 +407,16 @@ printed energy, so the energy may be empty for that row only.
 
 \emph{The level of the printed energies.} The authors also publish the electrical quantities of every test, one reading a
 second~\cite{bortnowskielectric2026}. In all \jtElecN{} tests the active power of one phase is negative in every running second.
-Its size is $\jtElecSizeLo$ to $\jtElecSizeHi$ times the mean of the other two and the voltages are balanced, so its current clamp
-was mounted the other way round. The logged total subtracts it and is about one phase: the three phases together hold
-$\jtElecThree$ times as much. The energies the paper prints are $\jtElecPrinted$ times the integral of that total over the running
-time, with a coefficient of variation of $\jtElecPrintedCv\%$, and $\jtElecWholeLo$ to $\jtElecWholeHi$ times the integral of the three
-phases. The paper integrates the active power over the crushing interval and names no factor, so its energies do not follow
-from the record that is published, and which level is right cannot be read from it. The factor is nearly the same in every
-test. It therefore changes no comparison between methods, which are all fitted to the printed energies and scored on them. The
-joules per kilogram of these tests are a scale of their source, and this report compares them with no other jaw.
+Its size is $\jtElecSizeLo$ to $\jtElecSizeHi$ times the mean of the other two, the voltages are balanced and its reactive power also
+has the opposite sign, which is what a current clamp mounted the other way round gives. The logged total subtracts this phase and
+is about one phase: the sizes of the three together are $\jtElecThree$ times as much. The energies the paper prints, times the mass
+fed, are $\jtElecPrinted$ times the integral of that total over the running time, with a coefficient of variation of
+$\jtElecPrintedCv\%$, and $\jtElecWholeLo$ to $\jtElecWholeHi$ times the integral of the three phases ($\jtElecWholeCv\%$). The paper
+integrates the active power over the crushing interval, which is no longer than the run, and names no factor. Its energies are
+therefore above what the published record gives in either reading, and the record does not say why. Every method is fitted to the
+printed energies and scored on them, so the comparisons hold for that scale. A constant factor would leave them as they are; this
+one varies by a percent or two between tests, which can exchange methods that lie close together
+(Table~\ref{tab:jaw-energy-readings}). The joules per kilogram of these tests are a scale of their source, and this report compares them with no other jaw.
 
 \emph{Producer and consumers.} The producer is the committed table with its reader, which parses every value from text and
 never coerces one. The consumers are the study stage of the pipeline, the readiness document and the contract tests.

@@ -21,10 +21,13 @@ six mixtures (Bortnowski, Ozdoba and Krol 2026, [doi:10.3390/en19246055](https:/
 out of their fits by the authors; it enters no fold here and is predicted apart. Contract `jaw-test`.
 
 The specific energies are those the paper prints, and their level is not confirmed. The electrical record of the same tests
-([doi:10.5281/zenodo.21241160](https://doi.org/10.5281/zenodo.21241160)) has one phase with a negative active power in every
-running second, so its total is about one phase of three. The printed energies are 3.97 times that total (coefficient of variation
-1.3 percent) and 1.17 to 1.27 times what the three phases hold over the whole run, and the paper names no factor. The factor is
-nearly constant, so it changes no comparison between methods; the joules per kilogram should not be set beside another jaw's.
+([doi:10.5281/zenodo.21241160](https://doi.org/10.5281/zenodo.21241160)) has one phase with the signs of both its powers, active and
+reactive, opposite to those of the other two in every running second, so its total is about one phase of three. The printed energies are 3.97 times that total (coefficient of variation
+1.3 percent) and 1.17 to 1.27 times what the three phases hold over the whole run, and the paper names no factor. The methods
+are compared on the printed values. The factor is nearly constant, so it can only exchange methods that lie close together: with the energies
+read from the logged total or from the three phases, the line on the feed D80 still has the lowest error of the methods run, its interval
+against the training mean still contains zero, and the operator stays behind both, while the regression on the fines and coarse of the feed
+passes the mean on the three phases. The joules per kilogram should not be set beside another jaw's.
 
 ## Method
 

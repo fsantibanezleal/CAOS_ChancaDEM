@@ -529,7 +529,7 @@ $\jtLinkSdMadeLo$ to $\jtLinkSdMadeHi$. A whole test comes out finer or coarser 
 
 These data hold no repeat of a feed; a scale for its scatter comes from another laboratory. Ci\k{e}\.zkowski et
 al.~\cite{ciezkowski2026} crushed $\jtRepN$ portions of about $2$~kg of one dolomite, prepared at $16$ to $25$~mm, in a laboratory
-jaw with an outlet of $8.5$~mm, and print the sieve analysis of each. The figures here are computed from the ten printed rows,
+jaw with an outlet of $8.5$~mm, and print the sieve analysis of each. The figures here are computed from the ten printed tests,
 because the mean and the deviation columns of that table do not follow from them; the table is one series of five, which the
 authors call representative. The passing of a portion differs from the mean of the others
 by $\jtRepDev$ points on average over $\jtRepSieves$ sieves. The same measure, the training mean with one test out, is $\jtMeanOne$
@@ -608,8 +608,23 @@ zero: the operator is worse. The mean of the training tests ($\jtMeanOneEnergy$ 
 operator, ridge regression and partial least squares in both protocols. Only the line on the feed $D_{80}$ is below that mean in
 both. The differences are $\jtDeightyMeanEnerOneDiff$~J/kg ($\jtDeightyMeanEnerOneLo$ to $\jtDeightyMeanEnerOneHi$) and
 $\jtDeightyMeanEnerMixDiff$ ($\jtDeightyMeanEnerMixLo$ to $\jtDeightyMeanEnerMixHi$), and both intervals contain zero: these tests
-do not show that the feed predicts the energy. None of this rests on the level of the printed energies, which the electrical
-record of the same tests does not confirm (Section~\ref{sec:data-jaw-test}).
+do not show that the feed predicts the energy.
+
+These errors are read on the printed energies, whose level the electrical record of the same tests does not confirm
+(Section~\ref{sec:data-jaw-test}). Table~\ref{tab:jaw-energy-readings} therefore runs the methods again, in the same folds, on the
+energies of that record: the logged total and the three phases over the whole run, each scaled to the mean of the printed values.
+The conclusions hold in the three readings. In both protocols the line on the feed $D_{80}$ has the lowest error of the methods that
+were run, its interval against the training mean contains zero, and the operator stays behind both. The order of the others does not
+hold: the regression on the fines and coarse of the feed is behind the mean on the printed energies and ahead of it on the three
+phases. The pretrained model enters only the first reading, because its predictions are stored and not run here.
+
+\begin{table}[!t]
+\centering
+\caption{Mean absolute error of the specific energy (J/kg) over the folded jaw tests when the energy is read in three ways: as the paper prints it, from the logged total of the electrical record, and from its three phases. The last two are taken over the whole run and scaled to the mean of the printed values. Same methods and same folds; the pretrained model, whose predictions are stored, is left out.}
+\label{tab:jaw-energy-readings}
+\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/tab-jaw-energy-readings}}
+\end{table}
 
 \emph{The test left out.} Table~\ref{tab:jaw-left-out} and Figure~\ref{fig:jaw-left-out} give every method on the test its
 authors left out, predicted from the other $\jtN$. Its feed has $\jtLeftFine\%$ under $12.4$~mm, more than any folded test
