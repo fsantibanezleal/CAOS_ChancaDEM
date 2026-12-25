@@ -23,7 +23,7 @@ engine, for tests and notebooks).
 
 | Command | What it does |
 |---|---|
-| `run.py` or `run.py all` | the release bake: the 27 cases, the five HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains) |
+| `run.py` or `run.py all` | the release bake: the 27 cases, the five HP500 documents, the study of the open jaw tests, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains) |
 | `run.py <case>` | one case, for instance `run.py S01` |
 | `run.py readiness` | recompute `data/derived/readiness.json` from the catalog and the repository, no bake |
 | `run.py hp500` | the five HP500 documents |

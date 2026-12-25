@@ -168,6 +168,10 @@
 \newcommand{\jtRoughSieveLeft}{6.56}% methods[feed_operator_rough_sieves].left_out.error
 \newcommand{\jtShiftLo}{66}% least share of a common shift over operator and alternatives, percent
 \newcommand{\jtShiftHi}{71}% largest share of a common shift, percent
+\newcommand{\jtShiftMadeSets}{2{,}000}% sets of made errors, independent in each product class
+\newcommand{\jtShiftMadeMid}{59}% share of a common shift in those sets, percent, Mid
+\newcommand{\jtShiftMadeLo}{43}% share of a common shift in those sets, percent, Lo
+\newcommand{\jtShiftMadeHi}{72}% share of a common shift in those sets, percent, Hi
 \newcommand{\jtMeanGapOne}{0.42}% training-mean error minus the least, one_out
 \newcommand{\jtMeanGapMix}{0.56}% training-mean error minus the least, mixture_out
 \newcommand{\jtCmpProdOneBest}{ridge}% comparison.product.one_out.best_alternative
@@ -260,15 +264,58 @@
 \newcommand{\jtOpMeanMixDiff}{\ensuremath{-0.42}}% feed_operator minus mean, protocols.mixture_out.errors, mean paired difference Diff
 \newcommand{\jtOpMeanMixLo}{\ensuremath{-0.78}}% feed_operator minus mean, protocols.mixture_out.errors, mean paired difference Lo
 \newcommand{\jtOpMeanMixHi}{\ensuremath{-0.06}}% feed_operator minus mean, protocols.mixture_out.errors, mean paired difference Hi
+\newcommand{\jtSupMeanOneDiff}{\ensuremath{-0.44}}% feed_operator_superposition minus mean, protocols.one_out.errors, mean paired difference Diff
+\newcommand{\jtSupMeanOneLo}{\ensuremath{-0.74}}% feed_operator_superposition minus mean, protocols.one_out.errors, mean paired difference Lo
+\newcommand{\jtSupMeanOneHi}{\ensuremath{-0.13}}% feed_operator_superposition minus mean, protocols.one_out.errors, mean paired difference Hi
+\newcommand{\jtSupMeanMixDiff}{\ensuremath{-0.39}}% feed_operator_superposition minus mean, protocols.mixture_out.errors, mean paired difference Diff
+\newcommand{\jtSupMeanMixLo}{\ensuremath{-0.71}}% feed_operator_superposition minus mean, protocols.mixture_out.errors, mean paired difference Lo
+\newcommand{\jtSupMeanMixHi}{\ensuremath{-0.04}}% feed_operator_superposition minus mean, protocols.mixture_out.errors, mean paired difference Hi
+\newcommand{\jtRidgeMeanOneDiff}{\ensuremath{-0.42}}% ridge minus mean, protocols.one_out.errors, mean paired difference Diff
+\newcommand{\jtRidgeMeanOneLo}{\ensuremath{-0.88}}% ridge minus mean, protocols.one_out.errors, mean paired difference Lo
+\newcommand{\jtRidgeMeanOneHi}{\ensuremath{+0.08}}% ridge minus mean, protocols.one_out.errors, mean paired difference Hi
+\newcommand{\jtRidgeMeanMixDiff}{\ensuremath{-0.18}}% ridge minus mean, protocols.mixture_out.errors, mean paired difference Diff
+\newcommand{\jtRidgeMeanMixLo}{\ensuremath{-0.48}}% ridge minus mean, protocols.mixture_out.errors, mean paired difference Lo
+\newcommand{\jtRidgeMeanMixHi}{\ensuremath{+0.12}}% ridge minus mean, protocols.mixture_out.errors, mean paired difference Hi
+\newcommand{\jtTwoMeanOneDiff}{\ensuremath{-0.41}}% two_term_regression minus mean, protocols.one_out.errors, mean paired difference Diff
+\newcommand{\jtTwoMeanOneLo}{\ensuremath{-0.99}}% two_term_regression minus mean, protocols.one_out.errors, mean paired difference Lo
+\newcommand{\jtTwoMeanOneHi}{\ensuremath{+0.15}}% two_term_regression minus mean, protocols.one_out.errors, mean paired difference Hi
+\newcommand{\jtTwoMeanMixDiff}{\ensuremath{-0.56}}% two_term_regression minus mean, protocols.mixture_out.errors, mean paired difference Diff
+\newcommand{\jtTwoMeanMixLo}{\ensuremath{-1.13}}% two_term_regression minus mean, protocols.mixture_out.errors, mean paired difference Lo
+\newcommand{\jtTwoMeanMixHi}{\ensuremath{0.00}}% two_term_regression minus mean, protocols.mixture_out.errors, mean paired difference Hi
 \newcommand{\jtDeightyMeanEnerOneDiff}{\ensuremath{-17.0}}% d80_regression minus mean, energy.one_out.errors, mean paired difference Diff
 \newcommand{\jtDeightyMeanEnerOneLo}{\ensuremath{-48.4}}% d80_regression minus mean, energy.one_out.errors, mean paired difference Lo
 \newcommand{\jtDeightyMeanEnerOneHi}{\ensuremath{+16.4}}% d80_regression minus mean, energy.one_out.errors, mean paired difference Hi
 \newcommand{\jtDeightyMeanEnerMixDiff}{\ensuremath{-4.4}}% d80_regression minus mean, energy.mixture_out.errors, mean paired difference Diff
 \newcommand{\jtDeightyMeanEnerMixLo}{\ensuremath{-33.7}}% d80_regression minus mean, energy.mixture_out.errors, mean paired difference Lo
 \newcommand{\jtDeightyMeanEnerMixHi}{\ensuremath{+28.7}}% d80_regression minus mean, energy.mixture_out.errors, mean paired difference Hi
+\newcommand{\jtOpMeanMixByMixHi}{\ensuremath{+0.07}}% feed_operator minus mean, protocols.mixture_out.errors, upper end with mixtures resampled
+\newcommand{\jtSupOneLo}{\ensuremath{-0.215}}% feed_operator_superposition minus feed_operator, protocols.one_out.errors, paired interval Lo
+\newcommand{\jtSupOneHi}{\ensuremath{+0.149}}% feed_operator_superposition minus feed_operator, protocols.one_out.errors, paired interval Hi
+\newcommand{\jtSupMixLo}{\ensuremath{-0.087}}% feed_operator_superposition minus feed_operator, protocols.mixture_out.errors, paired interval Lo
+\newcommand{\jtSupMixHi}{\ensuremath{+0.157}}% feed_operator_superposition minus feed_operator, protocols.mixture_out.errors, paired interval Hi
+\newcommand{\jtRoughFeedOneLo}{\ensuremath{-0.257}}% feed_operator_rough_feed minus feed_operator, protocols.one_out.errors, paired interval Lo
+\newcommand{\jtRoughFeedOneHi}{\ensuremath{+0.331}}% feed_operator_rough_feed minus feed_operator, protocols.one_out.errors, paired interval Hi
+\newcommand{\jtRoughFeedMixLo}{\ensuremath{-0.025}}% feed_operator_rough_feed minus feed_operator, protocols.mixture_out.errors, paired interval Lo
+\newcommand{\jtRoughFeedMixHi}{\ensuremath{+1.286}}% feed_operator_rough_feed minus feed_operator, protocols.mixture_out.errors, paired interval Hi
+\newcommand{\jtRoughSieveOneLo}{\ensuremath{-0.156}}% feed_operator_rough_sieves minus feed_operator, protocols.one_out.errors, paired interval Lo
+\newcommand{\jtRoughSieveOneHi}{\ensuremath{+0.166}}% feed_operator_rough_sieves minus feed_operator, protocols.one_out.errors, paired interval Hi
+\newcommand{\jtRoughSieveMixLo}{\ensuremath{-0.023}}% feed_operator_rough_sieves minus feed_operator, protocols.mixture_out.errors, paired interval Lo
+\newcommand{\jtRoughSieveMixHi}{\ensuremath{+0.240}}% feed_operator_rough_sieves minus feed_operator, protocols.mixture_out.errors, paired interval Hi
+\newcommand{\jtRepN}{10}% jaw-repeats-dolomite.csv, repeats
+\newcommand{\jtRepSieves}{7}% jaw-repeats-dolomite.csv, sieves with a passing below 100 percent
+\newcommand{\jtRepDev}{1.01}% jaw-repeats-dolomite.csv, mean absolute difference of a repeat from the mean of the others, points
+\newcommand{\jtRepAt}{39}% jaw-repeats-dolomite.csv, mean passing at the sieve nearest the passing of the jaw tests at 1 mm
+\newcommand{\jtRepSd}{1.5}% jaw-repeats-dolomite.csv, standard deviation of the passing at that sieve, points
+\newcommand{\jtMassFedLo}{19}% jaw-tests.csv, least mass fed in a folded test, kg
+\newcommand{\jtMassFedHi}{42}% jaw-tests.csv, largest mass fed in a folded test, kg
+\newcommand{\jtMassSievedLo}{0.36}% jaw-tests.csv, least mass sieved in a folded test, kg
+\newcommand{\jtMassSievedHi}{0.82}% jaw-tests.csv, largest mass sieved in a folded test, kg
 \newcommand{\jtPbSdOne}{1.3}% population_balance one_out predictions at 1 mm, standard deviation over the tests
 \newcommand{\jtPbSdFour}{1.0}% the same at 4 mm
 \newcommand{\jtPbKtwo}{24}% population_balance left_out.choices, K2 [mm]
+\newcommand{\jtPbAgain}{99}% the same setting, chance that a particle of the lower limit of those classes is broken again, percent
+\newcommand{\jtPbKtwoLo}{9}% population_balance, least K2 over the folds of both protocols [mm]
+\newcommand{\jtPbKtwoHi}{70}% population_balance, largest K2 over the folds of both protocols [mm]
 \newcommand{\jtPbSameN}{six}% feed classes whose product alone is within 0.5 points of the coarsest one's at every sieve
 \newcommand{\jtPbSameFrom}{16}% lower limit of the finest of those classes [mm]
 \newcommand{\jtPbAloneFine}{25}% passing at 1 mm of the product of the finest class alone
@@ -280,4 +327,5 @@
 \newcommand{\jtGainLeastPct}{18}% the same, percent of the best alternative
 \newcommand{\jtGainLikely}{0.59}% the gain found in four studies of five, points
 \newcommand{\jtGainLikelyPct}{26}% the same, percent of the best alternative
-\newcommand{\jtTestsNeeded}{150}% tests for a gain of the rule's threshold to be found in four studies of five, rounded up to ten
+\newcommand{\jtTestsNeeded}{150}% tests whose interval clears zero in four studies of five for a true gain of the rule's threshold, rounded up to ten
+\newcommand{\jtGainBothPct}{13}% true gain at which both clauses of one test out hold in four studies of five with that many tests, percent

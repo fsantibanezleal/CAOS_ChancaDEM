@@ -84,29 +84,32 @@ general model over simpler ones: with one test out its error equals ridge regres
 numbers of the feed has the lower mean error, by $\jtCmpProdMixDiff$ points with an interval that contains zero
 ($\jtCmpProdMixLo$ to $\jtCmpProdMixHi$), and the ablation without the second-order term is as good. The second-order term may be
 zero, or it may be there and too small for these data to see; the check on made products
-(Section~\ref{sec:protocol-jaw-tests}) says the second reading cannot be excluded, because the rule would have turned down even a
-model without error.
+(Section~\ref{sec:protocol-jaw-tests}) says the second reading cannot be excluded, because on those \jtMadeAll{} sets the rule
+turned down even the known product.
 
 The scatter sets the limit. The standard deviation of the passing at $1$~mm about the mean of its mixture is $\jtWithinOne$
 points, against $\jtAllSdOne$ over all tests, and at $4$~mm $\jtWithinFour$ against $\jtAllSdFour$. A mixture is a family of
 feeds and not one feed, so this scatter mixes the effect of the feeds inside a mixture with what a repeat of one test would
 differ by; the data hold no repeat (the closest two feeds differ by $\jtClosestFeed$ points), and nothing here separates the
-two. The residual of a method is mostly a shift of the whole curve of a test, and the data used here do not say what causes it. Against a
-margin of $\jtMargin$ points that the rule asks for, the interval of the paired difference with one test out has a half width
-of $\jtHalfWidth$ points.
+two. Repeats of one dolomite in another laboratory jaw differ from the mean of the others by $\jtRepDev$ points
+(Section~\ref{sec:results-jaw-tests}), less than half of the error of the best method here. If the granite repeated as well as
+that, most of the error would be open to a better model or a better description of the feed; its larger pieces and small product
+samples make a larger scatter likely, and only repeats in this jaw would tell. Against a margin of $\jtMargin$ points that the rule asks for, the interval of the
+paired difference with one test out has a half width of $\jtHalfWidth$ points.
 
-Three kinds of test would decide it. Repeats of a few feeds would measure the scatter at a fixed feed, and so say how much of the
-common shift no model of the feed can reach. Tests at the ends of the feed space, such as binary mixtures of the finest and the
-coarsest classes at set ratios, are where superposition and an interaction predict products that differ most. And more tests
-would narrow the interval of the paired difference: with the scatter seen here, a gain of $\jtMinGain\%$ would be found in four
-studies of five with about $\jtTestsNeeded$ tests, against the $\jtN$ of this set. A new set should be held to the same rule,
-unchanged, and be planned with that number in view.
+Three kinds of test would help to decide it. Repeats of a few feeds would measure the scatter at a fixed feed, which no model of the
+feed can remove. Binary mixtures of the finest and the coarsest classes at set ratios are a natural place to look for a departure
+from superposition; other mixtures were not compared. And more tests would narrow the interval of the paired difference: with the
+scatter seen here it would clear zero for a true gain of $\jtMinGain\%$ in four studies of five with about $\jtTestsNeeded$ tests,
+against the $\jtN$ of this set. The first clause, which asks that the observed gain reach $\jtMinGain\%$, would still fail in about
+half of those studies, however many the tests; with $\jtTestsNeeded$ tests both clauses hold in four studies of five when the true
+gain is about $\jtGainBothPct\%$. A new set should be held to the same rule, unchanged, and be planned with both in view.
 
 For the product, the study gives no reason to replace the population balance's superposition with a feed-dependent operator. It
 does show a limit of the engine as it is fitted here. One setting of classification and breakage for every feed is not shown to be
-better than the mean of the tests; above $K_2$ it forgets the size of a parent, so little but the finest share of the feed moves
+better than the mean of the tests; above about $\jtPbSameFrom$~mm it forgets the size of a parent, so little but the finest share of the feed moves
 its product. What would let the engine tell the coarse shares apart, a classification or a breakage function that
-depends on the size of the parent beyond $K_2$ or on the feed, is a question about its form and not about the number of tests; it
+depends on the size of the parent in that range or on the feed, is a question about its form and not about the number of tests; it
 is not answered here, and it says nothing against the engine calibrated feed by feed.
 
 \subsection{The laboratory jaw: what the two methods reproduce and what they do not}\label{sec:disc-dem}

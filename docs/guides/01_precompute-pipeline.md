@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.10.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.11.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
@@ -18,7 +18,7 @@ environments are directory junctions into the venvs root; the scripts do not car
 ## The bake
 
 ```bash
-./scripts/precompute.sh                 # all: the 27 cases, the five HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains)
+./scripts/precompute.sh                 # all: the 27 cases, the five HP500 documents, the study of the open jaw tests, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains)
 ./scripts/precompute.sh S01             # one case
 ./scripts/precompute.sh S01 --output build/smoke   # into a sandbox; tests and smoke runs must pass --output
 ./scripts/precompute.sh readiness       # recompute data/derived/readiness.json from the catalog, no bake

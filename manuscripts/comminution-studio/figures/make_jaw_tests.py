@@ -7,6 +7,9 @@ Reads (nothing else):
   data/derived/jaw-tests/study.json           the tests, both hold-out protocols, every method's predictions, errors and
                                               choices, the comparison, the rule and the outcome (each macro names its key)
   data/examples/jaw-tests-tabpfn.json         the name, the weight hash and the licence of the stored predictions
+  data/examples/jaw-tests.csv                 the masses fed and sieved per test
+  manuscripts/.../data/jaw-repeats-dolomite.csv   ten repeats of one feed in another laboratory jaw (Table 2 of Ciezkowski
+                                              et al. 2026, CC BY 4.0): mass share per product class, in percent
   docs/contracts/catalog.md and the three jaw schema files   the catalog rows and the field tables (through make_tables)
 
 Writes:
@@ -20,6 +23,7 @@ Run:  python manuscripts/comminution-studio/figures/make_jaw_tests.py     (any w
 """
 from __future__ import annotations
 
+import csv
 import json
 import sys
 from functools import partial
@@ -37,12 +41,14 @@ ROOT = HERE.parents[2]
 sys.path[:0] = [str(HERE), str(ROOT / "data-pipeline")]
 
 import make_tables as mt  # noqa: E402
-from pipeline.jawtests import check, methods  # noqa: E402
+from pipeline.jawtests import check, methods, tests as jaw  # noqa: E402
 
 write = partial(mt.write, by="make_jaw_tests.py")
 
 DOC = ROOT / "data" / "derived" / "jaw-tests" / "study.json"
 STORED = ROOT / "data" / "examples" / "jaw-tests-tabpfn.json"
+REPEATS = HERE.parent / "data" / "jaw-repeats-dolomite.csv"
+SETS, SEED = 2000, 20261225   # the sets of made errors behind the share a common shift reaches without a common cause
 CONTRACTS = ("jaw-test", "jaw-tests-external", "jaw-tests-study")
 INK, GRID = "#1a1a2e", "#d8d8e0"
 BLUE, ORANGE, GREEN, PURPLE, RED, GREY = "#1b6ca8", "#e07a3f", "#3fa34d", "#7b4fa0", "#b23a48", "#8c8c9a"
@@ -84,10 +90,30 @@ def _residual(doc: dict, mid: str, protocol: str = "one_out") -> np.ndarray:
     return np.array(_methods(doc)[mid]["protocols"][protocol]["predictions"]) - P
 
 
+def _shift(r: np.ndarray) -> float:
+    return float(r.shape[1] * np.sum(r.mean(axis=1) ** 2) / np.sum(r ** 2))
+
+
 def shift_share(doc: dict, mid: str) -> float:
     """The share of a method's squared residuals (one test out) that one shift of all the sieves of a test accounts for."""
-    r = _residual(doc, mid)
-    return float(r.shape[1] * np.sum(r.mean(axis=1) ** 2) / np.sum(r ** 2))
+    return _shift(_residual(doc, mid))
+
+
+def shift_without_a_cause(doc: dict, mid: str) -> np.ndarray:
+    """The share a common shift reaches when nothing is common to a test: errors drawn independently in each product class,
+    with the spread of the method's residuals in that class, closed to the mass of the product and added up to a cumulative
+    curve, which carries the error of a class to every coarser sieve. One share per made set of as many tests."""
+    P = np.array([t["passing"] for t in doc["tests"]])
+    n = len(P)
+    spread = np.diff(_residual(doc, mid), axis=1, prepend=0.0, append=0.0).std(axis=0, ddof=1)
+    mass = np.diff(P, axis=1, prepend=0.0, append=100.0).mean(axis=0) / 100
+    rng = np.random.default_rng(SEED)
+    shares = []
+    for _ in range(SETS):
+        e = spread * rng.normal(size=(n, len(spread)))
+        e -= e.sum(axis=1, keepdims=True) * mass
+        shares.append(_shift(np.cumsum(e, axis=1)[:, :-1]))
+    return np.array(shares)
 
 
 def within_mixture_sd(doc: dict, column: int) -> float:
@@ -107,14 +133,60 @@ def paired(doc: dict, first: str, second: str, protocol: str, quantity: str = "p
     return float((a - b).mean()), check.interval(a - b, None, boot["resamples"], boot["seed"], boot["percentiles"])
 
 
+ABLATIONS = (("jtSup", "feed_operator_superposition"), ("jtRoughFeed", "feed_operator_rough_feed"),
+             ("jtRoughSieve", "feed_operator_rough_sieves"))
+
+
+def _ablation_macros(m: list[str], doc: dict) -> None:
+    """The paired interval of each ablation against the full operator. The text says that every one contains zero."""
+    for base, mid in ABLATIONS:
+        for p, stem in PROTO.items():
+            _, (lo, hi) = paired(doc, mid, "feed_operator", p)
+            if not lo < 0 < hi:
+                raise SystemExit(f"{mid}, {p}: the text says every paired interval of an ablation contains zero; this one is {lo:.3f} to {hi:.3f}")
+            for end, v in (("Lo", lo), ("Hi", hi)):
+                _mac(m, f"{base}{stem}{end}", _signed(v, 3), f"{mid} minus feed_operator, protocols.{p}.errors, paired interval {end}")
+
+
+def _repeat_macros(m: list[str], doc: dict) -> None:
+    """What ten repeats of one feed differ by in another laboratory jaw, in the measure of the error of the methods (the mean
+    absolute difference from the mean of the others), and the masses behind one test of the study."""
+    with REPEATS.open(encoding="utf-8", newline="") as f:
+        shares = np.array([[float(v) for k, v in row.items() if k != "repeat"] for row in csv.DictReader(f)])
+    if shares.shape != (10, 8) or np.abs(shares.sum(axis=1) - 100).max() > 0.05:
+        raise SystemExit(f"{REPEATS.name}: ten repeats of eight classes that add up to 100 are expected")
+    C = np.cumsum(shares, axis=1)[:, :-1]
+    dev = np.mean([np.abs(C[i] - np.delete(C, i, axis=0).mean(axis=0)).mean() for i in range(len(C))])
+    at = int(np.argmin(np.abs(C.mean(axis=0) - np.array([t["passing"] for t in doc["tests"]]).mean(axis=0)[doc["sieves_mm"].index(1.0)])))
+    _mac(m, "jtRepN", len(C), "jaw-repeats-dolomite.csv, repeats")
+    _mac(m, "jtRepSieves", C.shape[1], "jaw-repeats-dolomite.csv, sieves with a passing below 100 percent")
+    _mac(m, "jtRepDev", f"{dev:.2f}", "jaw-repeats-dolomite.csv, mean absolute difference of a repeat from the mean of the others, points")
+    _mac(m, "jtRepAt", f"{C.mean(axis=0)[at]:.0f}", "jaw-repeats-dolomite.csv, mean passing at the sieve nearest the passing of the jaw tests at 1 mm")
+    _mac(m, "jtRepSd", f"{C.std(axis=0, ddof=1)[at]:.1f}", "jaw-repeats-dolomite.csv, standard deviation of the passing at that sieve, points")
+    folded = [t for t in jaw.read_tests().accepted if t.test != jaw.LEFT_OUT]
+    fed, sieved = [np.array([sum(getattr(t, k)) for t in folded]) for k in ("feed_kg", "product_g")]
+    for name, v, nd in (("Fed", fed, 0), ("Sieved", sieved / 1000, 2)):
+        _mac(m, f"jtMass{name}Lo", f"{v.min():.{nd}f}", f"jaw-tests.csv, least mass {name.lower()} in a folded test, kg")
+        _mac(m, f"jtMass{name}Hi", f"{v.max():.{nd}f}", f"jaw-tests.csv, largest mass {name.lower()} in a folded test, kg")
+
+
 def _paired_macros(m: list[str], doc: dict) -> None:
     for base, first, second, quantity, nd in (("jtPbMean", "population_balance", "mean", "protocols", 2),
                                               ("jtOpMean", "feed_operator", "mean", "protocols", 2),
+                                              ("jtSupMean", "feed_operator_superposition", "mean", "protocols", 2),
+                                              ("jtRidgeMean", "ridge", "mean", "protocols", 2),
+                                              ("jtTwoMean", "two_term_regression", "mean", "protocols", 2),
                                               ("jtDeightyMeanEner", "d80_regression", "mean", "energy", 1)):
         for p, stem in PROTO.items():
             d, (lo, hi) = paired(doc, first, second, p, quantity)
             for end, v in (("Diff", d), ("Lo", lo), ("Hi", hi)):
                 _mac(m, f"{base}{stem}{end}", _signed(v, nd), f"{first} minus {second}, {quantity}.{p}.errors, mean paired difference {end}")
+    e, mean = (np.array(_methods(doc)[i]["protocols"]["mixture_out"]["errors"]) for i in ("feed_operator", "mean"))
+    boot = doc["bootstrap"]
+    by = check.interval(e - mean, [t["mixture"] for t in doc["tests"]], boot["resamples"], boot["seed"], boot["percentiles"])
+    if not by[1] > 0:
+        raise SystemExit("the text says the operator's interval against the mean contains zero with whole mixtures resampled")
+    _mac(m, "jtOpMeanMixByMixHi", _signed(by[1], 2), "feed_operator minus mean, protocols.mixture_out.errors, upper end with mixtures resampled")
 
 
 def _population_balance_macros(m: list[str], doc: dict, at1: int, at4: int) -> None:
@@ -134,7 +206,24 @@ def _population_balance_macros(m: list[str], doc: dict, at1: int, at4: int) -> N
     same = [i for i in range(len(alone)) if np.abs(alone[i] - alone[-1]).max() < 0.5]
     if same != list(range(same[0], len(alone))):
         raise SystemExit("the classes whose product equals that of the coarsest are not the coarsest ones: read the text again")
-    _mac(m, "jtPbKtwo", f"{np.exp(model.h[0]) * (1.05 + np.exp(model.h[1])):.0f}", "population_balance left_out.choices, K2 [mm]")
+    size = doc["feed_classes"][same[0] - 1]["upper_limit_mm"]
+
+    def limits(h: np.ndarray) -> tuple[float, float]:
+        k1 = float(np.exp(h[0]))
+        return k1, k1 * (1.05 + float(np.exp(h[1])))
+
+    k1, k2 = limits(model.h)
+    again = 1 - ((k2 - size) / (k2 - k1)) ** float(np.exp(model.h[2])) if k1 < size < k2 else float(size >= k2)
+    _mac(m, "jtPbKtwo", f"{k2:.0f}", "population_balance left_out.choices, K2 [mm]")
+    _mac(m, "jtPbAgain", f"{100 * again:.0f}", "the same setting, chance that a particle of the lower limit of those classes is broken again, percent")
+    folds = [setting(c) for p in PROTO for c in block["protocols"][p]["choices"]]
+    over = [limits(h)[1] for h in folds]
+    _mac(m, "jtPbKtwoLo", f"{min(over):.0f}", "population_balance, least K2 over the folds of both protocols [mm]")
+    _mac(m, "jtPbKtwoHi", f"{max(over):.0f}", "population_balance, largest K2 over the folds of both protocols [mm]")
+    for h in folds:
+        q = model.predict(np.eye(len(doc["feed_classes"])), h)
+        if max(np.abs(q[i] - q[-1]).max() for i in same) >= 0.5:
+            raise SystemExit("the text says that in every fold at least the same classes give one product")
     _mac(m, "jtPbSameN", mt._count_word(len(same)), "feed classes whose product alone is within 0.5 points of the coarsest one's at every sieve")
     _mac(m, "jtPbSameFrom", f"{doc['feed_classes'][same[0] - 1]['upper_limit_mm']:g}", "lower limit of the finest of those classes [mm]")
     for stem, i in (("Fine", 0), ("Coarse", len(alone) - 1)):
@@ -157,8 +246,11 @@ def _power_macros(m: list[str], doc: dict) -> None:
                           ("Likely", 2.80, "the gain found in four studies of five")):
         _mac(m, f"jtGain{stem}", f"{z * se:.2f}", f"{what}, points")
         _mac(m, f"jtGain{stem}Pct", f"{100 * z * se / c['best_error']:.0f}", "the same, percent of the best alternative")
-    _mac(m, "jtTestsNeeded", f"{int(np.ceil((2.80 * sd / asked) ** 2 / 10) * 10)}",
-         "tests for a gain of the rule's threshold to be found in four studies of five, rounded up to ten")
+    needed = int(np.ceil((2.80 * sd / asked) ** 2 / 10) * 10)
+    _mac(m, "jtTestsNeeded", needed, "tests whose interval clears zero in four studies of five for a true gain of the rule's threshold, rounded up to ten")
+    # the first clause asks for an observed gain, so a true gain of the threshold itself passes it half of the time
+    both = doc["rule"]["clauses"][0]["threshold"] + 0.8416 * sd / np.sqrt(needed) / c["best_error"]
+    _mac(m, "jtGainBothPct", f"{100 * both:.0f}", "true gain at which both clauses of one test out hold in four studies of five with that many tests, percent")
 
 
 def numbers(doc: dict, stored: dict) -> list[str]:
@@ -225,6 +317,13 @@ def numbers(doc: dict, stored: dict) -> list[str]:
     shares = [shift_share(doc, x["id"]) for x in doc["methods"] if x["role"] != "ablation"]
     _mac(m, "jtShiftLo", f"{100 * min(shares):.0f}", "least share of a common shift over operator and alternatives, percent")
     _mac(m, "jtShiftHi", f"{100 * max(shares):.0f}", "largest share of a common shift, percent")
+    made = shift_without_a_cause(doc, "feed_operator")
+    lo, mid, hi = np.percentile(made, [2.5, 50, 97.5])
+    if not lo < shift_share(doc, "feed_operator") < hi:
+        raise SystemExit(f"the text says the common shift of the operator lies inside the range of made errors, {lo:.2f} to {hi:.2f}")
+    _mac(m, "jtShiftMadeSets", f"{SETS:,}".replace(",", "{,}"), "sets of made errors, independent in each product class")
+    for end, v in (("Mid", mid), ("Lo", lo), ("Hi", hi)):
+        _mac(m, f"jtShiftMade{end}", f"{100 * v:.0f}", f"share of a common shift in those sets, percent, {end}")
     for p, stem in PROTO.items():
         errs = {x["id"]: x["protocols"][p]["mean_error"] for x in doc["methods"] if x["role"] != "ablation"}
         _mac(m, f"jtMeanGap{stem}", f"{errs['mean'] - min(errs.values()):.2f}", f"training-mean error minus the least, {p}")
@@ -282,6 +381,8 @@ def numbers(doc: dict, stored: dict) -> list[str]:
     _mac(m, "jtGpAtBound", sum(1 for c in gp if c["parameters"]["log_length"] > SEARCH_BOUND - 0.01),
          "gaussian process one_out folds whose length is at the bound of the search")
     _paired_macros(m, doc)
+    _ablation_macros(m, doc)
+    _repeat_macros(m, doc)
     _population_balance_macros(m, doc, at1, at4)
     _power_macros(m, doc)
     return m

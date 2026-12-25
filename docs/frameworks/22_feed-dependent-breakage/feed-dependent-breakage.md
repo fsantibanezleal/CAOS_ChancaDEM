@@ -92,15 +92,18 @@ What it does not say: that breakage ignores the feed. On products made from a kn
 that obey superposition and in two of four with an interaction, yet against the noisy product it is the closest in one of four
 of each. By the rule, none of the eight sets would have been accepted, and neither would the known product itself, a model without
 error: its gain reaches 10 percent in four sets and its interval contains zero in all eight. The real tests scatter more than the
-made ones. With their paired differences, a gain of about 0.41 points (18 percent) is the least whose interval clears zero, and a
-gain of 10 percent would need about 150 tests to be found four times in five. So *not accepted* says that these tests do not show
-a gain, not that there is none.
+made ones. With their paired differences, a gain of about 0.41 points (18 percent) is the least whose interval clears zero. With
+about 150 tests the interval would clear zero four times in five for a true gain of 10 percent, but clause (a) asks that the
+observed gain reach 10 percent and would still fail half of the time; both would hold four times in five for a true gain of about
+13 percent. So *not accepted* says that these tests do not show a gain, not that there is none.
 
 What it does say about the feed: against the mean of the training tests, a pair the rule does not read, the operator is lower by
-0.42 points in both protocols and both intervals exclude zero (-0.80 to -0.03 and -0.78 to -0.06). The feed informs the product;
-the simple regressions already use it. The population balance is not shown to differ from that mean (+0.16, -0.13 to 0.44): with
-one setting for every feed it gives the six classes above 16 mm the same product, because above K2 (24 mm in the fit) every
-particle is broken again and breakage has the same shape at every size.
+0.42 points in both protocols and both intervals exclude zero (-0.80 to -0.03 and -0.78 to -0.06; with whole mixtures resampled
+the second reaches +0.07). The feed informs the product. Superposition alone shows the same (-0.44, -0.74 to -0.13), so it is no
+evidence of an interaction, and ridge and the two-term regression reach the same mean error with one test out, though their own
+intervals against that mean contain zero. The population balance is not shown to differ from that mean (+0.16, -0.13 to 0.44):
+with one setting for every feed it gives the six classes above 16 mm the same product, because nearly every particle above that
+size is broken again and breakage has the same shape at every size. K2 itself is weakly fixed, 9 to 70 mm over the folds.
 
 ## Where it runs
 
@@ -119,7 +122,13 @@ contracts, the errors the authors print, the study rebuilt from its stored choic
 
 It is not a method the workbench offers, nor an input of the engine: the product keeps the superposition of its population
 balance. It is one rock, one machine and one setting. The data hold no repeat of a feed, so the part of the error that no model
-of the feed could remove is not known.
+of the feed could remove is not known. A scale for it comes from another laboratory: ten portions of one dolomite (about 2 kg each,
+16 to 25 mm, outlet 8.5 mm) differ from the mean of the others by 1.01 points on average, against 2.70 for these tests and 2.28 for
+the best methods. The granite tests hold larger pieces and a sieved sample of 0.36 to 0.82 kg, so their own repeats may differ more.
+
+One shift of the whole curve holds 69 percent of the operator's squared residual. That is no sign of a cause common to a test: a
+cumulative curve carries the error of one size class to every coarser sieve, and errors independent in each class give 43 to 72
+percent.
 
 ## References
 
@@ -127,4 +136,5 @@ The papers named above, and: Whiten 1972 for the population balance; Rasmussen a
 Nelder and Mead 1965 ([doi:10.1093/comjnl/7.4.308](https://doi.org/10.1093/comjnl/7.4.308)); Hoerl and Kennard 1970
 ([doi:10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634)); Wold, Sjostrom and Eriksson 2001
 ([doi:10.1016/S0169-7439(01)00155-1](https://doi.org/10.1016/S0169-7439%2801%2900155-1)); Hollmann et al. 2025
-([doi:10.1038/s41586-024-08328-6](https://doi.org/10.1038/s41586-024-08328-6)).
+([doi:10.1038/s41586-024-08328-6](https://doi.org/10.1038/s41586-024-08328-6)); Ciezkowski, Stankiewicz, Bak, Chilinski and
+Caban 2026 for the ten repeats ([doi:10.3390/ma19112366](https://doi.org/10.3390/ma19112366), Table 2).

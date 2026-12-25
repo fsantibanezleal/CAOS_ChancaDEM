@@ -67,6 +67,19 @@ weights of Prior Labs, under the Prior Labs License 1.1 (http://priorlabs.ai/tab
 source of that model are in this repository or in the app; the predictions are a stored input, and no model of the product
 is trained on them.
 
+### Real data: ten repeats of one feed in another laboratory jaw (CC BY 4.0)
+
+The technical report and the lesson on the feed-dependent operator use ten sieve analyses of one dolomite, crushed in portions
+of about 2 kg at one outlet, as a scale for the scatter between repeats. They are Table 2 (p. 11) of:
+
+> Ciężkowski, P.; Stankiewicz, J.; Bąk, S.; Chiliński, B.; Caban, J. Analysis of the Influence of the Outlet Slot on the
+> Distribution of the Product as a Method of Assessing the Quality of Jaw Crusher Operation. *Materials* 2026, 19(11), 2366.
+> https://doi.org/10.3390/ma19112366
+
+The article is under CC BY 4.0. The ten columns of the table were transposed into rows, in
+`manuscripts/comminution-studio/data/jaw-repeats-dolomite.csv` and in one cell of the lesson; no value was changed. No
+endorsement by the authors or the publisher is implied.
+
 ### Own work (MIT)
 
 The synthetic cases, the Latin-hypercube sweeps of the engine and the learned models trained on the engine (a
