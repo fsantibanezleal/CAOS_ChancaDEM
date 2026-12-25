@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CaseIndex, DemRun, Readiness, ReadinessEntry } from '../lib/contract.types';
 import { resetReadiness } from '../readiness/readiness';
-import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadDemSeedReplicates, DEM_SEED_REPLICATES_PATH, loadHp500Loo, loadHp500Subspace, loadModelMetrics, loadSurrogate } from './artifacts';
+import { ArtifactError, ArtifactUnavailable, getJSON, loadAnomaly, loadDemFrames, loadDemRun, loadDemSeedReplicates, DEM_SEED_REPLICATES_PATH, loadHp500Loo, loadHp500Subspace, loadJawTestsStudy, JAW_TESTS_STUDY_PATH, loadModelMetrics, loadSurrogate } from './artifacts';
 
 // the product version, read from VERSION like the build does, never written here
 const VERSION = readFileSync(new URL('../../../VERSION', import.meta.url), 'utf8').trim();
@@ -104,6 +104,26 @@ describe('the Gap A document', () => {
   it('reads the document the index declares', async () => {
     host({ 'readiness.json': readiness(row('hp500-subspace', 'provider')), 'hp500/subspace.json': { schema: 'chancadem.hp500.subspace/v2' } });
     await expect(loadHp500Subspace(index(['hp500/subspace.json']))).resolves.toMatchObject({ schema: 'chancadem.hp500.subspace/v2' });
+  });
+});
+
+describe('the jaw-test study document', () => {
+  it('adversarial: jaw-tests/study.json is never asked for when the index does not declare it or the readiness marks it missing, and carries the reason', async () => {
+    expect(JAW_TESTS_STUDY_PATH).toBe('jaw-tests/study.json');
+    const asked = host({ 'readiness.json': readiness(row('jaw-tests-study', 'provider')), 'jaw-tests/study.json': { schema: 'chancadem.jaw-tests.study/v1' } });
+    const undeclared = await loadJawTestsStudy(index([])).catch((x: unknown) => x);
+    expect(undeclared).toBeInstanceOf(ArtifactUnavailable);
+    expect((undeclared as ArtifactUnavailable).reason.en).toMatch(/jaw-tests\/study\.json is not available yet/);
+    expect(asked.some((u) => u.includes('jaw-tests/study.json'))).toBe(false);
+    const askedMissing = host({ 'readiness.json': readiness(row('jaw-tests-study', 'missing', { en: 'not baked', es: 'no generado' })), 'jaw-tests/study.json': { schema: 'x' } });
+    const missing = await loadJawTestsStudy(index(['jaw-tests/study.json'])).catch((x: unknown) => x);
+    expect((missing as ArtifactUnavailable).reason.en).toContain('not baked');
+    expect((missing as ArtifactUnavailable).reason.es).toContain('no generado');
+    expect(askedMissing.some((u) => u.includes('jaw-tests/study.json'))).toBe(false);
+  });
+  it('reads the document the index declares, also when its row is partial', async () => {
+    host({ 'readiness.json': readiness(row('jaw-tests-study', 'partial', { en: 'one method absent', es: 'falta un método' })), 'jaw-tests/study.json': { schema: 'chancadem.jaw-tests.study/v1' } });
+    await expect(loadJawTestsStudy(index(['jaw-tests/study.json']))).resolves.toMatchObject({ schema: 'chancadem.jaw-tests.study/v1' });
   });
 });
 

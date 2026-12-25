@@ -2,7 +2,7 @@
 // ?v=VERSION so a new release never reads an old cached file, and must answer JSON: a static host answering a
 // missing file with its HTML page would otherwise parse as an error far from the cause (failure classes 2, 9).
 import { useEffect, useState } from 'react';
-import type { AnomalyModel, CaseIndex, CaseManifest, DemHistoryMatch, DemRun, DemSeedReplicates, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, Hp500Subspace, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
+import type { AnomalyModel, CaseIndex, CaseManifest, DemHistoryMatch, DemRun, DemSeedReplicates, Hp500Backbone, Hp500Comparison, Hp500CrusherBayes, Hp500Loo, Hp500Subspace, JawTestsStudy, ModelMetrics, SurrogateModel, Text, Trace } from '../lib/contract.types';
 import { loadReadiness, modelAnswers, rowUnavailable, unavailableRow } from '../readiness/readiness';
 import { decodeFrames, type DemFrames, type DemReplay } from '../views/demModel';
 
@@ -104,6 +104,7 @@ export const HP500_CRUSHERBAYES_PATH = 'hp500/crusherbayes.json';
 export const HP500_BACKBONE_PATH = 'hp500/backbone.json';
 export const HP500_COMPARISON_PATH = 'hp500/comparison.json';
 export const HP500_SUBSPACE_PATH = 'hp500/subspace.json';
+export const JAW_TESTS_STUDY_PATH = 'jaw-tests/study.json';
 export const METRICS_PATH = 'model-metrics.json';
 export const DEM_RUN_PATH = 'dem/jaw-lab.json';
 export const DEM_HISTORY_MATCH_PATH = 'dem/history-match.json';
@@ -120,6 +121,8 @@ export const loadHp500CrusherBayes = (index: CaseIndex, signal?: AbortSignal) =>
 export const loadHp500Comparison = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<Hp500Comparison>(index, HP500_COMPARISON_PATH, 'hp500-comparison', signal);
 /** Three held-out predictors against the setting-only line, with the verdicts of the rules written before the run (catalog row hp500-subspace). */
 export const loadHp500Subspace = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<Hp500Subspace>(index, HP500_SUBSPACE_PATH, 'hp500-subspace', signal);
+/** The hold-out study of the open jaw tests with a varied feed (catalog row jaw-tests-study); a `partial` row still loads and the section shows its reason. */
+export const loadJawTestsStudy = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<JawTestsStudy>(index, JAW_TESTS_STUDY_PATH, 'jaw-tests-study', signal);
 /** The calibrated engine on each of the ten HP500 surveys (catalog row hp500-backbone). */
 export const loadHp500Backbone = (index: CaseIndex, signal?: AbortSignal) => loadDeclared<Hp500Backbone>(index, HP500_BACKBONE_PATH, 'hp500-backbone', signal);
 /** The held-out evaluation of the two model slots (catalog row model-metrics). */

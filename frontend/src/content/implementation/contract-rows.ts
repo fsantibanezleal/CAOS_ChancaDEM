@@ -134,6 +134,27 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     ],
   },
   {
+    id: 'jaw-test',
+    version: '1.0.0',
+    schema: 'JSON Schema',
+    governs: ['One laboratory jaw test with a varied feed: the mass of each feed and product class, the specific energy and the mixture.', 'Un ensayo de mandíbula de laboratorio con alimentación variada: la masa de cada clase de alimentación y de producto, la energía específica y la mezcla.'],
+    missing: ['Missing: no table, the jaw study is not written and a stale one is removed. Partial: a rejected row or an absent published test; readiness lists the names and the study is not built (it takes all the published tests or none).', 'Ausente: sin tabla, el estudio de mandíbula no se escribe y uno anterior se elimina. Parcial: una fila rechazada o un ensayo publicado ausente; la disponibilidad lista los nombres y el estudio no se construye (toma todos los ensayos publicados o ninguno).'],
+  },
+  {
+    id: 'jaw-tests-external',
+    version: '1.0.0',
+    schema: 'chancadem.jaw-tests-external/v1',
+    governs: ['Stored predictions of a method the product does not run, with its weights, licence and protocol.', 'Predicciones guardadas de un método que el producto no ejecuta, con sus pesos, licencia y protocolo.'],
+    missing: ['Missing: the file is absent, unreadable or of other tests; the study is built without the method and says why, never replaced by another.', 'Ausente: el archivo falta, no se lee o es de otros ensayos; el estudio se construye sin el método y dice por qué, nunca lo reemplaza otro.'],
+  },
+  {
+    id: 'jaw-tests-study',
+    version: '1.0.0',
+    schema: 'chancadem.jaw-tests.study/v1',
+    governs: ['The hold-out study of the open jaw tests: the tests, both protocols, every method\u2019s predictions and fold choices, the comparison and the rule written before any fit.', 'El estudio con ensayos dejados fuera de los ensayos de mandíbula abiertos: los ensayos, los dos protocolos, las predicciones de cada método y las elecciones de cada pliegue, la comparación y la regla escrita antes de cualquier ajuste.'],
+    missing: ['Missing: the Benchmark section of the jaw tests says not available yet with the reason, never a number from an older bake. Partial: built without the stored predictions of a method, it says why. Stale: an engine version older than the product.', 'Ausente: la sección del Benchmark de los ensayos de mandíbula dice aún no disponible con la razón, nunca un número de un precálculo anterior. Parcial: construido sin las predicciones guardadas de un método, dice por qué. Desactualizado: una versión de motor anterior a la del producto.'],
+  },
+  {
     id: 'readiness',
     version: '1.0.1',
     schema: 'chancadem.readiness/v1',
@@ -142,7 +163,7 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
   },
   {
     id: 'api',
-    version: '1.0.1',
+    version: '1.1.0',
     schema: 'OpenAPI',
     governs: ['The dormant read-only API, GET only.', 'La API inactiva de solo lectura, solo GET.'],
     missing: ['The API answers 503 with the declared state and never an empty body; the static readiness says missing while it is dormant.', 'La API responde 503 con el estado declarado y nunca un cuerpo vacío; la disponibilidad estática dice ausente mientras está inactiva.'],

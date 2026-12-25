@@ -19,6 +19,7 @@ import {
   HP500_CRUSHERBAYES,
   HP500_LOO,
   INDEX,
+  JAW_TESTS_STUDY,
   MANIFEST,
   MODEL_METRICS,
   READINESS,
@@ -589,7 +590,7 @@ describe('CONTRACT 2: the checker', () => {
     (bad.loo.kW.strict.Morrell as Record<string, unknown>).mape_pct = 'x';
     expect(conform(bad, { object: HP500_LOO }).join(' ')).toMatch(/Morrell\.mape_pct: expected a finite number/);
   });
-  it('the catalog table is parsed: eighteen rows, readiness among them', () => {
+  it('the catalog table is parsed: twenty-one rows, readiness among them', () => {
     expect(catalogIds()).toEqual([
       'params-record',
       'hp500-survey',
@@ -607,6 +608,9 @@ describe('CONTRACT 2: the checker', () => {
       'dem-run',
       'dem-history-match',
       'dem-seed-replicates',
+      'jaw-test',
+      'jaw-tests-external',
+      'jaw-tests-study',
       'readiness',
       'api',
     ]);
@@ -636,5 +640,30 @@ describe('the replicates over seeds against the descriptor (dem-seed-replicates 
     const result = structuredClone(planted) as unknown as Bad;
     result.verdict.result = 'accepted';
     expect(conform(result, { object: DEM_SEED_REPLICATES }).join(' ')).toContain('result');
+  });
+});
+
+describe('the jaw-test study against the descriptor (jaw-tests-study 1.0.0, JT-011)', () => {
+  const load = () => JSON.parse(readFileSync(new URL('../../../data/derived/jaw-tests/study.json', import.meta.url), 'utf8')) as Record<string, unknown>;
+  it('the committed document and the provider tree conform in both directions', () => {
+    expect(load().schema).toBe(SCHEMAS.jawTests);
+    expect(conform(load(), { object: JAW_TESTS_STUDY })).toEqual([]);
+    const provider = JSON.parse(readFileSync(new URL('jaw-tests/study.json', PROVIDER), 'utf8')) as unknown;
+    expect(conform(provider, { object: JAW_TESTS_STUDY })).toEqual([]);
+  });
+  it('adversarial: a missing key, a wrong type and a key or a value outside the contract are refused, and the field is named', () => {
+    type Bad = { methods: Array<Record<string, unknown>>; outcome: { product: Record<string, unknown> }; tests: Array<Record<string, unknown>> };
+    const gone = load() as unknown as Bad;
+    delete gone.methods[0].role;
+    expect(conform(gone, { object: JAW_TESTS_STUDY }).join(' ')).toMatch(/methods\[0\]\.role: declared by the web, not written/);
+    const type = load() as unknown as Bad;
+    type.tests[0].d80_mm = 'x';
+    expect(conform(type, { object: JAW_TESTS_STUDY }).join(' ')).toMatch(/tests\[0\]\.d80_mm: expected a finite number/);
+    const extra = load() as unknown as Bad;
+    extra.outcome.product.outcome = 'maybe';
+    extra.methods[0].score = 1;
+    const said = conform(extra, { object: JAW_TESTS_STUDY }).join(' ');
+    expect(said).toMatch(/outcome\.product\.outcome: expected one of accepted, not_accepted/);
+    expect(said).toMatch(/methods\[0\]\.score: written by the pipeline, not declared by the web/);
   });
 });
