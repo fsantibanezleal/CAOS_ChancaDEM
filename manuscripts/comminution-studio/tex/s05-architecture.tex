@@ -19,8 +19,8 @@ a pure function of its inputs and seeds: a second full bake of release 0.20.000 
 file of the committed output tree byte for byte (Section~\ref{sec:repro}); the comparison document is a pure function of the
 leave-one-survey-out and CrusherBayes documents, and its producer test rebuilds it from them byte for byte.
 
-The study of the open jaw tests of Section~\ref{sec:m-jaw-operator} is a further stage, which Figure~\ref{fig:dataflow} does
-not draw. The release bake runs it after the HP500 step and before the index: it reads the table of tests and the stored
+The study of the open jaw tests of Section~\ref{sec:m-jaw-operator} is a further stage. The release
+bake runs it after the HP500 step and before the index: it reads the table of tests and the stored
 predictions, writes \texttt{data/\allowbreak{}derived/\allowbreak{}jaw-tests/\allowbreak{}study.json} (Section~\ref{sec:data-jaw-study}), which the
 index then lists, and fits with the choices of the released document without a search. The command
 \texttt{run.py jaw-tests} runs the stage alone, searches every choice anew and refreshes the index and readiness. The stage
@@ -29,9 +29,10 @@ needs numpy only; the pretrained tabular model is not installed, because its pre
 \begin{figure}[!t]
 \centering
 \includegraphics[width=\textwidth]{fig-dataflow.pdf}
-\caption{Data flow of the product: the two source tables and the contract catalog enter the offline pipeline, whose stages write
-the case traces, manifests and index, the five HP500 documents, the model bundles and their metrics, and the readiness document,
-which the static web, the dormant interface and the notebooks read.}
+\caption{Data flow of the product: the three source tables with the stored predictions of the tabular model, the digitised figures
+of the particle case and the contract catalog enter the offline pipeline, whose stages write the case traces, manifests and index,
+the five HP500 documents, the study of the open jaw tests, the documents of the particle simulation, the model bundles and their
+metrics, and the readiness document, which the static web, the dormant interface and the notebooks read.}
 \label{fig:dataflow}
 \end{figure}
 
