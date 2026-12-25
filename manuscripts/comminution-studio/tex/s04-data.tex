@@ -391,6 +391,85 @@ The contract \texttt{dem-\allowbreak{}seed-\allowbreak{}replicates} (version \cv
 
 \emph{Missing and partial data.} Without the document readiness says \emph{missing} and no view shows a number of the replicates. With a replicate or a confirmation file absent the outcome is \texttt{pending} and names it. An altered, repeated or missing run in a file is refused with exit code $3$, and nothing is written. The consumers are the particle view of the App, the notebook \texttt{09-\allowbreak{}discrete-\allowbreak{}element/\allowbreak{}05-\allowbreak{}replicates-\allowbreak{}over-\allowbreak{}seeds} and this report.
 
+\subsection{jaw-test: one laboratory jaw test with a varied feed}\label{sec:data-jaw-test}
+
+The \texttt{jaw-test} contract (version \cver{jaw-test}, fields in Table~\ref{tab:schema-jaw-test}) is one row of
+\texttt{data/\allowbreak{}examples/\allowbreak{}jaw-tests.csv}: one test of the study of Bortnowski, Ozdoba and Krol~\cite{bortnowski2026}, who
+crushed one granite in one laboratory jaw crusher, $130$ by $260$~mm with a closed-side setting of $4$~mm, and varied
+the size distribution of the feed between tests. The table holds all $\jtNpublished$ tests of the published data
+set~\cite{bortnowskidata2026}, under the licence CC BY 4.0 of the paper and the data. A row carries the test name, its
+mixture (one of $\jtNmixtures$ families of feeds, the part of the name before the underscore), the mass of each of the
+$\jtNclasses$ feed classes in kilograms, the mass of each of the eleven product classes in grams and the specific energy
+in joules per kilogram as the paper prints it, idle energy included. Masses are stored as published; the feed fractions,
+the passing at the $\jtNsieves$ sieves and the feed $D_{80}$, read linearly inside its class, are computed by the reader
+\texttt{pipeline/\allowbreak{}jawtests/\allowbreak{}tests.py}. The authors measured one test and left it out of their own fits without a
+printed energy, so the energy may be empty for that row only.
+
+\emph{Producer and consumers.} The producer is the committed table with its reader, which parses every value from text and
+never coerces one. The consumers are the study stage of the pipeline, the readiness document and the contract tests.
+
+\emph{Missing and partial data.} A row outside the schema, with a missing or non-numeric cell, a feed or a product of zero
+mass, a name used twice or an unknown mixture is rejected with its reason, and the other rows are kept. The study is built
+only from the $\jtNpublished$ published tests in their order, all accepted: with an absent table the command writes nothing,
+removes a study left by an earlier build and readiness says \emph{missing}; with a rejected or absent test readiness says
+\emph{partial} and lists the names. A study on a subset would be a different experiment under the same name, so none is
+built. \emph{Tests.} \texttt{tests/\allowbreak{}contracts/\allowbreak{}test\_jaw\_contracts.py} checks that the table validates and is the
+published one, plants each kind of bad row and reads the reason, and checks that an absent table and a rejected row write
+no study.
+
+\subsection{jaw-tests-external: stored predictions of a pretrained tabular model}\label{sec:data-jaw-external}
+
+The \texttt{jaw-tests-external} contract (version \cver{jaw-tests-external}, fields in
+Table~\ref{tab:schema-jaw-tests-external}) is \texttt{data/\allowbreak{}examples/\allowbreak{}jaw-tests-tabpfn.json}: the predictions of
+one method that the product does not run, the pretrained tabular model TabPFN in its second version~\cite{hollmann2025}. The
+document holds the name of the model and its reference, the file, the SHA-256 digest and the licence of its weights (digest
+beginning \texttt{\jtWeights}; the Prior Labs License 1.1, described in the file as Apache 2.0 with an attribution clause),
+a statement of the protocol, the names of the folded tests in order, the predicted passing of each held-out test under both
+protocols, the predicted specific energy of each under both, and the predicted product of the test the authors left out. The
+protocol it states is one regression per sieve on the eight feed fractions, default settings, random state zero, on the
+processor, fitted on the training tests of each fold alone. The study then makes these predictions physical with the same step
+as every other method.
+
+\emph{Producer and consumers.} The file is a stored input, made outside the pipeline, so that the bake needs neither the
+model nor its weights; the consumer is the study stage, which marks the method as \emph{stored} and not as run.
+
+\emph{Missing and partial data.} If the file is absent, unreadable, of another schema or holds anything but finite
+predictions for exactly the $\jtN$ folded tests, the study is built without the method, says so with the reason in both
+languages, and readiness says \emph{missing} for this contract and \emph{partial} for the study. Another method never takes
+its place. \emph{Tests.} The contract tests check the schema, that the weights are named by digest, and that the study built
+without the file, or with one test fewer, validates and states the reason.
+
+\subsection{jaw-tests-study: the hold-out study of the open jaw tests}\label{sec:data-jaw-study}
+
+The \texttt{jaw-tests-study} contract (version \cver{jaw-tests-study}, fields in Table~\ref{tab:schema-jaw-tests-study})
+is \texttt{data/\allowbreak{}derived/\allowbreak{}jaw-tests/\allowbreak{}study.json}, the source of every number of the study in this report. It holds
+the source and its licence, the sieves and the feed classes, the folded tests and the left-out test with its reason, the
+folds of both protocols, the written rule, the resampling, whether the stored predictions were included, and for each method
+its role (the operator, an alternative or an ablation), its predictions and errors in every protocol, the choices made in
+every fold, its energy block where it has one and its prediction of the left-out test; then the comparison and the outcome.
+Predictions are rounded to three decimals and energies to two, and every other number follows from the rounded values.
+
+\emph{Producer and consumers.} \texttt{pipeline/\allowbreak{}jawtests/\allowbreak{}study.py} builds it. The consumers are the readiness
+document, the artifact check of the repository, which recomputes errors, means, the comparison and the three clauses through
+\texttt{jawtests/\allowbreak{}check.py} (the bootstrap intervals too where numpy is installed), the contract tests and this report,
+through \texttt{figures/\allowbreak{}make\_jaw\_tests.py}.
+
+\emph{The choices and the code that made them.} The document names the code that made its choices by the SHA-256 digest of
+\texttt{methods.py} with line feeds as line ends (beginning \texttt{\jtHash}). The full bake fits every fold with the stored
+hyperparameters, penalties, numbers of components and scalars, and searches nothing, while that digest and the test rows
+are unchanged. The searches take minutes and a search repeated on another machine need not end at the same point, whereas a
+release bake has to give the released document back. When either the code or the tests change, the stored choices are refused
+and every fold is searched again.
+
+The web declares the type of the document, and a test of the web holds that type against the committed document and the
+fixture in both directions.
+
+\emph{Missing and partial data.} An absent document reads as \emph{missing}, one written by another product version as
+\emph{stale} and one built without the stored predictions as \emph{partial}. \emph{Tests.} The tests validate the committed
+document and the fixture, rebuild the document from its inputs and choices, run the full bake with a search that fails if
+called, refuse choices of other code or other tests, and plant drifted documents (an outcome the rule does not give, an error
+that is not that of its prediction, a fold that holds out one of its training tests) that must be rejected.
+
 \subsection{surrogate-model: the emulator slot}\label{sec:data-surrogate}
 
 The \texttt{surrogate-model} contract (version \cver{surrogate-model}, fields in Table~\ref{tab:schema-surrogate-model}, \texttt{data/\allowbreak{}derived/\allowbreak{}models/\allowbreak{}surrogate.json} beside the graphs
