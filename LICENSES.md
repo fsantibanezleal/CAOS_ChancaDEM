@@ -9,6 +9,9 @@ ChancaDEM depends on the following open-source components. Each retains its own 
 | `data/examples/hp500-surveys.csv` | CC BY 4.0 | Table A1 of Rocha, Campos, Silva and Tavares (2024), Minerals 14(9), 919, https://doi.org/10.3390/min14090919 |
 | `data/derived/hp500/*.json` (backbone, CrusherCal validation) | CC BY 4.0 (derived from the survey table) | the same paper; attribution in `ATTRIBUTION.md` |
 | `data/derived/manifests/HP500-*.json`, `data/derived/HP500-*/trace.json` (ten real cases) | CC BY 4.0 (derived from the survey table) | the same paper; attribution in `ATTRIBUTION.md` |
+| `data/examples/jaw-tests.csv` | CC BY 4.0 | Bortnowski (2026), Granite jaw crushing dataset: particle size distribution of feed and product, https://doi.org/10.5281/zenodo.21239431; the specific energies from Bortnowski, Ozdoba and Krol (2026), Energies 19(24), 6055, https://doi.org/10.3390/en19246055 |
+| `data/examples/jaw-tests-tabpfn.json` (predictions of the pretrained model TabPFN v2 on those tests) | CC BY 4.0 (derived from the test table) | made with the TabPFN v2 regressor weights of Prior Labs (Prior Labs License 1.1); the weights and their code are not in this repository; attribution in `ATTRIBUTION.md` |
+| `data/derived/jaw-tests/study.json` | CC BY 4.0 (derived from the test table) | the same data set; attribution in `ATTRIBUTION.md` |
 | `data/examples/params.csv`, the synthetic cases and their traces | MIT | the product's own work |
 | `data/derived/models/` and `data/derived/model-metrics.json` (the surrogate and the autoencoder trained on the engine sweeps) | MIT | the product's own work |
 | code, notebooks and documentation | MIT | `LICENSE` |

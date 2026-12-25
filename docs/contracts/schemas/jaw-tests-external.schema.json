@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jaw-tests-external.schema.json",
+  "title": "JawTestsExternal",
+  "description": "Contract jaw-tests-external 1.0.0: stored predictions of a method the product does not run (a pretrained tabular model), with its weights and licence and the protocol they were made with (data/examples/jaw-tests-tabpfn.json). Absent or of another set of tests, the study is built without the method and says why.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "id",
+    "name",
+    "reference",
+    "weights",
+    "protocol",
+    "tests",
+    "one_out",
+    "mixture_out",
+    "energy_one_out",
+    "energy_mixture_out",
+    "left_out"
+  ],
+  "properties": {
+    "schema": {
+      "const": "chancadem.jaw-tests-external/v1",
+      "description": "Document schema id."
+    },
+    "id": {
+      "const": "tabpfn",
+      "description": "Method id in the study."
+    },
+    "name": {
+      "type": "string",
+      "description": "Name of the pretrained model.",
+      "minLength": 1
+    },
+    "reference": {
+      "type": "string",
+      "description": "Publication of the model.",
+      "minLength": 1
+    },
+    "weights": {
+      "type": "object",
+      "description": "The weights the predictions were made with.",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "sha256",
+        "license"
+      ],
+      "properties": {
+        "file": {
+          "type": "string",
+          "description": "Weight file name.",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "description": "SHA-256 of the weight file.",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "license": {
+          "type": "string",
+          "description": "Licence of the weights.",
+          "minLength": 1
+        }
+      }
+    },
+    "protocol": {
+      "type": "string",
+      "description": "How the predictions were made, fold by fold.",
+      "minLength": 1
+    },
+    "tests": {
+      "type": "array",
+      "description": "The 22 tests of the predictions, in the order of the table.",
+      "items": {
+        "type": "string",
+        "description": "Test name.",
+        "pattern": "^p[1-6]_[1-9]$"
+      },
+      "minItems": 22,
+      "maxItems": 22
+    },
+    "one_out": {
+      "type": "array",
+      "description": "Product predictions with one test out, in the order of tests.",
+      "items": {
+        "type": "array",
+        "description": "Predicted passing at the ten sieves for one test, sieves in rising size.",
+        "items": {
+          "type": "number",
+          "description": "Percent of cumulative passing at one sieve [percent].",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "minItems": 10,
+        "maxItems": 10
+      },
+      "minItems": 22,
+      "maxItems": 22
+    },
+    "mixture_out": {
+      "type": "array",
+      "description": "Product predictions with one mixture out, in the order of tests.",
+      "items": {
+        "type": "array",
+        "description": "Predicted passing at the ten sieves for one test, sieves in rising size.",
+        "items": {
+          "type": "number",
+          "description": "Percent of cumulative passing at one sieve [percent].",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "minItems": 10,
+        "maxItems": 10
+      },
+      "minItems": 22,
+      "maxItems": 22
+    },
+    "energy_one_out": {
+      "type": "array",
+      "description": "Specific-energy predictions with one test out, in the order of tests [J/kg].",
+      "items": {
+        "type": "number",
+        "description": "Predicted specific energy of one test [J/kg]."
+      },
+      "minItems": 22,
+      "maxItems": 22
+    },
+    "energy_mixture_out": {
+      "type": "array",
+      "description": "Specific-energy predictions with one mixture out, in the order of tests [J/kg].",
+      "items": {
+        "type": "number",
+        "description": "Predicted specific energy of one test [J/kg]."
+      },
+      "minItems": 22,
+      "maxItems": 22
+    },
+    "left_out": {
+      "type": "object",
+      "description": "The prediction of the test the authors left out, made from the other 22.",
+      "additionalProperties": false,
+      "required": [
+        "test",
+        "product"
+      ],
+      "properties": {
+        "test": {
+          "const": "p2_4",
+          "description": "The left-out test."
+        },
+        "product": {
+          "type": "array",
+          "description": "Predicted passing of the left-out test at the ten sieves.",
+          "items": {
+            "type": "number",
+            "description": "Percent of cumulative passing at one sieve [percent].",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "minItems": 10,
+          "maxItems": 10
+        }
+      }
+    }
+  }
+}

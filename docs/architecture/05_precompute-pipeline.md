@@ -38,7 +38,8 @@ Every command takes `--output <sandbox>` (tests and smoke runs must pass it, so 
 1. `load_inputs`: apply contract 1 to the params table (`data/examples/params.csv`) and the survey contract to
    `data/examples/hp500-surveys.csv`. A missing params table bakes the registry's 17 cases; a rejected row drops its case; a
    missing survey table or no accepted survey bakes no real case and no HP500 document (the catalog's missing-data
-   behavior; readiness says so).
+   behavior; readiness says so). The table of the open jaw tests (`data/examples/jaw-tests.csv`) is read by the step that builds
+   their study; without it, or with a rejected row, the study is not built.
 2. For each case: run the engine, compute the metrics (a real case adds `throughput_err_pct` and `power_err_pct` against
    its survey), check them against the case's expected ranges (`core/expect.py`; a result outside its range fails the
    bake), enforce the units gate (`core/unit_gate.py`), time the engine for the lane gate, and export the trace and the

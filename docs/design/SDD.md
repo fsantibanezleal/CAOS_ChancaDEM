@@ -267,6 +267,15 @@ percent quantiles), so the intervals print comparable to the comparison document
 10,000 of the research dossier. The result is the contract `hp500-subspace` (`data/derived/hp500/subspace.json`); requirements
 GA-001 to GA-008 in `docs/design/features/gap-a-methods/`.
 
+### The jaw tests with a varied feed
+
+A second hold-out study, of the feed-dependent breakage operator against a mean, two regressions, ridge, partial least squares, a Gaussian process, the
+engine's population balance and a stored pretrained tabular model, on 23 open laboratory jaw tests that differ in the size distribution of the feed
+(Bortnowski, Ozdoba and Krol 2026, https://doi.org/10.5281/zenodo.21239431). The rule was written before any fit and the operator did not pass it
+(`not_accepted`, for the product and for the specific energy); it is a reported negative and no claim, so it sits beside the ladder, not in it. The result
+is the contract `jaw-tests-study` (`data/derived/jaw-tests/study.json`); requirements JT-001 to JT-012 in `docs/design/features/jaw-tests/`,
+method card `docs/frameworks/22_feed-dependent-breakage/`.
+
 ## Cases
 
 27 cases in five categories (`data-pipeline/pipeline/cases/`; the coverage matrix is [`docs/cases/README.md`](../cases/README.md)):

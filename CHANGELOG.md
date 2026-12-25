@@ -6,6 +6,12 @@ open industrial data.
 
 ## [Unreleased]
 
+- Added: the Benchmark page shows the jaw tests with a varied feed (JT-011, JT-012): the outcome of the written rule clause by clause (not accepted), the errors
+  of every method under both protocols, the comparison, the ablations and the left-out test apart, and the predicted against the measured product of any test.
+- Added: the hold-out study of 23 open laboratory jaw tests with a varied feed (Bortnowski, Ozdoba and Krol 2026, CC BY 4.0): the table and contracts
+  `jaw-test`, `jaw-tests-external` and `jaw-tests-study` 1.0.0, `run.py jaw-tests` (also part of `run.py all`) and `data/derived/jaw-tests/study.json`,
+  with every method's predictions in both protocols and the choices of every fold. The proposed feed-dependent breakage operator did not pass the rule
+  written before any fit (`not_accepted`). Contract `api` 1.1.0 (three components for the type generator, no route change).
 - Added: `pipeline/dem/emulator_fit.py` (#204, DM-074 and DM-075), the fit of the emulators for the next history matching: at least 48 climbs of the likelihood and three of them within 0.01 of the best, and the
   region stated with the least and the most candidates over every fit the runs do not tell apart from the best. Agreement alone accepts a value below the best on the runs of the size-law study. The two published studies keep the fit
   they were made with, and no document changes.

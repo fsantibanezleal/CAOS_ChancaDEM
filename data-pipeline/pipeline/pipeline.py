@@ -10,6 +10,7 @@ committed scientific evidence.
     python data-pipeline/run.py hp500                # the HP500 documents (backbone, CrusherCal LOO, CrusherBayes, the comparison)
     python data-pipeline/run.py comparison           # only the paired comparison, from the committed LOO and CrusherBayes documents
     python data-pipeline/run.py subspace             # only the three gap A predictors against B-lin, from the committed backbone, LOO and CrusherBayes documents (about two minutes)
+    python data-pipeline/run.py jaw-tests            # only the study of the 23 open jaw tests, its index entry and readiness (about four minutes of one core)
     python data-pipeline/run.py models               # train then evaluate the two model slots (heavy lane, needs torch)
     python data-pipeline/run.py fixtures             # regenerate the provider tree docs/contracts/fixtures/data
     python data-pipeline/run.py dem --runs <folder>  # the particle simulation of the laboratory jaw (hours; needs crushdem): the dem-run document
@@ -43,6 +44,8 @@ from .hp500 import subspace as subspace_doc
 from .hp500 import surveys as survey_contract
 from .io.contract import PARAMS_CSV
 from .io.formats import read_csv_rows, write_json
+from .jawtests import external as jaw_external_doc
+from .jawtests import tests as jaw_table
 from .model.bundles import released_slots
 from .model.crusher import CrusherResult, Operating
 from .stages import export, infer, preprocess
@@ -64,6 +67,7 @@ COMPARISON_FILE = "hp500/comparison.json"
 SUBSPACE_FILE = "hp500/subspace.json"
 HP500_FILES = ("hp500/backbone.json", "hp500/loo.json", CRUSHERBAYES_FILE, COMPARISON_FILE, SUBSPACE_FILE)
 METRICS_FILE = "model-metrics.json"
+JAW_FILE = "jaw-tests/study.json"   # the study of the open jaw tests (catalog row jaw-tests-study)
 DEM_FILE = "dem/jaw-lab.json"   # the particle-simulation document (catalog row dem-run); its replay files sit beside it as *.frames.bin
 HISTORY_MATCH_FILE = "dem/history-match.json"   # the history-matching document (catalog row dem-history-match; DM-049)
 HISTORY_MATCH_SIZE_LAW_FILE = "dem/history-match-size-law.json"   # the size-law study's document of the same row (DM-056)
@@ -78,6 +82,8 @@ class PipelinePaths:
     models: Path
     params_csv: Path
     surveys_csv: Path
+    jaw_csv: Path = jaw_table.TESTS_CSV
+    jaw_external: Path = jaw_external_doc.EXTERNAL_JSON
 
     @classmethod
     def from_output(cls, output: str | Path | None = None, *, params_csv: str | Path | None = None,
@@ -222,12 +228,33 @@ def bake_hp500(paths: PipelinePaths, surveys: list[survey_contract.Survey], seed
     return list(HP500_FILES)
 
 
+def write_jaw_tests(paths: PipelinePaths, *, search: bool = True) -> str | None:
+    """Write ``<root>/jaw-tests/study.json`` (the hold-out study of the 23 open jaw tests); None (nothing written, a stale
+    document removed) when the table is absent or does not hold the 23 published tests. Stored predictions that are absent
+    or of other tests leave their method out, and the document says why. The searches of the fitted methods take minutes:
+    with ``search`` false (the full bake) every fold is fitted with the choices the released document stores when they were
+    made by this code on these tests, and searched again when they were not."""
+    out = paths.root / JAW_FILE
+    report = jaw_table.read_tests(paths.jaw_csv) if paths.jaw_csv.is_file() else None
+    if report is None or not jaw_table.is_published(report):
+        out.unlink(missing_ok=True)
+        return None
+    from .jawtests import study as jaw_study
+
+    stored = jaw_external_doc.read_external(paths.jaw_external)
+    released = RELEASED / JAW_FILE
+    reuse = None if search or not released.is_file() else jaw_study.stored_choices(json.loads(released.read_text(encoding="utf-8")), report.accepted)
+    write_json(out, jaw_study.build(report.accepted, stored.data, __version__, reuse=reuse, missing_reason=stored.reason,
+                                    log=lambda line: None if reuse else print(f"  jaw tests: {line}", flush=True)))
+    return JAW_FILE
+
+
 def index_files(root: Path) -> list[str]:
     """The further files of ``root`` the index lists: the model contracts and graphs, the HP500 documents, the model metrics and the
     particle-simulation document with the replay files it names (``simulation.replay.file``, in the order of its points; never a glob of
     the folder, so a stale file is never shipped) and the history-matching documents (DM-049, DM-056: the seven-parameter study's, then the
     size-law study's) and the replicates over seeds (DM-066), each when present."""
-    files = [rel for rel in (*MODEL_FILES, *HP500_FILES, METRICS_FILE, DEM_FILE) if (root / rel).is_file()]
+    files = [rel for rel in (*MODEL_FILES, *HP500_FILES, JAW_FILE, METRICS_FILE, DEM_FILE) if (root / rel).is_file()]
     if DEM_FILE in files:
         try:
             doc = json.loads((root / DEM_FILE).read_text(encoding="utf-8"))
@@ -242,7 +269,8 @@ def index_files(root: Path) -> list[str]:
 def write_readiness(paths: PipelinePaths) -> dict:
     """Compute the readiness document for the repository and the outputs under ``paths``, and write it."""
     doc = readiness.compute(repo_root=REPO, derived_root=paths.root, models_dir=paths.models,
-                            params_csv=paths.params_csv, surveys_csv=paths.surveys_csv)
+                            params_csv=paths.params_csv, surveys_csv=paths.surveys_csv,
+                            jaw_csv=paths.jaw_csv, jaw_external=paths.jaw_external)
     readiness.write(paths.root, doc)
     return doc
 
@@ -270,6 +298,7 @@ def run_all(seed: int = SEED, *, output_root: str | Path | None = None, params_c
         _bake(c, inputs, paths, seed, models)
         entries.append(index_entry(c))
     bake_hp500(paths, inputs.surveys, seed)
+    write_jaw_tests(paths, search=False)
     write_json(paths.manifests / "index.json", build_index(entries, registry.default_case(), index_files(paths.root)))
     write_readiness(paths)
     return entries
@@ -293,7 +322,7 @@ def write_fixtures(out: str | Path | None = None) -> Path:
     dormant API. The two source tables are two-row samples."""
     data = Path(out).resolve() if out else FIXTURES
     derived, examples = data / "derived", data / "examples"
-    for sub in (derived / "manifests", derived / "hp500", derived / "dem", derived / "FX01", derived / "FX02", examples):
+    for sub in (derived / "manifests", derived / "hp500", derived / "jaw-tests", derived / "dem", derived / "FX01", derived / "FX02", examples):
         shutil.rmtree(sub, ignore_errors=True)
     for stale in (derived / "readiness.json", derived / METRICS_FILE):
         stale.unlink(missing_ok=True)
@@ -338,6 +367,9 @@ def write_fixtures(out: str | Path | None = None) -> Path:
         write_subspace(paths)
     if (RELEASED / DEM_FILE).is_file():         # the released particle-simulation document and its replay files are copied, never simulated
         shutil.copytree(RELEASED / "dem", derived / "dem")
+    if (RELEASED / JAW_FILE).is_file():         # the released jaw study is copied, not searched again
+        (derived / JAW_FILE).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(RELEASED / JAW_FILE, derived / JAW_FILE)
     write_json(paths.manifests / "index.json", build_index(entries, "FX01", index_files(derived)))
     write_json(derived / "readiness.json", readiness.provider_document(repo_root=REPO))
     examples.mkdir(parents=True, exist_ok=True)
@@ -345,6 +377,11 @@ def write_fixtures(out: str | Path | None = None) -> Path:
     j01_row = ",".join(str(v) for v in ("FX03", "jaw", 125, 40, 300, 400, 0.9, 42, 16))
     (examples / "params.csv").write_text("case_id,machine,css_mm,throw_mm,speed_rpm,feed_x63_mm,feed_m,ore_axb,ore_wi\n"
                                          f"{s01_row}\n{j01_row}\n", encoding="utf-8", newline="\n")
+    if paths.jaw_csv.is_file():
+        lines = paths.jaw_csv.read_text(encoding="utf-8").splitlines()[:3]
+        (examples / "jaw-tests.csv").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    if paths.jaw_external.is_file():
+        shutil.copyfile(paths.jaw_external, examples / "jaw-tests-tabpfn.json")
     rows = read_csv_rows(paths.surveys_csv)[:2] if paths.surveys_csv.is_file() else []
     (examples / "hp500-surveys.csv").write_text(
         "survey,f80_mm,css_mm,feed_tph,power_kw\n" + "".join(f"{r['survey']},{r['f80_mm']},{r['css_mm']},{r['feed_tph']},{r['power_kw']}\n"
@@ -355,7 +392,7 @@ def write_fixtures(out: str | Path | None = None) -> Path:
 def main() -> None:
     ap = argparse.ArgumentParser(prog="pipeline.pipeline")
     ap.add_argument("command", nargs="?", default="all",
-                    help="a case id, or all, readiness, hp500, comparison, subspace, models, dem, fixtures (default all)")
+                    help="a case id, or all, readiness, hp500, comparison, subspace, jaw-tests, models, dem, fixtures (default all)")
     ap.add_argument("--seed", type=int, default=None, help=f"the seed (default {SEED}; {DEM_SEED} for dem)")
     ap.add_argument("--runs", type=Path, help="dem: the folder of the raw particle-run records (default <CAOS_DATA_ROOT>/chancadem/dem-runs)")
     ap.add_argument("--jobs", type=int, default=3, help="dem: the runs that go in parallel, one process each (default 3)")
@@ -400,6 +437,13 @@ def main() -> None:
         refresh_files(paths)
         write_readiness(paths)
         print(f"subspace: {written or 'no hp500/backbone.json or hp500/loo.json, nothing written'} -> {paths.root} "
+              f"in {time.perf_counter() - t0:.1f} s")
+    elif args.command == "jaw-tests":
+        t0 = time.perf_counter()
+        written = write_jaw_tests(paths)
+        refresh_files(paths)
+        write_readiness(paths)
+        print(f"jaw-tests: {written or 'no table with the 23 published tests, nothing written'} -> {paths.root} "
               f"in {time.perf_counter() - t0:.1f} s")
     elif args.command == "models":
         train_models(paths)

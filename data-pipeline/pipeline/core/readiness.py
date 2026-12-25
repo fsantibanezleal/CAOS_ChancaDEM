@@ -17,6 +17,8 @@ from typing import Any
 from ..hp500 import surveys as survey_contract
 from ..io.contract import validate_rows
 from ..io.formats import read_csv_rows, write_json
+from ..jawtests import external as jaw_external_doc
+from ..jawtests import tests as jaw_table
 from ..model.bundles import released_slots   # numpy and jsonschema; imported here so a missing one fails at import
 
 SCHEMA = "chancadem.readiness/v1"
@@ -34,6 +36,9 @@ HISTORY_MATCH_REL = "dem/history-match.json"
 HISTORY_MATCH_SIZE_LAW_REL = "dem/history-match-size-law.json"
 SEED_REPLICATES_REL = "dem/seed-replicates.json"
 METRICS_REL = "model-metrics.json"
+JAW_CSV_REL = "data/examples/jaw-tests.csv"
+JAW_EXTERNAL_REL = "data/examples/jaw-tests-tabpfn.json"
+JAW_STUDY_REL = "jaw-tests/study.json"
 STATUSES = ("real", "active")  # the catalog's status vocabulary (its Contracts section), exactly, lower case
 MODEL_SLOTS = ("surrogate-model", "anomaly-model")
 
@@ -65,6 +70,15 @@ T_NO_SEED_REPLICATES = ("The replicates over seeds were not built in this build.
 T_DEM_PARTIAL = ("{n} of {total} particle runs (three cases at three points) did not complete.",
                 "Hay {n} de {total} corridas de partículas (tres casos en tres puntos) sin completar.")
 T_NO_METRICS = ("The models were not evaluated in this build.", "Los modelos no se evaluaron en esta versión.")
+T_NO_JAW_TABLE = ("No jaw-test table; the jaw study is not built.",
+                  "No hay tabla de ensayos de mandíbula; el estudio de mandíbula no se construye.")
+T_JAW_REJECTED = ("{n} of {total} published jaw tests are rejected by the jaw-test contract or absent.",
+                  "{n} de {total} ensayos de mandíbula publicados están rechazados por el contrato o ausentes.")
+T_NO_JAW_EXTERNAL = ("No usable stored predictions of the pretrained model; the jaw study is built without it.",
+                     "No hay predicciones guardadas utilizables del modelo preentrenado; el estudio de mandíbula se construye sin él.")
+T_NO_JAW_STUDY = ("The jaw study was not baked in this build.", "El estudio de mandíbula no se generó en esta versión.")
+T_JAW_PARTIAL = ("The jaw study was built without {n} method whose stored predictions are absent.",
+                 "El estudio de mandíbula se construyó sin {n} método cuyas predicciones guardadas faltan.")
 T_API = ("The API lane is dormant; the site reads the committed documents.",
          "La API está inactiva; el sitio lee los documentos versionados.")
 
@@ -117,7 +131,7 @@ class _Facts:
     """What the repository says, read once: the index, the absent manifests and artifacts, the rejected rows."""
 
     def __init__(self, repo_root: Path, derived_root: Path, models_dir: Path, version: str,
-                 params_csv: Path, surveys_csv: Path) -> None:
+                 params_csv: Path, surveys_csv: Path, jaw_csv: Path, jaw_external: Path) -> None:
         self.version = version
         index = _json(derived_root / INDEX_REL)
         self.index: dict | None = index if isinstance(index, dict) else None
@@ -158,6 +172,15 @@ class _Facts:
             self.surveys_total = len(rows)
             self.surveys_rejected_rows = len(report.rejected)
             self.surveys_rejected = sorted({str(raw.get("survey", "")).strip() for raw, _ in report.rejected}, key=_survey_key)
+        self.jaw_present = jaw_csv.is_file()
+        self.jaw_bad: list[str] = []
+        if self.jaw_present:
+            report = jaw_table.read_tests(jaw_csv)
+            accepted = {t.test for t in report.accepted}
+            bad = {str(raw.get("test", "")).strip() for raw, _ in report.rejected}
+            self.jaw_bad = sorted((bad | (accepted - set(jaw_table.PUBLISHED))) | (set(jaw_table.PUBLISHED) - accepted))
+        self.jaw_external = jaw_external_doc.read_external(jaw_external).data is not None
+        self.jaw_study = _json(derived_root / JAW_STUDY_REL)
         self.backbone = _json(derived_root / BACKBONE_REL)
         self.loo = _json(derived_root / LOO_REL)
         self.crusherbayes = _json(derived_root / CRUSHERBAYES_REL)
@@ -210,6 +233,18 @@ def _rule(row: dict[str, str], f: _Facts) -> dict:
     hp500 = {"hp500-backbone": f.backbone, "hp500-loo": f.loo, "hp500-crusherbayes": f.crusherbayes, "hp500-comparison": f.comparison, "hp500-subspace": f.subspace}
     if rid in hp500 and not isinstance(hp500[rid], dict):
         return _entry(row, "missing", None, _fill(T_NO_HP500))
+    if rid == "jaw-test" and not f.jaw_present:
+        return _entry(row, "missing", None, _fill(T_NO_JAW_TABLE))
+    if rid == "jaw-test" and f.jaw_bad:
+        return _entry(row, "partial", "real", _fill(T_JAW_REJECTED, n=len(f.jaw_bad), total=len(jaw_table.PUBLISHED)), f.jaw_bad)
+    if rid == "jaw-tests-external" and not f.jaw_external:
+        return _entry(row, "missing", None, _fill(T_NO_JAW_EXTERNAL))
+    if rid == "jaw-tests-study" and not isinstance(f.jaw_study, dict):
+        return _entry(row, "missing", None, _fill(T_NO_JAW_STUDY))
+    if rid == "jaw-tests-study" and _engine_version(f.jaw_study) != f.version:
+        return _entry(row, "stale", "real", _fill(T_STALE, engine_version=_engine_version(f.jaw_study), version=f.version))
+    if rid == "jaw-tests-study" and not f.jaw_study.get("stored_predictions", {}).get("included"):
+        return _entry(row, "partial", "real", _fill(T_JAW_PARTIAL, n=1), ["tabpfn"])
     if rid == "dem-run" and not isinstance(f.dem, dict):
         return _entry(row, "missing", None, _fill(T_NO_DEM))
     if rid == "dem-history-match" and not isinstance(f.history_match, dict):
@@ -242,7 +277,8 @@ def _rule(row: dict[str, str], f: _Facts) -> dict:
 
 def compute(*, repo_root: str | Path, derived_root: str | Path, models_dir: str | Path,
             catalog_path: str | Path | None = None, version: str | None = None,
-            params_csv: str | Path | None = None, surveys_csv: str | Path | None = None) -> dict:
+            params_csv: str | Path | None = None, surveys_csv: str | Path | None = None,
+            jaw_csv: str | Path | None = None, jaw_external: str | Path | None = None) -> dict:
     """The readiness document of the repository at ``repo_root``, whose baked documents are under ``derived_root``
     and whose released models are in ``models_dir``. ``catalog_path``, ``version`` and the two source tables default to
     the repository's."""
@@ -252,7 +288,9 @@ def compute(*, repo_root: str | Path, derived_root: str | Path, models_dir: str 
     ver = version if version is not None else (root / "VERSION").read_text(encoding="utf-8").strip()
     facts = _Facts(root, Path(derived_root), Path(models_dir), ver,
                    Path(params_csv) if params_csv else root / PARAMS_REL,
-                   Path(surveys_csv) if surveys_csv else root / SURVEYS_REL)
+                   Path(surveys_csv) if surveys_csv else root / SURVEYS_REL,
+                   Path(jaw_csv) if jaw_csv else root / JAW_CSV_REL,
+                   Path(jaw_external) if jaw_external else root / JAW_EXTERNAL_REL)
     rows = [r for r in parse_catalog(raw.decode("utf-8")) if r["id"] != "readiness"]
     return {"schema": SCHEMA, "product_version": ver, "catalog_sha256": hashlib.sha256(raw).hexdigest(),
             "contracts": [_rule(r, facts) for r in rows]}

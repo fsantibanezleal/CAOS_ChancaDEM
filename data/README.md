@@ -1,7 +1,7 @@
 # data/, the data contracts and layout
 
 This folder is governed by the data contracts of ADR-0057, written as schemas in `docs/contracts/schemas/` and listed in
-`docs/contracts/catalog.md`. The pipeline reads two source tables, applies their ingestion contracts, and writes the
+`docs/contracts/catalog.md`. The pipeline reads three source tables, applies their ingestion contracts, and writes the
 committed artifacts the web replays.
 
 ## Layout
@@ -11,11 +11,14 @@ committed artifacts the web replays.
 | `raw/` | private or large source inputs | git-ignored (never committed) |
 | `examples/params.csv` | the 17 circuit cases as operating points: the table contract 1 validates | committed |
 | `examples/hp500-surveys.csv` | the ten measured HP500 surveys, Table A1 of Rocha et al. 2024 (CC BY 4.0) | committed |
+| `examples/jaw-tests.csv` | 23 laboratory jaw tests with a varied feed: feed and product mass per class and specific energy, from Bortnowski, Ozdoba and Krol 2026 (CC BY 4.0) | committed |
+| `examples/jaw-tests-tabpfn.json` | the stored predictions of a pretrained model the product does not run, for those tests | committed |
 | `examples/history-match/` | the six analysed wave files of the history matching of the particle simulation (four calibration waves at 63/52 mm, two held-out waves), the only input of `derived/dem/history-match.json` (DM-050); the raw run records they were made from stay in the data root; `products.json` beside them holds the product size of every run and the measured one (DM-069), read by the technical report and by notebook 09-04 | committed |
 | `examples/history-match-size-law/` | the six analysed wave files of the size-law study of the history matching (eight parameters, the seven and the size exponent of the fracture energy, on crushdem 0.11.0: four calibration waves at 63/52 mm, two held-out waves), the only input of `derived/dem/history-match-size-law.json` (DM-059); the raw run records stay in the data root; `products.json` as in the study above (DM-069); the replicate files, the two confirmation files, the runs of the confirmed point at the calibration feed (DM-071) and at half the time step (DM-072) of the study over seeds, the input of `derived/dem/seed-replicates.json` (DM-070) | committed |
 | `derived/manifests/` | per-case `<case>.json` (contract 2) and the flat `index.json` inventory | committed |
 | `derived/<case>/trace.json` | the replay artifact of each of the 27 cases | committed |
 | `derived/hp500/` | `backbone.json` (the calibrated engine on each survey) and `loo.json` (CrusherCal, leave-one-survey-out) | committed |
+| `derived/jaw-tests/study.json` | the hold-out study of the jaw tests: every method's predictions and choices, the comparison, the written rule and its outcome | committed |
 | `derived/models/`, `derived/model-metrics.json` | the two released model slots (contracts and ONNX graphs) and their held-out evaluation | committed |
 | `derived/readiness.json` | what is real in this build, row by row, computed from the catalog | committed |
 
@@ -43,6 +46,10 @@ when it is at or above the 256 mm feed top size. The cases CP1 (160 mm) and CI1 
 The survey table has its own contract (`hp500-survey`, `data-pipeline/pipeline/hp500/surveys.py`): five numeric columns
 (`survey`, `f80_mm`, `css_mm`, `feed_tph`, `power_kw`) with bounds, whole numbers 1 to n without a gap.
 
+The jaw-test table has its own contract (`jaw-test`, `data-pipeline/pipeline/jawtests/tests.py`): the test's name and mixture,
+eight feed masses in kg, eleven product masses in g and the specific energy in J/kg, each with bounds; a rejected row or an
+absent published test leaves the study unbuilt, because its protocols need all of them.
+
 Missing data: no params table, the registry's 17 cases are baked and readiness says `missing`; a rejected row drops its
 case and readiness is `partial` with the case id; no survey table, the ten real cases and the two HP500 documents are not
 baked and readiness says `missing` for those three rows. The states are the table in `docs/contracts/catalog.md`.
@@ -67,4 +74,6 @@ literal of the engine declares the quantity it is measured in.
 
 The 17 circuit cases are synthetic outputs of the canonical engine. The ten surveys are measured data from Rocha, Campos,
 Silva and Tavares, "Fit-for-Purpose Model of HP500 Cone Crusher in Size Reduction of Itabirite Iron Ore", Minerals 2024,
-14(9), 919, https://doi.org/10.3390/min14090919, licensed CC BY 4.0 (`ATTRIBUTION.md`). The derived artifacts are public.
+14(9), 919, https://doi.org/10.3390/min14090919, licensed CC BY 4.0 (`ATTRIBUTION.md`). The jaw tests with a varied feed are
+measured data from Bortnowski, Ozdoba and Krol, Energies 2026, 19(24), 6055, https://doi.org/10.3390/en19246055, data set
+https://doi.org/10.5281/zenodo.21239431, licensed CC BY 4.0 (`ATTRIBUTION.md`). The derived artifacts are public.

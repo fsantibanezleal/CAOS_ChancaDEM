@@ -1,0 +1,120 @@
+# Method, a breakage operator that depends on the feed (a study with a negative result)
+
+## Hypothesis
+
+A population balance assumes superposition: the product of a mixed feed is the mass-weighted sum of the products of its
+classes (Broadbent and Callcott 1956, [doi:10.1098/rsta.1956.0016](https://doi.org/10.1098/rsta.1956.0016)). In a crushing
+chamber the particles load one another, so a class may break in another way when other classes are beside it. The
+hypothesis: an operator learned from tests whose feed varies, which holds superposition and a second-order term, predicts
+the product of a feed it has not seen better than regressions on the feed. The rule that would drop it was written before
+any fit and is applied by code (`reading` in `data-pipeline/pipeline/jawtests/study.py`).
+
+That a breakage matrix may depend on the feed is not new: Baxter, Abu-Nahar and Tuzun 2004
+([doi:10.1016/j.powtec.2004.04.011](https://doi.org/10.1016/j.powtec.2004.04.011)) and Bilgili and Capece 2012
+([doi:10.1016/j.cherd.2012.01.005](https://doi.org/10.1016/j.cherd.2012.01.005)) treated it. No novelty is claimed for the idea.
+
+## Data
+
+23 open laboratory tests of one granite in one jaw crusher at one setting, with the size distribution of the feed varied in
+six mixtures (Bortnowski, Ozdoba and Krol 2026, [doi:10.3390/en19246055](https://doi.org/10.3390/en19246055), data set
+[doi:10.5281/zenodo.21239431](https://doi.org/10.5281/zenodo.21239431), CC BY 4.0). One test, `p2_4`, was measured and left
+out of their fits by the authors; it enters no fold here and is predicted apart. Contract `jaw-test`.
+
+## Method
+
+With $`w_{ij}`$ the mass fraction of feed class $`j`$ in test $`i`$, $`a_{ij} = w_{ij} - \bar w_j`$ and $`y`$ a sieve, the
+cumulative passing is
+
+```math
+P_i(y) = B_0(y) + \sum_j a_{ij}\,g_1(y, x_j) + \sum_{j,k} a_{ij}\,a_{ik}\,g_2(y, x_j, x_k) + \varepsilon_i(y)
+```
+
+The first sum is superposition, the second the effect of the classes on each other. With Gaussian process priors on $`g_1`$
+and $`g_2`$ the sums have the covariance
+
+```math
+\mathrm{cov}\big[f(\mathbf a, y), f(\mathbf a', y')\big] = K_y(y, y')\left(s_1^2\,\frac{S}{\langle S\rangle} + s_2^2\,\frac{S^2}{\langle S^2\rangle}\right), \qquad S = \mathbf a^\top K_x\,\mathbf a'
+```
+
+so the second-order term is the square of the superposition kernel. $`K_x`$ (over the feed classes) and $`K_y`$ (over the
+sieves) are squared exponentials in the logarithm of size. The noise of a test has a part its sieves share and a part of each
+sieve. With $`s_2 = 0`$ the prediction is affine in the feed, which is superposition
+(`test_the_operator_without_the_square_is_linear_in_the_feed`).
+
+The seven hyperparameters are chosen in each fold by the restricted likelihood times weak log-normal priors, searched with
+the simplex method from six starts. Every prediction of every method is then clipped to 0 to 100 and replaced by the closest
+rising sequence with the sieve.
+
+## Constants as the code has them (`PRIOR` in `methods.py`)
+
+| Hyperparameter | Prior median | sd of its logarithm |
+|---|---|---|
+| `s1`, `s2`, `st` (superposition, its square, noise shared by a test's sieves; shares of the spread between tests) | 0.5 | 1.0 |
+| `se` (noise of one sieve) | 0.2 | 1.0 |
+| `lx` (length over the feed classes, ln size) | 1.0 | 0.5 |
+| `ly`, `ln` (lengths over the sieves, of the operator and of the shared noise) | 1.5 | 0.5 |
+
+They were fixed before any run and nothing else is tuned. The alternatives are the mean, two regressions of the source paper,
+ridge, partial least squares, a Gaussian process on the fractions, the product's population balance with five scalars fitted
+([card 01](../01_whiten-engine/whiten.md)) and stored predictions of the pretrained model TabPFN v2.
+
+## Evaluation
+
+Two protocols: one test out, and one mixture out. Mean absolute error of the product curve over ten sieves, in points of
+passing, on the 22 folded tests (`data/derived/jaw-tests/study.json`):
+
+| Method | One test out | One mixture out | The left-out test |
+|---|---|---|---|
+| feed-dependent operator | 2.284 | 2.424 | 6.76 |
+| ridge on the eight fractions | 2.284 | 2.665 | 6.14 |
+| regression on the fines and coarse of the feed | 2.288 | 2.284 | 8.31 |
+| Gaussian process on the fractions | 2.385 | 2.697 | 6.02 |
+| partial least squares | 2.421 | 2.947 | 6.95 |
+| TabPFN v2 (stored) | 2.501 | 2.895 | 5.44 |
+| mean of the training tests | 2.702 | 2.848 | 4.29 |
+| regression on the feed D80 | 2.721 | 2.775 | 4.65 |
+| population balance, five scalars fitted | 2.867 | 3.000 | 6.47 |
+| ablation: superposition alone | 2.264 | 2.461 | 5.83 |
+| ablation: not smooth over the feed classes | 2.300 | 2.986 | 6.15 |
+| ablation: not smooth over the sieves | 2.286 | 2.532 | 6.56 |
+
+## The rule, as written and as evaluated
+
+Accepted only if (a) with one test out the mean error is at least 10 percent below that of the best alternative, (b) the upper
+end of the 95 percent bootstrap interval of the paired difference is below 0, and (c) with a mixture out the mean paired
+difference to the best alternative there is below 0. Against ridge with one test out the difference is 0.000 points, interval
+-0.44 to 0.37; against the regression on the fines and coarse with a mixture out it is +0.14. None of the three holds: **not
+accepted**. The specific energy, read apart by the same rule, is not accepted either (155.9 J/kg against 122.6 for the line on
+the feed D80, one test out).
+
+What it does not say: that breakage ignores the feed. On products made from a known operator for the same feeds
+(`manuscripts/comminution-studio/figures/make_jaw_made_products.py`) the operator is the closest to the truth in the four sets
+that obey superposition and in two of four with an interaction, yet against the noisy product it is the closest in one of four
+of each: 22 tests with this scatter can rarely show a gain even when there is one.
+
+## Where it runs
+
+Offline, `data-pipeline/pipeline/jawtests/` (numpy only): `tests.py` (the table and its contract), `methods.py`, `study.py`
+(protocols, comparison, rule, document), `check.py` (every number of the document follows from its predictions), `external.py`
+(the stored predictions). `run.py jaw-tests` searches every fold and writes the study (two to four minutes); `run.py all` fits
+with the stored choices, without a search, while the methods' code and the tests are the same. The Benchmark page shows it.
+
+## Tests
+
+`tests/test_jaw_tests.py` (no method reads the product it predicts, superposition as a special case, the physical step, each
+clause of the rule fails alone, the population balance is the engine) and `tests/contracts/test_jaw_contracts.py` (the three
+contracts, the errors the authors print, the study rebuilt from its stored choices, thirteen planted inconsistencies).
+
+## What it is not
+
+It is not a method the workbench offers, nor an input of the engine: the product keeps the superposition of its population
+balance. It is one rock, one machine and one setting. The data hold no repeat of a feed, so the part of the error that no model
+of the feed could remove is not known.
+
+## References
+
+The papers named above, and: Whiten 1972 for the population balance; Rasmussen and Williams 2006 for the Gaussian process;
+Nelder and Mead 1965 ([doi:10.1093/comjnl/7.4.308](https://doi.org/10.1093/comjnl/7.4.308)); Hoerl and Kennard 1970
+([doi:10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634)); Wold, Sjostrom and Eriksson 2001
+([doi:10.1016/S0169-7439(01)00155-1](https://doi.org/10.1016/S0169-7439%2801%2900155-1)); Hollmann et al. 2025
+([doi:10.1038/s41586-024-08328-6](https://doi.org/10.1038/s41586-024-08328-6)).

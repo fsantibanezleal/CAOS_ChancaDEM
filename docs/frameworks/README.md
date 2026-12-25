@@ -36,6 +36,7 @@ code has them, where it runs, tests, what it is not, references.
 | [Denoising autoencoder](06_denoising-ae/denoising-ae.md) | M12 | reconstruction error as an extrapolation score |
 | [Particle simulation (discrete element method)](07_dem_pbm_landscape/dem-pbm.md) | M16 | `crushdem`, run offline on one laboratory jaw; Barrios et al. 2020, Tavares 2022; Cleary and Sinnott 2015, Delaney et al. 2015 and Quist and Evertsson 2016 as the literature |
 | [History matching of the particle simulation](21_history-matching/history-matching.md) | M17 | Craig et al. 1997, Vernon, Goldstein and Bower 2010; Rasmussen and Williams 2006 for the emulator |
+| [A breakage operator that depends on the feed](22_feed-dependent-breakage/feed-dependent-breakage.md) | none, a study with a negative result | Broadbent and Callcott 1956, Baxter et al. 2004, Bilgili and Capece 2012; the tests of Bortnowski, Ozdoba and Krol 2026 |
 
 Real-data calibration and validation anchor: Rocha et al. 2024 (Minerals 14(9):919,
 [doi:10.3390/min14090919](https://doi.org/10.3390/min14090919), CC BY 4.0), the ten HP500 surveys; Duarte et al. 2021
