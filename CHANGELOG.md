@@ -6,6 +6,11 @@ open industrial data.
 
 ## [Unreleased]
 
+- Added: the technical report reads its rule on products made from a known operator (#209): none of the eight sets would have been accepted, not even with the known product itself in
+  the operator's place, and the scatter of the real tests puts the least gain that could be seen at 0.41 points (18 percent). It also says why one setting of the population balance does
+  not follow the feed: above K2 every particle is broken again, so six of the eight classes give the same product.
+- Fixed: the README, the pipeline guide and four pages of `docs/` said that the release bake takes about 5 seconds and writes two or four HP500 documents. It takes about 23 minutes, nearly
+  all of it the sampler of CrusherBayes, and writes five. `data-pipeline/README.md` lists every command and module, the study of the jaw tests and the particle simulation included.
 - Fixed: the table of the predictive bands on the Benchmark page was wider than the page in Spanish at 1280 px and its caption was cut; its column names now wrap.
 - Added: notebook `07-learned-models/04` (English and Spanish), the feed-dependent breakage operator on the open jaw tests worked by hand and held out,
   with made-up operators of known strength and the reason the operator is not accepted; `notebooks/coverage.json` maps the three jaw contracts to it.

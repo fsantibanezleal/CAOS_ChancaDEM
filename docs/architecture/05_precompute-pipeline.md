@@ -23,10 +23,14 @@ engine, for tests and notebooks).
 
 | Command | What it does |
 |---|---|
-| `run.py` or `run.py all` | the release bake: the 27 cases, the four HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains) |
+| `run.py` or `run.py all` | the release bake: the 27 cases, the five HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains) |
 | `run.py <case>` | one case, for instance `run.py S01` |
 | `run.py readiness` | recompute `data/derived/readiness.json` from the catalog and the repository, no bake |
-| `run.py hp500` | the four HP500 documents |
+| `run.py hp500` | the five HP500 documents |
+| `run.py comparison`, `run.py subspace` | only the paired comparison, or only the three reparameterised engines, from the committed documents they read |
+| `run.py jaw-tests` | the study of the open jaw tests, with every choice searched again (three to four minutes of one core), the index and the readiness |
+| `run.py dem` | the nine runs of the laboratory jaw and their document (hours, unless `--runs` names a folder that holds them; needs `crushdem`) |
+| `run.py history-match`, `run.py seed-replicates` | the history matching of the particle simulation and its replicates over seeds (days of runs; `--document` writes the documents from the committed wave files) |
 | `run.py models` | the heavy lane: train and evaluate the two models, refresh the index and the readiness (needs torch, onnx, onnxruntime) |
 | `run.py fixtures` | regenerate the provider tree `docs/contracts/fixtures/data` from this code |
 
@@ -44,10 +48,11 @@ Every command takes `--output <sandbox>` (tests and smoke runs must pass it, so 
    its survey), check them against the case's expected ranges (`core/expect.py`; a result outside its range fails the
    bake), enforce the units gate (`core/unit_gate.py`), time the engine for the lane gate, and export the trace and the
    manifest.
-3. The four HP500 documents: the backbone from the accepted surveys, CrusherCal from the backbone (each survey held out in turn),
-   CrusherBayes (the eleven posteriors of its sampler, nearly all the time of the bake) and the paired comparison of the methods on
-   the same folds.
-4. The index, with the case the App opens on and the further files the site serves (the model contracts and graphs, the
+3. The five HP500 documents: the backbone from the accepted surveys, CrusherCal from the backbone (each survey held out in turn),
+   CrusherBayes (the eleven posteriors of its sampler, nearly all the time of the bake), the paired comparison of the methods on
+   the same folds and the three reparameterised engines (`hp500/subspace.py`).
+4. The study of the open jaw tests (`jawtests/study.py`), fitted with the choices of the released document, without a search.
+5. The index, with the case the App opens on and the further files the site serves (the model contracts and graphs, the
    HP500 documents and the metrics, each when present), then the readiness document.
 
 Which model slots answer is read from `data/derived/models/` as it stands (`model/bundles.py`): a valid bundle is

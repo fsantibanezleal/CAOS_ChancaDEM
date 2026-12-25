@@ -535,7 +535,7 @@ def numbers_drift() -> None:
     ]))
 
 
-RESOURCE_ROWS = [("bake", r"Bake (\texttt{run.py all}: 27 cases, the four HP500 documents, index, readiness)", "workstation"),
+RESOURCE_ROWS = [("bake", r"Bake (\texttt{run.py all}: 27 cases, the five HP500 documents, index, readiness)", "workstation"),
                  ("hp500", r"HP500 step alone (\texttt{run.py hp500}: backbone, CrusherCal, the CrusherBayes sampler, the paired comparison)", "workstation"),
                  ("dem", r"Particle document (\texttt{run.py dem}: the document and its replay files rebuilt from the stored runs)", "workstation"),
                  ("demruns", r"Particle runs (\texttt{run.py dem} from no stored run: the {runs} simulations, {jobs} at a time)", "workstation"),

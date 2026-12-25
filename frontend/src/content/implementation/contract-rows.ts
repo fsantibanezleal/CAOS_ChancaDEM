@@ -15,7 +15,7 @@ export const ROWS: { id: string; version: string; schema: string; governs: [stri
     version: '1.0.1',
     schema: 'JSON Schema',
     governs: ['One measured survey of the HP500 secondary cone: F80, closed-side setting, feed rate and power (contract 1).', 'Un muestreo medido del cono secundario HP500: F80, ajuste de lado cerrado, tasa de alimentación y potencia (contrato 1).'],
-    missing: ['No table: the real cases and both HP500 documents are skipped and the survey views say not available yet. A rejected row drops its case.', 'Sin tabla: los casos reales y los dos documentos HP500 se omiten y las vistas de muestreos dicen aún no disponible. Una fila rechazada descarta su caso.'],
+    missing: ['No table: the real cases and the HP500 documents are skipped and the survey views say not available yet. A rejected row drops its case.', 'Sin tabla: los casos reales y los documentos HP500 se omiten y las vistas de muestreos dicen aún no disponible. Una fila rechazada descarta su caso.'],
   },
   {
     id: 'case-index',

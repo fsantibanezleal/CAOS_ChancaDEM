@@ -7,7 +7,7 @@ committed scientific evidence.
     python data-pipeline/run.py S01                  # one case
     python data-pipeline/run.py S01 --output build/smoke
     python data-pipeline/run.py readiness            # recompute data/derived/readiness.json from the catalog (no bake)
-    python data-pipeline/run.py hp500                # the HP500 documents (backbone, CrusherCal LOO, CrusherBayes, the comparison)
+    python data-pipeline/run.py hp500                # the HP500 documents (backbone, CrusherCal LOO, CrusherBayes, the comparison, the three predictors)
     python data-pipeline/run.py comparison           # only the paired comparison, from the committed LOO and CrusherBayes documents
     python data-pipeline/run.py subspace             # only the three gap A predictors against B-lin, from the committed backbone, LOO and CrusherBayes documents (about two minutes)
     python data-pipeline/run.py jaw-tests            # only the study of the 23 open jaw tests, its index entry and readiness (about four minutes of one core)

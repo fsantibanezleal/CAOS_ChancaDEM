@@ -18,11 +18,11 @@ environments are directory junctions into the venvs root; the scripts do not car
 ## The bake
 
 ```bash
-./scripts/precompute.sh                 # all: the 27 cases, the four HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains)
+./scripts/precompute.sh                 # all: the 27 cases, the five HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains)
 ./scripts/precompute.sh S01             # one case
 ./scripts/precompute.sh S01 --output build/smoke   # into a sandbox; tests and smoke runs must pass --output
 ./scripts/precompute.sh readiness       # recompute data/derived/readiness.json from the catalog, no bake
-./scripts/precompute.sh hp500           # the four HP500 documents
+./scripts/precompute.sh hp500           # the five HP500 documents
 ./scripts/precompute.sh jaw-tests       # the study of the 23 open jaw tests, its index entry and readiness (about 3 to 4 minutes of one core)
 ./scripts/precompute.sh models          # train and evaluate the two models (the heavy lane, about a minute on the CPU)
 ./scripts/precompute.sh fixtures        # regenerate the provider tree docs/contracts/fixtures/data
