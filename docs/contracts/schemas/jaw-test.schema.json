@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jaw-test.schema.json",
+  "title": "JawTest",
+  "description": "Contract jaw-test 1.0.0: one laboratory jaw test of one granite (130 by 260 mm jaw, closed-side setting 4 mm), one row of data/examples/jaw-tests.csv, as published by Bortnowski, Ozdoba and Krol (2026), https://doi.org/10.3390/en19246055, data https://doi.org/10.5281/zenodo.21239431, CC BY 4.0. A row that fails a rule is rejected with its reason; the study is built only with the 23 published tests (a rule the schema cannot state).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "test",
+    "mixture",
+    "feed_kg_to_12.4_mm",
+    "feed_kg_to_16_mm",
+    "feed_kg_to_22.4_mm",
+    "feed_kg_to_31.5_mm",
+    "feed_kg_to_45_mm",
+    "feed_kg_to_63_mm",
+    "feed_kg_to_128_mm",
+    "feed_kg_to_250_mm",
+    "product_g_from_0_mm",
+    "product_g_from_0.063_mm",
+    "product_g_from_0.125_mm",
+    "product_g_from_0.25_mm",
+    "product_g_from_0.5_mm",
+    "product_g_from_1_mm",
+    "product_g_from_1.6_mm",
+    "product_g_from_2_mm",
+    "product_g_from_3.15_mm",
+    "product_g_from_4_mm",
+    "product_g_from_5.6_mm",
+    "specific_energy_j_kg"
+  ],
+  "properties": {
+    "test": {
+      "type": "string",
+      "description": "Test name as published: mixture, underscore, number (p1_1).",
+      "pattern": "^p[1-6]_[1-9]$"
+    },
+    "mixture": {
+      "enum": [
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5",
+        "p6"
+      ],
+      "description": "Feed mixture of the test, the part of its name before the underscore."
+    },
+    "feed_kg_to_12.4_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 0 to 12.4 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "feed_kg_to_16_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 12.4 to 16 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "feed_kg_to_22.4_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 16 to 22.4 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "feed_kg_to_31.5_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 22.4 to 31.5 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "feed_kg_to_45_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 31.5 to 45 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "feed_kg_to_63_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 45 to 63 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "feed_kg_to_128_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 63 to 128 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "feed_kg_to_250_mm": {
+      "type": "number",
+      "description": "Mass of the feed class from 128 to 250 mm [kg].",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "product_g_from_0_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 0 mm to 0.063 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_0.063_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 0.063 mm to 0.125 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_0.125_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 0.125 mm to 0.25 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_0.25_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 0.25 mm to 0.5 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_0.5_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 0.5 mm to 1 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_1_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 1 mm to 1.6 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_1.6_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 1.6 mm to 2 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_2_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 2 mm to 3.15 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_3.15_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 3.15 mm to 4 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_4_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 4 mm to 5.6 mm [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "product_g_from_5.6_mm": {
+      "type": "number",
+      "description": "Mass of the product class from 5.6 mm and coarser [g].",
+      "minimum": 0,
+      "maximum": 100000
+    },
+    "specific_energy_j_kg": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 100000,
+      "description": "Specific energy the paper prints, idle energy included [J/kg]; null only for p2_4, which the paper does not print."
+    }
+  }
+}

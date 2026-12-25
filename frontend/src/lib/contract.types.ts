@@ -1,9 +1,9 @@
 // The web side of the ChancaDEM contracts (docs/contracts/catalog.md): the case documents (case-index, case-manifest, trace),
-// the HP500 documents (hp500-backbone, hp500-loo, hp500-crusherbayes, hp500-comparison, hp500-subspace), the two model slots (surrogate-model, anomaly-model), the model metrics, the
+// the HP500 documents (hp500-backbone, hp500-loo, hp500-crusherbayes, hp500-comparison, hp500-subspace), the jaw-test study (jaw-tests-study), the two model slots (surrogate-model, anomaly-model), the model metrics, the
 // particle-simulation document (dem-run) and the readiness document. The types of the first three and of readiness are GENERATED: contract.gen.ts comes from
 // docs/contracts/api.openapi.json, whose components are the schema files of docs/contracts/schemas/ (ADR-0080 decision 2;
 // `npm run contracts:types`, checked by `npm run build`), and the names below are aliases of the generated types. The
-// OpenAPI document serves only those four documents, so the other eight (the four HP500 documents, the two model slots, the model metrics and dem-run) have no generated type: their types are inferred
+// OpenAPI document serves only those four documents, so the other documents (the HP500 documents, the jaw-test study, the two model slots, the model metrics and dem-run) are not read through a generated type: their types are inferred
 // from the run-time descriptors below (`Of<K>`), which is the one place their shape is written on this side. Each
 // descriptor describes the keys of a document at run time, and `satisfies` ties the generated documents' descriptors to
 // their generated type (a key added to or removed from a schema and not here fails `tsc`). contract.test.ts reads the
@@ -49,6 +49,7 @@ export const SCHEMAS = {
   crusherbayes: 'chancadem.hp500.crusherbayes/v1',
   comparison: 'chancadem.hp500.comparison/v1',
   subspace: 'chancadem.hp500.subspace/v2',
+  jawTests: 'chancadem.jaw-tests.study/v1',
   surrogate: 'chancadem.surrogate/v1',
   anomaly: 'chancadem.anomaly/v1',
   metrics: 'chancadem.model-metrics/v1',
@@ -63,6 +64,7 @@ export const SCHEMAS = {
   crusherbayes: string;
   comparison: string;
   subspace: string;
+  jawTests: string;
   surrogate: Schemas['SurrogateModel']['schema'];
   anomaly: string;
   metrics: string;
@@ -498,6 +500,80 @@ const SS_STACK_TARGET = {
   },
 } as const;
 const SS_REF_TARGET = { object: { mape_pct: 'number', ape_pct: SERIES } } as const;
+
+const JT_SIEVES = SERIES;
+const JT_METHOD_IDS = ['feed_operator', 'mean', 'two_term_regression', 'd80_regression', 'ridge', 'partial_least_squares', 'gaussian_process', 'population_balance', 'tabpfn', 'feed_operator_superposition', 'feed_operator_rough_feed', 'feed_operator_rough_sieves'] as const;
+const JT_MIXTURES = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'] as const;
+const JT_TEST = { name: 'string', mixture: { enum: JT_MIXTURES }, feed_fraction: SERIES, d80_mm: 'number', passing: JT_SIEVES, specific_energy_j_kg: { nullable: 'number' } } as const;
+const JT_PARAMETERS = {
+  object: {
+    log_s1: { optional: 'number' }, log_s2: { optional: 'number' }, log_st: { optional: 'number' }, log_se: { optional: 'number' },
+    log_lx: { optional: 'number' }, log_ly: { optional: 'number' }, log_ln: { optional: 'number' }, log_amplitude: { optional: 'number' },
+    log_length: { optional: 'number' }, log_noise: { optional: 'number' }, log_k1: { optional: 'number' }, log_k2_gap: { optional: 'number' },
+    log_k3: { optional: 'number' }, t10_logit: { optional: 'number' }, fine_slope_logit: { optional: 'number' },
+  },
+} as const;
+const JT_DECIDED = { parameters: { optional: JT_PARAMETERS }, penalty: { optional: 'number' }, components: { optional: 'integer' } } as const;
+const JT_CHOICES = { array: { object: { held_out: { array: 'string' }, ...JT_DECIDED } } } as const;
+const JT_PRODUCT = { object: { predictions: { array: JT_SIEVES }, errors: SERIES, mean_error: 'number', mean_dust: 'number', mean_oversize: 'number', mean_over_4mm: 'number', choices: JT_CHOICES } } as const;
+const JT_ENERGY = { object: { predictions: SERIES, errors: SERIES, mean_error: 'number', choices: JT_CHOICES } } as const;
+const JT_METHOD = {
+  object: {
+    id: { enum: JT_METHOD_IDS },
+    name: 'text',
+    role: { enum: ['proposed', 'alternative', 'ablation'] },
+    run: { enum: ['here', 'stored'] },
+    reference: { nullable: 'string' },
+    protocols: { object: { one_out: JT_PRODUCT, mixture_out: JT_PRODUCT } },
+    energy: { nullable: { object: { one_out: JT_ENERGY, mixture_out: JT_ENERGY } } },
+    left_out: { object: { prediction: JT_SIEVES, error: 'number', choices: { object: JT_DECIDED } } },
+  },
+} as const;
+const JT_COMPARISON = {
+  object: {
+    best_alternative: { enum: JT_METHOD_IDS },
+    error: 'number',
+    best_error: 'number',
+    relative: 'number',
+    difference: 'number',
+    interval: SERIES,
+    interval_by_mixture: SERIES,
+    better_in: 'integer',
+    tests: 'integer',
+  },
+} as const;
+const JT_BOTH = <K extends Kind>(kind: K) => ({ object: { one_out: kind, mixture_out: kind } }) as const;
+const JT_OUTCOME = {
+  object: {
+    outcome: { enum: ['accepted', 'not_accepted'] },
+    clauses: { object: { gain_at_least_10_percent: 'boolean', interval_below_zero: 'boolean', mixture_difference_below_zero: 'boolean' } },
+  },
+} as const;
+
+/** jaw-tests-study: the hold-out study of the open jaw tests, every method's prediction of every test under both protocols, the comparison and the rule written before any fit. */
+export const JAW_TESTS_STUDY = {
+  schema: { enum: ['chancadem.jaw-tests.study/v1'] },
+  engine_version: 'string',
+  methods_sha256: 'string',
+  source: { object: { paper: 'string', paper_doi: 'string', data_doi: 'string', license: 'string', crusher: 'string', citation: 'string' } },
+  sieves_mm: JT_SIEVES,
+  feed_classes: { array: { object: { upper_limit_mm: 'number', size_mm: 'number' } } },
+  tests: { array: { object: JT_TEST } },
+  left_out: { object: { ...JT_TEST, reason: 'text' } },
+  protocols: { array: { object: { id: { enum: ['one_out', 'mixture_out'] }, name: 'text', folds: { array: { array: 'string' } } } } },
+  rule: {
+    object: {
+      proposed: { enum: ['feed_operator'] },
+      clauses: { array: { object: { id: { enum: ['gain_at_least_10_percent', 'interval_below_zero', 'mixture_difference_below_zero'] }, threshold: 'number', statement: 'text' } } },
+    },
+  },
+  bootstrap: { object: { resamples: 'integer', seed: 'integer', percentiles: SERIES } },
+  stored_predictions: { object: { included: 'boolean', reason: { nullable: 'text' } } },
+  methods: { array: JT_METHOD },
+  comparison: { object: { product: JT_BOTH(JT_COMPARISON), energy: JT_BOTH(JT_COMPARISON) } },
+  outcome: { object: { product: JT_OUTCOME, energy: JT_OUTCOME } },
+} as const satisfies Record<string, Kind>;
+export type JawTestsStudy = Of<{ readonly object: typeof JAW_TESTS_STUDY }>;
 
 /** hp500-subspace: three held-out predictors of the HP500 throughput and power against the setting-only line, with their paired differences and the verdicts of the written rules. */
 export const HP500_SUBSPACE = {

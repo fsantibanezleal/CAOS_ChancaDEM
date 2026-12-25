@@ -10,7 +10,7 @@ Everything offline runs in `.venv-pipeline`, built by the setup script; nothing 
 ```
 
 `requirements-precompute.txt` pins the heavy lane (torch 2.15.0 from the CPU index, onnx, onnxruntime) and the particle
-simulation (`crushdem[jit]==0.10.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
+simulation (`crushdem[jit]==0.11.0`, `numba==0.68.1`, `llvmlite==0.50.0`, the published particle engine and its compiled CPU
 kernels) on top of `data-pipeline/requirements.txt` (numpy). The scripts create no global install and are idempotent. The torch wheel comes from
 its own index; the install line is in the [PyTorch card](../frameworks/02_pytorch/pytorch.md). On the default device the
 environments are directory junctions into the venvs root; the scripts do not care.
@@ -18,11 +18,12 @@ environments are directory junctions into the venvs root; the scripts do not car
 ## The bake
 
 ```bash
-./scripts/precompute.sh                 # all: the 27 cases, the four HP500 documents, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains)
+./scripts/precompute.sh                 # all: the 27 cases, the five HP500 documents, the study of the open jaw tests, the index, the readiness (about 23 min on the workstation, nearly all of it the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds; never trains)
 ./scripts/precompute.sh S01             # one case
 ./scripts/precompute.sh S01 --output build/smoke   # into a sandbox; tests and smoke runs must pass --output
 ./scripts/precompute.sh readiness       # recompute data/derived/readiness.json from the catalog, no bake
-./scripts/precompute.sh hp500           # the four HP500 documents
+./scripts/precompute.sh hp500           # the five HP500 documents
+./scripts/precompute.sh jaw-tests       # the study of the 23 open jaw tests, its index entry and readiness (about 3 to 4 minutes of one core)
 ./scripts/precompute.sh models          # train and evaluate the two models (the heavy lane, about a minute on the CPU)
 ./scripts/precompute.sh fixtures        # regenerate the provider tree docs/contracts/fixtures/data
 ```
@@ -253,6 +254,15 @@ has an index, the index lists the document and readiness states it.
 
 The replicate files and the two confirmation files of the released study are committed in `data/examples/history-match-size-law/` beside the wave files, and the generation workflow builds the
 document from them after the size-law one (requirement DM-070).
+
+### The jaw tests with a varied feed
+
+`jaw-tests` reads `data/examples/jaw-tests.csv` (23 tests of one granite in one laboratory jaw at one setting, CC BY 4.0) and the stored predictions of a
+pretrained model the product does not ship (`data/examples/jaw-tests-tabpfn.json`), runs both hold-out protocols (one test out, one mixture out) and writes
+`data/derived/jaw-tests/study.json` (contract `jaw-tests-study`). `all` fits every fold with
+the choices the released document stores, without a search, while the methods' code and the tests are the same; after a change of either, run `jaw-tests`. The feed-dependent breakage operator, the proposed method, did not pass
+the rule written before any fit. Without the table, or with a rejected row, nothing is written; without the stored predictions the study is built without
+that method and says so.
 
 ## Check
 

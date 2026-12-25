@@ -36,6 +36,10 @@ at or above the 256 mm top size), so the controls CP1 and CI1 are baked and show
 every column are in `data/README.md`, and a test holds the schema's bounds equal to the code's. This is the door through
 which a reader's own data enter ([guide 02](../guides/02_bring-your-own-data.md)).
 
+A third table, `data/examples/jaw-tests.csv`, is read by `data-pipeline/pipeline/jawtests/tests.py` under the same rules (contract
+`jaw-test`). It feeds a hold-out study whose protocols need every published test, so one rejected row leaves the study unbuilt
+and readiness names the test.
+
 ## Contract 2, artifacts
 
 `core/manifest.py` and `core/trace.py` write the index (`chancadem.index/v1`), the manifests (`chancadem.manifest/v1`) and

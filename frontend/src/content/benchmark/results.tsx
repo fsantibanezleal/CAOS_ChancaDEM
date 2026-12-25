@@ -63,7 +63,7 @@ function LooTables({ loo }: { loo: Hp500Loo }) {
         </table>
       </TableWrap>
       <TableWrap>
-        <table className="caos-table" data-state="ready">
+        <table className="caos-table cdem-wraphead" data-state="ready">
           <caption>
             {t(
               'The 80 percent predictive band of the backbone: its half-width is 1.2816 times the spread of the held-out residuals. The in-sample coverage is the share of the surveys whose measurement fell inside a band whose spread comes from those same residuals; the nested coverage, out of sample, takes the spread for each survey from the other surveys only. The relative half-width in the last column is also drawn, as a lower bound, on the synthetic secondary-cone cases of the App; the other machine types have no measured data and show no band.',

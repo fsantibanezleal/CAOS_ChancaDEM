@@ -445,6 +445,209 @@ difference smaller than about $3.5$ to $4.5$ points, so the rule of $\gaAccDiff$
 a consequence of the interval alone: the mean of the stiff subspace is on the wrong side without survey 7, the penalty of the multi-fidelity engine pins at the edge, and the weights of the stack jump to the
 corners of the simplex. The conclusion is therefore that on these surveys the setting alone says what the surveys can say about throughput, and the engine's structure adds nothing the surveys can fit.
 
+\subsection{The open jaw tests: the feed-dependent operator is \jtOutcome}\label{sec:results-jaw-tests}
+
+\emph{The tests.} Table~\ref{tab:jaw-tests} lists the $\jtN$ folded tests and the one the authors left out, and
+Figure~\ref{fig:jaw-tests} draws their feeds and products. The feed varies widely: the share under $12.4$~mm runs from
+$\jtFineLo\%$ to $\jtFineHi\%$ and the feed $D_{80}$ from $\jtDeightyLo$ to $\jtDeightyHi$~mm. The products vary less: the
+passing at $1$~mm lies between $\jtOneLo\%$ and $\jtOneHi\%$ and at $4$~mm between $\jtFourLo\%$ and $\jtFourHi\%$. The
+specific energy lies between $\jtEnergyLo$ and $\jtEnergyHi$~J/kg, idle energy included. No two folded tests share a feed:
+the closest pair differs by $\jtClosestFeed$ points summed over the eight classes, so the data hold no repeat of one feed.
+
+\begin{table}[!t]
+\centering
+\caption{The twenty-three published jaw tests: mixture by the test name, feed mass share per class, feed $D_{80}$, measured product passing at four sieves and specific energy; the last row is the test its authors left out, which enters no fold.}
+\label{tab:jaw-tests}
+\scriptsize
+\resizebox{\textwidth}{!}{\input{tables/tab-jaw-tests}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-jaw-tests.pdf}
+\caption{Cumulative passing of the feeds (at the upper limit of each feed class) and of the measured products of the laboratory jaw tests; the dashed curve is the test the authors left out. The feeds differ far more than the products.}
+\label{fig:jaw-tests}
+\end{figure}
+
+\emph{Every method under both protocols.} Table~\ref{tab:jaw-errors} gives the mean error of the curve, of the fines, of the two
+coarse fractions and of the energy, and Figure~\ref{fig:jaw-errors} plots the first of these. With one test out, among
+the operator and its alternatives, ridge regression ($\jtRidgeOne$ points) and the operator ($\jtOpOne$) have the lowest errors
+and are equal to three decimals, and the regression on the fines and coarse of the feed follows at $\jtTwoOne$. With a mixture out that two-term regression is
+lowest ($\jtTwoMix$) and the operator second ($\jtOpMix$), while ridge rises to $\jtRidgeMix$ and partial least squares to
+$\jtPlsMix$. The mean of the training tests, which does not read the feed, is $\jtMeanGapOne$ points above the best method with
+one test out and $\jtMeanGapMix$ with a mixture out. Against that mean, a pair the rule does not read, the operator is lower in
+both protocols and both intervals exclude zero: $\jtOpMeanOneDiff$ points ($\jtOpMeanOneLo$ to $\jtOpMeanOneHi$) and
+$\jtOpMeanMixDiff$ ($\jtOpMeanMixLo$ to $\jtOpMeanMixHi$), although with whole mixtures resampled the second one reaches
+$\jtOpMeanMixByMixHi$. The feed does inform the product. That is no sign of an interaction: superposition alone is lower than the
+same mean by as much ($\jtSupMeanOneDiff$ points with one test out, $\jtSupMeanOneLo$ to $\jtSupMeanOneHi$). Ridge and the two-term
+regression reach the same mean error as the operator with one test out, though their own intervals against that mean contain zero
+($\jtRidgeMeanOneLo$ to $\jtRidgeMeanOneHi$ and $\jtTwoMeanOneLo$ to $\jtTwoMeanOneHi$). The fines are not predicted better by any use of the feed that the operator makes: its
+error at $0.063$~mm is $\jtOpOneFines$ against $\jtMeanOneFines$ for the mean and $\jtTwoOneFines$ for the two-term
+regression. Over $4$~mm the two-term regression is lowest with one test out ($\jtTwoOneOver$, against $\jtOpOneOver$ for the
+operator). The two-term regression and, for the energy, the line on the feed $D_{80}$ are the authors' forms, and the run reproduces the
+errors their paper prints for the fines, the fraction over $4$~mm and the energy, which a contract test holds.
+
+\emph{Why one setting of the engine does not follow the feed.} The population balance has the highest error in both protocols
+($\jtPbOne$ and $\jtPbMix$ points). It is not shown to be worse than the mean of the training tests: the difference is
+$\jtPbMeanOneDiff$ points with one test out ($\jtPbMeanOneLo$ to $\jtPbMeanOneHi$) and $\jtPbMeanMixDiff$ with a mixture out
+($\jtPbMeanMixLo$ to $\jtPbMeanMixHi$), higher at the sieves up to $1$~mm and lower from $2$~mm on. Its predictions hardly move:
+their standard deviation over the tests is $\jtPbSdOne$ points at $1$~mm, against $\jtAllSdOne$ measured. The fitted setting says
+why. Fitted on all the folded tests, it breaks again $\jtPbAgain\%$ of the particles of $\jtPbSameFrom$~mm and a larger share of
+the larger ones, and breakage has the same shape at every size, so the product of a large parent forgets how large it was: the
+\jtPbSameN{} classes above $\jtPbSameFrom$~mm, each fed alone, give the same product to half a point at every sieve, with
+$\jtPbAloneCoarse\%$ passing $1$~mm, against $\jtPbAloneFine\%$ for the finest class. The size $K_2$ above which every particle is
+broken again, $\jtPbKtwo$~mm in this fit, is weakly fixed ($\jtPbKtwoLo$ to $\jtPbKtwoHi$~mm over the folds of both protocols),
+and in every fold at least the same \jtPbSameN{} classes give one product. With one setting, then, this engine reads little more than how much of the feed is already
+fine, while the regression that reads the coarse share as well has a lower error in both protocols. The fit is
+also at an end of its range in many folds: $t_{10}$ reaches its largest value, $0.62$, in $\jtPbTopOne$ of the $\jtN$ folds with
+one test out and in $\jtPbTopMix$ of the $\jtNmixtures$ with a mixture out.
+
+\begin{table}[!t]
+\centering
+\caption{Mean errors over the folded jaw tests under one test out and one mixture out: product curve, fines at 0.063~mm, fraction over 4~mm and over 5.6~mm in points of passing, and specific energy in J/kg; ablations below the rule.}
+\label{tab:jaw-errors}
+\scriptsize
+\resizebox{\textwidth}{!}{\input{tables/tab-jaw-errors}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-jaw-errors.pdf}
+\caption{Mean error of the predicted product curve of each method and ablation on the folded jaw tests, with one test out and with one mixture out; lower is better, and the methods below the dotted line are ablations.}
+\label{fig:jaw-errors}
+\end{figure}
+
+\emph{What stays unexplained.} For every method of the comparison, between $\jtShiftLo\%$ and $\jtShiftHi\%$ of the sum of squared
+residuals with one test out is accounted for by one shift of all ten sieves of a test ($\jtOpShift\%$ for the operator,
+$\jtMeanShift\%$ for the mean, which reads no feed). That share alone says little, because a cumulative curve carries the
+error of one size class to every coarser sieve. Errors drawn independently in each product class, with the spread of the
+operator's residuals and closed to the mass of the product, give a share of $\jtShiftMadeMid\%$ in the median and between
+$\jtShiftMadeLo\%$ and $\jtShiftMadeHi\%$ in 95 of 100 sets of $\jtN$ tests ($\jtShiftMadeSets$ sets). The errors of the classes
+are not independent, though. The five classes under $1$~mm miss together: their errors have a mean correlation of $\jtLink$, against
+$\jtLinkMadeLo$ to $\jtLinkMadeHi$ in those sets, and the residual at $1$~mm has a standard deviation of $\jtLinkSd$ points, against
+$\jtLinkSdMadeLo$ to $\jtLinkSdMadeHi$. A whole test comes out finer or coarser than predicted. The data do not say why.
+
+These data hold no repeat of a feed; a scale for its scatter comes from another laboratory. Ci\k{e}\.zkowski et
+al.~\cite{ciezkowski2026} crushed $\jtRepN$ portions of about $2$~kg of one dolomite, prepared at $16$ to $25$~mm, in a laboratory
+jaw with an outlet of $8.5$~mm, and print the sieve analysis of each. The figures here are computed from the ten printed tests,
+because the mean and the deviation columns of that table do not follow from them; the table is one series of five, which the
+authors call representative. The passing of a portion differs from the mean of the others
+by $\jtRepDev$ points on average over $\jtRepSieves$ sieves. The same measure, the training mean with one test out, is $\jtMeanOne$
+points for the granite tests, and the best method has $\jtRidgeOne$. Where $\jtRepAt\%$ passes, the standard deviation of the
+repeats is $\jtRepSd$ points, against $\jtWithinOne$ within a mixture at $1$~mm, where about as much of the granite passes. The
+fine classes of the repeats also move together, with a mean correlation of $\jtRepLink$ over the four classes under $6.3$~mm, so the link seen in the
+granite tests can appear with nothing changed in the feed. This is
+a scale and not the floor of the granite tests. The rock, the setting and the machine are others and the feed is narrow, while a
+granite test crushed $\jtMassFedLo$ to $\jtMassFedHi$~kg with pieces above $63$~mm and gives the sieve analysis of $\jtMassSievedLo$ to
+$\jtMassSievedHi$~kg of product. A few pieces above $63$~mm carry $\jtMassBigLo$ to $\jtMassBigHi\%$ of the mass of such a test, which
+leaves more to chance.
+
+\emph{The comparison and the rule.} Table~\ref{tab:jaw-comparison} and Figure~\ref{fig:jaw-paired} give the operator against the
+best alternative of each protocol. With one test out the best alternative is \jtCmpProdOneBest{}: the difference of the means
+is $\jtCmpProdOneDiff$ points, with the interval $\jtCmpProdOneLo$ to $\jtCmpProdOneHi$ (resampling mixtures,
+$\jtCmpProdOneMixLo$ to $\jtCmpProdOneMixHi$), and the operator has the lower error on $\jtCmpProdOneBetter$ of $\jtN$ tests.
+With a mixture out the best alternative is the \jtCmpProdMixBest{} regression, the operator is $\jtCmpProdMixDiff$ points worse
+($\jtCmpProdMixRel\%$), with the interval $\jtCmpProdMixLo$ to $\jtCmpProdMixHi$, and it is lower on $\jtCmpProdMixBetter$
+tests. All three clauses fail: there is no gain of $\jtMinGain\%$, the interval does not lie below zero, and the difference with
+a mixture out is above zero. The outcome is \emph{\jtOutcome}.
+
+\begin{table}[!t]
+\centering
+\caption{The feed-dependent operator against the best alternative on the folded jaw tests, for the product curve and the specific energy under both protocols, with paired bootstrap intervals and the three clauses of the written rule.}
+\label{tab:jaw-comparison}
+\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/tab-jaw-comparison}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-jaw-paired.pdf}
+\caption{Error of the operator minus that of the best alternative of each protocol, test by test, for the product curve (blue: the operator is lower), with the mean difference dashed and its 95 percent bootstrap interval shaded.}
+\label{fig:jaw-paired}
+\end{figure}
+
+\emph{The ablations.} Table~\ref{tab:jaw-ablations} removes one property at a time. Removing the square leaves superposition
+alone, whose error with one test out is lower than the full operator's by a little ($\jtSupOne$ against $\jtOpOne$,
+$\jtSupOneDiff$, interval $\jtSupOneLo$ to $\jtSupOneHi$) and with a mixture out higher ($\jtSupMix$, $\jtSupMixDiff$,
+$\jtSupMixLo$ to $\jtSupMixHi$). These tests give no support to an effect of the classes on each other, which is what the
+second-order term was built to learn. Without the smoothness over the feed classes the error changes by $\jtRoughFeedOneDiff$
+points with one test out and by $\jtRoughFeedMixDiff$ with a mixture out ($\jtRoughFeedMixLo$ to $\jtRoughFeedMixHi$), and without
+that over the sieves by $\jtRoughSieveOneDiff$ and $\jtRoughSieveMixDiff$ ($\jtRoughSieveMixLo$ to $\jtRoughSieveMixHi$). Every one
+of these intervals contains zero, so the tests do not settle what any of the three parts adds. Table~\ref{tab:jaw-operator} shows what the operator learned: of the fit on
+all the folded tests, $s_1=\jtSone$ and $s_2=\jtStwo$, so prior variances of $\jtVarOne$ and $\jtVarTwo$ of the
+standardised spread for superposition and its square, against $s_t=\jtStest$ for the noise shared by the sieves of a test and
+$s_e=\jtSsieve$ for that of one sieve. The largest part is noise shared across sieves: the errors of the classes are linked within a test, as above, and the fit
+does not say by what.
+
+\begin{table}[!t]
+\centering
+\caption{Ablations of the feed-dependent operator on the folded jaw tests: the property removed, mean error of the curve with one test and one mixture out, the change against the full operator, and the error on the left-out test.}
+\label{tab:jaw-ablations}
+\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/tab-jaw-ablations}}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{Hyperparameters the restricted likelihood chose for the feed-dependent operator: range and median over the folds with one test out, and the value fitted on all the folded tests; shares of the spread, lengths in the logarithm of size.}
+\label{tab:jaw-operator}
+\footnotesize
+\input{tables/tab-jaw-operator}
+\end{table}
+
+Two of the alternatives' choices are worth reading with the errors. The ridge penalty chosen in the folds lies between
+$\jtRidgeLo$ and $\jtRidgeHi$ and partial least squares takes $\jtPlsLo$ to $\jtPlsHi$ components. In $\jtGpAtBound$ of the
+$\jtN$ folds with one test out the length of the Gaussian process on the fractions runs to the bound of its search, where the
+squared-exponential kernel is nearly flat over the data and its nonlinearity is hardly used.
+
+\emph{The specific energy.} The same rule reads it and gives \emph{\jtOutcomeEnergy}. With one test out the line on the feed
+$D_{80}$ is the best alternative at $\jtCmpEnerOneBestErr$~J/kg, against $\jtCmpEnerOneErr$ for the operator, a difference of
+$\jtCmpEnerOneDiff$ (interval $\jtCmpEnerOneLo$ to $\jtCmpEnerOneHi$). With a mixture out the best is \jtCmpEnerMixBest{} at
+$\jtCmpEnerMixBestErr$ against $\jtCmpEnerMixErr$, and the whole interval, $\jtCmpEnerMixLo$ to $\jtCmpEnerMixHi$, lies above
+zero: the operator is worse. The mean of the training tests ($\jtMeanOneEnergy$ and $\jtMeanMixEnergy$~J/kg) is lower than the
+operator, ridge regression and partial least squares in both protocols. Only the line on the feed $D_{80}$ is below that mean in
+both. The differences are $\jtDeightyMeanEnerOneDiff$~J/kg ($\jtDeightyMeanEnerOneLo$ to $\jtDeightyMeanEnerOneHi$) and
+$\jtDeightyMeanEnerMixDiff$ ($\jtDeightyMeanEnerMixLo$ to $\jtDeightyMeanEnerMixHi$), and both intervals contain zero: these tests
+do not show that the feed predicts the energy.
+
+These errors are read on the printed energies, whose level the electrical record of the same tests does not confirm
+(Section~\ref{sec:data-jaw-test}). Table~\ref{tab:jaw-energy-readings} therefore runs the methods again, in the same folds, on the
+energies of that record: the logged total and the three phases over the whole run, each scaled to the mean of the printed values.
+The conclusions hold in the three readings. In both protocols the line on the feed $D_{80}$ has the lowest error of the methods that
+were run, its interval against the training mean contains zero, and the operator stays behind both. The order of the others does not
+hold: the regression on the fines and coarse of the feed is behind the mean on the printed energies and ahead of it on the three
+phases. The pretrained model enters only the first reading, because its predictions are stored and not run here.
+
+\begin{table}[!t]
+\centering
+\caption{Mean absolute error of the specific energy (J/kg) over the folded jaw tests when the energy is read in three ways: as the paper prints it, from the logged total of the electrical record, and from its three phases. The last two are taken over the whole run and scaled to the mean of the printed values. Same methods and same folds; the pretrained model, whose predictions are stored, is left out.}
+\label{tab:jaw-energy-readings}
+\footnotesize
+\resizebox{\textwidth}{!}{\input{tables/tab-jaw-energy-readings}}
+\end{table}
+
+\emph{The test left out.} Table~\ref{tab:jaw-left-out} and Figure~\ref{fig:jaw-left-out} give every method on the test its
+authors left out, predicted from the other $\jtN$. Its feed has $\jtLeftFine\%$ under $12.4$~mm, more than any folded test
+($\jtFineHi\%$ at most), so it lies beyond the range the methods saw. The mean of the training tests has the lowest error
+($\jtMeanLeft$ points), then the regression on the feed $D_{80}$ ($\jtDeightyLeft$); the operator has $\jtOpLeft$ and the
+two-term regression, which extrapolates a straight line in the fines share, the highest ($\jtTwoLeft$). It is one test, with no
+interval, and it is outside every comparison.
+
+\begin{table}[!t]
+\centering
+\caption{The test left out by its authors: measured cumulative passing and the prediction of every method and ablation from the folded tests, at the ten sieves, with the mean absolute error in points; outside every comparison.}
+\label{tab:jaw-left-out}
+\scriptsize
+\resizebox{\textwidth}{!}{\input{tables/tab-jaw-left-out}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-jaw-left-out.pdf}
+\caption{The left-out test: measured product curve and the predictions of the operator, the training mean, the two-term regression and ridge regression from the folded tests, and their differences to the measurement at each sieve.}
+\label{fig:jaw-left-out}
+\end{figure}
+
 \subsection{The learned models}\label{sec:results-learned}
 
 The surrogate reproduces every output of the engine on the independent held-out draw of $2196$ points (Figure~\ref{fig:surrogate},

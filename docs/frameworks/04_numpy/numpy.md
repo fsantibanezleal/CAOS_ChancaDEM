@@ -26,10 +26,11 @@ pip install numpy==2.4.6
 ## Usage
 
 ```
-python data-pipeline/run.py all      # the release bake, about 5 s, needs only numpy
+python data-pipeline/run.py all      # the release bake, about 23 min, needs only numpy
 ```
 
-Measured on 2026-10-27, 4.5 s on the documenting workstation into a sandbox. The bake needs neither torch nor Node; the
+The time is that of the CrusherBayes sampler of the HP500 step; the 27 cases alone take seconds (4.5 s measured on 2026-10-27,
+before the sampler was part of the bake). The bake needs neither torch nor Node; the
 released model contracts and graphs are read as they stand in `data/derived/models/`.
 
 ## Caveats

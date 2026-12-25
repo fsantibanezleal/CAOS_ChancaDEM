@@ -139,10 +139,23 @@ is run at both finer feeds with half the time step, with the same seeds. A quant
   It nearly doubles with a longer climb of the emulators' likelihood too (6173 to 11559), but the number of candidates in the box does not hold: 942 and
   934 with the study's fit, 753 and 2516 with the longer one. No conclusion rests on that number.
 
+**The fit of the next matching.** `emulator_fit.py` answers the last point for studies designed from now on; the two studies keep the fit they fixed
+before their runs. A fit climbs from at least 48 starts, 1200 steps each, and goes on until three climbs end within 0.01 of the best. The agreement
+alone would not do: of the first 8 climbs on the throughput of the size-law study 5 agree at 3.268, and the best of 40 is 3.608. A maximum that one start in ten climbs
+to is missed by 48 starts with probability 0.6 percent. The region is then stated with its range over the fits the runs do not tell apart from the
+best, those whose losses of log likelihood add to at most 1.92. On the runs of the size-law study that gives:
+
+| Region of wave 4 | Candidates: best fit | Least and most | In the box: best fit | Least and most |
+|---|---|---|---|---|
+| with the fitted noise | 6176 | 5631 to 13945 | 754 | 657 to 3023 |
+| with the spread between seeds as the noise | 11564 | 7105 to 16737 | 2520 | 640 to 2887 |
+
+The box is never empty, so what the study concluded from it stands; how many candidates it holds is known within a factor of about five.
+
 ## Constants and where they are
 
 `data-pipeline/pipeline/dem/history_match.py` holds the ranges, the cutoff, the variances, the seeds, the emulator, the screen and the
-design of the waves; `hm_document.py` in the same folder reads the wave files and applies the rule. The emulator is numpy only.
+design of the waves; `emulator_fit.py` the constants of the fit of the next matching; `hm_document.py` in the same folder reads the wave files and applies the rule. The emulator is numpy only.
 `seed_replicates.py` makes the replicates, the confirmation and the two checks, `seed_readings.py` reads them (the two seed sets, the least
 number of runs and the floor of 0.05 are constants there), and `seed_document.py` writes the document.
 
@@ -154,7 +167,8 @@ the coarse feed and several hours at the fine one. The wave files are committed 
 
 ## Tests
 
-`tests/test_history_match.py` (the emulator, the screen, the design of a wave, the rule), `tests/contracts/test_dem_history_match.py`
+`tests/test_history_match.py` (the emulator, the screen, the design of a wave, the rule), `tests/test_emulator_fit.py` (the fit that checks
+itself and the range of a region), `tests/contracts/test_dem_history_match.py`
 (the schema and the statements of both documents), `tests/test_hm_products.py` (the product size of the runs) and
 `tests/test_documentation_facts.py` (the two tables above against the documents). For the replicates: `tests/test_seed_replicates.py`,
 `tests/test_seed_readings.py` and `tests/contracts/test_dem_seed_replicates.py`.

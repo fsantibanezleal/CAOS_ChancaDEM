@@ -39,6 +39,51 @@ its curves as figures only; the power is the paper's estimate from the measured 
 engine with the paper's Table 5 calibration run at each survey; the validation models are fitted by the product.
 No endorsement by the authors, the operation or the publisher is implied.
 
+### Real data: the jaw tests with a varied feed (CC BY 4.0)
+
+The study of breakage that depends on the feed uses 23 laboratory tests of one granite in one jaw crusher at one setting,
+in which the size distribution of the feed was varied. They were published, with their data, by:
+
+> Bortnowski, P.; Ozdoba, M.; Krol, R. Model-Based Feed Size Distribution Optimization and Sensitivity Analysis for Granite
+> Jaw Crushing. *Energies* 2026, 19(24), 6055. https://doi.org/10.3390/en19246055
+>
+> Bortnowski, P. Granite jaw crushing dataset: particle size distribution of feed and product. Zenodo, 2026.
+> https://doi.org/10.5281/zenodo.21239431
+
+Both are under the Creative Commons Attribution 4.0 International licence (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). Files that carry the data or derive from it, each under CC BY 4.0 with this
+attribution:
+
+- `data/examples/jaw-tests.csv`: per test, the feed mass per class, the product mass per class and the specific energy.
+- `data/examples/jaw-tests-tabpfn.json`: predictions of the pretrained model TabPFN v2 for those tests.
+- `data/derived/jaw-tests/study.json`: the hold-out study of every method on those tests.
+- `manuscripts/comminution-studio/data/jaw-tests-electrical.csv`: per test, the energy of each phase and of the logged total, from
+  the electrical record: Bortnowski, P. Low-frequency electrical measurements from laboratory jaw crushing tests of granite. Zenodo, 2026. https://doi.org/10.5281/zenodo.21241160 (CC BY 4.0). The readings,
+  one a second, were summed over the seconds in which phase B draws more than 15 W.
+
+What was changed from the source: the masses of the data set and the specific energies of the paper were brought into one table; the shares and
+the cumulative passing are computed from them by the product. The test the authors measured and left out of their fits is kept, marked, and
+enters no fold. No endorsement by the authors or the publisher is implied.
+
+The predictions of TabPFN v2 (Hollmann et al. 2025, https://doi.org/10.1038/s41586-024-08328-6) were made with the regressor
+weights of Prior Labs, under the Prior Labs License 1.1 (http://priorlabs.ai/tabpfn-license). Neither the weights nor the
+source of that model are in this repository or in the app; the predictions are a stored input, and no model of the product
+is trained on them.
+
+### Real data: ten repeats of one feed in another laboratory jaw (CC BY 4.0)
+
+The technical report and the lesson on the feed-dependent operator use ten sieve analyses of one dolomite, crushed in portions
+of about 2 kg at one outlet, as a scale for the scatter between repeats. They are Table 2 (p. 11) of:
+
+> Ciężkowski, P.; Stankiewicz, J.; Bąk, S.; Chiliński, B.; Caban, J. Analysis of the Influence of the Outlet Slot on the
+> Distribution of the Product as a Method of Assessing the Quality of Jaw Crusher Operation. *Materials* 2026, 19(11), 2366.
+> https://doi.org/10.3390/ma19112366
+
+The article is under CC BY 4.0. The ten columns of the table were transposed into rows, in
+`manuscripts/comminution-studio/data/jaw-repeats-dolomite.csv` and in one cell of the lesson; no value was changed. The mean and
+deviation columns of the table were left out, because they do not follow from its ten columns. No
+endorsement by the authors or the publisher is implied.
+
 ### Own work (MIT)
 
 The synthetic cases, the Latin-hypercube sweeps of the engine and the learned models trained on the engine (a

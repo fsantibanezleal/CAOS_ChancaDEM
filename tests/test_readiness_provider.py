@@ -87,7 +87,8 @@ def test_the_bake_inputs_are_the_source_tables_and_the_models_are_trained_in_the
                   ("replicates-wave-04", "replicates-wave-04-31.5-26.5", "replicates-wave-04-16-13.2",
                    "confirmation-wave-04-31.5-26.5", "confirmation-wave-04-16-13.2", "calibration-check-wave-04",
                    "step-check-wave-04-31.5-26.5", "step-check-wave-04-16-13.2")}   # DM-064, DM-071, DM-072, 0.21.000
-    assert set(inputs) == {"data/examples/params.csv", "data/examples/hp500-surveys.csv"} | waves | replicates
+    jaw = {"data/examples/jaw-tests.csv", "data/examples/jaw-tests-tabpfn.json"}   # the open jaw tests and the stored predictions
+    assert set(inputs) == {"data/examples/params.csv", "data/examples/hp500-surveys.csv"} | jaw | waves | replicates
     carried = [i for i in inputs if i.startswith("data/derived/models/") or i == "data/derived/model-metrics.json"]
     assert not carried, f"the release generation trains the models and writes their metrics; carrying {carried} mixes versions"
     assert [row["args"][0] for row in config["generation"]] == ["models", "all", "dem", "history-match", "history-match", "seed-replicates"]

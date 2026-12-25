@@ -40,6 +40,9 @@
     "api": "sec:data-api",
     "dem-run": "sec:data-dem",
     "dem-history-match": "sec:data-hm",
-    "dem-seed-replicates": "sec:data-seeds"
+    "dem-seed-replicates": "sec:data-seeds",
+    "jaw-test": "sec:data-jaw-test",
+    "jaw-tests-external": "sec:data-jaw-external",
+    "jaw-tests-study": "sec:data-jaw-study"
   }
 }

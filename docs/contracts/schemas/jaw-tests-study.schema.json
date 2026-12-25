@@ -1,0 +1,1799 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jaw-tests-study.schema.json",
+  "title": "JawTestsStudy",
+  "description": "Contract jaw-tests-study 1.0.0: the hold-out study of the 23 open jaw tests (data/derived/jaw-tests/study.json, written by data-pipeline/pipeline/jawtests/study.py): the tests, both protocols, every method's prediction of every held-out test with the choices of every fold, the comparison of the feed-dependent operator with the best alternative and the rule written before any fit. The rules the schema cannot state (every error is that of its prediction, every mean, difference, interval and outcome follows) are checked by jawtests/check.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "engine_version",
+    "methods_sha256",
+    "source",
+    "sieves_mm",
+    "feed_classes",
+    "tests",
+    "left_out",
+    "protocols",
+    "rule",
+    "bootstrap",
+    "stored_predictions",
+    "methods",
+    "comparison",
+    "outcome"
+  ],
+  "properties": {
+    "schema": {
+      "const": "chancadem.jaw-tests.study/v1",
+      "description": "Document schema id."
+    },
+    "engine_version": {
+      "type": "string",
+      "description": "Product version that built the document.",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "methods_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The sha256 of the source of the methods (data-pipeline/pipeline/jawtests/methods.py, LF line ends) that made the stored choices. The full bake fits every fold with these choices while the code and the tests are the same, and searches again when they are not."
+    },
+    "source": {
+      "type": "object",
+      "description": "Where the tests come from.",
+      "additionalProperties": false,
+      "required": [
+        "paper",
+        "paper_doi",
+        "data_doi",
+        "license",
+        "crusher",
+        "citation"
+      ],
+      "properties": {
+        "paper": {
+          "type": "string",
+          "description": "Authors and year of the paper."
+        },
+        "paper_doi": {
+          "type": "string",
+          "description": "DOI of the paper."
+        },
+        "data_doi": {
+          "type": "string",
+          "description": "DOI of the data set."
+        },
+        "license": {
+          "type": "string",
+          "description": "Licence of the paper and the data."
+        },
+        "crusher": {
+          "type": "string",
+          "description": "Crusher, rock and setting of the tests."
+        },
+        "citation": {
+          "type": "string",
+          "description": "Full citation."
+        }
+      }
+    },
+    "sieves_mm": {
+      "type": "array",
+      "description": "The ten sieves of the passing, rising [mm].",
+      "items": {
+        "type": "number",
+        "description": "Sieve size [mm].",
+        "exclusiveMinimum": 0
+      },
+      "minItems": 10,
+      "maxItems": 10
+    },
+    "feed_classes": {
+      "type": "array",
+      "description": "The eight feed classes.",
+      "items": {
+        "type": "object",
+        "description": "One feed class.",
+        "additionalProperties": false,
+        "required": [
+          "upper_limit_mm",
+          "size_mm"
+        ],
+        "properties": {
+          "upper_limit_mm": {
+            "type": "number",
+            "description": "Upper limit of the class [mm].",
+            "exclusiveMinimum": 0
+          },
+          "size_mm": {
+            "type": "number",
+            "description": "Characteristic size the data set states [mm].",
+            "exclusiveMinimum": 0
+          }
+        }
+      },
+      "minItems": 8,
+      "maxItems": 8
+    },
+    "tests": {
+      "type": "array",
+      "description": "The 22 folded tests, in the order of the table.",
+      "items": {
+        "type": "object",
+        "description": "A test as the study reads it.",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "mixture",
+          "feed_fraction",
+          "d80_mm",
+          "passing",
+          "specific_energy_j_kg"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Test name.",
+            "pattern": "^p[1-6]_[1-9]$"
+          },
+          "mixture": {
+            "enum": [
+              "p1",
+              "p2",
+              "p3",
+              "p4",
+              "p5",
+              "p6"
+            ],
+            "description": "Feed mixture."
+          },
+          "feed_fraction": {
+            "type": "array",
+            "description": "Fraction of the feed mass in each of the eight classes [fraction, sum 1].",
+            "items": {
+              "type": "number",
+              "description": "Mass fraction of one class.",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "minItems": 8,
+            "maxItems": 8
+          },
+          "d80_mm": {
+            "type": "number",
+            "description": "Feed 80 percent passing size, linear inside its class [mm].",
+            "exclusiveMinimum": 0
+          },
+          "passing": {
+            "type": "array",
+            "description": "Measured product passing at the ten sieves [percent].",
+            "items": {
+              "type": "number",
+              "description": "Percent of cumulative passing at one sieve [percent].",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "minItems": 10,
+            "maxItems": 10
+          },
+          "specific_energy_j_kg": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Measured specific energy, idle included [J/kg]; null for the left-out test."
+          }
+        }
+      },
+      "minItems": 22,
+      "maxItems": 22
+    },
+    "left_out": {
+      "type": "object",
+      "description": "The test the authors measured and left out.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "mixture",
+        "feed_fraction",
+        "d80_mm",
+        "passing",
+        "specific_energy_j_kg",
+        "reason"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Test name.",
+          "pattern": "^p[1-6]_[1-9]$"
+        },
+        "mixture": {
+          "enum": [
+            "p1",
+            "p2",
+            "p3",
+            "p4",
+            "p5",
+            "p6"
+          ],
+          "description": "Feed mixture."
+        },
+        "feed_fraction": {
+          "type": "array",
+          "description": "Fraction of the feed mass in each of the eight classes [fraction, sum 1].",
+          "items": {
+            "type": "number",
+            "description": "Mass fraction of one class.",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 8,
+          "maxItems": 8
+        },
+        "d80_mm": {
+          "type": "number",
+          "description": "Feed 80 percent passing size, linear inside its class [mm].",
+          "exclusiveMinimum": 0
+        },
+        "passing": {
+          "type": "array",
+          "description": "Measured product passing at the ten sieves [percent].",
+          "items": {
+            "type": "number",
+            "description": "Percent of cumulative passing at one sieve [percent].",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "minItems": 10,
+          "maxItems": 10
+        },
+        "specific_energy_j_kg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Measured specific energy, idle included [J/kg]; null for the left-out test."
+        },
+        "reason": {
+          "type": "object",
+          "description": "Why it enters no fold.",
+          "additionalProperties": false,
+          "required": [
+            "en",
+            "es"
+          ],
+          "properties": {
+            "en": {
+              "type": "string",
+              "description": "English text.",
+              "minLength": 1
+            },
+            "es": {
+              "type": "string",
+              "description": "Spanish text.",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "protocols": {
+      "type": "array",
+      "description": "The two hold-out protocols.",
+      "items": {
+        "type": "object",
+        "description": "One protocol.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "folds"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "one_out",
+              "mixture_out"
+            ],
+            "description": "Protocol id."
+          },
+          "name": {
+            "type": "object",
+            "description": "Protocol name.",
+            "additionalProperties": false,
+            "required": [
+              "en",
+              "es"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "description": "English text.",
+                "minLength": 1
+              },
+              "es": {
+                "type": "string",
+                "description": "Spanish text.",
+                "minLength": 1
+              }
+            }
+          },
+          "folds": {
+            "type": "array",
+            "description": "The tests held out in each fold.",
+            "items": {
+              "type": "array",
+              "description": "Tests of one fold.",
+              "items": {
+                "type": "string",
+                "description": "Test name.",
+                "pattern": "^p[1-6]_[1-9]$"
+              },
+              "minItems": 1
+            },
+            "minItems": 1
+          }
+        }
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "rule": {
+      "type": "object",
+      "description": "The rule written before any fit.",
+      "additionalProperties": false,
+      "required": [
+        "proposed",
+        "clauses"
+      ],
+      "properties": {
+        "proposed": {
+          "const": "feed_operator",
+          "description": "Method the rule judges."
+        },
+        "clauses": {
+          "type": "array",
+          "description": "The three clauses with their numbers.",
+          "items": {
+            "type": "object",
+            "description": "One clause.",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "threshold",
+              "statement"
+            ],
+            "properties": {
+              "id": {
+                "enum": [
+                  "gain_at_least_10_percent",
+                  "interval_below_zero",
+                  "mixture_difference_below_zero"
+                ],
+                "description": "Clause id."
+              },
+              "threshold": {
+                "type": "number",
+                "description": "Number of the clause: the relative gain [fraction] or the bound of the difference [points]."
+              },
+              "statement": {
+                "type": "object",
+                "description": "The clause in words.",
+                "additionalProperties": false,
+                "required": [
+                  "en",
+                  "es"
+                ],
+                "properties": {
+                  "en": {
+                    "type": "string",
+                    "description": "English text.",
+                    "minLength": 1
+                  },
+                  "es": {
+                    "type": "string",
+                    "description": "Spanish text.",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "bootstrap": {
+      "type": "object",
+      "description": "The bootstrap of the intervals.",
+      "additionalProperties": false,
+      "required": [
+        "resamples",
+        "seed",
+        "percentiles"
+      ],
+      "properties": {
+        "resamples": {
+          "type": "integer",
+          "description": "Resamples.",
+          "minimum": 1
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Seed of numpy default_rng.",
+          "minimum": 0
+        },
+        "percentiles": {
+          "type": "array",
+          "description": "Percentiles of the interval ends.",
+          "items": {
+            "type": "number",
+            "description": "Percentile [percent].",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      }
+    },
+    "stored_predictions": {
+      "type": "object",
+      "description": "Whether the stored predictions of the pretrained model are in the study.",
+      "additionalProperties": false,
+      "required": [
+        "included",
+        "reason"
+      ],
+      "properties": {
+        "included": {
+          "type": "boolean",
+          "description": "True when the tabpfn method is present."
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "object",
+              "description": "Why it is absent.",
+              "additionalProperties": false,
+              "required": [
+                "en",
+                "es"
+              ],
+              "properties": {
+                "en": {
+                  "type": "string",
+                  "description": "English text.",
+                  "minLength": 1
+                },
+                "es": {
+                  "type": "string",
+                  "description": "Spanish text.",
+                  "minLength": 1
+                }
+              }
+            },
+            {
+              "type": "null",
+              "description": "It is present."
+            }
+          ],
+          "description": "Why the method is absent; null when present."
+        }
+      }
+    },
+    "methods": {
+      "type": "array",
+      "description": "The methods in the order of their ids.",
+      "items": {
+        "type": "object",
+        "description": "One method: its predictions, errors and choices in both protocols.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "role",
+          "run",
+          "reference",
+          "protocols",
+          "energy",
+          "left_out"
+        ],
+        "properties": {
+          "id": {
+            "enum": [
+              "feed_operator",
+              "mean",
+              "two_term_regression",
+              "d80_regression",
+              "ridge",
+              "partial_least_squares",
+              "gaussian_process",
+              "population_balance",
+              "tabpfn",
+              "feed_operator_superposition",
+              "feed_operator_rough_feed",
+              "feed_operator_rough_sieves"
+            ],
+            "description": "Method id."
+          },
+          "name": {
+            "type": "object",
+            "description": "Method name.",
+            "additionalProperties": false,
+            "required": [
+              "en",
+              "es"
+            ],
+            "properties": {
+              "en": {
+                "type": "string",
+                "description": "English text.",
+                "minLength": 1
+              },
+              "es": {
+                "type": "string",
+                "description": "Spanish text.",
+                "minLength": 1
+              }
+            }
+          },
+          "role": {
+            "enum": [
+              "proposed",
+              "alternative",
+              "ablation"
+            ],
+            "description": "proposed (the operator), alternative (what it is held against) or ablation (the operator without one property)."
+          },
+          "run": {
+            "enum": [
+              "here",
+              "stored"
+            ],
+            "description": "here: fitted by the product; stored: predictions read from a jaw-tests-external input."
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Publication of the method, when it has one."
+          },
+          "protocols": {
+            "type": "object",
+            "description": "Product predictions in both protocols.",
+            "additionalProperties": false,
+            "required": [
+              "one_out",
+              "mixture_out"
+            ],
+            "properties": {
+              "one_out": {
+                "type": "object",
+                "description": "One test out.",
+                "additionalProperties": false,
+                "required": [
+                  "predictions",
+                  "errors",
+                  "mean_error",
+                  "mean_dust",
+                  "mean_oversize",
+                  "mean_over_4mm",
+                  "choices"
+                ],
+                "properties": {
+                  "predictions": {
+                    "type": "array",
+                    "description": "Predicted passing of each test (made physical: 0 to 100 and not falling), rounded to 3 decimals.",
+                    "items": {
+                      "type": "array",
+                      "description": "Predicted passing at the ten sieves for one test, sieves in rising size.",
+                      "items": {
+                        "type": "number",
+                        "description": "Percent of cumulative passing at one sieve [percent].",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "minItems": 10,
+                      "maxItems": 10
+                    },
+                    "minItems": 22,
+                    "maxItems": 22
+                  },
+                  "errors": {
+                    "type": "array",
+                    "description": "Error of each test: mean over the ten sieves of the absolute difference [points of passing].",
+                    "items": {
+                      "type": "number",
+                      "description": "Error of one test [points].",
+                      "minimum": 0
+                    },
+                    "minItems": 22,
+                    "maxItems": 22
+                  },
+                  "mean_error": {
+                    "type": "number",
+                    "description": "Mean of the errors of the 22 tests [points].",
+                    "minimum": 0
+                  },
+                  "mean_dust": {
+                    "type": "number",
+                    "description": "Mean absolute difference at the 0.063 mm sieve (fines) [points].",
+                    "minimum": 0
+                  },
+                  "mean_oversize": {
+                    "type": "number",
+                    "description": "Mean absolute difference of the fraction over 5.6 mm [points].",
+                    "minimum": 0
+                  },
+                  "mean_over_4mm": {
+                    "type": "number",
+                    "description": "Mean absolute difference of the fraction over 4 mm, the quantity the authors print as oversize [points].",
+                    "minimum": 0
+                  },
+                  "choices": {
+                    "type": "array",
+                    "description": "What each fold decided, in the order of the folds.",
+                    "items": {
+                      "type": "object",
+                      "description": "Choices of one fold.",
+                      "additionalProperties": false,
+                      "required": [
+                        "held_out"
+                      ],
+                      "properties": {
+                        "held_out": {
+                          "type": "array",
+                          "description": "The tests held out of this fold.",
+                          "items": {
+                            "type": "string",
+                            "description": "Test name.",
+                            "pattern": "^p[1-6]_[1-9]$"
+                          },
+                          "minItems": 1
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "description": "Fitted hyperparameters or scalars, at full precision.",
+                          "additionalProperties": false,
+                          "required": [],
+                          "properties": {
+                            "log_s1": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_s2": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_st": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_se": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_lx": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_ly": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_ln": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_amplitude": {
+                              "type": "number",
+                              "description": "Natural log of the Gaussian process amplitude (standardised outputs)."
+                            },
+                            "log_length": {
+                              "type": "number",
+                              "description": "Natural log of the Gaussian process length (standardised fractions)."
+                            },
+                            "log_noise": {
+                              "type": "number",
+                              "description": "Natural log of the Gaussian process noise standard deviation (standardised outputs)."
+                            },
+                            "log_k1": {
+                              "type": "number",
+                              "description": "Natural log of the classification size K1 [ln mm]."
+                            },
+                            "log_k2_gap": {
+                              "type": "number",
+                              "description": "Natural log of K2/K1 minus 1.05 [dimensionless]."
+                            },
+                            "log_k3": {
+                              "type": "number",
+                              "description": "Natural log of the classification exponent K3 [dimensionless]."
+                            },
+                            "t10_logit": {
+                              "type": "number",
+                              "description": "Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]."
+                            },
+                            "fine_slope_logit": {
+                              "type": "number",
+                              "description": "Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]."
+                            }
+                          }
+                        },
+                        "penalty": {
+                          "type": "number",
+                          "description": "Ridge penalty on the standardised outputs [dimensionless].",
+                          "exclusiveMinimum": 0
+                        },
+                        "components": {
+                          "type": "integer",
+                          "description": "Number of partial least squares components.",
+                          "minimum": 1,
+                          "maximum": 5
+                        }
+                      }
+                    },
+                    "minItems": 1
+                  }
+                }
+              },
+              "mixture_out": {
+                "type": "object",
+                "description": "One mixture out.",
+                "additionalProperties": false,
+                "required": [
+                  "predictions",
+                  "errors",
+                  "mean_error",
+                  "mean_dust",
+                  "mean_oversize",
+                  "mean_over_4mm",
+                  "choices"
+                ],
+                "properties": {
+                  "predictions": {
+                    "type": "array",
+                    "description": "Predicted passing of each test (made physical: 0 to 100 and not falling), rounded to 3 decimals.",
+                    "items": {
+                      "type": "array",
+                      "description": "Predicted passing at the ten sieves for one test, sieves in rising size.",
+                      "items": {
+                        "type": "number",
+                        "description": "Percent of cumulative passing at one sieve [percent].",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "minItems": 10,
+                      "maxItems": 10
+                    },
+                    "minItems": 22,
+                    "maxItems": 22
+                  },
+                  "errors": {
+                    "type": "array",
+                    "description": "Error of each test: mean over the ten sieves of the absolute difference [points of passing].",
+                    "items": {
+                      "type": "number",
+                      "description": "Error of one test [points].",
+                      "minimum": 0
+                    },
+                    "minItems": 22,
+                    "maxItems": 22
+                  },
+                  "mean_error": {
+                    "type": "number",
+                    "description": "Mean of the errors of the 22 tests [points].",
+                    "minimum": 0
+                  },
+                  "mean_dust": {
+                    "type": "number",
+                    "description": "Mean absolute difference at the 0.063 mm sieve (fines) [points].",
+                    "minimum": 0
+                  },
+                  "mean_oversize": {
+                    "type": "number",
+                    "description": "Mean absolute difference of the fraction over 5.6 mm [points].",
+                    "minimum": 0
+                  },
+                  "mean_over_4mm": {
+                    "type": "number",
+                    "description": "Mean absolute difference of the fraction over 4 mm, the quantity the authors print as oversize [points].",
+                    "minimum": 0
+                  },
+                  "choices": {
+                    "type": "array",
+                    "description": "What each fold decided, in the order of the folds.",
+                    "items": {
+                      "type": "object",
+                      "description": "Choices of one fold.",
+                      "additionalProperties": false,
+                      "required": [
+                        "held_out"
+                      ],
+                      "properties": {
+                        "held_out": {
+                          "type": "array",
+                          "description": "The tests held out of this fold.",
+                          "items": {
+                            "type": "string",
+                            "description": "Test name.",
+                            "pattern": "^p[1-6]_[1-9]$"
+                          },
+                          "minItems": 1
+                        },
+                        "parameters": {
+                          "type": "object",
+                          "description": "Fitted hyperparameters or scalars, at full precision.",
+                          "additionalProperties": false,
+                          "required": [],
+                          "properties": {
+                            "log_s1": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_s2": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_st": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_se": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_lx": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_ly": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_ln": {
+                              "type": "number",
+                              "description": "Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                            },
+                            "log_amplitude": {
+                              "type": "number",
+                              "description": "Natural log of the Gaussian process amplitude (standardised outputs)."
+                            },
+                            "log_length": {
+                              "type": "number",
+                              "description": "Natural log of the Gaussian process length (standardised fractions)."
+                            },
+                            "log_noise": {
+                              "type": "number",
+                              "description": "Natural log of the Gaussian process noise standard deviation (standardised outputs)."
+                            },
+                            "log_k1": {
+                              "type": "number",
+                              "description": "Natural log of the classification size K1 [ln mm]."
+                            },
+                            "log_k2_gap": {
+                              "type": "number",
+                              "description": "Natural log of K2/K1 minus 1.05 [dimensionless]."
+                            },
+                            "log_k3": {
+                              "type": "number",
+                              "description": "Natural log of the classification exponent K3 [dimensionless]."
+                            },
+                            "t10_logit": {
+                              "type": "number",
+                              "description": "Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]."
+                            },
+                            "fine_slope_logit": {
+                              "type": "number",
+                              "description": "Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]."
+                            }
+                          }
+                        },
+                        "penalty": {
+                          "type": "number",
+                          "description": "Ridge penalty on the standardised outputs [dimensionless].",
+                          "exclusiveMinimum": 0
+                        },
+                        "components": {
+                          "type": "integer",
+                          "description": "Number of partial least squares components.",
+                          "minimum": 1,
+                          "maximum": 5
+                        }
+                      }
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            }
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "type": "object",
+                "description": "Specific-energy predictions in both protocols.",
+                "additionalProperties": false,
+                "required": [
+                  "one_out",
+                  "mixture_out"
+                ],
+                "properties": {
+                  "one_out": {
+                    "type": "object",
+                    "description": "One test out.",
+                    "additionalProperties": false,
+                    "required": [
+                      "predictions",
+                      "errors",
+                      "mean_error",
+                      "choices"
+                    ],
+                    "properties": {
+                      "predictions": {
+                        "type": "array",
+                        "description": "Predicted specific energy of each test [J/kg], rounded to 2 decimals.",
+                        "items": {
+                          "type": "number",
+                          "description": "Predicted specific energy [J/kg]."
+                        },
+                        "minItems": 22,
+                        "maxItems": 22
+                      },
+                      "errors": {
+                        "type": "array",
+                        "description": "Absolute error of each test [J/kg].",
+                        "items": {
+                          "type": "number",
+                          "description": "Absolute error of one test [J/kg].",
+                          "minimum": 0
+                        },
+                        "minItems": 22,
+                        "maxItems": 22
+                      },
+                      "mean_error": {
+                        "type": "number",
+                        "description": "Mean absolute error of the 22 tests [J/kg].",
+                        "minimum": 0
+                      },
+                      "choices": {
+                        "type": "array",
+                        "description": "What each fold decided, in the order of the folds.",
+                        "items": {
+                          "type": "object",
+                          "description": "Choices of one fold.",
+                          "additionalProperties": false,
+                          "required": [
+                            "held_out"
+                          ],
+                          "properties": {
+                            "held_out": {
+                              "type": "array",
+                              "description": "The tests held out of this fold.",
+                              "items": {
+                                "type": "string",
+                                "description": "Test name.",
+                                "pattern": "^p[1-6]_[1-9]$"
+                              },
+                              "minItems": 1
+                            },
+                            "parameters": {
+                              "type": "object",
+                              "description": "Fitted hyperparameters or scalars, at full precision.",
+                              "additionalProperties": false,
+                              "required": [],
+                              "properties": {
+                                "log_s1": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_s2": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_st": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_se": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_lx": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_ly": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_ln": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_amplitude": {
+                                  "type": "number",
+                                  "description": "Natural log of the Gaussian process amplitude (standardised outputs)."
+                                },
+                                "log_length": {
+                                  "type": "number",
+                                  "description": "Natural log of the Gaussian process length (standardised fractions)."
+                                },
+                                "log_noise": {
+                                  "type": "number",
+                                  "description": "Natural log of the Gaussian process noise standard deviation (standardised outputs)."
+                                },
+                                "log_k1": {
+                                  "type": "number",
+                                  "description": "Natural log of the classification size K1 [ln mm]."
+                                },
+                                "log_k2_gap": {
+                                  "type": "number",
+                                  "description": "Natural log of K2/K1 minus 1.05 [dimensionless]."
+                                },
+                                "log_k3": {
+                                  "type": "number",
+                                  "description": "Natural log of the classification exponent K3 [dimensionless]."
+                                },
+                                "t10_logit": {
+                                  "type": "number",
+                                  "description": "Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]."
+                                },
+                                "fine_slope_logit": {
+                                  "type": "number",
+                                  "description": "Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]."
+                                }
+                              }
+                            },
+                            "penalty": {
+                              "type": "number",
+                              "description": "Ridge penalty on the standardised outputs [dimensionless].",
+                              "exclusiveMinimum": 0
+                            },
+                            "components": {
+                              "type": "integer",
+                              "description": "Number of partial least squares components.",
+                              "minimum": 1,
+                              "maximum": 5
+                            }
+                          }
+                        },
+                        "minItems": 1
+                      }
+                    }
+                  },
+                  "mixture_out": {
+                    "type": "object",
+                    "description": "One mixture out.",
+                    "additionalProperties": false,
+                    "required": [
+                      "predictions",
+                      "errors",
+                      "mean_error",
+                      "choices"
+                    ],
+                    "properties": {
+                      "predictions": {
+                        "type": "array",
+                        "description": "Predicted specific energy of each test [J/kg], rounded to 2 decimals.",
+                        "items": {
+                          "type": "number",
+                          "description": "Predicted specific energy [J/kg]."
+                        },
+                        "minItems": 22,
+                        "maxItems": 22
+                      },
+                      "errors": {
+                        "type": "array",
+                        "description": "Absolute error of each test [J/kg].",
+                        "items": {
+                          "type": "number",
+                          "description": "Absolute error of one test [J/kg].",
+                          "minimum": 0
+                        },
+                        "minItems": 22,
+                        "maxItems": 22
+                      },
+                      "mean_error": {
+                        "type": "number",
+                        "description": "Mean absolute error of the 22 tests [J/kg].",
+                        "minimum": 0
+                      },
+                      "choices": {
+                        "type": "array",
+                        "description": "What each fold decided, in the order of the folds.",
+                        "items": {
+                          "type": "object",
+                          "description": "Choices of one fold.",
+                          "additionalProperties": false,
+                          "required": [
+                            "held_out"
+                          ],
+                          "properties": {
+                            "held_out": {
+                              "type": "array",
+                              "description": "The tests held out of this fold.",
+                              "items": {
+                                "type": "string",
+                                "description": "Test name.",
+                                "pattern": "^p[1-6]_[1-9]$"
+                              },
+                              "minItems": 1
+                            },
+                            "parameters": {
+                              "type": "object",
+                              "description": "Fitted hyperparameters or scalars, at full precision.",
+                              "additionalProperties": false,
+                              "required": [],
+                              "properties": {
+                                "log_s1": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_s2": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_st": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_se": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_lx": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_ly": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_ln": {
+                                  "type": "number",
+                                  "description": "Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                                },
+                                "log_amplitude": {
+                                  "type": "number",
+                                  "description": "Natural log of the Gaussian process amplitude (standardised outputs)."
+                                },
+                                "log_length": {
+                                  "type": "number",
+                                  "description": "Natural log of the Gaussian process length (standardised fractions)."
+                                },
+                                "log_noise": {
+                                  "type": "number",
+                                  "description": "Natural log of the Gaussian process noise standard deviation (standardised outputs)."
+                                },
+                                "log_k1": {
+                                  "type": "number",
+                                  "description": "Natural log of the classification size K1 [ln mm]."
+                                },
+                                "log_k2_gap": {
+                                  "type": "number",
+                                  "description": "Natural log of K2/K1 minus 1.05 [dimensionless]."
+                                },
+                                "log_k3": {
+                                  "type": "number",
+                                  "description": "Natural log of the classification exponent K3 [dimensionless]."
+                                },
+                                "t10_logit": {
+                                  "type": "number",
+                                  "description": "Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]."
+                                },
+                                "fine_slope_logit": {
+                                  "type": "number",
+                                  "description": "Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]."
+                                }
+                              }
+                            },
+                            "penalty": {
+                              "type": "number",
+                              "description": "Ridge penalty on the standardised outputs [dimensionless].",
+                              "exclusiveMinimum": 0
+                            },
+                            "components": {
+                              "type": "integer",
+                              "description": "Number of partial least squares components.",
+                              "minimum": 1,
+                              "maximum": 5
+                            }
+                          }
+                        },
+                        "minItems": 1
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "type": "null",
+                "description": "The method was not run on the energy."
+              }
+            ],
+            "description": "Specific energy predictions; null when the method was not run on the energy."
+          },
+          "left_out": {
+            "type": "object",
+            "description": "The left-out test, predicted from the 22 others and outside every comparison.",
+            "additionalProperties": false,
+            "required": [
+              "prediction",
+              "error",
+              "choices"
+            ],
+            "properties": {
+              "prediction": {
+                "type": "array",
+                "description": "Predicted passing of the left-out test at the ten sieves, rounded to 3 decimals.",
+                "items": {
+                  "type": "number",
+                  "description": "Percent of cumulative passing at one sieve [percent].",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "minItems": 10,
+                "maxItems": 10
+              },
+              "error": {
+                "type": "number",
+                "description": "Mean absolute difference over the ten sieves [points].",
+                "minimum": 0
+              },
+              "choices": {
+                "type": "object",
+                "description": "Choices of the fit on the 22 tests.",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "parameters": {
+                    "type": "object",
+                    "description": "Fitted hyperparameters or scalars, at full precision.",
+                    "additionalProperties": false,
+                    "required": [],
+                    "properties": {
+                      "log_s1": {
+                        "type": "number",
+                        "description": "Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                      },
+                      "log_s2": {
+                        "type": "number",
+                        "description": "Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                      },
+                      "log_st": {
+                        "type": "number",
+                        "description": "Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                      },
+                      "log_se": {
+                        "type": "number",
+                        "description": "Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                      },
+                      "log_lx": {
+                        "type": "number",
+                        "description": "Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                      },
+                      "log_ly": {
+                        "type": "number",
+                        "description": "Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                      },
+                      "log_ln": {
+                        "type": "number",
+                        "description": "Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves)."
+                      },
+                      "log_amplitude": {
+                        "type": "number",
+                        "description": "Natural log of the Gaussian process amplitude (standardised outputs)."
+                      },
+                      "log_length": {
+                        "type": "number",
+                        "description": "Natural log of the Gaussian process length (standardised fractions)."
+                      },
+                      "log_noise": {
+                        "type": "number",
+                        "description": "Natural log of the Gaussian process noise standard deviation (standardised outputs)."
+                      },
+                      "log_k1": {
+                        "type": "number",
+                        "description": "Natural log of the classification size K1 [ln mm]."
+                      },
+                      "log_k2_gap": {
+                        "type": "number",
+                        "description": "Natural log of K2/K1 minus 1.05 [dimensionless]."
+                      },
+                      "log_k3": {
+                        "type": "number",
+                        "description": "Natural log of the classification exponent K3 [dimensionless]."
+                      },
+                      "t10_logit": {
+                        "type": "number",
+                        "description": "Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]."
+                      },
+                      "fine_slope_logit": {
+                        "type": "number",
+                        "description": "Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]."
+                      }
+                    }
+                  },
+                  "penalty": {
+                    "type": "number",
+                    "description": "Ridge penalty on the standardised outputs [dimensionless].",
+                    "exclusiveMinimum": 0
+                  },
+                  "components": {
+                    "type": "integer",
+                    "description": "Number of partial least squares components.",
+                    "minimum": 1,
+                    "maximum": 5
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "minItems": 11
+    },
+    "comparison": {
+      "type": "object",
+      "description": "The operator against the best alternative.",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "energy"
+      ],
+      "properties": {
+        "product": {
+          "type": "object",
+          "description": "Both protocols.",
+          "additionalProperties": false,
+          "required": [
+            "one_out",
+            "mixture_out"
+          ],
+          "properties": {
+            "one_out": {
+              "type": "object",
+              "description": "The operator against the best alternative for one protocol and quantity.",
+              "additionalProperties": false,
+              "required": [
+                "best_alternative",
+                "error",
+                "best_error",
+                "relative",
+                "difference",
+                "interval",
+                "interval_by_mixture",
+                "better_in",
+                "tests"
+              ],
+              "properties": {
+                "best_alternative": {
+                  "enum": [
+                    "feed_operator",
+                    "mean",
+                    "two_term_regression",
+                    "d80_regression",
+                    "ridge",
+                    "partial_least_squares",
+                    "gaussian_process",
+                    "population_balance",
+                    "tabpfn",
+                    "feed_operator_superposition",
+                    "feed_operator_rough_feed",
+                    "feed_operator_rough_sieves"
+                  ],
+                  "description": "Alternative of least mean error (ablations excluded)."
+                },
+                "error": {
+                  "type": "number",
+                  "description": "Mean error of the operator [points, or J/kg for the energy].",
+                  "minimum": 0
+                },
+                "best_error": {
+                  "type": "number",
+                  "description": "Mean error of the best alternative [points, or J/kg].",
+                  "minimum": 0
+                },
+                "relative": {
+                  "type": "number",
+                  "description": "Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain."
+                },
+                "difference": {
+                  "type": "number",
+                  "description": "Mean paired difference, operator minus best alternative [points, or J/kg]."
+                },
+                "interval": {
+                  "type": "array",
+                  "description": "95 percent percentile bootstrap interval of the mean paired difference, tests resampled.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "interval_by_mixture": {
+                  "type": "array",
+                  "description": "The same interval with whole mixtures resampled; the rule does not read it.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "better_in": {
+                  "type": "integer",
+                  "description": "Number of tests in which the operator has the smaller error.",
+                  "minimum": 0,
+                  "maximum": 22
+                },
+                "tests": {
+                  "const": 22,
+                  "description": "Number of tests compared."
+                }
+              }
+            },
+            "mixture_out": {
+              "type": "object",
+              "description": "The operator against the best alternative for one protocol and quantity.",
+              "additionalProperties": false,
+              "required": [
+                "best_alternative",
+                "error",
+                "best_error",
+                "relative",
+                "difference",
+                "interval",
+                "interval_by_mixture",
+                "better_in",
+                "tests"
+              ],
+              "properties": {
+                "best_alternative": {
+                  "enum": [
+                    "feed_operator",
+                    "mean",
+                    "two_term_regression",
+                    "d80_regression",
+                    "ridge",
+                    "partial_least_squares",
+                    "gaussian_process",
+                    "population_balance",
+                    "tabpfn",
+                    "feed_operator_superposition",
+                    "feed_operator_rough_feed",
+                    "feed_operator_rough_sieves"
+                  ],
+                  "description": "Alternative of least mean error (ablations excluded)."
+                },
+                "error": {
+                  "type": "number",
+                  "description": "Mean error of the operator [points, or J/kg for the energy].",
+                  "minimum": 0
+                },
+                "best_error": {
+                  "type": "number",
+                  "description": "Mean error of the best alternative [points, or J/kg].",
+                  "minimum": 0
+                },
+                "relative": {
+                  "type": "number",
+                  "description": "Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain."
+                },
+                "difference": {
+                  "type": "number",
+                  "description": "Mean paired difference, operator minus best alternative [points, or J/kg]."
+                },
+                "interval": {
+                  "type": "array",
+                  "description": "95 percent percentile bootstrap interval of the mean paired difference, tests resampled.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "interval_by_mixture": {
+                  "type": "array",
+                  "description": "The same interval with whole mixtures resampled; the rule does not read it.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "better_in": {
+                  "type": "integer",
+                  "description": "Number of tests in which the operator has the smaller error.",
+                  "minimum": 0,
+                  "maximum": 22
+                },
+                "tests": {
+                  "const": 22,
+                  "description": "Number of tests compared."
+                }
+              }
+            }
+          }
+        },
+        "energy": {
+          "type": "object",
+          "description": "Both protocols.",
+          "additionalProperties": false,
+          "required": [
+            "one_out",
+            "mixture_out"
+          ],
+          "properties": {
+            "one_out": {
+              "type": "object",
+              "description": "The operator against the best alternative for one protocol and quantity.",
+              "additionalProperties": false,
+              "required": [
+                "best_alternative",
+                "error",
+                "best_error",
+                "relative",
+                "difference",
+                "interval",
+                "interval_by_mixture",
+                "better_in",
+                "tests"
+              ],
+              "properties": {
+                "best_alternative": {
+                  "enum": [
+                    "feed_operator",
+                    "mean",
+                    "two_term_regression",
+                    "d80_regression",
+                    "ridge",
+                    "partial_least_squares",
+                    "gaussian_process",
+                    "population_balance",
+                    "tabpfn",
+                    "feed_operator_superposition",
+                    "feed_operator_rough_feed",
+                    "feed_operator_rough_sieves"
+                  ],
+                  "description": "Alternative of least mean error (ablations excluded)."
+                },
+                "error": {
+                  "type": "number",
+                  "description": "Mean error of the operator [points, or J/kg for the energy].",
+                  "minimum": 0
+                },
+                "best_error": {
+                  "type": "number",
+                  "description": "Mean error of the best alternative [points, or J/kg].",
+                  "minimum": 0
+                },
+                "relative": {
+                  "type": "number",
+                  "description": "Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain."
+                },
+                "difference": {
+                  "type": "number",
+                  "description": "Mean paired difference, operator minus best alternative [points, or J/kg]."
+                },
+                "interval": {
+                  "type": "array",
+                  "description": "95 percent percentile bootstrap interval of the mean paired difference, tests resampled.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "interval_by_mixture": {
+                  "type": "array",
+                  "description": "The same interval with whole mixtures resampled; the rule does not read it.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "better_in": {
+                  "type": "integer",
+                  "description": "Number of tests in which the operator has the smaller error.",
+                  "minimum": 0,
+                  "maximum": 22
+                },
+                "tests": {
+                  "const": 22,
+                  "description": "Number of tests compared."
+                }
+              }
+            },
+            "mixture_out": {
+              "type": "object",
+              "description": "The operator against the best alternative for one protocol and quantity.",
+              "additionalProperties": false,
+              "required": [
+                "best_alternative",
+                "error",
+                "best_error",
+                "relative",
+                "difference",
+                "interval",
+                "interval_by_mixture",
+                "better_in",
+                "tests"
+              ],
+              "properties": {
+                "best_alternative": {
+                  "enum": [
+                    "feed_operator",
+                    "mean",
+                    "two_term_regression",
+                    "d80_regression",
+                    "ridge",
+                    "partial_least_squares",
+                    "gaussian_process",
+                    "population_balance",
+                    "tabpfn",
+                    "feed_operator_superposition",
+                    "feed_operator_rough_feed",
+                    "feed_operator_rough_sieves"
+                  ],
+                  "description": "Alternative of least mean error (ablations excluded)."
+                },
+                "error": {
+                  "type": "number",
+                  "description": "Mean error of the operator [points, or J/kg for the energy].",
+                  "minimum": 0
+                },
+                "best_error": {
+                  "type": "number",
+                  "description": "Mean error of the best alternative [points, or J/kg].",
+                  "minimum": 0
+                },
+                "relative": {
+                  "type": "number",
+                  "description": "Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain."
+                },
+                "difference": {
+                  "type": "number",
+                  "description": "Mean paired difference, operator minus best alternative [points, or J/kg]."
+                },
+                "interval": {
+                  "type": "array",
+                  "description": "95 percent percentile bootstrap interval of the mean paired difference, tests resampled.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "interval_by_mixture": {
+                  "type": "array",
+                  "description": "The same interval with whole mixtures resampled; the rule does not read it.",
+                  "items": {
+                    "type": "number",
+                    "description": "Interval end [points, or J/kg]."
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "better_in": {
+                  "type": "integer",
+                  "description": "Number of tests in which the operator has the smaller error.",
+                  "minimum": 0,
+                  "maximum": 22
+                },
+                "tests": {
+                  "const": 22,
+                  "description": "Number of tests compared."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "description": "The rule applied to the product and to the energy.",
+      "additionalProperties": false,
+      "required": [
+        "product",
+        "energy"
+      ],
+      "properties": {
+        "product": {
+          "type": "object",
+          "description": "The written rule applied to one quantity.",
+          "additionalProperties": false,
+          "required": [
+            "outcome",
+            "clauses"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "accepted",
+                "not_accepted"
+              ],
+              "description": "accepted when the three clauses hold, not_accepted otherwise."
+            },
+            "clauses": {
+              "type": "object",
+              "description": "Whether each clause holds.",
+              "additionalProperties": false,
+              "required": [
+                "gain_at_least_10_percent",
+                "interval_below_zero",
+                "mixture_difference_below_zero"
+              ],
+              "properties": {
+                "gain_at_least_10_percent": {
+                  "type": "boolean",
+                  "description": "The operator's mean error is at least 10 percent below the best alternative's, one test out."
+                },
+                "interval_below_zero": {
+                  "type": "boolean",
+                  "description": "The upper end of the interval of the paired difference is below 0, one test out."
+                },
+                "mixture_difference_below_zero": {
+                  "type": "boolean",
+                  "description": "The mean paired difference is below 0, one mixture out."
+                }
+              }
+            }
+          }
+        },
+        "energy": {
+          "type": "object",
+          "description": "The written rule applied to one quantity.",
+          "additionalProperties": false,
+          "required": [
+            "outcome",
+            "clauses"
+          ],
+          "properties": {
+            "outcome": {
+              "enum": [
+                "accepted",
+                "not_accepted"
+              ],
+              "description": "accepted when the three clauses hold, not_accepted otherwise."
+            },
+            "clauses": {
+              "type": "object",
+              "description": "Whether each clause holds.",
+              "additionalProperties": false,
+              "required": [
+                "gain_at_least_10_percent",
+                "interval_below_zero",
+                "mixture_difference_below_zero"
+              ],
+              "properties": {
+                "gain_at_least_10_percent": {
+                  "type": "boolean",
+                  "description": "The operator's mean error is at least 10 percent below the best alternative's, one test out."
+                },
+                "interval_below_zero": {
+                  "type": "boolean",
+                  "description": "The upper end of the interval of the paired difference is below 0, one test out."
+                },
+                "mixture_difference_below_zero": {
+                  "type": "boolean",
+                  "description": "The mean paired difference is below 0, one mixture out."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

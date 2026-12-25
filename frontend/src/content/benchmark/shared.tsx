@@ -1,5 +1,5 @@
 // What the Benchmark page's sections share: the documents they read, loaded once for the page (the case index, CrusherCal's
-// validation, the Gap A test, the calibrated backbone, the model metrics, the surrogate's slot and the ten survey manifests), and the states a
+// validation, the Gap A test, the jaw-test study, the calibrated backbone, the model metrics, the surrogate's slot and the ten survey manifests), and the states a
 // section shows while a document is not there (the reason from the readiness document, never an empty chart).
 import { pick, useShellLang, type BiText } from '@fasl-work/caos-app-shell';
 import { createContext, useContext, type ReactNode } from 'react';
@@ -9,6 +9,7 @@ import {
   loadHp500Loo,
   loadHp500Subspace,
   loadIndex,
+  loadJawTestsStudy,
   loadManifest,
   loadModelMetrics,
   loadSurrogate,
@@ -16,7 +17,7 @@ import {
   type Loaded,
   type ModelSlot,
 } from '../../api/artifacts';
-import type { CaseIndex, CaseManifest, Hp500Backbone, Hp500CrusherBayes, Hp500Loo, Hp500Subspace, ModelMetrics, SurrogateModel } from '../../lib/contract.types';
+import type { CaseIndex, CaseManifest, Hp500Backbone, Hp500CrusherBayes, Hp500Loo, Hp500Subspace, JawTestsStudy, ModelMetrics, SurrogateModel } from '../../lib/contract.types';
 
 export interface BenchData {
   index: Loaded<CaseIndex>;
@@ -25,6 +26,8 @@ export interface BenchData {
   /** The three reparameterisations held out against B-lin, with their verdicts (hp500/subspace.json). */
   subspace: Loaded<Hp500Subspace>;
   backbone: Loaded<Hp500Backbone>;
+  /** The hold-out study of the open jaw tests with a varied feed (jaw-tests/study.json). */
+  jawTests: Loaded<JawTestsStudy>;
   metrics: Loaded<ModelMetrics>;
   surrogate: Loaded<ModelSlot<SurrogateModel>>;
   /** The manifests of the real surveys, in the order of the case index. */
@@ -57,6 +60,7 @@ export function BenchProvider({ children }: { children: ReactNode }) {
   const crusherbayes = useArtifact(async (s) => loadHp500CrusherBayes(await theIndex(), s), []);
   const subspace = useArtifact(async (s) => loadHp500Subspace(await theIndex(), s), []);
   const backbone = useArtifact(async (s) => loadHp500Backbone(await theIndex(), s), []);
+  const jawTests = useArtifact(async (s) => loadJawTestsStudy(await theIndex(), s), []);
   const metrics = useArtifact(async (s) => loadModelMetrics(await theIndex(), s), []);
   const surrogate = useArtifact(async (s) => loadSurrogate(await theIndex(), s), []);
   const surveys = useArtifact(async (s) => {
@@ -64,7 +68,7 @@ export function BenchProvider({ children }: { children: ReactNode }) {
     const ids = idx.cases.filter((c) => c.real_or_synthetic === 'real').map((c) => c.case_id);
     return Promise.all(ids.map((id) => loadManifest(id, s)));
   }, []);
-  return <BenchContext.Provider value={{ index, loo, crusherbayes, subspace, backbone, metrics, surrogate, surveys }}>{children}</BenchContext.Provider>;
+  return <BenchContext.Provider value={{ index, loo, crusherbayes, subspace, backbone, jawTests, metrics, surrogate, surveys }}>{children}</BenchContext.Provider>;
 }
 
 const WAIT: BiText = { en: 'Loading the artifacts', es: 'Cargando los artefactos' };

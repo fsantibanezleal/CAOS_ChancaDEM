@@ -79,14 +79,29 @@
     "schema": "docs/contracts/schemas/dem-seed-replicates.schema.json",
     "sha256": "e5af5f6ec0a7431acada1008fb43aac6bc15f80bfa971e03286371b37ad04032"
   },
+  "jaw-test": {
+    "version": "1.0.0",
+    "schema": "docs/contracts/schemas/jaw-test.schema.json",
+    "sha256": "79c7daa7d0b3b4aa3a29808a9cefcafb6aa5101bebeec9c886056a568894ab0f"
+  },
+  "jaw-tests-external": {
+    "version": "1.0.0",
+    "schema": "docs/contracts/schemas/jaw-tests-external.schema.json",
+    "sha256": "9e24ba009f862f6917b3da76dd30457f2335e9fbecb16bcfc176caa46ca9a980"
+  },
+  "jaw-tests-study": {
+    "version": "1.0.0",
+    "schema": "docs/contracts/schemas/jaw-tests-study.schema.json",
+    "sha256": "418fc75515e99b2bf61e98d7adab4008778efb23c432db0e6a8ebf9a4c98c434"
+  },
   "readiness": {
     "version": "1.0.1",
     "schema": "docs/contracts/schemas/readiness.schema.json",
     "sha256": "5660d7c0075c574db78115ff967d209d6d82ef498a71b3ff18160b82685bf8c8"
   },
   "api": {
-    "version": "1.0.1",
+    "version": "1.1.0",
     "schema": "docs/contracts/api.openapi.json",
-    "sha256": "7cdcb5d0df1cf262cb3acba835381f0dc249b9c8b2251c51175645d218c98dc4"
+    "sha256": "f78b640be619b12737a0ccc9d74bebeb829b337545861c7db11681791dc0df06"
   }
 }

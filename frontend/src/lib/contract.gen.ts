@@ -541,6 +541,705 @@ export interface components {
             /** @description One entry per catalog row except readiness, in catalog order. */
             contracts: components["schemas"]["entry"][];
         };
+        /**
+         * JawTest
+         * @description Contract jaw-test 1.0.0: one laboratory jaw test of one granite (130 by 260 mm jaw, closed-side setting 4 mm), one row of data/examples/jaw-tests.csv, as published by Bortnowski, Ozdoba and Krol (2026), https://doi.org/10.3390/en19246055, data https://doi.org/10.5281/zenodo.21239431, CC BY 4.0. A row that fails a rule is rejected with its reason; the study is built only with the 23 published tests (a rule the schema cannot state).
+         */
+        JawTest: {
+            /** @description Test name as published: mixture, underscore, number (p1_1). */
+            test: string;
+            /**
+             * @description Feed mixture of the test, the part of its name before the underscore.
+             * @enum {unknown}
+             */
+            mixture: "p1" | "p2" | "p3" | "p4" | "p5" | "p6";
+            /** @description Mass of the feed class from 0 to 12.4 mm [kg]. */
+            "feed_kg_to_12.4_mm": number;
+            /** @description Mass of the feed class from 12.4 to 16 mm [kg]. */
+            feed_kg_to_16_mm: number;
+            /** @description Mass of the feed class from 16 to 22.4 mm [kg]. */
+            "feed_kg_to_22.4_mm": number;
+            /** @description Mass of the feed class from 22.4 to 31.5 mm [kg]. */
+            "feed_kg_to_31.5_mm": number;
+            /** @description Mass of the feed class from 31.5 to 45 mm [kg]. */
+            feed_kg_to_45_mm: number;
+            /** @description Mass of the feed class from 45 to 63 mm [kg]. */
+            feed_kg_to_63_mm: number;
+            /** @description Mass of the feed class from 63 to 128 mm [kg]. */
+            feed_kg_to_128_mm: number;
+            /** @description Mass of the feed class from 128 to 250 mm [kg]. */
+            feed_kg_to_250_mm: number;
+            /** @description Mass of the product class from 0 mm to 0.063 mm [g]. */
+            product_g_from_0_mm: number;
+            /** @description Mass of the product class from 0.063 mm to 0.125 mm [g]. */
+            "product_g_from_0.063_mm": number;
+            /** @description Mass of the product class from 0.125 mm to 0.25 mm [g]. */
+            "product_g_from_0.125_mm": number;
+            /** @description Mass of the product class from 0.25 mm to 0.5 mm [g]. */
+            "product_g_from_0.25_mm": number;
+            /** @description Mass of the product class from 0.5 mm to 1 mm [g]. */
+            "product_g_from_0.5_mm": number;
+            /** @description Mass of the product class from 1 mm to 1.6 mm [g]. */
+            product_g_from_1_mm: number;
+            /** @description Mass of the product class from 1.6 mm to 2 mm [g]. */
+            "product_g_from_1.6_mm": number;
+            /** @description Mass of the product class from 2 mm to 3.15 mm [g]. */
+            product_g_from_2_mm: number;
+            /** @description Mass of the product class from 3.15 mm to 4 mm [g]. */
+            "product_g_from_3.15_mm": number;
+            /** @description Mass of the product class from 4 mm to 5.6 mm [g]. */
+            product_g_from_4_mm: number;
+            /** @description Mass of the product class from 5.6 mm and coarser [g]. */
+            "product_g_from_5.6_mm": number;
+            /** @description Specific energy the paper prints, idle energy included [J/kg]; null only for p2_4, which the paper does not print. */
+            specific_energy_j_kg: number | null;
+        };
+        /**
+         * JawTestsExternal
+         * @description Contract jaw-tests-external 1.0.0: stored predictions of a method the product does not run (a pretrained tabular model), with its weights and licence and the protocol they were made with (data/examples/jaw-tests-tabpfn.json). Absent or of another set of tests, the study is built without the method and says why.
+         */
+        JawTestsExternal: {
+            /**
+             * @description Document schema id.
+             * @constant
+             */
+            schema: "chancadem.jaw-tests-external/v1";
+            /**
+             * @description Method id in the study.
+             * @constant
+             */
+            id: "tabpfn";
+            /** @description Name of the pretrained model. */
+            name: string;
+            /** @description Publication of the model. */
+            reference: string;
+            /** @description The weights the predictions were made with. */
+            weights: {
+                /** @description Weight file name. */
+                file: string;
+                /** @description SHA-256 of the weight file. */
+                sha256: string;
+                /** @description Licence of the weights. */
+                license: string;
+            };
+            /** @description How the predictions were made, fold by fold. */
+            protocol: string;
+            /** @description The 22 tests of the predictions, in the order of the table. */
+            tests: string[];
+            /** @description Product predictions with one test out, in the order of tests. */
+            one_out: number[][];
+            /** @description Product predictions with one mixture out, in the order of tests. */
+            mixture_out: number[][];
+            /** @description Specific-energy predictions with one test out, in the order of tests [J/kg]. */
+            energy_one_out: number[];
+            /** @description Specific-energy predictions with one mixture out, in the order of tests [J/kg]. */
+            energy_mixture_out: number[];
+            /** @description The prediction of the test the authors left out, made from the other 22. */
+            left_out: {
+                /**
+                 * @description The left-out test.
+                 * @constant
+                 */
+                test: "p2_4";
+                /** @description Predicted passing of the left-out test at the ten sieves. */
+                product: number[];
+            };
+        };
+        /**
+         * JawTestsStudy
+         * @description Contract jaw-tests-study 1.0.0: the hold-out study of the 23 open jaw tests (data/derived/jaw-tests/study.json, written by data-pipeline/pipeline/jawtests/study.py): the tests, both protocols, every method's prediction of every held-out test with the choices of every fold, the comparison of the feed-dependent operator with the best alternative and the rule written before any fit. The rules the schema cannot state (every error is that of its prediction, every mean, difference, interval and outcome follows) are checked by jawtests/check.py.
+         */
+        JawTestsStudy: {
+            /**
+             * @description Document schema id.
+             * @constant
+             */
+            schema: "chancadem.jaw-tests.study/v1";
+            /** @description Product version that built the document. */
+            engine_version: string;
+            /** @description The sha256 of the source of the methods (data-pipeline/pipeline/jawtests/methods.py, LF line ends) that made the stored choices. The full bake fits every fold with these choices while the code and the tests are the same, and searches again when they are not. */
+            methods_sha256: string;
+            /** @description Where the tests come from. */
+            source: {
+                /** @description Authors and year of the paper. */
+                paper: string;
+                /** @description DOI of the paper. */
+                paper_doi: string;
+                /** @description DOI of the data set. */
+                data_doi: string;
+                /** @description Licence of the paper and the data. */
+                license: string;
+                /** @description Crusher, rock and setting of the tests. */
+                crusher: string;
+                /** @description Full citation. */
+                citation: string;
+            };
+            /** @description The ten sieves of the passing, rising [mm]. */
+            sieves_mm: number[];
+            /** @description The eight feed classes. */
+            feed_classes: {
+                /** @description Upper limit of the class [mm]. */
+                upper_limit_mm: number;
+                /** @description Characteristic size the data set states [mm]. */
+                size_mm: number;
+            }[];
+            /** @description The 22 folded tests, in the order of the table. */
+            tests: {
+                /** @description Test name. */
+                name: string;
+                /**
+                 * @description Feed mixture.
+                 * @enum {unknown}
+                 */
+                mixture: "p1" | "p2" | "p3" | "p4" | "p5" | "p6";
+                /** @description Fraction of the feed mass in each of the eight classes [fraction, sum 1]. */
+                feed_fraction: number[];
+                /** @description Feed 80 percent passing size, linear inside its class [mm]. */
+                d80_mm: number;
+                /** @description Measured product passing at the ten sieves [percent]. */
+                passing: number[];
+                /** @description Measured specific energy, idle included [J/kg]; null for the left-out test. */
+                specific_energy_j_kg: number | null;
+            }[];
+            /** @description The test the authors measured and left out. */
+            left_out: {
+                /** @description Test name. */
+                name: string;
+                /**
+                 * @description Feed mixture.
+                 * @enum {unknown}
+                 */
+                mixture: "p1" | "p2" | "p3" | "p4" | "p5" | "p6";
+                /** @description Fraction of the feed mass in each of the eight classes [fraction, sum 1]. */
+                feed_fraction: number[];
+                /** @description Feed 80 percent passing size, linear inside its class [mm]. */
+                d80_mm: number;
+                /** @description Measured product passing at the ten sieves [percent]. */
+                passing: number[];
+                /** @description Measured specific energy, idle included [J/kg]; null for the left-out test. */
+                specific_energy_j_kg: number | null;
+                /** @description Why it enters no fold. */
+                reason: {
+                    /** @description English text. */
+                    en: string;
+                    /** @description Spanish text. */
+                    es: string;
+                };
+            };
+            /** @description The two hold-out protocols. */
+            protocols: {
+                /**
+                 * @description Protocol id.
+                 * @enum {unknown}
+                 */
+                id: "one_out" | "mixture_out";
+                /** @description Protocol name. */
+                name: {
+                    /** @description English text. */
+                    en: string;
+                    /** @description Spanish text. */
+                    es: string;
+                };
+                /** @description The tests held out in each fold. */
+                folds: string[][];
+            }[];
+            /** @description The rule written before any fit. */
+            rule: {
+                /**
+                 * @description Method the rule judges.
+                 * @constant
+                 */
+                proposed: "feed_operator";
+                /** @description The three clauses with their numbers. */
+                clauses: {
+                    /**
+                     * @description Clause id.
+                     * @enum {unknown}
+                     */
+                    id: "gain_at_least_10_percent" | "interval_below_zero" | "mixture_difference_below_zero";
+                    /** @description Number of the clause: the relative gain [fraction] or the bound of the difference [points]. */
+                    threshold: number;
+                    /** @description The clause in words. */
+                    statement: {
+                        /** @description English text. */
+                        en: string;
+                        /** @description Spanish text. */
+                        es: string;
+                    };
+                }[];
+            };
+            /** @description The bootstrap of the intervals. */
+            bootstrap: {
+                /** @description Resamples. */
+                resamples: number;
+                /** @description Seed of numpy default_rng. */
+                seed: number;
+                /** @description Percentiles of the interval ends. */
+                percentiles: number[];
+            };
+            /** @description Whether the stored predictions of the pretrained model are in the study. */
+            stored_predictions: {
+                /** @description True when the tabpfn method is present. */
+                included: boolean;
+                /** @description Why the method is absent; null when present. */
+                reason: {
+                    /** @description English text. */
+                    en: string;
+                    /** @description Spanish text. */
+                    es: string;
+                } | null;
+            };
+            /** @description The methods in the order of their ids. */
+            methods: {
+                /**
+                 * @description Method id.
+                 * @enum {unknown}
+                 */
+                id: "feed_operator" | "mean" | "two_term_regression" | "d80_regression" | "ridge" | "partial_least_squares" | "gaussian_process" | "population_balance" | "tabpfn" | "feed_operator_superposition" | "feed_operator_rough_feed" | "feed_operator_rough_sieves";
+                /** @description Method name. */
+                name: {
+                    /** @description English text. */
+                    en: string;
+                    /** @description Spanish text. */
+                    es: string;
+                };
+                /**
+                 * @description proposed (the operator), alternative (what it is held against) or ablation (the operator without one property).
+                 * @enum {unknown}
+                 */
+                role: "proposed" | "alternative" | "ablation";
+                /**
+                 * @description here: fitted by the product; stored: predictions read from a jaw-tests-external input.
+                 * @enum {unknown}
+                 */
+                run: "here" | "stored";
+                /** @description Publication of the method, when it has one. */
+                reference: string | null;
+                /** @description Product predictions in both protocols. */
+                protocols: {
+                    /** @description One test out. */
+                    one_out: {
+                        /** @description Predicted passing of each test (made physical: 0 to 100 and not falling), rounded to 3 decimals. */
+                        predictions: number[][];
+                        /** @description Error of each test: mean over the ten sieves of the absolute difference [points of passing]. */
+                        errors: number[];
+                        /** @description Mean of the errors of the 22 tests [points]. */
+                        mean_error: number;
+                        /** @description Mean absolute difference at the 0.063 mm sieve (fines) [points]. */
+                        mean_dust: number;
+                        /** @description Mean absolute difference of the fraction over 5.6 mm [points]. */
+                        mean_oversize: number;
+                        /** @description Mean absolute difference of the fraction over 4 mm, the quantity the authors print as oversize [points]. */
+                        mean_over_4mm: number;
+                        /** @description What each fold decided, in the order of the folds. */
+                        choices: {
+                            /** @description The tests held out of this fold. */
+                            held_out: string[];
+                            /** @description Fitted hyperparameters or scalars, at full precision. */
+                            parameters?: {
+                                /** @description Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s1?: number;
+                                /** @description Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s2?: number;
+                                /** @description Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_st?: number;
+                                /** @description Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_se?: number;
+                                /** @description Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_lx?: number;
+                                /** @description Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ly?: number;
+                                /** @description Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ln?: number;
+                                /** @description Natural log of the Gaussian process amplitude (standardised outputs). */
+                                log_amplitude?: number;
+                                /** @description Natural log of the Gaussian process length (standardised fractions). */
+                                log_length?: number;
+                                /** @description Natural log of the Gaussian process noise standard deviation (standardised outputs). */
+                                log_noise?: number;
+                                /** @description Natural log of the classification size K1 [ln mm]. */
+                                log_k1?: number;
+                                /** @description Natural log of K2/K1 minus 1.05 [dimensionless]. */
+                                log_k2_gap?: number;
+                                /** @description Natural log of the classification exponent K3 [dimensionless]. */
+                                log_k3?: number;
+                                /** @description Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]. */
+                                t10_logit?: number;
+                                /** @description Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]. */
+                                fine_slope_logit?: number;
+                            };
+                            /** @description Ridge penalty on the standardised outputs [dimensionless]. */
+                            penalty?: number;
+                            /** @description Number of partial least squares components. */
+                            components?: number;
+                        }[];
+                    };
+                    /** @description One mixture out. */
+                    mixture_out: {
+                        /** @description Predicted passing of each test (made physical: 0 to 100 and not falling), rounded to 3 decimals. */
+                        predictions: number[][];
+                        /** @description Error of each test: mean over the ten sieves of the absolute difference [points of passing]. */
+                        errors: number[];
+                        /** @description Mean of the errors of the 22 tests [points]. */
+                        mean_error: number;
+                        /** @description Mean absolute difference at the 0.063 mm sieve (fines) [points]. */
+                        mean_dust: number;
+                        /** @description Mean absolute difference of the fraction over 5.6 mm [points]. */
+                        mean_oversize: number;
+                        /** @description Mean absolute difference of the fraction over 4 mm, the quantity the authors print as oversize [points]. */
+                        mean_over_4mm: number;
+                        /** @description What each fold decided, in the order of the folds. */
+                        choices: {
+                            /** @description The tests held out of this fold. */
+                            held_out: string[];
+                            /** @description Fitted hyperparameters or scalars, at full precision. */
+                            parameters?: {
+                                /** @description Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s1?: number;
+                                /** @description Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s2?: number;
+                                /** @description Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_st?: number;
+                                /** @description Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_se?: number;
+                                /** @description Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_lx?: number;
+                                /** @description Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ly?: number;
+                                /** @description Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ln?: number;
+                                /** @description Natural log of the Gaussian process amplitude (standardised outputs). */
+                                log_amplitude?: number;
+                                /** @description Natural log of the Gaussian process length (standardised fractions). */
+                                log_length?: number;
+                                /** @description Natural log of the Gaussian process noise standard deviation (standardised outputs). */
+                                log_noise?: number;
+                                /** @description Natural log of the classification size K1 [ln mm]. */
+                                log_k1?: number;
+                                /** @description Natural log of K2/K1 minus 1.05 [dimensionless]. */
+                                log_k2_gap?: number;
+                                /** @description Natural log of the classification exponent K3 [dimensionless]. */
+                                log_k3?: number;
+                                /** @description Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]. */
+                                t10_logit?: number;
+                                /** @description Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]. */
+                                fine_slope_logit?: number;
+                            };
+                            /** @description Ridge penalty on the standardised outputs [dimensionless]. */
+                            penalty?: number;
+                            /** @description Number of partial least squares components. */
+                            components?: number;
+                        }[];
+                    };
+                };
+                /** @description Specific energy predictions; null when the method was not run on the energy. */
+                energy: {
+                    /** @description One test out. */
+                    one_out: {
+                        /** @description Predicted specific energy of each test [J/kg], rounded to 2 decimals. */
+                        predictions: number[];
+                        /** @description Absolute error of each test [J/kg]. */
+                        errors: number[];
+                        /** @description Mean absolute error of the 22 tests [J/kg]. */
+                        mean_error: number;
+                        /** @description What each fold decided, in the order of the folds. */
+                        choices: {
+                            /** @description The tests held out of this fold. */
+                            held_out: string[];
+                            /** @description Fitted hyperparameters or scalars, at full precision. */
+                            parameters?: {
+                                /** @description Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s1?: number;
+                                /** @description Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s2?: number;
+                                /** @description Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_st?: number;
+                                /** @description Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_se?: number;
+                                /** @description Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_lx?: number;
+                                /** @description Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ly?: number;
+                                /** @description Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ln?: number;
+                                /** @description Natural log of the Gaussian process amplitude (standardised outputs). */
+                                log_amplitude?: number;
+                                /** @description Natural log of the Gaussian process length (standardised fractions). */
+                                log_length?: number;
+                                /** @description Natural log of the Gaussian process noise standard deviation (standardised outputs). */
+                                log_noise?: number;
+                                /** @description Natural log of the classification size K1 [ln mm]. */
+                                log_k1?: number;
+                                /** @description Natural log of K2/K1 minus 1.05 [dimensionless]. */
+                                log_k2_gap?: number;
+                                /** @description Natural log of the classification exponent K3 [dimensionless]. */
+                                log_k3?: number;
+                                /** @description Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]. */
+                                t10_logit?: number;
+                                /** @description Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]. */
+                                fine_slope_logit?: number;
+                            };
+                            /** @description Ridge penalty on the standardised outputs [dimensionless]. */
+                            penalty?: number;
+                            /** @description Number of partial least squares components. */
+                            components?: number;
+                        }[];
+                    };
+                    /** @description One mixture out. */
+                    mixture_out: {
+                        /** @description Predicted specific energy of each test [J/kg], rounded to 2 decimals. */
+                        predictions: number[];
+                        /** @description Absolute error of each test [J/kg]. */
+                        errors: number[];
+                        /** @description Mean absolute error of the 22 tests [J/kg]. */
+                        mean_error: number;
+                        /** @description What each fold decided, in the order of the folds. */
+                        choices: {
+                            /** @description The tests held out of this fold. */
+                            held_out: string[];
+                            /** @description Fitted hyperparameters or scalars, at full precision. */
+                            parameters?: {
+                                /** @description Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s1?: number;
+                                /** @description Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_s2?: number;
+                                /** @description Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_st?: number;
+                                /** @description Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_se?: number;
+                                /** @description Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_lx?: number;
+                                /** @description Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ly?: number;
+                                /** @description Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                                log_ln?: number;
+                                /** @description Natural log of the Gaussian process amplitude (standardised outputs). */
+                                log_amplitude?: number;
+                                /** @description Natural log of the Gaussian process length (standardised fractions). */
+                                log_length?: number;
+                                /** @description Natural log of the Gaussian process noise standard deviation (standardised outputs). */
+                                log_noise?: number;
+                                /** @description Natural log of the classification size K1 [ln mm]. */
+                                log_k1?: number;
+                                /** @description Natural log of K2/K1 minus 1.05 [dimensionless]. */
+                                log_k2_gap?: number;
+                                /** @description Natural log of the classification exponent K3 [dimensionless]. */
+                                log_k3?: number;
+                                /** @description Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]. */
+                                t10_logit?: number;
+                                /** @description Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]. */
+                                fine_slope_logit?: number;
+                            };
+                            /** @description Ridge penalty on the standardised outputs [dimensionless]. */
+                            penalty?: number;
+                            /** @description Number of partial least squares components. */
+                            components?: number;
+                        }[];
+                    };
+                } | null;
+                /** @description The left-out test, predicted from the 22 others and outside every comparison. */
+                left_out: {
+                    /** @description Predicted passing of the left-out test at the ten sieves, rounded to 3 decimals. */
+                    prediction: number[];
+                    /** @description Mean absolute difference over the ten sieves [points]. */
+                    error: number;
+                    /** @description Choices of the fit on the 22 tests. */
+                    choices: {
+                        /** @description Fitted hyperparameters or scalars, at full precision. */
+                        parameters?: {
+                            /** @description Natural log of the operator hyperparameter s1: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                            log_s1?: number;
+                            /** @description Natural log of the operator hyperparameter s2: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                            log_s2?: number;
+                            /** @description Natural log of the operator hyperparameter st: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                            log_st?: number;
+                            /** @description Natural log of the operator hyperparameter se: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                            log_se?: number;
+                            /** @description Natural log of the operator hyperparameter lx: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                            log_lx?: number;
+                            /** @description Natural log of the operator hyperparameter ly: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                            log_ly?: number;
+                            /** @description Natural log of the operator hyperparameter ln: shares of the spread (s1 superposition, s2 its square, st test level, se sieve noise) or lengths in ln size (lx feed classes, ly and ln sieves). */
+                            log_ln?: number;
+                            /** @description Natural log of the Gaussian process amplitude (standardised outputs). */
+                            log_amplitude?: number;
+                            /** @description Natural log of the Gaussian process length (standardised fractions). */
+                            log_length?: number;
+                            /** @description Natural log of the Gaussian process noise standard deviation (standardised outputs). */
+                            log_noise?: number;
+                            /** @description Natural log of the classification size K1 [ln mm]. */
+                            log_k1?: number;
+                            /** @description Natural log of K2/K1 minus 1.05 [dimensionless]. */
+                            log_k2_gap?: number;
+                            /** @description Natural log of the classification exponent K3 [dimensionless]. */
+                            log_k3?: number;
+                            /** @description Logit of the breakage t10 between 0.02 and 0.62 [dimensionless]. */
+                            t10_logit?: number;
+                            /** @description Logit of the fine slope of the breakage function between 0.05 and 1.55 [dimensionless]. */
+                            fine_slope_logit?: number;
+                        };
+                        /** @description Ridge penalty on the standardised outputs [dimensionless]. */
+                        penalty?: number;
+                        /** @description Number of partial least squares components. */
+                        components?: number;
+                    };
+                };
+            }[];
+            /** @description The operator against the best alternative. */
+            comparison: {
+                /** @description Both protocols. */
+                product: {
+                    /** @description The operator against the best alternative for one protocol and quantity. */
+                    one_out: {
+                        /**
+                         * @description Alternative of least mean error (ablations excluded).
+                         * @enum {unknown}
+                         */
+                        best_alternative: "feed_operator" | "mean" | "two_term_regression" | "d80_regression" | "ridge" | "partial_least_squares" | "gaussian_process" | "population_balance" | "tabpfn" | "feed_operator_superposition" | "feed_operator_rough_feed" | "feed_operator_rough_sieves";
+                        /** @description Mean error of the operator [points, or J/kg for the energy]. */
+                        error: number;
+                        /** @description Mean error of the best alternative [points, or J/kg]. */
+                        best_error: number;
+                        /** @description Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain. */
+                        relative: number;
+                        /** @description Mean paired difference, operator minus best alternative [points, or J/kg]. */
+                        difference: number;
+                        /** @description 95 percent percentile bootstrap interval of the mean paired difference, tests resampled. */
+                        interval: number[];
+                        /** @description The same interval with whole mixtures resampled; the rule does not read it. */
+                        interval_by_mixture: number[];
+                        /** @description Number of tests in which the operator has the smaller error. */
+                        better_in: number;
+                        /**
+                         * @description Number of tests compared.
+                         * @constant
+                         */
+                        tests: 22;
+                    };
+                    /** @description The operator against the best alternative for one protocol and quantity. */
+                    mixture_out: {
+                        /**
+                         * @description Alternative of least mean error (ablations excluded).
+                         * @enum {unknown}
+                         */
+                        best_alternative: "feed_operator" | "mean" | "two_term_regression" | "d80_regression" | "ridge" | "partial_least_squares" | "gaussian_process" | "population_balance" | "tabpfn" | "feed_operator_superposition" | "feed_operator_rough_feed" | "feed_operator_rough_sieves";
+                        /** @description Mean error of the operator [points, or J/kg for the energy]. */
+                        error: number;
+                        /** @description Mean error of the best alternative [points, or J/kg]. */
+                        best_error: number;
+                        /** @description Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain. */
+                        relative: number;
+                        /** @description Mean paired difference, operator minus best alternative [points, or J/kg]. */
+                        difference: number;
+                        /** @description 95 percent percentile bootstrap interval of the mean paired difference, tests resampled. */
+                        interval: number[];
+                        /** @description The same interval with whole mixtures resampled; the rule does not read it. */
+                        interval_by_mixture: number[];
+                        /** @description Number of tests in which the operator has the smaller error. */
+                        better_in: number;
+                        /**
+                         * @description Number of tests compared.
+                         * @constant
+                         */
+                        tests: 22;
+                    };
+                };
+                /** @description Both protocols. */
+                energy: {
+                    /** @description The operator against the best alternative for one protocol and quantity. */
+                    one_out: {
+                        /**
+                         * @description Alternative of least mean error (ablations excluded).
+                         * @enum {unknown}
+                         */
+                        best_alternative: "feed_operator" | "mean" | "two_term_regression" | "d80_regression" | "ridge" | "partial_least_squares" | "gaussian_process" | "population_balance" | "tabpfn" | "feed_operator_superposition" | "feed_operator_rough_feed" | "feed_operator_rough_sieves";
+                        /** @description Mean error of the operator [points, or J/kg for the energy]. */
+                        error: number;
+                        /** @description Mean error of the best alternative [points, or J/kg]. */
+                        best_error: number;
+                        /** @description Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain. */
+                        relative: number;
+                        /** @description Mean paired difference, operator minus best alternative [points, or J/kg]. */
+                        difference: number;
+                        /** @description 95 percent percentile bootstrap interval of the mean paired difference, tests resampled. */
+                        interval: number[];
+                        /** @description The same interval with whole mixtures resampled; the rule does not read it. */
+                        interval_by_mixture: number[];
+                        /** @description Number of tests in which the operator has the smaller error. */
+                        better_in: number;
+                        /**
+                         * @description Number of tests compared.
+                         * @constant
+                         */
+                        tests: 22;
+                    };
+                    /** @description The operator against the best alternative for one protocol and quantity. */
+                    mixture_out: {
+                        /**
+                         * @description Alternative of least mean error (ablations excluded).
+                         * @enum {unknown}
+                         */
+                        best_alternative: "feed_operator" | "mean" | "two_term_regression" | "d80_regression" | "ridge" | "partial_least_squares" | "gaussian_process" | "population_balance" | "tabpfn" | "feed_operator_superposition" | "feed_operator_rough_feed" | "feed_operator_rough_sieves";
+                        /** @description Mean error of the operator [points, or J/kg for the energy]. */
+                        error: number;
+                        /** @description Mean error of the best alternative [points, or J/kg]. */
+                        best_error: number;
+                        /** @description Mean paired difference divided by the best alternative's mean error [fraction]; negative is a gain. */
+                        relative: number;
+                        /** @description Mean paired difference, operator minus best alternative [points, or J/kg]. */
+                        difference: number;
+                        /** @description 95 percent percentile bootstrap interval of the mean paired difference, tests resampled. */
+                        interval: number[];
+                        /** @description The same interval with whole mixtures resampled; the rule does not read it. */
+                        interval_by_mixture: number[];
+                        /** @description Number of tests in which the operator has the smaller error. */
+                        better_in: number;
+                        /**
+                         * @description Number of tests compared.
+                         * @constant
+                         */
+                        tests: 22;
+                    };
+                };
+            };
+            /** @description The rule applied to the product and to the energy. */
+            outcome: {
+                /** @description The written rule applied to one quantity. */
+                product: {
+                    /**
+                     * @description accepted when the three clauses hold, not_accepted otherwise.
+                     * @enum {unknown}
+                     */
+                    outcome: "accepted" | "not_accepted";
+                    /** @description Whether each clause holds. */
+                    clauses: {
+                        /** @description The operator's mean error is at least 10 percent below the best alternative's, one test out. */
+                        gain_at_least_10_percent: boolean;
+                        /** @description The upper end of the interval of the paired difference is below 0, one test out. */
+                        interval_below_zero: boolean;
+                        /** @description The mean paired difference is below 0, one mixture out. */
+                        mixture_difference_below_zero: boolean;
+                    };
+                };
+                /** @description The written rule applied to one quantity. */
+                energy: {
+                    /**
+                     * @description accepted when the three clauses hold, not_accepted otherwise.
+                     * @enum {unknown}
+                     */
+                    outcome: "accepted" | "not_accepted";
+                    /** @description Whether each clause holds. */
+                    clauses: {
+                        /** @description The operator's mean error is at least 10 percent below the best alternative's, one test out. */
+                        gain_at_least_10_percent: boolean;
+                        /** @description The upper end of the interval of the paired difference is below 0, one test out. */
+                        interval_below_zero: boolean;
+                        /** @description The mean paired difference is below 0, one mixture out. */
+                        mixture_difference_below_zero: boolean;
+                    };
+                };
+            };
+        };
         Health: {
             /** @constant */
             status: "ok";

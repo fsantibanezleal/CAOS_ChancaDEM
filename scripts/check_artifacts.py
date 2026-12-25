@@ -3,7 +3,7 @@
 For every case of the index: the manifest exists; the trace it names exists, is non-empty, and its byte size and sha256
 match the manifest; the lane equals the lane the gate's budgets give (the measured engine time is judged in the bake and
 not stored, so the check recomputes what the stored numbers decide); every metric lies inside the case's expected range;
-and the units gate (CONTRACT 3, core/unit_gate.py) holds over the shipped metrics, so a cell baked before the gate existed
+the jaw-test study's numbers follow from each other (jawtests/check.py), and the units gate (CONTRACT 3, core/unit_gate.py) holds over the shipped metrics, so a cell baked before the gate existed
 cannot survive. When the particle-simulation document (dem-run) is there, the laboratory units gate holds over its simulated and
 predicted values and each replay file has the byte count and the sha256 digest the document names (DM-009, DM-010); the document
 is optional (readiness says missing without it). The files the index lists must exist. A declared-partial bake builds: an absent manifest, trace or file is
@@ -24,6 +24,7 @@ sys.path.insert(0, str(HERE / "data-pipeline"))
 
 from pipeline.core import unit_gate  # noqa: E402
 from pipeline.core.gate import RUN_MS_GATE, TRACE_BYTES_GATE  # noqa: E402
+from pipeline.jawtests import check as jaw_check  # noqa: E402
 
 ROOT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else HERE
 DERIVED = ROOT / "data" / "derived"
@@ -109,6 +110,19 @@ def dem_errors(derived: Path) -> list[str]:
     return errs
 
 
+def jaw_errors(derived: Path) -> list[str]:
+    """The jaw-test study under ``derived``: every number follows from its predictions and the written rule (the bootstrap
+    intervals only where numpy is installed). No document, no error (the readiness row says missing)."""
+    path = derived / "jaw-tests" / "study.json"
+    if not path.is_file():
+        return []
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        return [f"jaw-tests study: {e}" for e in jaw_check.errors(doc)]
+    except (ValueError, KeyError, TypeError) as exc:
+        return [f"{path}: not a jaw-test study ({exc!r})"]
+
+
 def main() -> int:
     idx_path = MANIFESTS / "index.json"
     if not idx_path.exists():
@@ -178,6 +192,7 @@ def main() -> int:
         for p in unit_gate.blocking(unit_gate.check_units(cid, predictions, unit_gate.ranges_for(machine, rows if real else None))):
             errs.append(f"units gate: {p['detail']}")
     errs.extend(dem_errors(DERIVED))
+    errs.extend(jaw_errors(DERIVED))
     if errs:
         print("CONTRACT 2/3 DRIFT:")
         for e in errs:

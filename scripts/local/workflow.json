@@ -7,6 +7,8 @@
   "stage_inputs": [
     "data/examples/params.csv",
     "data/examples/hp500-surveys.csv",
+    "data/examples/jaw-tests.csv",
+    "data/examples/jaw-tests-tabpfn.json",
     "data/examples/history-match/wave-01.json",
     "data/examples/history-match/wave-02.json",
     "data/examples/history-match/wave-03.json",

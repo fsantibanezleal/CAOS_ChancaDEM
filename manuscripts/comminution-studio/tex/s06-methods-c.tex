@@ -413,3 +413,178 @@ variant is therefore labelled as not free of leakage and is not judged.
 \texttt{multifidelity\_fold}, \texttt{stack\_weights}, \texttt{stack\_fold}, \texttt{choose}, \texttt{accept\_conditions}, \texttt{stack\_conditions}), reading the
 paired bootstrap of \texttt{hp500/\allowbreak{}comparison.py} and the line of \texttt{hp500/\allowbreak{}blin.py}. The tests check that the prediction of each method ignores the
 targets of its held-out survey and that a change in a training survey does move the choice, that the folds are deterministic, that the subspace uses at most three directions and a penalty of the grid, that a tie goes to the smaller $k$ and the larger penalty, that the multi-fidelity penalty pulls toward the engine, that the stack weights are on the simplex and favour the member that fits, that the largest $L_1$ distance between folds is computed as stated, that each clause of the accept and of the stack rule kills alone, that an exploratory target carries no part of the outcome, and that the paired interval equals that of the comparison module for the same predictions.
+
+\subsection{A breakage operator that depends on the feed, and the alternatives it is held against}\label{sec:m-jaw-operator}
+
+\emph{Superposition.} Given the size distribution of a feed, what is the size distribution of the product? The breakage
+matrix of Broadbent and Callcott~\cite{broadbent1956}, on which the population balance of Section~\ref{sec:m-whiten} rests,
+answers by superposition. With $w_{ij}$ the mass fraction of feed class $j$ in test $i$ and $B(y,x_j)$ the fraction of
+passing at sieve $y$ that a class of size $x_j$ gives when it breaks,
+\begin{equation}
+P_i(y)=\sum_{j}w_{ij}\,B(y,x_j),
+\label{eq:jt-super}
+\end{equation}
+so that every class breaks as if it were alone, and the product of a mixture is the mass-weighted sum of the products of its
+classes. In a crushing chamber the particles load one another, and nothing forces that to hold. That a breakage matrix may
+depend on the feed is not new. Baxter, Abu-Nahar and T\"uz\"un treated interactions inside a mixture in the breakage matrix
+approach to inadvertent degradation~\cite{baxter2004}, and Bilgili and Capece derived a breakage matrix for
+multi-particle interactions from a population balance and fitted it to published data of one binary mixture of limestone in a
+press~\cite{bilgili2012}. No novelty is claimed for the idea of a feed-dependent matrix. What this study adds is a
+nonparametric form of it, learned from tests whose feed varies and judged on tests left out; the search made for the study
+found no such test of one on a crusher.
+
+\emph{The second-order term.} Let the matrix depend linearly on the composition of the feed,
+$B(y,x_j;\mathbf w)=B(y,x_j)+\sum_k C(y,x_j,x_k)\,w_k$. Equation~\eqref{eq:jt-super} then holds a term $w_jw_k$: the product
+is quadratic in the feed. Writing $a_{ij}=w_{ij}-\bar w_j$ for the feed fractions less their mean over the training tests,
+the expansion about the mean feed is
+\begin{equation}
+P_i(y)=B_0(y)+\sum_j a_{ij}\,g_1(y,x_j)+\sum_{j,k}a_{ij}\,a_{ik}\,g_2(y,x_j,x_k)+\varepsilon_i(y).
+\label{eq:jt-expand}
+\end{equation}
+The first sum is superposition, the second the effect of the classes on each other, $B_0(y)$ the product of the mean feed and
+$\varepsilon_i$ what the feed does not explain. Because the fractions of a feed sum to one, $\sum_j a_{ij}=0$, and a part of
+$g_1$ that is the same for every class contributes nothing; it is absorbed by $B_0$.
+
+\emph{The prior over operators.} Both functions are unknown and are given Gaussian process priors~\cite{rasmussen2006}. Let
+$K_y$ be a covariance over the sieves and $K_x$ one over the feed classes, and take
+\begin{equation}
+\begin{aligned}
+\mathrm{cov}\big[g_1(y,x_j),g_1(y',x_l)\big]&=K_y(y,y')\,K_x(x_j,x_l),\\
+\mathrm{cov}\big[g_2(y,x_j,x_k),g_2(y',x_l,x_m)\big]&=K_y(y,y')\,K_x(x_j,x_l)\,K_x(x_k,x_m).
+\end{aligned}
+\label{eq:jt-priors}
+\end{equation}
+Each sum of Equation~\eqref{eq:jt-expand} is then a Gaussian process over feed distributions. The first has covariance
+$K_y\,\mathbf a^{\top}K_x\mathbf a'$. In the second the double sum factorises,
+$\sum_{j,l}a_ja'_lK_x(x_j,x_l)\sum_{k,m}a_ka'_mK_x(x_k,x_m)$, so its covariance is $K_y$ times the square of the first kernel.
+With $f$ the sum of both and $S(\mathbf a,\mathbf a')=\mathbf a^{\top}K_x\mathbf a'$,
+\begin{equation}
+\mathrm{cov}\big[f(\mathbf a,y),f(\mathbf a',y')\big]=K_y(y,y')\left(s_1^2\,\frac{S(\mathbf a,\mathbf a')}{\langle S\rangle}
++s_2^2\,\frac{S(\mathbf a,\mathbf a')^2}{\langle S^2\rangle}\right),
+\label{eq:jt-kernel}
+\end{equation}
+where $\langle S\rangle$ and $\langle S^2\rangle$ are the means of $S$ and $S^2$ on the diagonal over the training feeds, so
+that $s_1$ and $s_2$ measure the two parts as shares of the spread between tests. With $s_2=0$ the posterior mean is an
+affine function of the feed, so superposition is a special case of the model and not a different one; a test checks that
+the prediction of a mixture of two feeds is then the mixture of their predictions. With $s_2>0$ the mean is quadratic.
+
+\emph{Smoothness and noise.} Neighbouring sizes break alike, so both covariances are squared exponentials in the logarithm of
+size, $u=\ln x$ for the feed classes (at their characteristic sizes) and $v=\ln y$ for the sieves,
+\begin{equation}
+K_x(x,x')=\exp\!\Big(-\frac{(u-u')^2}{2\ell_x^2}\Big),\qquad K_y(y,y')=\exp\!\Big(-\frac{(v-v')^2}{2\ell_y^2}\Big).
+\label{eq:jt-se}
+\end{equation}
+The measured passing is standardised per sieve, $z_i(y)=(P_i(y)-\bar P(y))/\sigma(y)$ with the mean and standard deviation of
+the training tests. The noise of a test has a part shared by its sieves, smooth over them, and a part of each sieve,
+\begin{equation}
+N=s_t^2\,K_n+(s_e^2+10^{-8})\,I,
+\label{eq:jt-noise}
+\end{equation}
+with $K_n$ a squared exponential over $v$ with its own length $\ell_n$, and the last term a jitter. A level $\beta(y)$ per
+sieve is free. With $F$ the $n\times n$ matrix of the bracket of Equation~\eqref{eq:jt-kernel} over $n$ training tests, $m$
+sieves and the values of $z$ stacked sieve by sieve,
+\begin{equation}
+\mathrm{vec}\,Z\sim N\big((I_m\otimes\mathbf 1_n)\,\boldsymbol\beta,\ \Sigma\big),\qquad \Sigma=K_y\otimes F+N\otimes I_n.
+\label{eq:jt-model}
+\end{equation}
+
+\emph{Hyperparameters.} Seven hyperparameters, $s_1,s_2,s_t,s_e,\ell_x,\ell_y,\ell_n$, are chosen inside each fold by the
+restricted likelihood times a weak normal prior on the logarithm of each. The free level leaves the likelihood by contrasts: with $Q$ an
+orthonormal basis, $n\times(n-1)$, of the vectors orthogonal to $\mathbf 1_n$, the data $C=Q^{\top}Z$ have covariance
+$K_y\otimes Q^{\top}FQ+N\otimes I_{n-1}$. With $N=LL^{\top}$, the eigendecompositions $L^{-1}K_yL^{-\top}=E\,\mathrm{diag}(d)E^{\top}$
+and $Q^{\top}FQ=G\,\mathrm{diag}(f)G^{\top}$ diagonalise it, so that with $R=G^{\top}CL^{-\top}E$ and $D_{tq}=f_td_q+1$ the
+negative logarithm of the posterior is, up to a constant,
+\begin{equation}
+\mathcal L=\frac12\sum_{t,q}\Big(\frac{R_{tq}^2}{D_{tq}}+\ln D_{tq}\Big)+(n-1)\sum_{q}\ln L_{qq}
++\sum_{h}\frac{(\ln h-\mu_h)^2}{2\tau_h^2}.
+\label{eq:jt-reml}
+\end{equation}
+The prior medians $e^{\mu_h}$ are $0.5$ for $s_1$, $s_2$ and $s_t$, $0.2$ for $s_e$, $1$ for $\ell_x$ and $1.5$ for $\ell_y$
+and $\ell_n$, in units of the spread or of $\ln$ size, with $\tau_h=1$ for the shares and $0.5$ for the lengths; they were
+fixed before any run. The minimum is searched by the simplex method of Nelder and Mead~\cite{nelder1965}, from the prior
+medians and from five random draws of the prior with seed zero, each run restarted while it improves (at most twice); a
+point with $|\ln h|>8$ is rejected. Nothing else is tuned.
+
+\emph{Prediction.} With $\hat{\boldsymbol\beta}$ the generalised least-squares level and
+$\boldsymbol\alpha=\Sigma^{-1}(\mathrm{vec}\,Z-(I_m\otimes\mathbf 1_n)\hat{\boldsymbol\beta})$ arranged as an $m\times n$
+array, the passing of a new feed $\mathbf w_*$ is the posterior mean of $f$ with the level,
+\begin{equation}
+\hat P_*(y)=\bar P(y)+\sigma(y)\Big(\hat\beta(y)+\sum_{t=1}^{n}\sum_{y'}F(\mathbf a_*,\mathbf a_t)\,K_y(y,y')\,\alpha_{y't}\Big),
+\label{eq:jt-pred}
+\end{equation}
+where $F(\mathbf a_*,\mathbf a_t)$ is the bracket with the scales of the training feeds. The noise covariance is not in the
+prediction, which is of the operator and not of one more noisy test. For the specific energy the same model has one output,
+so $K_y=K_n=1$ and the lengths over the sieves act only through their priors.
+
+\emph{The physical step.} A cumulative passing lies between $0$ and $100$ and does not fall with the sieve. Every prediction of
+every method is clipped to that range and then replaced by the closest rising sequence,
+\begin{equation}
+\hat{\mathbf q}=\arg\min_{q_1\le q_2\le\dots\le q_m}\ \sum_{k=1}^{m}(q_k-p_k)^2,
+\label{eq:jt-pava}
+\end{equation}
+found by pooling adjacent violators: neighbours that fall are replaced by their mean until none does.
+
+\begin{algorithm}[!t]
+\caption{One fold of the feed-dependent operator: fit on the training tests, then predict the held-out feeds (\texttt{Operator} in \texttt{jawtests/\allowbreak{}methods.py}).}
+\label{alg:jt}
+\begin{algorithmic}[1]
+\Require training feeds $W$ and passings $P$; held-out feeds $W_*$; the priors; optionally the stored choices
+\State $\mathbf a\gets$ feeds less the training mean; $Z\gets$ passings standardised per sieve
+\If{no stored choices}
+  \State minimise Equation~\eqref{eq:jt-reml} by the simplex method from six starts; keep the best
+\Else
+  \State take the stored hyperparameters
+\EndIf
+\State build $K_x$, $K_y$, $N$ and $F$ with its two scales from the training feeds
+\State solve for $\hat{\boldsymbol\beta}$ and $\boldsymbol\alpha$ with $\Sigma$ of Equation~\eqref{eq:jt-model}
+\State predict each held-out feed by Equation~\eqref{eq:jt-pred} with the training scales
+\State apply the physical step of Equation~\eqref{eq:jt-pava}
+\State \Return the predictions and the choices of the fold
+\end{algorithmic}
+\end{algorithm}
+
+\emph{Cost.} One evaluation of Equation~\eqref{eq:jt-reml} costs a Cholesky factor and an eigendecomposition of order $m$ and one
+eigendecomposition of order $n-1$, $O(m^3+n^3)$, instead of the $O((mn)^3)$ of the full covariance. The single solve of order
+$mn$ after the search is the only cubic cost in $mn$, and a prediction of $n_*$ feeds is $O(n_*nm+nm^2)$. A fit of the
+operator with its stored choices runs no search at all.
+
+\emph{The alternatives.} Every alternative sees the same training tests of a fold and is made physical by the same step. The
+\emph{mean of the training tests} ignores the feed, $\hat{\mathbf p}=\bar{\mathbf P}$, and is what knowing nothing of the feed
+gives. The \emph{regression on the fines and coarse of the feed} takes the form of the source paper~\cite{bortnowski2026}: at
+each sieve, with $f_{<}$ the feed mass under $12.4$~mm and $f_{>}$ that over $45$~mm, both in percent,
+\begin{equation}
+\hat P(y)=c_0(y)+c_1(y)\,f_{<}+c_2(y)\,f_{>},
+\label{eq:jt-two}
+\end{equation}
+by least squares. The \emph{regression on the feed $D_{80}$} replaces both features by the $80\%$ passing size of the feed,
+read linearly inside its class, $\hat P(y)=c_0(y)+c_1(y)\,D_{80}$. \emph{Ridge regression}~\cite{hoerl1970} takes the eight
+fractions standardised, $A$, and the passings standardised, $Z$, with coefficients
+\begin{equation}
+\hat\Theta=(A^{\top}A+\lambda I)^{-1}A^{\top}Z,
+\label{eq:jt-ridge}
+\end{equation}
+and $\lambda$ of a grid of $25$ values from $10^{-3}$ to $10^{3}$ chosen by leaving one training test out. \emph{Partial least
+squares}~\cite{wold2001} with several outputs, by the iteration known as NIPALS on the standardised feeds and passings,
+extracts latent directions of the feed that covary with the products, with one to five components chosen the same way. The
+\emph{Gaussian process on the fractions} has one kernel $\eta^2\exp(-\lVert\mathbf A-\mathbf A'\rVert^2/(2\ell^2))$ over the
+standardised fractions for every sieve, each sieve on its own, with amplitude, length and noise by the restricted likelihood
+and three starts; it has no smoothness over classes or sieves and no superposition term.
+
+The \emph{population balance of the engine}~\cite{whiten1972} is the one physical alternative. It runs the product's classification,
+breakage and solve on the grid of the engine with five scalars fitted by least squares: $K_1$, $K_2$, $K_3$, $t_{10}$ and the
+fine slope of the breakage function. With $C=\mathrm{diag}(c)$ the classification and $B$ the breakage matrix,
+\begin{equation}
+\mathbf p=(I-C)\,(I-BC)^{-1}\,\mathbf f,
+\label{eq:jt-pbm}
+\end{equation}
+with $\mathbf f$ the feed on the grid: within a feed class its passing is a straight line in $\ln$ size, under $12.4$~mm it is
+proportional to size, what is finer than the grid passes to the product unchanged, and the columns of $B$ are closed over the grid
+classes as the engine does. The fit keeps $t_{10}$ between $0.02$ and $0.62$ and the fine slope between $0.05$ and $1.55$. A test requires the same
+product as the engine for the same parameters. One setting serves all feeds, and it predicts no energy. The
+\emph{pretrained tabular model}~\cite{hollmann2025} is stored (Section~\ref{sec:data-jaw-external}): it is run one regression
+per sieve on the eight fractions and fitted on the training tests of each fold.
+
+\emph{Ablations.} Three variants of the operator each remove one property: the square of the kernel ($s_2=0$, superposition
+alone), the smoothness over the feed classes ($K_x=I$) and the smoothness over the sieves ($K_y=K_n=I$). They are reported and
+are not alternatives. The implementation is \texttt{pipeline/\allowbreak{}jawtests/\allowbreak{}methods.py} with numpy only, the protocols
+and the rule are in \texttt{study.py}, and the sizes of the feed classes are those the data set states.

@@ -4,6 +4,32 @@ All notable changes to ChancaDEM are documented here. Versions follow `MAJOR.MIN
 `X.XX.XXX`. The project stays on `0.x` while the physics constants are illustrative / pending calibration to
 open industrial data.
 
+## [Unreleased]
+
+- Added: the technical report reads its rule on products made from a known operator (#209): none of the eight sets would have been accepted, not even with the known product itself in
+  the operator's place, and the scatter of the real tests puts the least gain that could be seen at 0.41 points (18 percent). It also says why one setting of the population balance does
+  not follow the feed: above about 16 mm nearly every particle is broken again, so six of the eight classes give the same product. A true gain of 10 percent would pass the first clause
+  of the rule half of the time at any number of tests, and ten repeats of one feed in another laboratory jaw give a scale for the scatter that no model of the feed can remove. The errors of a
+  test are linked: its fine classes miss together, so a whole test comes out finer or coarser than predicted, and the data do not say why. The report also states that the electrical record of the tests
+  does not confirm the level of the specific energies their paper prints: one phase has the opposite sign in every running second, the logged total subtracts it, and the printed values are about 3.97 times that total. The methods are compared on the printed energies; run again on the
+  energies of that record, in two readings, the conclusions hold and the order of the methods that lie close together does not.
+- Fixed: the README, the pipeline guide and four pages of `docs/` said that the release bake takes about 5 seconds and writes two or four HP500 documents. It takes about 23 minutes, nearly
+  all of it the sampler of CrusherBayes, and writes five. `data-pipeline/README.md` lists every command and module, the study of the jaw tests and the particle simulation included. `data/README.md` and
+  the lesson on the case matrix also said two and three.
+- Fixed: the table of the predictive bands on the Benchmark page was wider than the page in Spanish at 1280 px and its caption was cut; its column names now wrap.
+- Added: notebook `07-learned-models/04` (English and Spanish), the feed-dependent breakage operator on the open jaw tests worked by hand and held out,
+  and the reason the operator is not accepted; `notebooks/coverage.json` maps the three jaw contracts to it. Made-up operators of known strength, at the noise of the real tests, show that
+  even a model without error meets the two clauses of one test out in only 4 of ten studies of this size when the interaction is as spread as the linear effect; a table of your own is held out with two simple rivals.
+- Added: the Benchmark page shows the jaw tests with a varied feed (JT-011, JT-012): the outcome of the written rule clause by clause (not accepted), the errors
+  of every method under both protocols, the comparison, the ablations and the left-out test apart, and the predicted against the measured product of any test.
+- Added: the hold-out study of 23 open laboratory jaw tests with a varied feed (Bortnowski, Ozdoba and Krol 2026, CC BY 4.0): the table and contracts
+  `jaw-test`, `jaw-tests-external` and `jaw-tests-study` 1.0.0, `run.py jaw-tests` (also part of `run.py all`) and `data/derived/jaw-tests/study.json`,
+  with every method's predictions in both protocols and the choices of every fold. The proposed feed-dependent breakage operator did not pass the rule
+  written before any fit (`not_accepted`). Contract `api` 1.1.0 (three components for the type generator, no route change).
+- Added: `pipeline/dem/emulator_fit.py` (#204, DM-074 and DM-075), the fit of the emulators for the next history matching: at least 48 climbs of the likelihood and three of them within 0.01 of the best, and the
+  region stated with the least and the most candidates over every fit the runs do not tell apart from the best. Agreement alone accepts a value below the best on the runs of the size-law study. The two published studies keep the fit
+  they were made with, and no document changes.
+
 ## [0.21.000] · 2026-12-24
 
 - Changed: shell 0.26.8. Only its gate changes; the components and their styles are those of 0.26.7.

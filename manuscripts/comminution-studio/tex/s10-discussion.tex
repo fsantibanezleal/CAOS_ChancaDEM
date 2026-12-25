@@ -75,6 +75,43 @@ one favourable mean, the stiff subspace on throughput, depends on a single surve
 lower ($\gaSubTWins$ of $\gaN$) and the leave-one-out of the survey itself are what reveal it. The result therefore keeps the recommendation of Section~\ref{sec:disc-recommend} where it was: the setting-only line is the
 reference a method must beat, and these three reparameterisations do not beat it on these surveys.
 
+\subsection{The open jaw tests: what a model more general than superposition could show}\label{sec:disc-jaw}
+
+The result of Section~\ref{sec:results-jaw-tests} is narrower than it may read. It does not show that breakage in this jaw is
+independent of the feed: the operator, which reads the feed, is closer to the products than a mean that does not, by
+$\jtMeanGapOne$ points with one test out, and that interval excludes zero. It shows that these $\jtN$ tests do not reward the more
+general model over simpler ones: with one test out its error equals ridge regression's, with a mixture out a regression on two
+numbers of the feed has the lower mean error, by $\jtCmpProdMixDiff$ points with an interval that contains zero
+($\jtCmpProdMixLo$ to $\jtCmpProdMixHi$), and the ablation without the second-order term is as good. The second-order term may be
+zero, or it may be there and too small for these data to see; the check on made products
+(Section~\ref{sec:protocol-jaw-tests}) says the second reading cannot be excluded, because on those \jtMadeAll{} sets the rule
+turned down even the known product.
+
+The scatter sets the limit. The standard deviation of the passing at $1$~mm about the mean of its mixture is $\jtWithinOne$
+points, against $\jtAllSdOne$ over all tests, and at $4$~mm $\jtWithinFour$ against $\jtAllSdFour$. A mixture is a family of
+feeds and not one feed, so this scatter mixes the effect of the feeds inside a mixture with what a repeat of one test would
+differ by; the data hold no repeat (the closest two feeds differ by $\jtClosestFeed$ points), and nothing here separates the
+two. Repeats of one dolomite in another laboratory jaw differ from the mean of the others by $\jtRepDev$ points
+(Section~\ref{sec:results-jaw-tests}), less than half of the error of the best method here. If the granite repeated as well as
+that, most of the error would be open to a better model or a better description of the feed; its larger pieces and small product
+samples make a larger scatter likely, and only repeats in this jaw would tell. Against a margin of $\jtMargin$ points that the rule asks for, the interval of the
+paired difference with one test out has a half width of $\jtHalfWidth$ points.
+
+Three kinds of test would help to decide it. Repeats of a few feeds would measure the scatter at a fixed feed, which no model of the
+feed can remove. Binary mixtures of the finest and the coarsest classes at set ratios are a natural place to look for a departure
+from superposition; other mixtures were not compared. And more tests would narrow the interval of the paired difference: with the
+scatter seen here it would clear zero for a true gain of $\jtMinGain\%$ in four studies of five with about $\jtTestsNeeded$ tests,
+against the $\jtN$ of this set. The first clause, which asks that the observed gain reach $\jtMinGain\%$, would still fail in about
+half of those studies, however many the tests; with $\jtTestsNeeded$ tests both clauses hold in four studies of five when the true
+gain is about $\jtGainBothPct\%$. A new set should be held to the same rule, unchanged, and be planned with both in view.
+
+For the product, the study gives no reason to replace the population balance's superposition with a feed-dependent operator. It
+does show a limit of the engine as it is fitted here. One setting of classification and breakage for every feed is not shown to be
+better than the mean of the tests; above about $\jtPbSameFrom$~mm it forgets the size of a parent, so little but the finest share of the feed moves
+its product. What would let the engine tell the coarse shares apart, a classification or a breakage function that
+depends on the size of the parent in that range or on the feed, is a question about its form and not about the number of tests; it
+is not answered here, and it says nothing against the engine calibrated feed by feed.
+
 \subsection{The laboratory jaw: what the two methods reproduce and what they do not}\label{sec:disc-dem}
 
 \emph{What the three changes did, and what they did not.} The three changes of the particle model were made at the cause of the failed runs with the tabulated contact, and they do what they were made for: the three runs of the product's document complete at the one overlap limit of $\demOverlapLimit$ with the batch fed by level, no stroke of a steady window lies above the reference overlap, the $31.5/26.5$~mm feed has a result, and the mass balance closes. The balance of crushdem~\demPackageVersion{} also states what left the jaw over its walls: $\demEscapedAll$ spheres of the nine runs, $\demEscapedAllG$~g in all, were removed as escaped and are in no throughput, no mass passed and no product size distribution, so the comparison below sets the measurement against the spheres discharged through the opening only; the largest escaped mass of a run, $\demThirdCoarseEscapedG$~g, is under $0.1$ percent of its batch, and it changes no decision (the throughputs of the runs differ by at most $\demCrossWorst$ in relative terms from those of the same runs of crushdem~0.8.0, which counted the escapes as passed). They did not bring the simulated jaw closer to the measured one. The throughput is $\demCoarseQratio$, $\demMidQratio$ and $\demFineQratio$ times the measured one at the three feeds, the energy per kilogram $\demCoarseEratio$, $\demMidEratio$ and $\demFineEratio$ of the measured one, and the product about twice as coarse ($P_{80}$ of $\demCoarseDsim$, $\demMidDsim$ and $\demFineDsim$~mm against $\demCoarseDmeas$, $\demMidDmeas$ and $\demFineDmeas$~mm). Of the nine decisions of the particle simulation against the measurement, $\demDecSimMeasMet$ is met, where the tabulated contact had $\demTabulatedDecSimMeasMet$, and those were met by runs most of whose window strokes lay outside the contact law. A reader may conclude that the particle simulation as built does not reproduce what this machine does with this rock, with either contact, and that what the three changes add is that the statement does not rest on runs that left their own bounds.

@@ -24,7 +24,7 @@ OLDER = VERSION.rsplit(".", 1)[0] + (".002" if VERSION.endswith(".001") else ".0
 NO_NUMPY = ("import sys, runpy; sys.modules['numpy'] = None; path = sys.argv[1]; sys.argv = sys.argv[1:]; "
             "runpy.run_path(path, run_name='__main__')")
 DERIVED_DOCS = ("hp500/backbone.json", "hp500/loo.json", "hp500/crusherbayes.json", "hp500/comparison.json", "hp500/subspace.json",
-                "model-metrics.json", "dem/jaw-lab.json", "dem/history-match.json")   # the last two are present only once the particle simulation has been baked and the wave files read
+                "model-metrics.json", "jaw-tests/study.json", "dem/jaw-lab.json", "dem/history-match.json")   # the last two are present only once the particle simulation has been baked and the wave files read
 
 
 def _table(section: str) -> list[list[str]]:
@@ -97,7 +97,8 @@ def test_catalog_rows_in_order_without_readiness():
     rows = readiness.parse_catalog(CATALOG.read_text(encoding="utf-8"))
     assert [r["id"] for r in rows] == ["params-record", "hp500-survey", "case-index", "case-manifest", "trace", "hp500-backbone",
                                         "hp500-loo", "hp500-crusherbayes", "hp500-comparison", "hp500-subspace", "surrogate-model", "anomaly-model", "model-metrics",
-                                        "dem-run", "dem-history-match", "dem-seed-replicates", "readiness", "api"]
+                                        "dem-run", "dem-history-match", "dem-seed-replicates", "jaw-test", "jaw-tests-external", "jaw-tests-study",
+                                        "readiness", "api"]
     assert {"id", "version", "status", "provider"} <= set(rows[0])
     doc = readiness.compute(repo_root=ROOT, derived_root=ROOT / "data" / "derived", models_dir=ROOT / "data" / "derived" / "models")
     assert [e["id"] for e in doc["contracts"]] == [r["id"] for r in rows if r["id"] != "readiness"]

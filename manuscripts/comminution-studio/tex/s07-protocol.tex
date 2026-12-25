@@ -131,6 +131,7 @@ Discrete element method & the step is below the Rayleigh limit; the contact law 
 Laboratory-jaw evaluation & the nine rows of Sastri's Table 2 are reproduced (eight within $0.2$ percent, one within $3$ percent, stated); the capacity is continuous at the critical speed; the population-balance block of the document equals the module at the point; no function reads a measured value \\
 CrusherBayes & the adoption rule applied as written; folds refit without the held-out survey; a short chain recorded as not converged; the document byte-identical \\
 Engine reparameterisations & the prediction of a fold ignores the targets of its held-out survey; the choice of $k$, $\lambda$ and the stack weights is made inside the fold; ties are resolved as stated; the accept rule and the stack rule are applied as written, each clause able to kill alone; the exploratory variants are not judged; the document is byte-identical \\
+Feed-dependent breakage operator & a changed held-out product leaves every prediction of every method unchanged; the left-out test enters no fold and no comparison; without its square the operator is linear in the feed; on a made operator it is closer to the truth than the mean; each clause of the written rule fails alone; the population balance equals the engine for the same parameters \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -165,6 +166,67 @@ because the document of that method holds one posterior per survey and so cannot
 \emph{Fixed beforehand.} The grids, the step $\gaStep$ of the central differences, the number $\gaIters$ of Gauss--Newton steps, the thresholds $\gaAccDiff$, $\gaAccOther$,
 $\gaStackMargin$ and $\gaStackL$ were written into the code and the plan before the first run, and no result was used to choose any of them. A method that the rule kills is a result. The
 resamples are $\gaB$ here, the figure of the paired comparison of this report, which supersedes the $10{,}000$ of the earlier research record; the design document records the change.
+
+\subsection{The open jaw tests: two hold-out protocols and a rule written before any fit}\label{sec:protocol-jaw-tests}
+
+\emph{Folds.} The question is what a method says about a feed it has not seen, so every number of a method (levels, scales,
+penalties, components, lengths, shares and the scalars of the population balance) comes from the training tests of a fold
+alone. Under \emph{one test out} each of the $\jtN$ tests is predicted from the other ones, which is the protocol of the
+source paper. Under \emph{one mixture out} all the tests of one of the $\jtNmixtures$ mixtures (from $\jtMixMin$ to
+$\jtMixMax$ tests) are held out together, which asks a method to reach a family of feeds it was not shown. The test
+\texttt{p2\_4}, measured by the authors and left out of their fits, enters no fold; every method predicts it from the
+$\jtN$ and it is reported apart, outside every comparison. A test of the product replaces the held-out products by their
+mirror images and requires every prediction of every method to stay unchanged, while a changed training product must move it.
+
+\emph{Error.} The error of a test is the mean over the $\jtNsieves$ sieves of the absolute difference in points of
+cumulative passing, after every prediction is made physical by the same step (Section~\ref{sec:m-jaw-operator}). The fines
+are the passing at $0.063$~mm, the fraction over $4$~mm is the oversize of the tables of the source paper, and the fraction over
+$5.6$~mm is the coarsest sieve. For the specific energy the error is the absolute difference. A method's score in a protocol
+is the mean over the tests.
+
+\emph{The rule.} The operator is \emph{accepted} only if all of three clauses hold, and is \emph{not accepted} otherwise: with one
+test out its mean error is at least $\jtMinGain\%$ below that of the best alternative; with one test out the upper end of
+the $95\%$ interval of the paired difference is below zero; and with one mixture out the mean paired difference to the best
+alternative of that protocol is below zero. The first clause asks for a gain worth the added machinery, the second that the
+gain is not the choice of the tests, the third that it survives a family of feeds left out. The best alternative is chosen
+after the fact, as the one of least mean error in the protocol, which favours the alternatives. Ablations are not
+alternatives. The same rule reads the specific energy, on its own.
+
+\emph{Resampling.} For test $i$ the paired difference is $d_i=e_i^{\mathrm{op}}-e_i^{\mathrm{best}}$. The interval is the
+percentile interval ($\jtPctLo$ to $\jtPctHi$) of the mean of $d$ over $\jtResamples$ resamples of the tests with
+replacement, seed $\jtSeed$. Because tests of one mixture may resemble each other, the document also gives the interval
+obtained by resampling whole mixtures; the rule reads the first.
+
+\emph{What the study could detect.} Before the real products were used, the code was run on the real feeds with products made
+from a known operator, one test left out at a time. In \jtMadeSets{} sets the known operator obeys superposition: each feed
+class has a Weibull product curve, its size and slope smooth in the size of the class. In \jtMadeSets{} more, a term that grows
+with the product of the finest share and the coarse shares bends the curve about $1.5$~mm. Each set adds its own noise, a level
+of the whole curve and an error of each sieve, $\jtMadeNoise$ points on average, and Table~\ref{tab:jaw-made} gives the errors.
+Against the known product the operator is the closest method in \jtMadeSupTruthFirst{} of the \jtMadeSets{} sets of
+superposition ($\jtMadeSupTruthLo$ to $\jtMadeSupTruthHi$ points) and in \jtMadeIntTruthFirst{} of those with interaction. Its
+quadratic part learned little of the interaction: against superposition alone it changes the error by $\jtMadeIntSquareLo$ to
+$\jtMadeIntSquareHi$ points, a positive number being a gain. Against the noisy product, which is all that a real test offers,
+the same operator is the closest in \jtMadeSupNoisyFirst{} of the sets of superposition and in \jtMadeIntNoisyFirst{} of
+those with interaction. Superposition alone, an ablation and so not ranked, is closer still in \jtMadeSupAloneCloser{} of the
+\jtMadeSets{} sets that obey it.
+
+Read by the written rule, the made products say how little these tests can show. The operator meets the first clause in
+\jtMadeOpGain{} of the \jtMadeAll{} sets, so it would have been accepted in none. Neither would a model without any error: with the
+known product itself in the operator's place, the gain reaches $\jtMinGain\%$ in \jtMadeKnownGain{} sets and the interval lies
+below zero in \jtMadeKnownClear{}. The real tests can show less still, because the mean of the training tests misses the made
+products by $\jtMadeMeanLo$ to $\jtMadeMeanHi$ points and the real ones by $\jtMeanOne$. The scatter of the real paired
+differences, a standard deviation of $\jtPairedSd$ points between the operator and the best alternative with one test out, puts a
+number on it: a gain of $\jtGainLeast$ points ($\jtGainLeastPct\%$) is the least whose interval clears zero, and one of
+$\jtGainLikely$ points ($\jtGainLikelyPct\%$) would be found in four studies of five. The rule was kept, with the reading that
+\emph{not accepted} says these tests do not show a gain, not that there is none.
+
+\begin{table}[!t]
+\centering
+\caption{Mean error, in points of passing, of the methods of the study on products made from a known operator for the feeds of the real tests, one test out: each row is one draw of noise, whose mean absolute size is the first column. In bold, the least error among the operator and its alternatives; superposition alone is an ablation and is not ranked. Generated by \texttt{make\_jaw\_made\_products.py}.}
+\label{tab:jaw-made}
+\footnotesize
+\input{tables/tab-jaw-made}
+\end{table}
 
 \subsection{The laboratory jaw: three cases of the particle simulation, the population balance and the measurement}\label{sec:protocol-dem}
 

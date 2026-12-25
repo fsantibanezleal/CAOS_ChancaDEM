@@ -55,7 +55,10 @@
                 "09-discrete-element/02-particle-replacement-breakage-step-by-step.ipynb",
                 "09-discrete-element/03-three-answers-for-one-jaw.ipynb"],
     "dem-history-match": ["09-discrete-element/04-history-matching-held-out.ipynb"],
-    "dem-seed-replicates": ["09-discrete-element/05-replicates-over-seeds.ipynb"]
+    "dem-seed-replicates": ["09-discrete-element/05-replicates-over-seeds.ipynb"],
+    "jaw-test": ["07-learned-models/04-a-breakage-operator-that-depends-on-the-feed.ipynb"],
+    "jaw-tests-external": ["07-learned-models/04-a-breakage-operator-that-depends-on-the-feed.ipynb"],
+    "jaw-tests-study": ["07-learned-models/04-a-breakage-operator-that-depends-on-the-feed.ipynb"]
   },
   "stages": {
     "evaluate": ["07-learned-models/02-held-out-draw-and-the-anomaly-guard.ipynb"],
