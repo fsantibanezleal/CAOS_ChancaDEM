@@ -34,9 +34,10 @@ import numpy as np  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(HERE))
+sys.path[:0] = [str(HERE), str(ROOT / "data-pipeline")]
 
 import make_tables as mt  # noqa: E402
+from pipeline.jawtests import check, methods  # noqa: E402
 
 write = partial(mt.write, by="make_jaw_tests.py")
 
@@ -96,6 +97,68 @@ def within_mixture_sd(doc: dict, column: int) -> float:
     names = sorted(set(groups))
     total = sum(float(np.sum((P[groups == g] - P[groups == g].mean()) ** 2)) for g in names)
     return float(np.sqrt(total / (len(P) - len(names))))
+
+
+def paired(doc: dict, first: str, second: str, protocol: str, quantity: str = "protocols") -> tuple[float, list[float]]:
+    """The mean of the errors of one method minus those of another, test by test, and its bootstrap interval with the
+    resamples of the study. These pairs are outside the written rule, which reads the operator against the best alternative."""
+    a, b = (np.array(_methods(doc)[m][quantity][protocol]["errors"]) for m in (first, second))
+    boot = doc["bootstrap"]
+    return float((a - b).mean()), check.interval(a - b, None, boot["resamples"], boot["seed"], boot["percentiles"])
+
+
+def _paired_macros(m: list[str], doc: dict) -> None:
+    for base, first, second, quantity, nd in (("jtPbMean", "population_balance", "mean", "protocols", 2),
+                                              ("jtOpMean", "feed_operator", "mean", "protocols", 2),
+                                              ("jtDeightyMeanEner", "d80_regression", "mean", "energy", 1)):
+        for p, stem in PROTO.items():
+            d, (lo, hi) = paired(doc, first, second, p, quantity)
+            for end, v in (("Diff", d), ("Lo", lo), ("Hi", hi)):
+                _mac(m, f"{base}{stem}{end}", _signed(v, nd), f"{first} minus {second}, {quantity}.{p}.errors, mean paired difference {end}")
+
+
+def _population_balance_macros(m: list[str], doc: dict, at1: int, at4: int) -> None:
+    """How the predictions of the population balance move with the feed, and why: the product of each feed class alone at the
+    setting fitted on all the folded tests, and the folds whose t10 is at the end of its range."""
+    block = _methods(doc)["population_balance"]
+    Q = np.array(block["protocols"]["one_out"]["predictions"])
+    _mac(m, "jtPbSdOne", f"{Q[:, at1].std(ddof=1):.1f}", "population_balance one_out predictions at 1 mm, standard deviation over the tests")
+    _mac(m, "jtPbSdFour", f"{Q[:, at4].std(ddof=1):.1f}", "the same at 4 mm")
+    model = methods.PopulationBalance()
+
+    def setting(choice: dict) -> np.ndarray:
+        return np.array([choice["parameters"][k] for k in model.NAMES])
+
+    model.h = setting(block["left_out"]["choices"])
+    alone = model.predict(np.eye(len(doc["feed_classes"])))
+    same = [i for i in range(len(alone)) if np.abs(alone[i] - alone[-1]).max() < 0.5]
+    if same != list(range(same[0], len(alone))):
+        raise SystemExit("the classes whose product equals that of the coarsest are not the coarsest ones: read the text again")
+    _mac(m, "jtPbKtwo", f"{np.exp(model.h[0]) * (1.05 + np.exp(model.h[1])):.0f}", "population_balance left_out.choices, K2 [mm]")
+    _mac(m, "jtPbSameN", mt._count_word(len(same)), "feed classes whose product alone is within 0.5 points of the coarsest one's at every sieve")
+    _mac(m, "jtPbSameFrom", f"{doc['feed_classes'][same[0] - 1]['upper_limit_mm']:g}", "lower limit of the finest of those classes [mm]")
+    for stem, i in (("Fine", 0), ("Coarse", len(alone) - 1)):
+        _mac(m, f"jtPbAlone{stem}", f"{alone[i][at1]:.0f}", f"passing at 1 mm of the product of the {'finest' if i == 0 else 'coarsest'} class alone")
+    top = 0.62
+    for p, stem in PROTO.items():
+        t10 = [0.02 + 0.6 / (1 + np.exp(-setting(c)[3])) for c in block["protocols"][p]["choices"]]
+        _mac(m, f"jtPbTop{stem}", sum(1 for v in t10 if v > top - 0.01), f"population_balance {p} folds with t10 within 0.01 of the end of its range")
+
+
+def _power_macros(m: list[str], doc: dict) -> None:
+    """What a paired difference must be to be seen with these tests, from the scatter of the comparison with one test out."""
+    c = doc["comparison"]["product"]["one_out"]
+    e = [np.array(_methods(doc)[i]["protocols"]["one_out"]["errors"]) for i in ("feed_operator", c["best_alternative"])]
+    d = e[0] - e[1]
+    sd, se = float(d.std(ddof=1)), float(d.std(ddof=1) / np.sqrt(len(d)))
+    asked = doc["rule"]["clauses"][0]["threshold"] * c["best_error"]
+    _mac(m, "jtPairedSd", f"{sd:.2f}", "standard deviation of the paired difference of comparison.product.one_out")
+    for stem, z, what in (("Least", 1.96, "the least gain whose 95 percent interval clears zero"),
+                          ("Likely", 2.80, "the gain found in four studies of five")):
+        _mac(m, f"jtGain{stem}", f"{z * se:.2f}", f"{what}, points")
+        _mac(m, f"jtGain{stem}Pct", f"{100 * z * se / c['best_error']:.0f}", "the same, percent of the best alternative")
+    _mac(m, "jtTestsNeeded", f"{int(np.ceil((2.80 * sd / asked) ** 2 / 10) * 10)}",
+         "tests for a gain of the rule's threshold to be found in four studies of five, rounded up to ten")
 
 
 def numbers(doc: dict, stored: dict) -> list[str]:
@@ -218,6 +281,9 @@ def numbers(doc: dict, stored: dict) -> list[str]:
     gp = meth["gaussian_process"]["protocols"]["one_out"]["choices"]
     _mac(m, "jtGpAtBound", sum(1 for c in gp if c["parameters"]["log_length"] > SEARCH_BOUND - 0.01),
          "gaussian process one_out folds whose length is at the bound of the search")
+    _paired_macros(m, doc)
+    _population_balance_macros(m, doc, at1, at4)
+    _power_macros(m, doc)
     return m
 
 

@@ -426,9 +426,9 @@ P_i(y)=\sum_{j}w_{ij}\,B(y,x_j),
 \end{equation}
 so that every class breaks as if it were alone, and the product of a mixture is the mass-weighted sum of the products of its
 classes. In a crushing chamber the particles load one another, and nothing forces that to hold. That a breakage matrix may
-depend on the feed is not new. Baxter, Abu-Nahar and Tuz\"un treated interactions inside a mixture in the breakage matrix
+depend on the feed is not new. Baxter, Abu-Nahar and T\"uz\"un treated interactions inside a mixture in the breakage matrix
 approach to inadvertent degradation~\cite{baxter2004}, and Bilgili and Capece derived a breakage matrix for
-multi-particle interactions from a population balance and fitted it to one binary mixture of limestone in a
+multi-particle interactions from a population balance and fitted it to published data of one binary mixture of limestone in a
 press~\cite{bilgili2012}. No novelty is claimed for the idea of a feed-dependent matrix. What this study adds is a
 nonparametric form of it, learned from tests whose feed varies and judged on tests left out; the search made for the study
 found no such test of one on a crusher.
@@ -448,8 +448,10 @@ $g_1$ that is the same for every class contributes nothing; it is absorbed by $B
 \emph{The prior over operators.} Both functions are unknown and are given Gaussian process priors~\cite{rasmussen2006}. Let
 $K_y$ be a covariance over the sieves and $K_x$ one over the feed classes, and take
 \begin{equation}
-\mathrm{cov}\big[g_1(y,x_j),g_1(y',x_l)\big]=K_y(y,y')\,K_x(x_j,x_l),\qquad
-\mathrm{cov}\big[g_2(y,x_j,x_k),g_2(y',x_l,x_m)\big]=K_y(y,y')\,K_x(x_j,x_l)\,K_x(x_k,x_m).
+\begin{aligned}
+\mathrm{cov}\big[g_1(y,x_j),g_1(y',x_l)\big]&=K_y(y,y')\,K_x(x_j,x_l),\\
+\mathrm{cov}\big[g_2(y,x_j,x_k),g_2(y',x_l,x_m)\big]&=K_y(y,y')\,K_x(x_j,x_l)\,K_x(x_k,x_m).
+\end{aligned}
 \label{eq:jt-priors}
 \end{equation}
 Each sum of Equation~\eqref{eq:jt-expand} is then a Gaussian process over feed distributions. The first has covariance
@@ -487,7 +489,7 @@ sieves and the values of $z$ stacked sieve by sieve,
 \end{equation}
 
 \emph{Hyperparameters.} Seven hyperparameters, $s_1,s_2,s_t,s_e,\ell_x,\ell_y,\ell_n$, are chosen inside each fold by the
-restricted likelihood times a weak log-normal prior on each. The free level leaves the likelihood by contrasts: with $Q$ an
+restricted likelihood times a weak normal prior on the logarithm of each. The free level leaves the likelihood by contrasts: with $Q$ an
 orthonormal basis, $n\times(n-1)$, of the vectors orthogonal to $\mathbf 1_n$, the data $C=Q^{\top}Z$ have covariance
 $K_y\otimes Q^{\top}FQ+N\otimes I_{n-1}$. With $N=LL^{\top}$, the eigendecompositions $L^{-1}K_yL^{-\top}=E\,\mathrm{diag}(d)E^{\top}$
 and $Q^{\top}FQ=G\,\mathrm{diag}(f)G^{\top}$ diagonalise it, so that with $R=G^{\top}CL^{-\top}E$ and $D_{tq}=f_td_q+1$ the
@@ -576,7 +578,8 @@ fine slope of the breakage function. With $C=\mathrm{diag}(c)$ the classificatio
 \label{eq:jt-pbm}
 \end{equation}
 with $\mathbf f$ the feed on the grid: within a feed class its passing is a straight line in $\ln$ size, under $12.4$~mm it is
-proportional to size, and the columns of $B$ are closed over the grid classes as the engine does. A test requires the same
+proportional to size, what is finer than the grid passes to the product unchanged, and the columns of $B$ are closed over the grid
+classes as the engine does. The fit keeps $t_{10}$ between $0.02$ and $0.62$ and the fine slope between $0.05$ and $1.55$. A test requires the same
 product as the engine for the same parameters. One setting serves all feeds, and it predicts no energy. The
 \emph{pretrained tabular model}~\cite{hollmann2025} is stored (Section~\ref{sec:data-jaw-external}): it is run one regression
 per sieve on the eight fractions and fitted on the training tests of each fold.

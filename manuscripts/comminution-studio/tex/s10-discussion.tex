@@ -78,11 +78,14 @@ reference a method must beat, and these three reparameterisations do not beat it
 \subsection{The open jaw tests: what a model more general than superposition could show}\label{sec:disc-jaw}
 
 The result of Section~\ref{sec:results-jaw-tests} is narrower than it may read. It does not show that breakage in this jaw is
-independent of the feed. It shows that these $\jtN$ tests do not reward the more general model: with one test out its error
-equals ridge regression's, with a mixture out a regression on two numbers of the feed is better, and the ablation without the
-second-order term is as good. A method that reads no feed is only $\jtMeanGapOne$ points behind the best. The second-order
-term may be zero, or it may be there and too small for these data to see; the check on made products before the fit
-(Section~\ref{sec:protocol-jaw-tests}) says the second reading cannot be excluded.
+independent of the feed: the operator, which reads the feed, is closer to the products than a mean that does not, by
+$\jtMeanGapOne$ points with one test out, and that interval excludes zero. It shows that these $\jtN$ tests do not reward the more
+general model over simpler ones: with one test out its error equals ridge regression's, with a mixture out a regression on two
+numbers of the feed has the lower mean error, by $\jtCmpProdMixDiff$ points with an interval that contains zero
+($\jtCmpProdMixLo$ to $\jtCmpProdMixHi$), and the ablation without the second-order term is as good. The second-order term may be
+zero, or it may be there and too small for these data to see; the check on made products
+(Section~\ref{sec:protocol-jaw-tests}) says the second reading cannot be excluded, because the rule would have turned down even a
+model without error.
 
 The scatter sets the limit. The standard deviation of the passing at $1$~mm about the mean of its mixture is $\jtWithinOne$
 points, against $\jtAllSdOne$ over all tests, and at $4$~mm $\jtWithinFour$ against $\jtAllSdFour$. A mixture is a family of
@@ -95,11 +98,16 @@ of $\jtHalfWidth$ points.
 Three kinds of test would decide it. Repeats of a few feeds would measure the scatter at a fixed feed, and so say how much of the
 common shift no model of the feed can reach. Tests at the ends of the feed space, such as binary mixtures of the finest and the
 coarsest classes at set ratios, are where superposition and an interaction predict products that differ most. And more tests
-would narrow the interval of the paired difference. A new set of tests should be held to the same rule, unchanged.
+would narrow the interval of the paired difference: with the scatter seen here, a gain of $\jtMinGain\%$ would be found in four
+studies of five with about $\jtTestsNeeded$ tests, against the $\jtN$ of this set. A new set should be held to the same rule,
+unchanged, and be planned with that number in view.
 
 For the product, the study gives no reason to replace the population balance's superposition with a feed-dependent operator. It
-does show that the engine's one setting of classification and breakage, fitted over the tests, predicts these products worse
-than their mean, which is a finding about that setting, on this jaw, and not about the engine calibrated feed by feed.
+does show a limit of the engine as it is fitted here. One setting of classification and breakage for every feed is not shown to be
+better than the mean of the tests; above $K_2$ it forgets the size of a parent, so little but the finest share of the feed moves
+its product. What would let the engine tell the coarse shares apart, a classification or a breakage function that
+depends on the size of the parent beyond $K_2$ or on the feed, is a question about its form and not about the number of tests; it
+is not answered here, and it says nothing against the engine calibrated feed by feed.
 
 \subsection{The laboratory jaw: what the two methods reproduce and what they do not}\label{sec:disc-dem}
 

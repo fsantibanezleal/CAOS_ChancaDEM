@@ -470,19 +470,32 @@ the closest pair differs by $\jtClosestFeed$ points summed over the eight classe
 \end{figure}
 
 \emph{Every method under both protocols.} Table~\ref{tab:jaw-errors} gives the mean error of the curve, of the fines, of the two
-coarse fractions and of the energy, and Figure~\ref{fig:jaw-errors} plots the first of these. With one test out, ridge
-regression ($\jtRidgeOne$ points) and the operator ($\jtOpOne$) have the lowest errors and are equal to three decimals, and
-the regression on the fines and coarse of the feed follows at $\jtTwoOne$. With a mixture out that two-term regression is
+coarse fractions and of the energy, and Figure~\ref{fig:jaw-errors} plots the first of these. With one test out, among
+the operator and its alternatives, ridge regression ($\jtRidgeOne$ points) and the operator ($\jtOpOne$) have the lowest errors
+and are equal to three decimals, and the regression on the fines and coarse of the feed follows at $\jtTwoOne$. With a mixture out that two-term regression is
 lowest ($\jtTwoMix$) and the operator second ($\jtOpMix$), while ridge rises to $\jtRidgeMix$ and partial least squares to
-$\jtPlsMix$. The population balance has the highest error in both protocols ($\jtPbOne$ and $\jtPbMix$), above the mean of
-the training tests ($\jtMeanOne$ and $\jtMeanMix$). One setting of the classification and breakage for every feed appears to
-carry more of a change of the feed into the product than the tests show; that reading was not tested. The mean of the training
-tests, which does not read the feed, is only $\jtMeanGapOne$ points above the best method with one test out and
-$\jtMeanGapMix$ with a mixture out. The fines are not predicted better by any use of the feed that the operator makes: its
+$\jtPlsMix$. The mean of the training tests, which does not read the feed, is $\jtMeanGapOne$ points above the best method with
+one test out and $\jtMeanGapMix$ with a mixture out. Against that mean, a pair the rule does not read, the operator is lower in
+both protocols and both intervals exclude zero: $\jtOpMeanOneDiff$ points ($\jtOpMeanOneLo$ to $\jtOpMeanOneHi$) and
+$\jtOpMeanMixDiff$ ($\jtOpMeanMixLo$ to $\jtOpMeanMixHi$). The feed does inform the product; what these tests do not show is
+that the operator reads it better than a plain regression. The fines are not predicted better by any use of the feed that the operator makes: its
 error at $0.063$~mm is $\jtOpOneFines$ against $\jtMeanOneFines$ for the mean and $\jtTwoOneFines$ for the two-term
 regression. Over $4$~mm the two-term regression is lowest with one test out ($\jtTwoOneOver$, against $\jtOpOneOver$ for the
 operator). The two-term regression and, for the energy, the line on the feed $D_{80}$ are the authors' forms, and the run reproduces the
 errors their paper prints for the fines, the fraction over $4$~mm and the energy, which a contract test holds.
+
+\emph{Why one setting of the engine does not follow the feed.} The population balance has the highest error in both protocols
+($\jtPbOne$ and $\jtPbMix$ points). It is not shown to be worse than the mean of the training tests: the difference is
+$\jtPbMeanOneDiff$ points with one test out ($\jtPbMeanOneLo$ to $\jtPbMeanOneHi$) and $\jtPbMeanMixDiff$ with a mixture out
+($\jtPbMeanMixLo$ to $\jtPbMeanMixHi$), higher at the sieves up to $1$~mm and lower from $2$~mm on. Its predictions hardly move:
+their standard deviation over the tests is $\jtPbSdOne$ points at $1$~mm, against $\jtAllSdOne$ measured. The fitted setting says
+why. Fitted on all the folded tests, $K_2$ is $\jtPbKtwo$~mm, every particle above it is broken again, and breakage has the same
+shape at every size, so the product of a large parent forgets how large it was: the \jtPbSameN{} classes above $\jtPbSameFrom$~mm,
+each fed alone, give the same product to half a point at every sieve, with $\jtPbAloneCoarse\%$ passing $1$~mm, against
+$\jtPbAloneFine\%$ for the finest class. With one setting, then, this engine reads little more than how much of the feed is already
+fine, while the regression that reads the coarse share as well has a lower error in both protocols. The fit is
+also at an end of its range in many folds: $t_{10}$ reaches its largest value, $0.62$, in $\jtPbTopOne$ of the $\jtN$ folds with
+one test out and in $\jtPbTopMix$ of the $\jtNmixtures$ with a mixture out.
 
 \begin{table}[!t]
 \centering
@@ -564,8 +577,11 @@ squared-exponential kernel is nearly flat over the data and its nonlinearity is 
 $D_{80}$ is the best alternative at $\jtCmpEnerOneBestErr$~J/kg, against $\jtCmpEnerOneErr$ for the operator, a difference of
 $\jtCmpEnerOneDiff$ (interval $\jtCmpEnerOneLo$ to $\jtCmpEnerOneHi$). With a mixture out the best is \jtCmpEnerMixBest{} at
 $\jtCmpEnerMixBestErr$ against $\jtCmpEnerMixErr$, and the whole interval, $\jtCmpEnerMixLo$ to $\jtCmpEnerMixHi$, lies above
-zero: the operator is worse. The mean of the training tests ($\jtMeanOneEnergy$ and $\jtMeanMixEnergy$~J/kg) is better than the
-operator, ridge regression and partial least squares, so the feed says little about the energy of these tests.
+zero: the operator is worse. The mean of the training tests ($\jtMeanOneEnergy$ and $\jtMeanMixEnergy$~J/kg) is lower than the
+operator, ridge regression and partial least squares in both protocols. Only the line on the feed $D_{80}$ is below that mean in
+both, by $\jtDeightyMeanEnerOneDiff$~J/kg ($\jtDeightyMeanEnerOneLo$ to $\jtDeightyMeanEnerOneHi$) and
+$\jtDeightyMeanEnerMixDiff$ ($\jtDeightyMeanEnerMixLo$ to $\jtDeightyMeanEnerMixHi$), and both intervals contain zero: these tests
+do not show that the feed predicts the energy.
 
 \emph{The test left out.} Table~\ref{tab:jaw-left-out} and Figure~\ref{fig:jaw-left-out} give every method on the test its
 authors left out, predicted from the other $\jtN$. Its feed has $\jtLeftFine\%$ under $12.4$~mm, more than any folded test

@@ -90,7 +90,17 @@ the feed D80, one test out).
 What it does not say: that breakage ignores the feed. On products made from a known operator for the same feeds
 (`manuscripts/comminution-studio/figures/make_jaw_made_products.py`) the operator is the closest to the truth in the four sets
 that obey superposition and in two of four with an interaction, yet against the noisy product it is the closest in one of four
-of each: 22 tests with this scatter can rarely show a gain even when there is one.
+of each. By the rule, none of the eight sets would have been accepted, and neither would the known product itself, a model without
+error: its gain reaches 10 percent in four sets and its interval contains zero in all eight. The real tests scatter more than the
+made ones. With their paired differences, a gain of about 0.41 points (18 percent) is the least whose interval clears zero, and a
+gain of 10 percent would need about 150 tests to be found four times in five. So *not accepted* says that these tests do not show
+a gain, not that there is none.
+
+What it does say about the feed: against the mean of the training tests, a pair the rule does not read, the operator is lower by
+0.42 points in both protocols and both intervals exclude zero (-0.80 to -0.03 and -0.78 to -0.06). The feed informs the product;
+the simple regressions already use it. The population balance is not shown to differ from that mean (+0.16, -0.13 to 0.44): with
+one setting for every feed it gives the six classes above 16 mm the same product, because above K2 (24 mm in the fit) every
+particle is broken again and breakage has the same shape at every size.
 
 ## Where it runs
 
