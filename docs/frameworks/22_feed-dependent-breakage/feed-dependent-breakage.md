@@ -20,6 +20,12 @@ six mixtures (Bortnowski, Ozdoba and Krol 2026, [doi:10.3390/en19246055](https:/
 [doi:10.5281/zenodo.21239431](https://doi.org/10.5281/zenodo.21239431), CC BY 4.0). One test, `p2_4`, was measured and left
 out of their fits by the authors; it enters no fold here and is predicted apart. Contract `jaw-test`.
 
+The specific energies are those the paper prints, and their level is not confirmed. The electrical record of the same tests
+([doi:10.5281/zenodo.21241160](https://doi.org/10.5281/zenodo.21241160)) has one phase with a negative active power in every
+running second, so its total is about one phase of three. The printed energies are 3.97 times that total (coefficient of variation
+1.3 percent) and 1.17 to 1.27 times what the three phases hold over the whole run, and the paper names no factor. The factor is
+nearly constant, so it changes no comparison between methods; the joules per kilogram should not be set beside another jaw's.
+
 ## Method
 
 With $`w_{ij}`$ the mass fraction of feed class $`j`$ in test $`i`$, $`a_{ij} = w_{ij} - \bar w_j`$ and $`y`$ a sieve, the
@@ -124,11 +130,15 @@ It is not a method the workbench offers, nor an input of the engine: the product
 balance. It is one rock, one machine and one setting. The data hold no repeat of a feed, so the part of the error that no model
 of the feed could remove is not known. A scale for it comes from another laboratory: ten portions of one dolomite (about 2 kg each,
 16 to 25 mm, outlet 8.5 mm) differ from the mean of the others by 1.01 points on average, against 2.70 for these tests and 2.28 for
-the best methods. The granite tests hold larger pieces and a sieved sample of 0.36 to 0.82 kg, so their own repeats may differ more.
+the best methods. In the granite tests a few pieces above 63 mm carry 13 to 51 percent of the mass, and the sieved sample is 0.36 to 0.82 kg, so
+their own repeats may differ more.
 
-One shift of the whole curve holds 69 percent of the operator's squared residual. That is no sign of a cause common to a test: a
-cumulative curve carries the error of one size class to every coarser sieve, and errors independent in each class give 43 to 72
-percent.
+The errors of a test are linked. The five product classes under 1 mm miss together (mean correlation 0.71, against -0.14 to 0.08
+for errors independent in each class), and the residual at 1 mm has a standard deviation of 4.3 points against 1.4 to 2.6. A whole
+test comes out finer or coarser than predicted, and the data do not say why. The ten repeats move together in the same way (0.80
+over their four finest classes), so the cause need not be in the feed. The share of one shift of the whole curve, 69 percent of
+the operator's squared residual, shows none of this: independent errors give 43 to 72 percent, because a cumulative curve carries
+the error of a class to every coarser sieve.
 
 ## References
 
@@ -136,5 +146,5 @@ The papers named above, and: Whiten 1972 for the population balance; Rasmussen a
 Nelder and Mead 1965 ([doi:10.1093/comjnl/7.4.308](https://doi.org/10.1093/comjnl/7.4.308)); Hoerl and Kennard 1970
 ([doi:10.1080/00401706.1970.10488634](https://doi.org/10.1080/00401706.1970.10488634)); Wold, Sjostrom and Eriksson 2001
 ([doi:10.1016/S0169-7439(01)00155-1](https://doi.org/10.1016/S0169-7439%2801%2900155-1)); Hollmann et al. 2025
-([doi:10.1038/s41586-024-08328-6](https://doi.org/10.1038/s41586-024-08328-6)); Ciezkowski, Stankiewicz, Bak, Chilinski and
+([doi:10.1038/s41586-024-08328-6](https://doi.org/10.1038/s41586-024-08328-6)); Ciężkowski, Stankiewicz, Bąk, Chiliński and
 Caban 2026 for the ten repeats ([doi:10.3390/ma19112366](https://doi.org/10.3390/ma19112366), Table 2).

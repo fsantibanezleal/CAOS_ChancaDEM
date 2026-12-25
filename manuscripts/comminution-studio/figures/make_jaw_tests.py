@@ -10,6 +10,9 @@ Reads (nothing else):
   data/examples/jaw-tests.csv                 the masses fed and sieved per test
   manuscripts/.../data/jaw-repeats-dolomite.csv   ten repeats of one feed in another laboratory jaw (Table 2 of Ciezkowski
                                               et al. 2026, CC BY 4.0): mass share per product class, in percent
+  manuscripts/.../data/jaw-tests-electrical.csv   the electrical record of the same tests (Bortnowski 2026, CC BY 4.0), summed per
+                                              test over the seconds in which phase B draws more than 15 W: energy of each phase
+                                              and of the logged total [kJ], the seconds phase A is negative, mean volts per phase
   docs/contracts/catalog.md and the three jaw schema files   the catalog rows and the field tables (through make_tables)
 
 Writes:
@@ -48,7 +51,10 @@ write = partial(mt.write, by="make_jaw_tests.py")
 DOC = ROOT / "data" / "derived" / "jaw-tests" / "study.json"
 STORED = ROOT / "data" / "examples" / "jaw-tests-tabpfn.json"
 REPEATS = HERE.parent / "data" / "jaw-repeats-dolomite.csv"
-SETS, SEED = 2000, 20261225   # the sets of made errors behind the share a common shift reaches without a common cause
+REPEAT_CLASSES_MM = (0, 1, 2, 4, 6.3, 8, 10, 12.5)   # the lower limits of its classes, from the finest
+ELECTRICAL = HERE.parent / "data" / "jaw-tests-electrical.csv"
+SETS, SEED = 2000, 20261225   # the sets of made errors, independent in each product class, the residuals are read against
+FINES = 5                     # the product classes under 1 mm
 CONTRACTS = ("jaw-test", "jaw-tests-external", "jaw-tests-study")
 INK, GRID = "#1a1a2e", "#d8d8e0"
 BLUE, ORANGE, GREEN, PURPLE, RED, GREY = "#1b6ca8", "#e07a3f", "#3fa34d", "#7b4fa0", "#b23a48", "#8c8c9a"
@@ -99,21 +105,90 @@ def shift_share(doc: dict, mid: str) -> float:
     return _shift(_residual(doc, mid))
 
 
-def shift_without_a_cause(doc: dict, mid: str) -> np.ndarray:
-    """The share a common shift reaches when nothing is common to a test: errors drawn independently in each product class,
-    with the spread of the method's residuals in that class, closed to the mass of the product and added up to a cumulative
-    curve, which carries the error of a class to every coarser sieve. One share per made set of as many tests."""
+def _classes(r: np.ndarray, end: float = 0.0) -> np.ndarray:
+    """The part of each product class in a cumulative curve, or in its error (whose end is zero)."""
+    return np.diff(r, axis=1, prepend=0.0, append=end)
+
+
+def link(e: np.ndarray, first: int) -> float:
+    """The mean correlation between tests of the errors of the first classes: zero when each class errs on its own."""
+    c = np.corrcoef(e[:, :first].T)
+    return float(c[np.triu_indices(first, 1)].mean())
+
+
+def readings(e: np.ndarray) -> tuple[float, float, float]:
+    """Three readings of the errors of the classes: the share of one shift of the whole curve, the link of the classes under
+    1 mm, and the standard deviation of the curve's error at 1 mm [points]."""
+    r = np.cumsum(e, axis=1)[:, :-1]
+    return _shift(r), link(e, FINES), float(r[:, FINES - 1].std(ddof=1))
+
+
+def readings_without_a_link(doc: dict, mid: str) -> np.ndarray:
+    """The same three readings when nothing links the classes of a test: errors drawn independently in each product class,
+    with the spread of the method's residuals in that class, closed to the mass of the product. The first reading is high even
+    so, because a cumulative curve carries the error of a class to every coarser sieve; the other two are not. One row per
+    made set of as many tests."""
     P = np.array([t["passing"] for t in doc["tests"]])
-    n = len(P)
-    spread = np.diff(_residual(doc, mid), axis=1, prepend=0.0, append=0.0).std(axis=0, ddof=1)
-    mass = np.diff(P, axis=1, prepend=0.0, append=100.0).mean(axis=0) / 100
+    spread = _classes(_residual(doc, mid)).std(axis=0, ddof=1)
+    mass = _classes(P, 100.0).mean(axis=0) / 100
     rng = np.random.default_rng(SEED)
-    shares = []
+    out = []
     for _ in range(SETS):
-        e = spread * rng.normal(size=(n, len(spread)))
+        e = spread * rng.normal(size=(len(P), len(spread)))
         e -= e.sum(axis=1, keepdims=True) * mass
-        shares.append(_shift(np.cumsum(e, axis=1)[:, :-1]))
-    return np.array(shares)
+        out.append(readings(e))
+    return np.array(out)
+
+
+def _link_macros(m: list[str], doc: dict) -> None:
+    """What the residuals of the operator say of the errors of one test: read against errors independent in each class."""
+    seen = readings(_classes(_residual(doc, "feed_operator")))
+    lo, mid, hi = np.percentile(readings_without_a_link(doc, "feed_operator"), [2.5, 50, 97.5], axis=0)
+    if not lo[0] < seen[0] < hi[0]:
+        raise SystemExit(f"the text says the common shift of the operator lies inside the range of independent errors, {lo[0]:.2f} to {hi[0]:.2f}")
+    if not (seen[1] > hi[1] and seen[2] > hi[2]):
+        raise SystemExit("the text says the classes under 1 mm miss together and the error at 1 mm is wider than independent errors give")
+    _mac(m, "jtShiftMadeSets", f"{SETS:,}".replace(",", "{,}"), "sets of made errors, independent in each product class")
+    for end, v in (("Mid", mid), ("Lo", lo), ("Hi", hi)):
+        _mac(m, f"jtShiftMade{end}", f"{100 * v[0]:.0f}", f"share of a common shift in those sets, percent, {end}")
+    _mac(m, "jtLink", f"{seen[1]:.2f}", "feed_operator one_out, mean correlation of the errors of the five product classes under 1 mm")
+    _mac(m, "jtLinkSd", f"{seen[2]:.1f}", "feed_operator one_out, standard deviation of the residual at 1 mm, points")
+    for end, v in (("Lo", lo), ("Hi", hi)):
+        _mac(m, f"jtLinkMade{end}", _signed(v[1]), f"that correlation in the made sets, {end}")
+        _mac(m, f"jtLinkSdMade{end}", f"{v[2]:.1f}", f"that standard deviation in the made sets, points, {end}")
+
+
+def _electrical_macros(m: list[str]) -> None:
+    """What the electrical record of the tests says of the energies the paper prints. The text says: one phase is logged with a
+    negative sign in every running second, with the size of the others; the printed energies are a nearly constant multiple of
+    the logged total, and more than the three phases hold over the whole run."""
+    with ELECTRICAL.open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    got = {k: np.array([float(r[k]) for r in rows]) for k in rows[0] if k != "test"}
+    table = {t.test: t for t in jaw.read_tests().accepted}
+    if sorted(table) != sorted(r["test"] for r in rows):
+        raise SystemExit(f"{ELECTRICAL.name}: one row per test of the table is expected")
+    a, b, c, total = (got[k] for k in ("phase_a_kj", "phase_b_kj", "phase_c_kj", "logged_total_kj"))
+    size = -a / ((b + c) / 2)
+    volts = np.array([got[f"phase_{k}_v"] for k in "abc"])
+    if not ((got["phase_a_negative_s"] == got["seconds_running"]).all() and (b > 0).all() and (c > 0).all()
+            and np.abs(volts / volts.mean(axis=0) - 1).max() < 0.005 and np.abs(total / (a + b + c) - 1).max() < 0.01):
+        raise SystemExit("the text says one phase is negative in every running second, at balanced voltages, and the total adds it so")
+    three = (b + c - a) / total
+    printed = np.array([(table[r["test"]].specific_energy_j_kg or np.nan) * sum(table[r["test"]].feed_kg) / 1000 for r in rows])
+    has = ~np.isnan(printed)
+    over, whole = (printed / total)[has], (printed / (b + c - a))[has]
+    cv = 100 * over.std(ddof=1) / over.mean()
+    if not (cv < 2 and whole.min() > 1.1):
+        raise SystemExit("the text says the printed energies are a constant multiple of the logged total and exceed the three phases")
+    _mac(m, "jtElecN", len(rows), "jaw-tests-electrical.csv, tests")
+    _mac(m, "jtElecSizeLo", f"{size.min():.2f}", "size of phase A over the mean of the other two, least")
+    _mac(m, "jtElecSizeHi", f"{size.max():.2f}", "size of phase A over the mean of the other two, largest")
+    _mac(m, "jtElecThree", f"{three.mean():.1f}", "the sizes of the three phases over the logged total, mean")
+    _mac(m, "jtElecPrinted", f"{over.mean():.2f}", "printed energy times the mass fed, over the logged total, mean")
+    _mac(m, "jtElecPrintedCv", f"{cv:.1f}", "its coefficient of variation, percent")
+    _mac(m, "jtElecWholeLo", f"{whole.min():.2f}", "printed energy times the mass fed, over the three phases of the whole run, least")
+    _mac(m, "jtElecWholeHi", f"{whole.max():.2f}", "the same, largest")
 
 
 def within_mixture_sd(doc: dict, column: int) -> float:
@@ -152,11 +227,22 @@ def _repeat_macros(m: list[str], doc: dict) -> None:
     """What ten repeats of one feed differ by in another laboratory jaw, in the measure of the error of the methods (the mean
     absolute difference from the mean of the others), and the masses behind one test of the study."""
     with REPEATS.open(encoding="utf-8", newline="") as f:
-        shares = np.array([[float(v) for k, v in row.items() if k != "repeat"] for row in csv.DictReader(f)])
+        reader = csv.DictReader(f)
+        if reader.fieldnames != ["repeat"] + [f"mass_pct_from_{v:g}_mm" for v in REPEAT_CLASSES_MM]:
+            raise SystemExit(f"{REPEATS.name}: the classes of the table from the finest are expected, in that order")
+        shares = np.array([[float(v) for k, v in row.items() if k != "repeat"] for row in reader])
     if shares.shape != (10, 8) or np.abs(shares.sum(axis=1) - 100).max() > 0.05:
         raise SystemExit(f"{REPEATS.name}: ten repeats of eight classes that add up to 100 are expected")
     C = np.cumsum(shares, axis=1)[:, :-1]
     dev = np.mean([np.abs(C[i] - np.delete(C, i, axis=0).mean(axis=0)).mean() for i in range(len(C))])
+    if not 2 * dev < min(x["protocols"]["one_out"]["mean_error"] for x in doc["methods"]):
+        raise SystemExit("the text says a repeat differs by less than half of the error of the best method")
+    rng = np.random.default_rng(SEED)
+    fine = REPEAT_CLASSES_MM.index(6.3)
+    seen, alone = link(shares, fine), [link(np.column_stack([rng.permutation(c) for c in shares.T]), fine) for _ in range(SETS)]
+    if not seen > np.percentile(alone, 97.5):
+        raise SystemExit("the text says the fine classes of the repeats move together")
+    _mac(m, "jtRepLink", f"{seen:.2f}", "jaw-repeats-dolomite.csv, mean correlation of the four classes under 6.3 mm")
     at = int(np.argmin(np.abs(C.mean(axis=0) - np.array([t["passing"] for t in doc["tests"]]).mean(axis=0)[doc["sieves_mm"].index(1.0)])))
     _mac(m, "jtRepN", len(C), "jaw-repeats-dolomite.csv, repeats")
     _mac(m, "jtRepSieves", C.shape[1], "jaw-repeats-dolomite.csv, sieves with a passing below 100 percent")
@@ -168,9 +254,24 @@ def _repeat_macros(m: list[str], doc: dict) -> None:
     for name, v, nd in (("Fed", fed, 0), ("Sieved", sieved / 1000, 2)):
         _mac(m, f"jtMass{name}Lo", f"{v.min():.{nd}f}", f"jaw-tests.csv, least mass {name.lower()} in a folded test, kg")
         _mac(m, f"jtMass{name}Hi", f"{v.max():.{nd}f}", f"jaw-tests.csv, largest mass {name.lower()} in a folded test, kg")
+    coarse = [i for i, c in enumerate(doc["feed_classes"]) if c["upper_limit_mm"] > 63]
+    big = np.array([100 * sum(t.feed_kg[i] for i in coarse) / sum(t.feed_kg) for t in folded])
+    if not big.min() > 0:
+        raise SystemExit("the text says every folded test holds pieces above 63 mm")
+    _mac(m, "jtMassBigLo", f"{big.min():.0f}", "jaw-tests.csv, least share of the mass fed above 63 mm in a folded test, percent")
+    _mac(m, "jtMassBigHi", f"{big.max():.0f}", "jaw-tests.csv, largest share of the mass fed above 63 mm in a folded test, percent")
 
 
 def _paired_macros(m: list[str], doc: dict) -> None:
+    pair = {(i, p): paired(doc, i, "mean", p) for i in ("feed_operator", "feed_operator_superposition", "ridge", "two_term_regression") for p in PROTO}
+    if not all(pair["feed_operator", p][1][1] < 0 for p in PROTO):
+        raise SystemExit("the text says the operator is below the training mean in both protocols and both intervals exclude zero")
+    alone, whole = pair["feed_operator_superposition", "one_out"], pair["feed_operator", "one_out"]
+    if not (alone[1][1] < 0 and alone[0] <= whole[0] + 0.05):
+        raise SystemExit("the text says superposition alone is below the training mean by as much as the operator")
+    for i in ("ridge", "two_term_regression"):
+        if not pair[i, "one_out"][1][0] < 0 < pair[i, "one_out"][1][1]:
+            raise SystemExit(f"the text says the interval of {i} against the training mean contains zero with one test out")
     for base, first, second, quantity, nd in (("jtPbMean", "population_balance", "mean", "protocols", 2),
                                               ("jtOpMean", "feed_operator", "mean", "protocols", 2),
                                               ("jtSupMean", "feed_operator_superposition", "mean", "protocols", 2),
@@ -248,6 +349,8 @@ def _power_macros(m: list[str], doc: dict) -> None:
         _mac(m, f"jtGain{stem}Pct", f"{100 * z * se / c['best_error']:.0f}", "the same, percent of the best alternative")
     needed = int(np.ceil((2.80 * sd / asked) ** 2 / 10) * 10)
     _mac(m, "jtTestsNeeded", needed, "tests whose interval clears zero in four studies of five for a true gain of the rule's threshold, rounded up to ten")
+    if not 1.96 * sd / np.sqrt(needed) < asked:
+        raise SystemExit("the text says that with that many tests the first clause is the one that binds")
     # the first clause asks for an observed gain, so a true gain of the threshold itself passes it half of the time
     both = doc["rule"]["clauses"][0]["threshold"] + 0.8416 * sd / np.sqrt(needed) / c["best_error"]
     _mac(m, "jtGainBothPct", f"{100 * both:.0f}", "true gain at which both clauses of one test out hold in four studies of five with that many tests, percent")
@@ -317,13 +420,7 @@ def numbers(doc: dict, stored: dict) -> list[str]:
     shares = [shift_share(doc, x["id"]) for x in doc["methods"] if x["role"] != "ablation"]
     _mac(m, "jtShiftLo", f"{100 * min(shares):.0f}", "least share of a common shift over operator and alternatives, percent")
     _mac(m, "jtShiftHi", f"{100 * max(shares):.0f}", "largest share of a common shift, percent")
-    made = shift_without_a_cause(doc, "feed_operator")
-    lo, mid, hi = np.percentile(made, [2.5, 50, 97.5])
-    if not lo < shift_share(doc, "feed_operator") < hi:
-        raise SystemExit(f"the text says the common shift of the operator lies inside the range of made errors, {lo:.2f} to {hi:.2f}")
-    _mac(m, "jtShiftMadeSets", f"{SETS:,}".replace(",", "{,}"), "sets of made errors, independent in each product class")
-    for end, v in (("Mid", mid), ("Lo", lo), ("Hi", hi)):
-        _mac(m, f"jtShiftMade{end}", f"{100 * v:.0f}", f"share of a common shift in those sets, percent, {end}")
+    _link_macros(m, doc)
     for p, stem in PROTO.items():
         errs = {x["id"]: x["protocols"][p]["mean_error"] for x in doc["methods"] if x["role"] != "ablation"}
         _mac(m, f"jtMeanGap{stem}", f"{errs['mean'] - min(errs.values()):.2f}", f"training-mean error minus the least, {p}")
@@ -383,6 +480,7 @@ def numbers(doc: dict, stored: dict) -> list[str]:
     _paired_macros(m, doc)
     _ablation_macros(m, doc)
     _repeat_macros(m, doc)
+    _electrical_macros(m)
     _population_balance_macros(m, doc, at1, at4)
     _power_macros(m, doc)
     return m

@@ -405,6 +405,17 @@ the passing at the $\jtNsieves$ sieves and the feed $D_{80}$, read linearly insi
 \texttt{pipeline/\allowbreak{}jawtests/\allowbreak{}tests.py}. The authors measured one test and left it out of their own fits without a
 printed energy, so the energy may be empty for that row only.
 
+\emph{The level of the printed energies.} The authors also publish the electrical quantities of every test, one reading a
+second~\cite{bortnowskielectric2026}. In all \jtElecN{} tests the active power of one phase is negative in every running second.
+Its size is $\jtElecSizeLo$ to $\jtElecSizeHi$ times the mean of the other two and the voltages are balanced, so its current clamp
+was mounted the other way round. The logged total subtracts it and is about one phase: the three phases together hold
+$\jtElecThree$ times as much. The energies the paper prints are $\jtElecPrinted$ times the integral of that total over the running
+time, with a coefficient of variation of $\jtElecPrintedCv\%$, and $\jtElecWholeLo$ to $\jtElecWholeHi$ times the integral of the three
+phases. The paper integrates the active power over the crushing interval and names no factor, so its energies do not follow
+from the record that is published, and which level is right cannot be read from it. The factor is nearly the same in every
+test. It therefore changes no comparison between methods, which are all fitted to the printed energies and scored on them. The
+joules per kilogram of these tests are a scale of their source, and this report compares them with no other jaw.
+
 \emph{Producer and consumers.} The producer is the committed table with its reader, which parses every value from text and
 never coerces one. The consumers are the study stage of the pipeline, the readiness document and the contract tests.
 

@@ -57,6 +57,9 @@ attribution:
 - `data/examples/jaw-tests.csv`: per test, the feed mass per class, the product mass per class and the specific energy.
 - `data/examples/jaw-tests-tabpfn.json`: predictions of the pretrained model TabPFN v2 for those tests.
 - `data/derived/jaw-tests/study.json`: the hold-out study of every method on those tests.
+- `manuscripts/comminution-studio/data/jaw-tests-electrical.csv`: per test, the energy of each phase and of the logged total, from
+  the electrical record: Bortnowski, P. Low-frequency electrical measurements from laboratory jaw crushing tests of granite. Zenodo, 2026. https://doi.org/10.5281/zenodo.21241160 (CC BY 4.0). The readings,
+  one a second, were summed over the seconds in which phase B draws more than 15 W.
 
 What was changed from the source: the masses of the data set and the specific energies of the paper were brought into one table; the shares and
 the cumulative passing are computed from them by the product. The test the authors measured and left out of their fits is kept, marked, and
@@ -77,7 +80,8 @@ of about 2 kg at one outlet, as a scale for the scatter between repeats. They ar
 > https://doi.org/10.3390/ma19112366
 
 The article is under CC BY 4.0. The ten columns of the table were transposed into rows, in
-`manuscripts/comminution-studio/data/jaw-repeats-dolomite.csv` and in one cell of the lesson; no value was changed. No
+`manuscripts/comminution-studio/data/jaw-repeats-dolomite.csv` and in one cell of the lesson; no value was changed. The mean and
+deviation columns of the table were left out, because they do not follow from its ten columns. No
 endorsement by the authors or the publisher is implied.
 
 ### Own work (MIT)

@@ -131,8 +131,8 @@ export function jtVerdict(doc: JawTestsStudy, num: JtNum): JtVerdict {
   const best = nameOf(doc, e.best_alternative);
   const energyOk = doc.outcome.energy.outcome === 'accepted';
   const energy: Text = {
-    en: `For the specific energy, judged apart by the same rule, the operator is ${energyOk ? 'accepted' : 'not accepted'}: with one test out its mean absolute error is ${num(e.error, 1)} J/kg and that of the best alternative (${best.en}) is ${num(e.best_error, 1)} J/kg.`,
-    es: `Para la energía específica, juzgada aparte con la misma regla, el operador ${energyOk ? 'se acepta' : 'no se acepta'}: dejando un ensayo fuera su error absoluto medio es ${num(e.error, 1)} J/kg y el de la mejor alternativa (${best.es}) es ${num(e.best_error, 1)} J/kg.`,
+    en: `For the specific energy, judged apart by the same rule, the operator is ${energyOk ? 'accepted' : 'not accepted'}: with one test out its mean absolute error is ${num(e.error, 1)} J/kg and that of the best alternative (${best.en}) is ${num(e.best_error, 1)} J/kg. The energies are as the paper prints them, and the electrical record of the same tests does not confirm their level: read them to compare methods, not as the energy of this jaw.`,
+    es: `Para la energía específica, juzgada aparte con la misma regla, el operador ${energyOk ? 'se acepta' : 'no se acepta'}: dejando un ensayo fuera su error absoluto medio es ${num(e.error, 1)} J/kg y el de la mejor alternativa (${best.es}) es ${num(e.best_error, 1)} J/kg. Las energías son las que imprime el artículo, y el registro eléctrico de los mismos ensayos no confirma su nivel: sirven para comparar métodos, no como la energía de esta mandíbula.`,
   };
   return { accepted, tone: accepted ? 'good' : 'warn', met, headline, clauses, energy };
 }

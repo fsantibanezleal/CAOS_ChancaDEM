@@ -519,21 +519,28 @@ one test out and in $\jtPbTopMix$ of the $\jtNmixtures$ with a mixture out.
 
 \emph{What stays unexplained.} For every method of the comparison, between $\jtShiftLo\%$ and $\jtShiftHi\%$ of the sum of squared
 residuals with one test out is accounted for by one shift of all ten sieves of a test ($\jtOpShift\%$ for the operator,
-$\jtMeanShift\%$ for the mean, which reads no feed). That share says little about a cause, because a cumulative curve carries the
+$\jtMeanShift\%$ for the mean, which reads no feed). That share alone says little, because a cumulative curve carries the
 error of one size class to every coarser sieve. Errors drawn independently in each product class, with the spread of the
 operator's residuals and closed to the mass of the product, give a share of $\jtShiftMadeMid\%$ in the median and between
-$\jtShiftMadeLo\%$ and $\jtShiftMadeHi\%$ in 95 of 100 sets of $\jtN$ tests ($\jtShiftMadeSets$ sets). The observed share lies
-inside that range, so these residuals do not show an effect common to a whole test.
+$\jtShiftMadeLo\%$ and $\jtShiftMadeHi\%$ in 95 of 100 sets of $\jtN$ tests ($\jtShiftMadeSets$ sets). The errors of the classes
+are not independent, though. The five classes under $1$~mm miss together: their errors have a mean correlation of $\jtLink$, against
+$\jtLinkMadeLo$ to $\jtLinkMadeHi$ in those sets, and the residual at $1$~mm has a standard deviation of $\jtLinkSd$ points, against
+$\jtLinkSdMadeLo$ to $\jtLinkSdMadeHi$. A whole test comes out finer or coarser than predicted. The data do not say why.
 
-How much of the error a repeat of one feed would show can be read in another laboratory only. Ciezkowski et
+These data hold no repeat of a feed; a scale for its scatter comes from another laboratory. Ci\k{e}\.zkowski et
 al.~\cite{ciezkowski2026} crushed $\jtRepN$ portions of about $2$~kg of one dolomite, prepared at $16$ to $25$~mm, in a laboratory
-jaw with an outlet of $8.5$~mm, and print the sieve analysis of each. The passing of a portion differs from the mean of the others
+jaw with an outlet of $8.5$~mm, and print the sieve analysis of each. The figures here are computed from the ten printed rows,
+because the mean and the deviation columns of that table do not follow from them; the table is one series of five, which the
+authors call representative. The passing of a portion differs from the mean of the others
 by $\jtRepDev$ points on average over $\jtRepSieves$ sieves. The same measure, the training mean with one test out, is $\jtMeanOne$
 points for the granite tests, and the best method has $\jtRidgeOne$. Where $\jtRepAt\%$ passes, the standard deviation of the
-repeats is $\jtRepSd$ points, against $\jtWithinOne$ within a mixture at $1$~mm, where about as much of the granite passes. This is
+repeats is $\jtRepSd$ points, against $\jtWithinOne$ within a mixture at $1$~mm, where about as much of the granite passes. The
+fine classes of the repeats also move together, with a mean correlation of $\jtRepLink$ over the four classes under $6.3$~mm, so the link seen in the
+granite tests can appear with nothing changed in the feed. This is
 a scale and not the floor of the granite tests. The rock, the setting and the machine are others and the feed is narrow, while a
 granite test crushed $\jtMassFedLo$ to $\jtMassFedHi$~kg with pieces above $63$~mm and gives the sieve analysis of $\jtMassSievedLo$ to
-$\jtMassSievedHi$~kg of product, and fewer and larger pieces leave more to chance.
+$\jtMassSievedHi$~kg of product. A few pieces above $63$~mm carry $\jtMassBigLo$ to $\jtMassBigHi\%$ of the mass of such a test, which
+leaves more to chance.
 
 \emph{The comparison and the rule.} Table~\ref{tab:jaw-comparison} and Figure~\ref{fig:jaw-paired} give the operator against the
 best alternative of each protocol. With one test out the best alternative is \jtCmpProdOneBest{}: the difference of the means
@@ -569,7 +576,8 @@ that over the sieves by $\jtRoughSieveOneDiff$ and $\jtRoughSieveMixDiff$ ($\jtR
 of these intervals contains zero, so the tests do not settle what any of the three parts adds. Table~\ref{tab:jaw-operator} shows what the operator learned: of the fit on
 all the folded tests, $s_1=\jtSone$ and $s_2=\jtStwo$, so prior variances of $\jtVarOne$ and $\jtVarTwo$ of the
 standardised spread for superposition and its square, against $s_t=\jtStest$ for the noise shared by the sieves of a test and
-$s_e=\jtSsieve$ for that of one sieve. The largest part is noise shared across sieves, which a cumulative curve makes of an error in any one class, as above.
+$s_e=\jtSsieve$ for that of one sieve. The largest part is noise shared across sieves: the errors of the classes are linked within a test, as above, and the fit
+does not say by what.
 
 \begin{table}[!t]
 \centering
@@ -600,7 +608,8 @@ zero: the operator is worse. The mean of the training tests ($\jtMeanOneEnergy$ 
 operator, ridge regression and partial least squares in both protocols. Only the line on the feed $D_{80}$ is below that mean in
 both. The differences are $\jtDeightyMeanEnerOneDiff$~J/kg ($\jtDeightyMeanEnerOneLo$ to $\jtDeightyMeanEnerOneHi$) and
 $\jtDeightyMeanEnerMixDiff$ ($\jtDeightyMeanEnerMixLo$ to $\jtDeightyMeanEnerMixHi$), and both intervals contain zero: these tests
-do not show that the feed predicts the energy.
+do not show that the feed predicts the energy. None of this rests on the level of the printed energies, which the electrical
+record of the same tests does not confirm (Section~\ref{sec:data-jaw-test}).
 
 \emph{The test left out.} Table~\ref{tab:jaw-left-out} and Figure~\ref{fig:jaw-left-out} give every method on the test its
 authors left out, predicted from the other $\jtN$. Its feed has $\jtLeftFine\%$ under $12.4$~mm, more than any folded test

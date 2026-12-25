@@ -9,7 +9,9 @@ open industrial data.
 - Added: the technical report reads its rule on products made from a known operator (#209): none of the eight sets would have been accepted, not even with the known product itself in
   the operator's place, and the scatter of the real tests puts the least gain that could be seen at 0.41 points (18 percent). It also says why one setting of the population balance does
   not follow the feed: above about 16 mm nearly every particle is broken again, so six of the eight classes give the same product. A true gain of 10 percent would pass the first clause
-  of the rule half of the time at any number of tests, and ten repeats of one feed in another laboratory jaw give a scale for the scatter that no model of the feed can remove.
+  of the rule half of the time at any number of tests, and ten repeats of one feed in another laboratory jaw give a scale for the scatter that no model of the feed can remove. The errors of a
+  test are linked: its fine classes miss together, so a whole test comes out finer or coarser than predicted, and the data do not say why. The report also states that the electrical record of the tests
+  does not confirm the level of the specific energies their paper prints: one phase was logged in reverse and the printed values are a constant 3.97 times that total. No comparison of methods changes.
 - Fixed: the README, the pipeline guide and four pages of `docs/` said that the release bake takes about 5 seconds and writes two or four HP500 documents. It takes about 23 minutes, nearly
   all of it the sampler of CrusherBayes, and writes five. `data-pipeline/README.md` lists every command and module, the study of the jaw tests and the particle simulation included. `data/README.md` and
   the lesson on the case matrix also said two and three.
