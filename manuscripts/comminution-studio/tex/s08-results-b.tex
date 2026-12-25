@@ -1,0 +1,104 @@
+\subsection{The paper's replacement model in the chamber of two flat plates: it passes too much at too little power}\label{sec:results-threshold-set}
+
+The replacement model of Section~\ref{sec:m-threshold-set} was run in the simulated chamber of two flat plates with nothing fitted. Table~\ref{tab:ts-runs} gives the \tsCounted{} runs that count of the \tsRuns{} made; the others are the same settings stopped at a smaller overlap limit, and the coarse feed at the small throw, where nothing broke and nothing passed. \emph{None of the runs of the table lies in the box of the history matching.}
+
+\begin{table}[!t]
+\centering\small
+\caption{The replacement model of the paper in the chamber of two flat plates, one seed at each feed: throughput $T$ and net power $P$ over the measured ones, and the share of the breaks that found no place for their fragments and were tried again, in percent. The contact is that of the paper's Table~3 or the stiffer one of its Fig.~6a; in the second row the fragments of one break push each other apart with the weakened force of Equation~\eqref{eq:ts-weak}. A dash marks a run that passed nothing. Generated from the record of the runs.}
+\label{tab:ts-runs}
+\resizebox{\textwidth}{!}{\input{tables/tab-ts-runs}}
+\end{table}
+
+\emph{At the printed throw.} With the contact of the paper's Table~3 the model passes $\tsTableCoarseT$, $\tsTableMidT$ and $\tsTableFineT$ times the measured rate at the coarse, the middle and the fine feed, and draws $\tsTableCoarseP$, $\tsTableMidP$ and $\tsTableFineP$ times the measured power. It spends $\tsTableCoarseE$, $\tsTableMidE$ and $\tsTableFineE$ of the measured energy per kilogram. The product is coarse: its $P_{80}$ is $\tsTableCoarseSize$, $\tsTableMidSize$ and $\tsTableFineSize$~mm against $\dcMeasuredCoarseSize$, $\dcMeasuredMidSize$ and $\dcMeasuredFineSize$ measured.
+
+\emph{What each choice does.} The weakened contact between fragments moves no ratio by more than $\tsWeakMost$ percent, so the choice that the paper describes and the one that the package makes by default give the same answer here. The stiffer contact moves the model further away, to $\tsStiffCoarseP$, $\tsStiffMidP$ and $\tsStiffFineP$ times the measured power. That has a reason in the contact law: a Hertz spring of stiffness $k$ holds the work $\tfrac25F^{5/3}k^{-2/3}$ when it reaches the force $F$, so a sphere that breaks at a given force takes less work the stiffer it is. A threshold in force is therefore not a threshold in energy, and the energy that this model spends is set by the stiffness of the contact as much as by the strength of the rock. The smaller throw stops the coarse feed and brings the other two to a third and to $\tsShortFineP$ of the measured power.
+
+\emph{Against the published simulation.} The paper reports a net power of $\demCoarsePaperP$~kW at the coarse feed from its own simulation with this breakage model; ours gives $\tsTableCoarseKw$~kW. The two differ in what the paper does not print: the shape of the chamber that was simulated, which force is held against the threshold, and what the fragments need to break again. The first of the three could be read from the drawing, and it is the subject of the next section.
+
+\subsection{The chamber the paper draws: the rock is held with one friction, and the energy per kilogram does not follow the feed}\label{sec:results-drawn}
+
+Figure~\ref{fig:drawn-chamber} shows the two chambers and Table~\ref{tab:drawn-levels} every level of the friction that was run in the drawn one.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig-drawn-chamber.pdf}
+\caption{The section of the laboratory jaw as this report simulated it so far (left) and as its paper draws it (right), with the swing plate open and closed, and a sphere of the middle size of each feed where it first touches both open plates ($57.5$, $29$ and $14.6$~mm; the smallest one has no label). The grooves are left out. Generated from the package.}
+\label{fig:drawn-chamber}
+\end{figure}
+
+\emph{With the friction of the paper no coarse rock is held.} At a friction of $0.20$ the coarse and the middle feed pass nothing in $40$ strokes: \dcPaperHeldCoarse{} and \dcPaperHeldMid{} spheres stand in the chamber and are pushed up at each closing. The fine feed runs to its end. Equation~\eqref{eq:drawn-hold} accounts for the three. A sphere of $57.5$~mm rests between plates that stand \dcRestCoarse{} degrees apart and one of $29$~mm between plates \dcRestMid{} degrees apart, which ask for a friction of \dcRestHoldCoarse{} and \dcRestHoldMid; one of $14.6$~mm falls past the knee, where the arc turns away, and rests at \dcRestFine{} degrees, which asks for \dcRestHoldFine. The grooves make no difference to the outcome. The fine feed gives $\dcPaperGroovedT$ and $\dcPaperGroovedP$ times the measured throughput and power with grooved plates, and $\dcPaperSmoothT$ and $\dcPaperSmoothP$ with smooth ones.
+
+\begin{table}[!p]
+\centering\small
+\caption{Every level of the friction between ore and plate that was run in the drawn chamber, one seed: the feed, the breakage law (the energy law of the case or the set of fragments of the paper's model), how the run ended, its strokes, the spheres held at its end, the mass still outside, and the throughput and net power over the measured ones for the runs that count, to the last passage when the run stopped. A run marked choked stopped with rock outside or with more than the allowed share held. Generated from the record of the runs.}
+\label{tab:drawn-levels}
+\resizebox{\textwidth}{!}{\input{tables/tab-drawn-levels}}
+\end{table}
+
+\begin{table}[!t]
+\centering\small
+\caption{The three feeds in the drawn chamber at each fitted friction, energy law of the case: the runs that count of those made, the geometric means over them of throughput $T$, net power $P$ and energy per kilogram $E$ over the measured ones, the mean $P_{80}$, the largest distance between a simulated and the measured product curve at four sieves, and whether $T$ and $P$ lie in the box. The measured $P_{80}$ are $\dcMeasuredCoarseSize$, $\dcMeasuredMidSize$ and $\dcMeasuredFineSize$~mm. Generated from the record of the runs.}
+\label{tab:drawn-means}
+\resizebox{\textwidth}{!}{\input{tables/tab-drawn-means}}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\textwidth]{fig-drawn-ratios.pdf}
+\caption{Throughput (left) and net power (right) over the measured ones, one mark for each run that counts: the paper's replacement model in the chamber of two flat plates, and the energy law in the drawn chamber with the paper's friction, with the friction fitted on the middle feed and with the one fitted on the coarse feed. The shaded band is the acceptance box. A feed without a mark has no run that counts. Generated from the record of the runs.}
+\label{fig:drawn-ratios}
+\end{figure}
+
+\emph{Fitted on the middle feed.} The throughput of the energy law crosses the measured one between a friction of $0.30$ and $0.35$, at $0.32$. There the middle feed lies in the box at $\dcMidMidT$ and $\dcMidMidP$ (Table~\ref{tab:drawn-means}). The fine feed passes $\dcMidFineT$ times the measured rate and draws $\dcMidFineP$ times the measured power, above the box with every seed. The coarse feed stops three times out of three with $4.4$ to $4.7$~kg of the batch still outside. This friction therefore does not reach the measurement at the two feeds it was not fitted on.
+
+\emph{The paper's model in the drawn chamber.} The replacement model of the paper gains more from the drawing than the energy law does. At a friction of $0.30$ it gives $\tsDrawnT$ and $\tsDrawnP$ times the measured throughput and power at the middle feed, inside the box, where the flat chamber gave $\tsTableMidT$ and $\tsTableMidP$. It was run at that feed only. Its throughput stays under the measured one at the five levels, so the rule gives it no fitted friction, and its product remains far from the measured one, with a $P_{80}$ of $\tsDrawnSize$~mm and a largest distance of $\tsDrawnGap$ points.
+
+\emph{Fitted on the coarse feed.} With the feed kept by place and a friction of $0.60$ the coarse feed goes through, and \dcCoarseCoarseCount{} of its three runs count, at $\dcCoarseCoarseT$ times the measured rate and $\dcCoarseCoarseP$ times the measured power. The throughput hardly depends on the friction once the rock is held: over the levels that count it goes from \dcCoarseTLow{} to \dcCoarseTHigh{} without an order. The power stays under the box at every level.
+
+%% PENDING-CORRECTED: the paragraph on the corrected set (dcFixed*, dcPairs*), once its ten runs are read
+%% PENDING-ENERGY: the paragraph on the account of the three feeds (dcEnergy*), once its ten runs are read
+
+\emph{The least energy of the law.} Table~\ref{tab:least-energy} asks the breakage law without a machine. For the ore of the case, breaking each feed down to $7.5$~mm asks for at least $\leOursCoarse$, $\leOursMid$ and $\leOursFine$~J per kilogram, nearly the same at the three feeds, where the measured net energy falls from $\dcMeasuredCoarse$ to $\dcMeasuredFine$. The law gives small particles a higher strength per kilogram than large ones, a median of \leMedianOursLow{} against \leMedianOursTop~J/kg at $8$ and at $57.5$~mm. Bringing the coarse feed under $13.2$~mm asks for \leOursCoarseWide~J/kg, and the step from there to $7.5$~mm, which every feed has to make, asks for as much again. No chamber and no friction changes that floor. The gneiss of the literature, whose energies were measured by impact, has a floor of $\leGneissCoarse$, $\leGneissMid$ and $\leGneissFine$~J per kilogram, which rises with the feed.
+
+\begin{table}[!t]
+\centering\small
+\caption{The least energy per kilogram that two breakage laws ask for to bring each feed under a size (Equation~\eqref{eq:least-energy}), in J/kg, with the standard error of the mean over the spheres broken, and the ratio of the coarse to the fine feed. The first law is the ore of the case, whose fracture energies come from the breakage forces of the paper's two coarse classes; the second has the energies of a gneiss measured by impact. The last row is the measured net energy. Generated with the functions of the package.}
+\label{tab:least-energy}
+\resizebox{\textwidth}{!}{\input{tables/tab-least-energy}}
+\end{table}
+
+\begin{table}[!t]
+\centering\small
+\caption{Where the net energy of the plates goes in the corrected runs that count, in J per kilogram passed, and the measured net energy: the work of the breaks, the rolling resistance, the sliding on the plates and between spheres, the damping of the contacts, and the work that the plates get back, which is the most that a contact with loss on unloading could add. What stays in the chamber and what leaves with the product are not listed. Generated from the energy account of the runs.}
+\label{tab:drawn-energy}
+\input{tables/tab-drawn-energy}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig-drawn-energy.pdf}
+\caption{The energy per kilogram at the three feeds: the measured net energy, the net energy of the corrected runs in the drawn chamber, the part of it spent on breaks, and the least energy the breakage law asks for down to $7.5$~mm. A feed without a bar has no run that counts. Generated from the energy account of the runs and from the package.}
+\label{fig:drawn-energy}
+\end{figure}
+
+\subsection{The map of one stroke: laws for the change of setting are nearer, and the map is dropped}\label{sec:results-stroke-map}
+
+The run at a closed setting of $10$~mm was read once, against the rule of Section~\ref{sec:m-stroke-map}. From \stmRuns{} recorded runs at $7.5$~mm the map scores \stmScore{} on Equation~\eqref{eq:map-score}, and the best rival, \stmBestWords{}, scores \stmBest{} (Table~\ref{tab:stroke-map}). \emph{The map is dropped by its rule.} It comes out \stmRank{} of \stmMethods{} methods, a little ahead of the recorded run handed over unchanged, at \stmUnchanged.
+
+\begin{table}[!t]
+\centering\small
+\caption{The mean absolute logarithm of the ratio between what each method gives and the run at a closed setting of $10$~mm, over the recorded runs at $7.5$~mm used one at a time, for the throughput, the energy per kilogram and the $P_{80}$ of the product; the score is the mean of the three. Generated from the output of the script of the rule.}
+\label{tab:stroke-map}
+\resizebox{0.94\textwidth}{!}{\input{tables/tab-stroke-map}}
+\end{table}
+
+\emph{Why it fails.} The change of setting changes the simulated machine a good deal: against the recorded runs of the same feed the throughput rises by $\stmChangeT$ percent, the energy per kilogram falls by $\stmChangeE$ and the $P_{80}$ grows by $\stmChangeP$. The map does not see it. Asked for four settings from \stmSweepFrom{} to \stmSweepTo~mm, it gives a $P_{80}$ between $\stmSweepPLow$ and $\stmSweepPHigh$~mm at all of them (Figure~\ref{fig:stroke-map}). The reason is Equation~\eqref{eq:map-place}. The map finds the place of a piece by the ratio of its size to the gap. When the gap opens, the map lets the piece down to where the ratio is the recorded one again, and there repeats the recorded history. In the simulation the piece meets an end of the plates at a fixed height. The narrowest place is a boundary, and a description of the chamber by the ratio of size to gap alone has no boundary in it.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.75\textwidth]{fig-stroke-map.pdf}
+\caption{The $P_{80}$ of the product against the printed closed-side setting at $31.5/26.5$~mm: the simulated runs, the map of one stroke counted from one run at $7.5$~mm and asked for four settings, and a size in proportion to the setting. Generated from the output of the two scripts of the map.}
+\label{fig:stroke-map}
+\end{figure}
+
+\emph{What the laws leave.} The best rival misses the throughput by \stmBestT{} and the energy by \stmBestE{} in the logarithm, close to the spread of these outputs between seeds, and the size of the product by \stmBestP. One line each for the capacity and for the energy therefore answers this change of setting nearly as well as another simulation would, and only the size of the product leaves room for a better method. That is a finding about one change of setting at one feed, and one run.

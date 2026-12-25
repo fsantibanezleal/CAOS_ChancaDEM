@@ -1,0 +1,183 @@
+\subsection{The replacement model the paper ran}\label{sec:m-threshold-set}
+
+\emph{Purpose.} The simulation published with the measurements~\cite{barrios2020} does not break a sphere by an energy. It breaks it by a force, into one fixed set of fragments. The package offers that model beside the one of Section~\ref{sec:m-dem}, and it is run here for two reasons: to see whether the published model gives the published throughput and power in our simulated machine, and to see whether what the drawn chamber changes depends on the breakage law.
+
+\emph{When a sphere breaks.} Let $f^{\mathrm n}_c$ be the normal force of a contact of the sphere, spring and dashpot together. A sphere of diameter $d$ breaks when the largest of them since the last service reaches a threshold that depends only on its size,
+\begin{equation}
+\max_{c,\,t}f^{\mathrm n}_c\ \ge\ F(d),\qquad
+\ln F(d)=\ln F_i+\frac{\ln d-\ln d_i}{\ln d_{i+1}-\ln d_i}\,\bigl(\ln F_{i+1}-\ln F_i\bigr)\quad(d_i\le d\le d_{i+1}),
+\label{eq:ts-threshold}
+\end{equation}
+with $F_i$ the median breakage force of the $30$ single-particle tests of each size class of the paper's Fig.~6b: $1.70$, $1.97$ and $4.83$~kN at $14.6$, $29$ and $57.5$~mm. Outside the tested sizes $F$ follows a power law of exponent $0.76$ from the nearest one. The paper prints no threshold for its fragments, so everything under $14.6$~mm is an extrapolation of ours. Nothing is drawn at random, and no damage is kept: every sphere of one size breaks at one force.
+
+\emph{Into what.} Every break gives the same set, $n_j=1$, $8$ and $52$ spheres at $r_j=0.595$, $0.354$ and $0.210$ of the diameter of the parent. As printed the set holds more volume than the parent, and the paper does not say how it treats that. The package scales every ratio so that the mass is kept,
+\begin{equation}
+v=\sum_jn_jr_j^3=1.047,\qquad r_j\ \leftarrow\ r_j\,v^{-1/3},
+\label{eq:ts-fragments}
+\end{equation}
+and a sphere under $11.24$~mm does not break, the size at which the smallest fragment would be under the paper's smallest sphere of $2.36$~mm. The coarse feed is run with a smallest sphere of $3.15$~mm, because the engine takes a size ratio of $20$ at most.
+
+\emph{Fragments born inside each other.} The published routine leaves the fragments overlapping inside the parent and weakens the normal force between them by a factor $b=0.0524$. The package does the same as an option. Two fragments of one break that overlap at birth have a weak contact until they first separate, and that contact pushes its own pair up to a speed $v_{\mathrm L}$ and not beyond it,
+\begin{equation}
+F_{\mathrm w}=q\,b\,\max(F^{\mathrm n},0),\qquad
+\begin{cases}q=1,&u\le v_{\mathrm L},\\ 0<q<1,&u=v_{\mathrm L},\\ q=0,&u\ge v_{\mathrm L},\end{cases}
+\label{eq:ts-weak}
+\end{equation}
+where $u$ is the speed at which the pair would part at the end of the step under all the forces on its two spheres, and the shares $q$ of a cluster are found together. The jaw paper gives $b$ and prints no speed; $v_{\mathrm L}=0.1$~m/s comes from the thesis that documents the same routine~\cite{jimenez2017}, for another ore and another factor. Without the option the fragments are pushed apart when they are placed, and a break whose fragments find no place is refused and tried again.
+
+\emph{What was run.} First, before the drawing had been measured, the published model in the chamber of two flat plates, with the constant torque and nothing fitted: the paper's contact (its Table~3) and the stiffer one of its single-particle curve (its Fig.~6a), a throw of $10$~mm and one of $5.7$~mm, and the paper's contact with the weakened one between fragments, one seed at each of the three feeds. Then the same law in the drawn chamber, in the runs of the next section. The contact of Table~3 is about six times softer than the one of the case, and its spheres overlap further: a run that stopped at an overlap of half a radius was made again with a limit of one radius, and both are kept in the record.
+
+\emph{Computational complexity.} The law costs a comparison per contact. What it changes is the number of spheres: $61$ fragments per break and a smaller smallest sphere, at a smaller time step. The runs that ended took \tsWallLow{} to \tsWallHigh{} hours of one processor core each.
+
+\emph{What the method leaves out.} The published text leaves several choices open, and each one here is ours: which force is compared with the threshold, the thresholds of the fragments, the scaling of the set, the place where a fragment is born, and when the weakening ends. A difference between these runs and the published ones is therefore no proof against the published model. A threshold without scatter has no weak and no strong rocks, and a set that does not depend on the energy gives the same product to a light nip and to a hard one.
+
+\subsection{The chamber the paper draws, and the friction that holds a rock in it}\label{sec:m-drawn}
+
+\emph{Purpose.} The runs of Sections~\ref{sec:m-hm} to~\ref{sec:m-hm-seeds}, those of Section~\ref{sec:m-threshold-set} in their first form and the three cases of the product use a chamber of two flat plates $20^{\circ}$ apart. That angle, the vertical fixed plate and the pivot on the upper edge of the swing plate are assumptions, because the paper~\cite{barrios2020} prints none of them. It does draw the machine. This section measures the chamber on those figures, says what a sphere needs to be held in it, and sets out the runs that ask whether the drawn chamber removes the disagreement with the measured throughput, net power and energy per kilogram. The published openings are kept: the drawing gives the shape and the pivot, never the gap.
+
+\emph{The measures.} Table~\ref{tab:drawn-chamber} lists what was read and where. The section of the machine (its Fig.~3) has a scale of $0.90$~mm per pixel from the printed feed opening, and the height of the plates confirms it within one percent. The outlines of the two plates are straight lines fitted to a fifth of a pixel. The front view of the simulated swing plate (its Fig.~8b) gives the arc under the knee, from twelve rows of its mesh, and the end of the grooves; the photograph of the feed opening (its Fig.~9) gives the six grooves across the width. The paper dimensions the discharge opening between two vertical lines, one touching the swing plate where it reaches furthest towards the fixed plate, so the printed opening is horizontal and belongs to that height. It is not the narrowest place. The fixed plate leans under the chamber, the opening goes on shrinking below the dimensioned height, and the largest sphere that passes is smaller than the printed numbers say: \dcGapOpen~mm open and \dcGapClosed~mm closed, against $17.5$ and $7.5$. One pixel is $0.9$~mm, and the closed gap carries about that uncertainty.
+
+\begin{table}[!t]
+\centering\small
+\caption{The chamber of the laboratory jaw as its paper draws it, the place where each measure was read, and the chamber of two flat plates that the other runs of this report use. The lower part follows from the upper one, the printed closed-side setting of $7.5$~mm and the printed throw of $10$~mm. The largest sphere that passes is the clear distance between the two plates, which in the drawn chamber is smaller than the printed opening. Generated from the package.}
+\label{tab:drawn-chamber}
+\resizebox{\textwidth}{!}{\input{tables/tab-drawn-chamber}}
+\end{table}
+
+\emph{Motion.} The swing plate turns as a rigid body about the drawn pivot $\mathbf p$, which stands behind and above the knee. With $\mathbf x_0$ a point of the open plate, $\mathrm R(\cdot)$ the rotation that closes the jaw and $f$ the stroke frequency,
+\begin{equation}
+\mathbf x(t)=\mathbf p+\mathrm R\bigl(\vartheta(t)\bigr)(\mathbf x_0-\mathbf p),\qquad
+\vartheta(t)=\tfrac12\vartheta_{\max}\bigl(1-\cos2\pi ft\bigr),\qquad
+h(0)-h(\vartheta_{\max})=T,\quad h(\vartheta_{\max})=S,
+\label{eq:drawn-motion}
+\end{equation}
+where $h(\vartheta)$ is the horizontal distance from the foremost point of the swing plate to the fixed plate at its height, $S$ the printed closed-side setting and $T$ the printed throw. The two conditions fix $\vartheta_{\max}=\dcTurn^{\circ}$ and the horizontal place of the whole swing jaw. The harmonic law in time is an assumption, as in the flat chamber. Because the pivot stands behind the plate, closing the jaw also lifts its face: a point at $(-a,-b)$ from the pivot moves up by about $a\,\vartheta_{\max}$ while it moves across by $b\,\vartheta_{\max}$, which is \dcLiftKnee~mm up for \dcAcrossKnee~mm across at the knee. The flat plates of the other chamber move almost only across.
+
+\emph{A plate as one surface.} A plate with a knee, an arc and grooves is a set of flat faces that share their edges, and it has to act as one wall: two faces that meet in a plane would otherwise push a sphere twice over their joint, and the tangential spring of Equation~\eqref{eq:dem-coulomb} would be lost at each crossing. A sphere of radius $R$ centred at $\mathbf c$ therefore touches the surface $W$ where the distance to it has a local minimum,
+\begin{equation}
+\mathcal C(\mathbf c)=\bigl\{\mathbf q\in W:\ \lVert\mathbf c-\mathbf q\rVert<R\ \text{ and }\ \lVert\mathbf c-\mathbf q\rVert\le\lVert\mathbf c-\mathbf q'\rVert\ \text{ for every }\mathbf q'\in W\text{ near }\mathbf q\bigr\},
+\label{eq:drawn-contacts}
+\end{equation}
+which is a property of the surface and not of the way it is cut into faces: one contact over a face or a ridge, one on each flank in a groove. A contact that passes from a face to the next one keeps its spring.
+
+\emph{What holds a sphere.} Let two smooth plates stand at an angle $A$ that opens upwards, and let them press a sphere with a normal force $N$ each. The upward part of the two forces is $2N\sin(A/2)$, and friction of coefficient $\mu$ can oppose it with at most $2\mu N\cos(A/2)$. With the weight left out, the sphere is held when
+\begin{equation}
+\mu\ \ge\ \tan\frac A2 ,
+\label{eq:drawn-hold}
+\end{equation}
+and thrown upwards otherwise. In the drawn chamber $A$ goes from \dcAngleOpen{} to \dcAngleClosed{} degrees, so the condition asks for a friction of \dcHoldOpen{} to \dcHoldClosed; in the flat one it asks for \dcHoldFlat. Grooves change it. A sphere that rests across a groove of pitch $p_{\mathrm g}$ touches the two ridges, at an angle $\beta$ to the middle plane of the groove, and each pair of forces acts across the chamber with only its share $\cos\beta$:
+\begin{equation}
+\mu\ \ge\ \cos\beta\,\tan\frac A2,\qquad \sin\beta=\frac{p_{\mathrm g}}{2R}.
+\label{eq:drawn-hold-groove}
+\end{equation}
+For a sphere of $57$~mm that is \dcGrooveOpen{} to \dcGrooveClosed. The gain ends where the sphere reaches the floor of the groove, under about $55$~mm. The floor leans further than the face, and such a sphere needs more than on a smooth plate: runs of one sphere closed on by the grooved plates hold it from a friction of $0.33$ to $0.38$ at $50$~mm and of $0.41$ to $0.47$ at $40$~mm~\cite{crushdem2026}. The paper's Table~4 gives $0.20$ for the ore on steel. By Equation~\eqref{eq:drawn-hold} no sphere of the coarse feed can be held in the drawn chamber with that value.
+
+\emph{The friction of the plates, the only fitted number.} The friction of rock on the steel of crusher plates has been measured. An inclined plane gives means of $0.56$, $0.61$ and $0.75$ for a shale, a dolomite and a sandstone on Hadfield steel, with means of single mines from $0.47$ to $0.91$~\cite{doroszuk2022}; a granulite on the plate of a laboratory jaw gives $0.63\pm0.07$~\cite{tino2026}. No value was found for the ore of the paper. The work on the granulite then lowered the coefficient of its own simulation to $0.145$, fitted on one test, so that its polyhedra slip as the rock did. The value of a simulation is thus an effective one, and it is treated here in that way: fitted on one feed, stated, and tested on the feeds that did not enter the fit. Everything else of the product's case is unchanged: its ore, its contact, its smallest sphere, its time step and its limits (Table~\ref{tab:dem-params}).
+
+\emph{How the runs were set.} Four sets of runs were made, one after the other, and each was given its rules in writing before its first run. Table~\ref{tab:drawn-sets} states what they share and what they change.
+\begin{enumerate}
+\item \emph{The paper's friction.} The chamber alone replaces the flat one, with grooved and with smooth plates, at a friction of $0.20$, one seed, the three feeds. Nothing is fitted.
+\item \emph{A friction fitted on the middle feed.} Five levels from $0.30$ to $0.60$ at $31.5/26.5$~mm, for the ore of the case and for the replacement model of Section~\ref{sec:m-threshold-set}. The fitted value is where the throughput ratio crosses one, by a straight line in its logarithm between the two levels around it. That value is run at the three feeds with three seeds; a law whose throughput does not cross one between two neighbouring levels has no fitted friction and stops there.
+\item \emph{A friction fitted on the coarse feed.} Levels of $0.40$, $0.50$ and $0.63$, the last one the friction measured on the plate of a laboratory jaw, at $63/52$ and $31.5/26.5$~mm. The fitted value is run at the three feeds with three seeds. The feed is kept in another way, given below.
+\item \emph{The same runs on the corrected engine, with the energy account.} The runs of the third set at its fitted friction, and one run of the second, made again after the correction described below, each with the account of Equation~\eqref{eq:dem-account}.
+\end{enumerate}
+
+\begin{table}[!t]
+\centering\small
+\caption{The sets of runs of this chapter: the chamber, the friction between ore and plate, the rolling law, the rule that keeps the feed, whether the runs were made before or after the correction of the engine described in the text, the runs made and the runs that count. A run made twice, with and without the energy account, is one run here. Generated from the record of the runs.}
+\label{tab:drawn-sets}
+\resizebox{\textwidth}{!}{\input{tables/tab-drawn-sets}}
+\end{table}
+
+\emph{A feed kept place by place.} The product's feed keeps a level: a sphere enters while none reaches above the top of the plates. In the drawn chamber a sphere of $28$~mm can lock between an end wall and the flank of the outer groove, whose faces stand $42$ to $47$ degrees apart there, once the friction passes $0.39$ to $0.43$. Another one resting on it stands above the level and closes the whole feed. Five of six runs of the second set at a friction of $0.40$ and above stopped in that way, with $1.4$ to $4.7$~kg of a $6$~kg batch still outside, so they say nothing about the crusher. From the third set on, the level is kept by place: with $\mathcal A(\mathbf c_i,R_i)$ the disc that a sphere covers seen from above, a new sphere enters at any place whose disc meets none of those that reach above the level $z_{\ell}$,
+\begin{equation}
+\mathcal A(\mathbf c_{\mathrm{new}},R_{\mathrm{new}})\ \cap\bigcup_{i:\,z_i+R_i>z_{\ell}}\mathcal A(\mathbf c_i,R_i)=\varnothing .
+\label{eq:drawn-feed}
+\end{equation}
+A locked sphere then closes its own place and nothing else, and at most one layer still stands above the plates.
+
+\emph{A defect of the engine, and which runs carry it.} When a sphere breaks, a piece found beyond the rim of a plate is brought back to it (Algorithm~\ref{alg:dem-place}). For a plate made of faces the first version of the package read the rim in the plane of its outermost face. In the drawn chamber that plane leans away from the end wall beside it, so $3$ percent of the chamber was taken to be beyond the rim; a piece born there was carried up to $53$~mm and could land inside a rock. \dcStoppedByRim{} of the runs made before the correction ended at their overlap limit. Version~0.13 of the package corrects it~\cite{crushdem2026}. The flat plates of the product's cases have no such rim and their runs do not change, to the last digit. The first three sets were made before the correction. The fourth measures what it changed: over the pairs of an old and a new run of the same setting, feed and seed that both count, the geometric mean of the ratio of the two throughputs and of the two powers, with a change above $10$ percent read as a change. Runs of one setting differ by some $5$ percent between seeds, so with three pairs this reading excludes a large effect and not a small one.
+
+\emph{What is read, and what counts.} The outputs are those of Section~\ref{sec:m-hm}: the throughput ratio, the net power ratio and the energy per kilogram ratio, each the simulated value over the measured one, and the product curve. A run counts when it ends with the chamber empty, when at least $99$ percent of its batch has passed, or, from the third set on, when its whole batch has entered and at most $3$ percent is held by locked spheres. A run that stops with locked spheres has waited $40$ strokes for a passage that did not come. Its throughput and its net power are read to its last passage $n^{\ast}$,
+\begin{equation}
+\dot m=\frac{m_{\mathrm p}(n^{\ast})}{n^{\ast}/f},\qquad
+\bar P=\frac1{n^{\ast}}\sum_{n=1}^{n^{\ast}}P_n,\qquad
+n^{\ast}=\text{the last stroke at which } m_{\mathrm p}\text{ had grown by more than }10^{-3}m_{\mathrm b},
+\label{eq:drawn-last}
+\end{equation}
+with $m_{\mathrm p}$ the mass passed, $m_{\mathrm b}$ the batch and $P_n$ the mean net power of stroke $n$; the growth is counted from the last stroke that met the same test. The figure over the whole run is given beside it. This way of reading was decided for the fourth set when two of its runs had been seen, which had ended alike and read $0.73$ and $1.01$ in throughput under the earlier wording. The verdict of a set is the one of Section~\ref{sec:protocol-hm}: the means over seeds have to lie in $0.8$ to $1.25$ for the throughput ratio and in $0.7$ to $1.3$ for the net power ratio, at the three feeds.
+
+\emph{Where the energy goes.} The fourth set keeps the account of Equation~\eqref{eq:dem-account}. Two questions were written before it was read. The first is whether the breaks take the same energy per kilogram at the three feeds, read as yes when the largest is at most $1.5$ times the smallest. The second is whether a contact that loses energy on unloading, as rock does and the spring of Equation~\eqref{eq:dem-hertz} does not, could supply what the coarse feed lacks. Such a contact can add no more than the work that the plates get back, $-W_{\mathrm{returned}}$, so the bound is read directly from the account and needs no new contact.
+
+\emph{The least energy the breakage law asks for.} The account says what one machine spends. The law can be asked by itself, with no machine: let every sphere above a passing size $d^{\ast}$ break alone, at the energy it needs and no more, and let every piece under $d^{\ast}$ leave. Per kilogram of a sphere of size $d$ the expected energy obeys
+\begin{equation}
+w(d)=\begin{cases}0,& d\le d^{\ast},\\[3pt]
+\displaystyle\mathbb E\Bigl[E_{\mathrm f}+\sum_j\Bigl(\frac{d_j}{d}\Bigr)^{3}w(d_j)\Bigr],& d>d^{\ast},\end{cases}
+\label{eq:least-energy}
+\end{equation}
+with $E_{\mathrm f}$ drawn from the distribution of Equation~\eqref{eq:dem-pe} at size $d$ and the pieces $d_j$ from the fragment law at that energy. The expectation is a mean, by mass, over \leTreesCoarse{}, \leTreesMid{} and \leTreesFine{} spheres of the three feeds, each broken down with the package's own functions; Table~\ref{tab:least-energy} gives it with its standard error. It is computed for the ore of the case, whose fracture energies come from the breakage forces of the paper's two coarse classes, and for the gneiss of Tavares~\cite{tavares2022}, whose energies were measured by impact. The number is a floor for the law and says nothing about the path of a rock in a crusher, but it shows how much of a difference between feeds the law itself can produce.
+
+\emph{Computational complexity.} Every sphere is tested against every face of the two plates, \dcFaces{} with their grooves and aprons, and a bound on the distance rejects most of them before the exact test, so the walls add a cost in proportion to the spheres and the faces. The runs of the energy law in the drawn chamber that ended took \dcWallLow{} to \dcWallHigh{} hours of one processor core each. Equation~\eqref{eq:least-energy} takes minutes.
+
+\emph{What the method leaves out.} The drawing is a figure of a paper and not a drawing of a workshop: the closed gap has an uncertainty of about a quarter of its value, and the shape of the grooves between the ridges and their floor is a V where the photograph shows a rounded one. The rock is still made of spheres, which roll where a rock slides, and the friction fitted here carries that. The plates are rigid, and their wear is not represented. The mixed feed of the paper has not been read for any purpose of this chapter, and would be predicted only by a setting that passes at the three narrow feeds.
+
+\subsection{A map of one stroke counted from a recorded run}\label{sec:m-stroke-map}
+
+\emph{Purpose.} A run of the laboratory jaw takes hours and answers for one feed and one setting. This section asks whether one recorded run can answer for others: count, sphere by sphere, what one stroke does to a particle of a given size at a place of a given gap, and iterate that map without any particle simulation. It is judged against simulations and not against a measurement, because the number of cases is then ours to choose, and it is held against what simpler rules do with the same recorded run.
+
+\emph{What is known and what is not claimed.} A crusher that advances one stroke at a time with a selection and a breakage matrix is the model of Evertsson~\cite{evertsson2000} for the cone, and of Johansson and co-workers~\cite{johanssonjaw2017} for the jaw; the ratio of the local gap to the size of the particle is Evertsson's variable. Transition probabilities counted in a particle simulation and iterated as a Markov chain are known for mixers~\cite{doucet2008} and for the risers of circulating fluidized beds~\cite{zhuang2025}. Breakage rates taken from a particle simulation are known for ball mills~\cite{capece2014,tavares2017}. We found no published kernel of transport and breakage together, counted per stroke in a simulated crusher and used for another feed or setting. That is what the search returned and not a proof that none exists: two works that place breakage inside a particle simulation of a crusher~\cite{lichter2009,herbst2004} are known to us only through others that cite them.
+
+\emph{The recorded stroke.} Each sphere is written down at every closing of the plates, and every break with its energy and its pieces. A row $r$ of the record is a sphere at one closing, with its size $d_r$, its height $z_r$ and what became of it at the next closing: itself or its pieces, each inside at a new height or discharged, the mass that left as fines and the energy $e_r$ of its breaks per kilogram. With $s(z)$ and $o(z)$ the diameter of the largest sphere between the plates at height $z$, closed and open, and $\phi$ the share of a height band that rock fills, a row is found by four features, each divided by its own unit of distance,
+\begin{equation}
+\mathbf y=\Bigl(\frac{\ln(d/s(z))}{0.08},\ \frac{\ln(o(z)/s(z))}{0.15},\ \frac{\ln d}{0.30},\ \frac{\bar\phi(z)}{0.10}\Bigr),
+\label{eq:map-features}
+\end{equation}
+where $\bar\phi(z)$ is the mean filling of the two bands under the one that holds the sphere; the chamber has $14$ bands of about $20$~mm.
+
+\emph{One stroke of the map.} A state is a list of sizes and heights. Every sphere takes the fate of a recorded sphere $r$ drawn at random among the $k=12$ nearest rows of Equation~\eqref{eq:map-features}, in proportion to its own size: a piece of the record of size $d_{rj}$ becomes a piece of size $d\,d_{rj}/d_r$, the same share of the mass leaves as fines, and the same energy per kilogram is spent. A piece is put at the height whose closed gap stands to its size as in the record,
+\begin{equation}
+z'_j:\quad \frac{d'_j}{s(z'_j)}=\frac{d_{rj}}{s_{\mathrm{rec}}(z_{rj})},\qquad d'_j=d\,\frac{d_{rj}}{d_r},
+\label{eq:map-place}
+\end{equation}
+and, when the record left it past the narrowest place, as far below that place as in the record. A band holds no more rock than the recorded run ever held at that closed gap, so rock waits above a full band; the feed enters at the recorded heights while the upper $20$~mm of the plates have room for half of the next sphere. Algorithm~\ref{alg:stroke-map} gives the loop.
+
+\begin{algorithm}[!t]
+\caption{The iteration of the recorded stroke for a feed and a chamber that were not recorded.}
+\label{alg:stroke-map}
+\begin{algorithmic}[1]
+\Require the rows of a recorded run with their features; the gaps $s(z)$, $o(z)$ of the chamber asked for; the feed and its batch; $k=12$; a seed
+\State the chamber is empty
+\Repeat
+  \While{rock waits outside \textbf{and} half of the next sphere fits in the entry zone} \State add it at a recorded height of entry \EndWhile
+  \State $\bar\phi\gets$ the filling of the bands under each sphere
+  \For{each sphere $(d,z)$}
+    \State draw a row $r$ among the $k$ nearest to $\mathbf y(d,z)$, Equation~\eqref{eq:map-features}
+    \State replace the sphere by the pieces of $r$, scaled by $d/d_r$; add its fines and its energy to the stroke
+    \State place each piece that stays by Equation~\eqref{eq:map-place}; count each one that leaves as product
+  \EndFor
+  \State from the lowest piece up: a piece whose band is full waits in the first band above with room
+\Until{the batch has passed}
+\State \Return the mass passed, the energy and the product of each stroke
+\end{algorithmic}
+\end{algorithm}
+
+\emph{Anchoring.} The map does not return its own recorded run exactly. What it is used for is a ratio: with $y\in\{\text{throughput},\text{energy per kilogram},P_{80}\}$, $y_{\mathrm{rec}}$ the value of the recorded run and $\hat y$ the geometric mean of the map over five seeds,
+\begin{equation}
+y_{\mathrm{pred}}(\text{case})=y_{\mathrm{rec}}\,\frac{\hat y(\text{case})}{\hat y(\text{recorded case})} .
+\label{eq:map-anchor}
+\end{equation}
+
+\emph{What it is held against.} Each rival sees the same recorded run and nothing else: the run itself, unchanged; laws of a capacity in proportion to the open gap and a product in proportion to the closed or the open one, with the energy of Bond, with that of Kick, unchanged, or following the product alone; a Gaussian process on what the run leaves over such a law; and a population balance in the form of Whiten, fitted to the product of the recorded run. Between them they use what a plant would use for a change of setting.
+
+\emph{The rule.} The map was developed on two runs at a closed setting of $7.5$~mm. A run at $10$~mm, the $31.5/26.5$~mm feed, was made to decide whether it goes any further. Before that run was read, its rule was written: every run at $7.5$~mm of the fourth set of Section~\ref{sec:m-drawn} that counts is used alone as the recorded one, and for each method $M$
+\begin{equation}
+S_M=\frac1{3L}\sum_{\ell=1}^{L}\Bigl(\Bigl|\ln\frac{\dot m_{M\ell}}{\dot m}\Bigr|+\Bigl|\ln\frac{e_{M\ell}}{e}\Bigr|+\Bigl|\ln\frac{P_{80,M\ell}}{P_{80}}\Bigr|\Bigr),
+\label{eq:map-score}
+\end{equation}
+over the $L$ recorded runs. The map is dropped if its score is not below that of the best rival, and no further run is made for it. Four of the rivals were added after the rule and before the run was read; they can only make it harder to pass.
+
+\emph{Parameters and provenance.} The four units of distance, $k$, the bands and the placement by gap were set on the two development runs and on a made machine whose stroke is known exactly, and fixed before the run at $10$~mm was read. On the made machine the map gives other feeds within a few percent. That machine has its narrowest place at a height, and the map finds a place only by its gap, a difference that Section~\ref{sec:results-stroke-map} shows to matter.
+
+\emph{Computational complexity.} A recorded run of the jaw gives on the order of $10^5$ rows. A search among them costs one window of the sorted first feature per sphere, and a whole prediction of five seeds takes minutes on one core against hours for the simulation.
+
+\emph{What the method leaves out.} The spheres of the map have no neighbours: what one does to another enters only through the filling of the bands. The fate of a sphere is drawn independently at each stroke, so a sphere that is damaged and not broken carries nothing to the next one. The record of one run holds no sphere of a kind that this run never made, and a draw among the nearest rows then answers for another kind of sphere without a sign, unless the distance to the rows is looked at.

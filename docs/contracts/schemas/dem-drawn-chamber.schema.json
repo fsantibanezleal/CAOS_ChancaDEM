@@ -1,0 +1,1036 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dem-drawn-chamber.schema.json",
+  "title": "DemDrawnChamber",
+  "description": "Catalog row dem-drawn-chamber 1.0.0: the laboratory jaw of the particle simulation in the chamber its paper draws, with every stored run of the study, which of them count, and what they give at each fitted friction. Written by data-pipeline/pipeline/dem/drawn_chamber.py (python data-pipeline/run.py drawn-chamber writes data/derived/dem/drawn-chamber.json from data/examples/drawn-chamber/runs.json, data/examples/drawn-chamber/least-energy.json and the installed crushdem); it runs no simulation. Rules the schema cannot state, checked by the contract test: a run has ratios exactly when it has an entry; a complete run's ratios are those of the whole run and a stopped one's those to its last passage; entry follows status and the shares of rules; a run counts as locked only in the sets friction_from_coarse_feed and corrected; ratios.energy is net_power over throughput; each fitted friction has the three feeds once, its counted runs are the runs of its set and friction with an entry, its ratios their geometric means, inside follows rules.box and result follows the three feeds; account is the mean over the corrected runs that count; the parts of an account do not exceed net plus what is left in the chamber; no string is a local path; no number is infinite or not a number.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "engine_version",
+    "crushdem",
+    "source",
+    "rules",
+    "chamber",
+    "measured",
+    "runs",
+    "fitted",
+    "account",
+    "least_energy"
+  ],
+  "properties": {
+    "schema": {
+      "const": "chancadem.dem.drawn-chamber/v1",
+      "description": "The form of the document."
+    },
+    "engine_version": {
+      "type": "string",
+      "description": "The product version that built the document.",
+      "minLength": 1
+    },
+    "crushdem": {
+      "type": "string",
+      "description": "The version of the package the geometry and the measurements were read from.",
+      "minLength": 1
+    },
+    "source": {
+      "type": "string",
+      "description": "The paper and its figures.",
+      "minLength": 1
+    },
+    "rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The limits by which a run counts and a mean is inside.",
+      "required": [
+        "box",
+        "drained_share",
+        "locked_share",
+        "waiting_share",
+        "progress_share",
+        "seeds"
+      ],
+      "properties": {
+        "box": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The acceptance box of the history matching.",
+          "required": [
+            "throughput",
+            "net_power"
+          ],
+          "properties": {
+            "throughput": {
+              "type": "array",
+              "description": "Lowest and highest throughput ratio inside the box [dimensionless].",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "net_power": {
+              "type": "array",
+              "description": "Lowest and highest net power ratio inside the box [dimensionless].",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          }
+        },
+        "drained_share": {
+          "type": "number",
+          "description": "A stopped run counts as drained when at least this share of its batch passed [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "locked_share": {
+          "type": "number",
+          "description": "A stopped run counts as locked when at most this share of its batch is held in the chamber [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "waiting_share": {
+          "type": "number",
+          "description": "and at most this share of it is still outside [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "progress_share": {
+          "type": "number",
+          "description": "The share of the batch that counts as a passage when the last one is looked for [dimensionless].",
+          "exclusiveMinimum": 0
+        },
+        "seeds": {
+          "type": "integer",
+          "description": "The runs of each feed at a fitted friction by the design.",
+          "minimum": 1
+        }
+      }
+    },
+    "chamber": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The two chambers and what follows from the drawn one.",
+      "required": [
+        "open_deg",
+        "closed_deg",
+        "flat_deg",
+        "height_mm",
+        "turn_deg",
+        "largest_sphere_open_mm",
+        "largest_sphere_closed_mm",
+        "outlines_mm",
+        "resting"
+      ],
+      "properties": {
+        "open_deg": {
+          "type": "number",
+          "description": "Angle between the flat faces of the drawn plates with the jaw open [deg].",
+          "exclusiveMinimum": 0
+        },
+        "closed_deg": {
+          "type": "number",
+          "description": "The same with the jaw closed [deg].",
+          "exclusiveMinimum": 0
+        },
+        "flat_deg": {
+          "type": "number",
+          "description": "Angle between the two flat plates of the assumed chamber, closed [deg].",
+          "exclusiveMinimum": 0
+        },
+        "height_mm": {
+          "type": "number",
+          "description": "Height of the drawn plates [mm].",
+          "exclusiveMinimum": 0
+        },
+        "turn_deg": {
+          "type": "number",
+          "description": "Turn of the drawn swing plate between open and closed [deg].",
+          "exclusiveMinimum": 0
+        },
+        "largest_sphere_open_mm": {
+          "type": "number",
+          "description": "Largest sphere that passes the drawn chamber open [mm].",
+          "exclusiveMinimum": 0
+        },
+        "largest_sphere_closed_mm": {
+          "type": "number",
+          "description": "The same closed [mm].",
+          "exclusiveMinimum": 0
+        },
+        "outlines_mm": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The section of each chamber [mm].",
+          "required": [
+            "flat",
+            "drawn"
+          ],
+          "properties": {
+            "flat": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "Two flat plates, the package's assumption.",
+              "required": [
+                "fixed",
+                "swing_open",
+                "swing_closed"
+              ],
+              "properties": {
+                "fixed": {
+                  "type": "array",
+                  "description": "The fixed plate, from the top down [mm].",
+                  "items": {
+                    "type": "array",
+                    "description": "A point of the section: across the chamber and height above the lower edge of the fixed plate [mm].",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 2
+                },
+                "swing_open": {
+                  "type": "array",
+                  "description": "The swing plate with the jaw open, from the top down [mm].",
+                  "items": {
+                    "type": "array",
+                    "description": "A point of the section: across the chamber and height above the lower edge of the fixed plate [mm].",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 2
+                },
+                "swing_closed": {
+                  "type": "array",
+                  "description": "The swing plate with the jaw closed, from the top down [mm].",
+                  "items": {
+                    "type": "array",
+                    "description": "A point of the section: across the chamber and height above the lower edge of the fixed plate [mm].",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 2
+                }
+              }
+            },
+            "drawn": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "The chamber the paper draws, without its grooves.",
+              "required": [
+                "fixed",
+                "swing_open",
+                "swing_closed"
+              ],
+              "properties": {
+                "fixed": {
+                  "type": "array",
+                  "description": "The fixed plate, from the top down [mm].",
+                  "items": {
+                    "type": "array",
+                    "description": "A point of the section: across the chamber and height above the lower edge of the fixed plate [mm].",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 2
+                },
+                "swing_open": {
+                  "type": "array",
+                  "description": "The swing plate with the jaw open, from the top down [mm].",
+                  "items": {
+                    "type": "array",
+                    "description": "A point of the section: across the chamber and height above the lower edge of the fixed plate [mm].",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 2
+                },
+                "swing_closed": {
+                  "type": "array",
+                  "description": "The swing plate with the jaw closed, from the top down [mm].",
+                  "items": {
+                    "type": "array",
+                    "description": "A point of the section: across the chamber and height above the lower edge of the fixed plate [mm].",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "minItems": 2
+                }
+              }
+            }
+          }
+        },
+        "resting": {
+          "type": "array",
+          "description": "Where a smooth sphere of the middle size of each feed first touches both open plates of the drawn chamber, coarse to fine.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "One feed.",
+            "required": [
+              "feed_class",
+              "diameter_mm",
+              "angle_deg",
+              "holding_friction",
+              "x_mm",
+              "z_mm"
+            ],
+            "properties": {
+              "feed_class": {
+                "type": "string",
+                "description": "The feed size class [mm].",
+                "enum": [
+                  "63/52",
+                  "31.5/26.5",
+                  "16/13.2"
+                ]
+              },
+              "diameter_mm": {
+                "type": "number",
+                "description": "Diameter of the sphere [mm].",
+                "exclusiveMinimum": 0
+              },
+              "angle_deg": {
+                "type": "number",
+                "description": "Angle between the plates where it touches them [deg].",
+                "exclusiveMinimum": 0
+              },
+              "holding_friction": {
+                "type": "number",
+                "description": "The least friction between ore and plate that holds it there [dimensionless].",
+                "exclusiveMinimum": 0
+              },
+              "x_mm": {
+                "type": "number",
+                "description": "Its centre across the chamber [mm]."
+              },
+              "z_mm": {
+                "type": "number",
+                "description": "Its centre above the lower edge of the fixed plate [mm]."
+              }
+            }
+          },
+          "minItems": 3,
+          "maxItems": 3
+        }
+      }
+    },
+    "measured": {
+      "type": "array",
+      "description": "The measurement of each feed, coarse to fine.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One feed.",
+        "required": [
+          "feed_class",
+          "throughput_kg_h",
+          "net_power_kw",
+          "energy_j_kg",
+          "p80_mm"
+        ],
+        "properties": {
+          "feed_class": {
+            "type": "string",
+            "description": "The feed size class [mm].",
+            "enum": [
+              "63/52",
+              "31.5/26.5",
+              "16/13.2"
+            ]
+          },
+          "throughput_kg_h": {
+            "type": "number",
+            "description": "Measured throughput [kg/h].",
+            "exclusiveMinimum": 0
+          },
+          "net_power_kw": {
+            "type": "number",
+            "description": "Measured net power [kW].",
+            "exclusiveMinimum": 0
+          },
+          "energy_j_kg": {
+            "type": "number",
+            "description": "Net power over throughput [J/kg].",
+            "exclusiveMinimum": 0
+          },
+          "p80_mm": {
+            "type": "number",
+            "description": "80 percent passing size of the measured product [mm].",
+            "exclusiveMinimum": 0
+          }
+        }
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "runs": {
+      "type": "array",
+      "description": "Every stored run of the study.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One run.",
+        "required": [
+          "set",
+          "feed_class",
+          "seed",
+          "case",
+          "plates",
+          "breakage",
+          "friction",
+          "throw_mm",
+          "status",
+          "entry",
+          "strokes",
+          "last_passage",
+          "held",
+          "held_kg",
+          "waiting_kg",
+          "batch_kg",
+          "ratios",
+          "ratios_whole_run",
+          "p80_mm",
+          "passing",
+          "account_j_kg"
+        ],
+        "properties": {
+          "set": {
+            "type": "string",
+            "description": "The set the run belongs to, in the order the sets were made: the paper's replacement model in the chamber of two flat plates; the drawn chamber with the paper's friction; with a friction fitted on the middle feed; with one fitted on the coarse feed; the last again on the corrected engine with the energy account.",
+            "enum": [
+              "published_model",
+              "paper_friction",
+              "friction_from_middle_feed",
+              "friction_from_coarse_feed",
+              "corrected"
+            ]
+          },
+          "feed_class": {
+            "type": "string",
+            "description": "The feed size class [mm].",
+            "enum": [
+              "63/52",
+              "31.5/26.5",
+              "16/13.2"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "description": "The seed of the feed, the fracture energies and the fragments.",
+            "minimum": 1
+          },
+          "case": {
+            "type": "string",
+            "description": "The named settings of the package.",
+            "minLength": 1
+          },
+          "plates": {
+            "type": "string",
+            "description": "The plates: grooved or smooth in the drawn chamber, or the two flat ones.",
+            "enum": [
+              "grooved",
+              "smooth",
+              "flat"
+            ]
+          },
+          "breakage": {
+            "type": "string",
+            "description": "The breakage law: fracture energies of the ore, or the paper's force threshold and its fixed set of fragments.",
+            "enum": [
+              "energy",
+              "force_threshold_set"
+            ]
+          },
+          "friction": {
+            "type": "number",
+            "description": "Friction between ore and plate [dimensionless].",
+            "exclusiveMinimum": 0
+          },
+          "throw_mm": {
+            "type": "number",
+            "description": "Throw of the jaw [mm].",
+            "exclusiveMinimum": 0
+          },
+          "status": {
+            "type": "string",
+            "description": "How the package ended the run.",
+            "enum": [
+              "complete",
+              "stalled",
+              "overlap_error",
+              "max_strokes"
+            ]
+          },
+          "entry": {
+            "description": "How the run counts; null when it does not.",
+            "enum": [
+              "complete",
+              "drained",
+              "locked",
+              null
+            ]
+          },
+          "strokes": {
+            "type": "integer",
+            "description": "Strokes of the run.",
+            "minimum": 1
+          },
+          "last_passage": {
+            "type": "integer",
+            "description": "The last stroke that passed more than rules.progress_share of the batch since the last one that did.",
+            "minimum": 1
+          },
+          "held": {
+            "type": "integer",
+            "description": "Spheres in the chamber at the end.",
+            "minimum": 0
+          },
+          "held_kg": {
+            "type": "number",
+            "description": "Their mass [kg].",
+            "minimum": 0
+          },
+          "waiting_kg": {
+            "type": "number",
+            "description": "Mass of the batch still outside at the end [kg].",
+            "minimum": 0
+          },
+          "batch_kg": {
+            "type": "number",
+            "description": "The batch [kg].",
+            "exclusiveMinimum": 0
+          },
+          "ratios": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "throughput",
+                  "net_power",
+                  "energy"
+                ],
+                "properties": {
+                  "throughput": {
+                    "type": "number",
+                    "description": "Throughput over the measured one [dimensionless].",
+                    "minimum": 0
+                  },
+                  "net_power": {
+                    "type": "number",
+                    "description": "Net power over the measured one [dimensionless].",
+                    "minimum": 0
+                  },
+                  "energy": {
+                    "type": "number",
+                    "description": "Energy per kilogram over the measured one, net_power over throughput [dimensionless].",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The figures by which the run counts, over the measured ones; null when it does not count."
+          },
+          "ratios_whole_run": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Over the whole run, whatever its end.",
+            "required": [
+              "throughput",
+              "net_power"
+            ],
+            "properties": {
+              "throughput": {
+                "type": "number",
+                "description": "Throughput over the measured one [dimensionless].",
+                "minimum": 0
+              },
+              "net_power": {
+                "type": "number",
+                "description": "Net power over the measured one [dimensionless].",
+                "minimum": 0
+              }
+            }
+          },
+          "p80_mm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "80 percent passing size of what passed [mm]; null when nothing did."
+          },
+          "passing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "4",
+                  "4.75",
+                  "6.7",
+                  "8",
+                  "9.5",
+                  "13.2"
+                ],
+                "properties": {
+                  "4": {
+                    "type": "number",
+                    "description": "Passing 4 mm [%].",
+                    "minimum": 0,
+                    "maximum": 100.0001
+                  },
+                  "4.75": {
+                    "type": "number",
+                    "description": "Passing 4.75 mm [%].",
+                    "minimum": 0,
+                    "maximum": 100.0001
+                  },
+                  "6.7": {
+                    "type": "number",
+                    "description": "Passing 6.7 mm [%].",
+                    "minimum": 0,
+                    "maximum": 100.0001
+                  },
+                  "8": {
+                    "type": "number",
+                    "description": "Passing 8 mm [%].",
+                    "minimum": 0,
+                    "maximum": 100.0001
+                  },
+                  "9.5": {
+                    "type": "number",
+                    "description": "Passing 9.5 mm [%].",
+                    "minimum": 0,
+                    "maximum": 100.0001
+                  },
+                  "13.2": {
+                    "type": "number",
+                    "description": "Passing 13.2 mm [%].",
+                    "minimum": 0,
+                    "maximum": 100.0001
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Percent of the product passing each sieve [mm]."
+          },
+          "account_j_kg": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "net",
+                  "breaks",
+                  "rolling",
+                  "damping",
+                  "returned",
+                  "sliding",
+                  "closure"
+                ],
+                "properties": {
+                  "net": {
+                    "type": "number",
+                    "description": "Net work of the plates per kilogram passed [J/kg]."
+                  },
+                  "breaks": {
+                    "type": "number",
+                    "description": "Work of the breaks per kilogram passed [J/kg].",
+                    "minimum": 0
+                  },
+                  "rolling": {
+                    "type": "number",
+                    "description": "Work of the rolling resistance per kilogram passed [J/kg].",
+                    "minimum": 0
+                  },
+                  "damping": {
+                    "type": "number",
+                    "description": "Work of the damping of the normal contacts per kilogram passed [J/kg].",
+                    "minimum": 0
+                  },
+                  "returned": {
+                    "type": "number",
+                    "description": "Work the plates got back when the jaw opened, already subtracted in net per kilogram passed [J/kg].",
+                    "minimum": 0
+                  },
+                  "sliding": {
+                    "type": "number",
+                    "description": "Work of the sliding on the plates and between spheres per kilogram passed [J/kg].",
+                    "minimum": 0
+                  },
+                  "closure": {
+                    "type": "number",
+                    "description": "What the account does not close, over the net work of the plates [dimensionless].",
+                    "minimum": 0
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The energy account of the run; null when it was not kept."
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "fitted": {
+      "type": "array",
+      "description": "Each fitted friction in the drawn chamber, energy law, in the order the sets were made.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One friction.",
+        "required": [
+          "set",
+          "friction",
+          "result",
+          "feeds"
+        ],
+        "properties": {
+          "set": {
+            "type": "string",
+            "description": "The set the run belongs to, in the order the sets were made: the paper's replacement model in the chamber of two flat plates; the drawn chamber with the paper's friction; with a friction fitted on the middle feed; with one fitted on the coarse feed; the last again on the corrected engine with the energy account.",
+            "enum": [
+              "published_model",
+              "paper_friction",
+              "friction_from_middle_feed",
+              "friction_from_coarse_feed",
+              "corrected"
+            ]
+          },
+          "friction": {
+            "type": "number",
+            "description": "Friction between ore and plate [dimensionless].",
+            "exclusiveMinimum": 0
+          },
+          "result": {
+            "type": "string",
+            "description": "inside: every feed's mean lies in the box; outside: one does not, or none of a feed's runs counts; pending: a feed has fewer runs than the design and nothing has failed.",
+            "enum": [
+              "inside",
+              "outside",
+              "pending"
+            ]
+          },
+          "feeds": {
+            "type": "array",
+            "description": "The three feeds, coarse to fine.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "description": "One feed.",
+              "required": [
+                "feed_class",
+                "runs",
+                "counted",
+                "ratios",
+                "p80_mm",
+                "largest_gap_points",
+                "inside"
+              ],
+              "properties": {
+                "feed_class": {
+                  "type": "string",
+                  "description": "The feed size class [mm].",
+                  "enum": [
+                    "63/52",
+                    "31.5/26.5",
+                    "16/13.2"
+                  ]
+                },
+                "runs": {
+                  "type": "integer",
+                  "description": "Runs made.",
+                  "minimum": 0
+                },
+                "counted": {
+                  "type": "integer",
+                  "description": "Runs that count.",
+                  "minimum": 0
+                },
+                "ratios": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "throughput",
+                        "net_power",
+                        "energy"
+                      ],
+                      "properties": {
+                        "throughput": {
+                          "type": "number",
+                          "description": "Throughput over the measured one [dimensionless].",
+                          "minimum": 0
+                        },
+                        "net_power": {
+                          "type": "number",
+                          "description": "Net power over the measured one [dimensionless].",
+                          "minimum": 0
+                        },
+                        "energy": {
+                          "type": "number",
+                          "description": "Energy per kilogram over the measured one, net_power over throughput [dimensionless].",
+                          "minimum": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Geometric means over the runs that count; null when none does."
+                },
+                "p80_mm": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Mean 80 percent passing size [mm]."
+                },
+                "largest_gap_points": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "The largest distance, with its sign, between the product of a run that counts and the measured one at 4.75, 6.7, 9.5 and 13.2 mm [percentage points]."
+                },
+                "inside": {
+                  "description": "Whether both means lie in the box; null when no run counts.",
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        }
+      },
+      "minItems": 1
+    },
+    "account": {
+      "type": "array",
+      "description": "Per feed with a corrected run that counts, the mean energy account of those runs.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One feed.",
+        "required": [
+          "feed_class",
+          "runs",
+          "closure",
+          "net",
+          "breaks",
+          "rolling",
+          "damping",
+          "returned",
+          "sliding"
+        ],
+        "properties": {
+          "feed_class": {
+            "type": "string",
+            "description": "The feed size class [mm].",
+            "enum": [
+              "63/52",
+              "31.5/26.5",
+              "16/13.2"
+            ]
+          },
+          "runs": {
+            "type": "integer",
+            "description": "Runs in the mean.",
+            "minimum": 1
+          },
+          "closure": {
+            "type": "number",
+            "description": "What the account does not close, over the net work of the plates [dimensionless].",
+            "minimum": 0
+          },
+          "net": {
+            "type": "number",
+            "description": "Net work of the plates per kilogram passed [J/kg]."
+          },
+          "breaks": {
+            "type": "number",
+            "description": "Work of the breaks per kilogram passed [J/kg].",
+            "minimum": 0
+          },
+          "rolling": {
+            "type": "number",
+            "description": "Work of the rolling resistance per kilogram passed [J/kg].",
+            "minimum": 0
+          },
+          "damping": {
+            "type": "number",
+            "description": "Work of the damping of the normal contacts per kilogram passed [J/kg].",
+            "minimum": 0
+          },
+          "returned": {
+            "type": "number",
+            "description": "Work the plates got back when the jaw opened, already subtracted in net per kilogram passed [J/kg].",
+            "minimum": 0
+          },
+          "sliding": {
+            "type": "number",
+            "description": "Work of the sliding on the plates and between spheres per kilogram passed [J/kg].",
+            "minimum": 0
+          }
+        }
+      },
+      "maxItems": 3
+    },
+    "least_energy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The energy that a breakage law asks for with no machine: each sphere above a size breaks alone at the energy it needs, and what falls under the size leaves.",
+      "required": [
+        "package",
+        "rows",
+        "median_fracture_energy"
+      ],
+      "properties": {
+        "package": {
+          "type": "string",
+          "description": "The package whose functions computed it.",
+          "minLength": 1
+        },
+        "rows": {
+          "type": "array",
+          "description": "One row per law, size and feed.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "One mean.",
+            "required": [
+              "law",
+              "down_to_mm",
+              "feed_class",
+              "trees",
+              "j_kg",
+              "se_j_kg"
+            ],
+            "properties": {
+              "law": {
+                "type": "string",
+                "description": "The breakage law: fracture energies derived from the breakage forces of the paper's two coarse classes, or measured by impact on a gneiss.",
+                "enum": [
+                  "breakage forces of the paper",
+                  "impact tests of a gneiss"
+                ]
+              },
+              "down_to_mm": {
+                "type": "number",
+                "description": "The size under which a piece leaves [mm].",
+                "exclusiveMinimum": 0
+              },
+              "feed_class": {
+                "type": "string",
+                "description": "The feed size class [mm].",
+                "enum": [
+                  "63/52",
+                  "31.5/26.5",
+                  "16/13.2"
+                ]
+              },
+              "trees": {
+                "type": "integer",
+                "description": "Spheres of the feed broken down.",
+                "minimum": 1
+              },
+              "j_kg": {
+                "type": "number",
+                "description": "Energy per kilogram of feed [J/kg].",
+                "minimum": 0
+              },
+              "se_j_kg": {
+                "type": "number",
+                "description": "Standard error of that mean [J/kg].",
+                "minimum": 0
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "median_fracture_energy": {
+          "type": "array",
+          "description": "The median fracture energy of each law by size.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "One size.",
+            "required": [
+              "law",
+              "size_mm",
+              "j_kg"
+            ],
+            "properties": {
+              "law": {
+                "type": "string",
+                "description": "The breakage law: fracture energies derived from the breakage forces of the paper's two coarse classes, or measured by impact on a gneiss.",
+                "enum": [
+                  "breakage forces of the paper",
+                  "impact tests of a gneiss"
+                ]
+              },
+              "size_mm": {
+                "type": "number",
+                "description": "Diameter [mm].",
+                "exclusiveMinimum": 0
+              },
+              "j_kg": {
+                "type": "number",
+                "description": "Median fracture energy [J/kg].",
+                "exclusiveMinimum": 0
+              }
+            }
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}
