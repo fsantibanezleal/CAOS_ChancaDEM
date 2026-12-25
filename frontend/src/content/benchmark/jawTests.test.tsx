@@ -144,10 +144,13 @@ describe('the jaw-test section on the committed document', () => {
   });
   it('draws the error chart by method for both protocols and the reading of one test, each in a sized box, opening on the computed choice', () => {
     const html = render(ready(doc));
-    const bars = shellCharts.find((c) => c.kind === 'errors')!.props as { data: { id: string; value: number; group: { id: string } }[] };
+    const bars = shellCharts.find((c) => c.kind === 'errors')!.props as { data: { id: string; label: { en: string; es: string }; value: number; group: { id: string } }[]; legend: { label: { en: string; es: string } }[] };
     const order = doc.methods.filter((m) => m.role !== 'ablation').sort((a, b) => a.protocols.one_out.mean_error - b.protocols.one_out.mean_error);
     expect(bars.data.map((d) => d.group.id)).toEqual(order.flatMap((m) => [m.id, m.id]));
     expect(bars.data.map((d) => d.value)).toEqual(order.flatMap((m) => [m.protocols.one_out.mean_error, m.protocols.mixture_out.mean_error]));
+    // A phone gives a bar's label about eleven characters: past them the two ways of holding out read the same.
+    for (const d of bars.data) for (const l of ['en', 'es'] as const) expect(d.label[l].length).toBeLessThanOrEqual(11);
+    expect(bars.legend.map((x) => x.label)).toEqual(['one_out', 'mixture_out'].map((id) => doc.protocols.find((x) => x.id === id)!.name));
     const plot = shellCharts.find((c) => c.kind === 'reading')!.props as { x: { values: number[]; log: boolean }; y: { range: number[] }; height: number; series: { values: number[]; mode?: string }[] };
     expect([plot.x.values, plot.x.log, plot.y.range]).toEqual([doc.sieves_mm, true, [0, 100]]);
     expect(typeof plot.height).toBe('number');

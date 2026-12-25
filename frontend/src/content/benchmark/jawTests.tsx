@@ -11,6 +11,7 @@ import { ReadinessNote } from '../../readiness/ReadinessNote';
 import { useT } from '../bi';
 import { DASH } from './gapAModel';
 import {
+  JT_HELD_OUT,
   JT_OVERSIZE_MM,
   JT_PROTOCOLS,
   JT_REMOVES,
@@ -150,7 +151,7 @@ function ErrorChart({ doc }: { doc: JawTestsStudy }) {
           data={plot.series.flatMap((s) =>
             JT_PROTOCOLS.map((p) => ({
               id: `${s.id}-${p}`,
-              label: name(p),
+              label: JT_HELD_OUT[p],
               value: p === 'one_out' ? s.oneOut : s.mixtureOut,
               tone: p === 'one_out' ? ('accent' as const) : ('neutral' as const),
               highlight: s.proposed,

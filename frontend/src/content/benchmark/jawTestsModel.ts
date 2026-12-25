@@ -8,6 +8,8 @@ type Method = JawTestsStudy['methods'][number];
 export type JtMethodId = Method['id'];
 export type JtProtocol = 'one_out' | 'mixture_out';
 export const JT_PROTOCOLS: readonly JtProtocol[] = ['one_out', 'mixture_out'];
+/** What is held out, in the few characters a bar's label has at a phone width; the legend gives the document's full name. */
+export const JT_HELD_OUT: Record<JtProtocol, { en: string; es: string }> = { one_out: { en: 'One test', es: 'Un ensayo' }, mixture_out: { en: 'One mixture', es: 'Una mezcla' } };
 /** Formats a number with a fixed count of decimals in the page language. */
 export type JtNum = (value: number, decimals: number) => string;
 

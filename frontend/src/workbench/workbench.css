@@ -1460,6 +1460,15 @@
   overflow-wrap: anywhere;
 }
 
+/* A table of few rows and long column names: on one line each, the heads of the predictive bands made it 1352 px wide in the 1240 px of the
+   page in Spanish, and its caption was cut with it. */
+@media (min-width: 900px) {
+  .caos-table.cdem-wraphead thead th {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+}
+
 .cdem-jt-table .caos-table th[scope='row'] {
   text-align: left;
   white-space: normal;

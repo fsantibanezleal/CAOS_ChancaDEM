@@ -6,6 +6,7 @@ open industrial data.
 
 ## [Unreleased]
 
+- Fixed: the table of the predictive bands on the Benchmark page was wider than the page in Spanish at 1280 px and its caption was cut; its column names now wrap.
 - Added: notebook `07-learned-models/04` (English and Spanish), the feed-dependent breakage operator on the open jaw tests worked by hand and held out,
   with made-up operators of known strength and the reason the operator is not accepted; `notebooks/coverage.json` maps the three jaw contracts to it.
 - Added: the Benchmark page shows the jaw tests with a varied feed (JT-011, JT-012): the outcome of the written rule clause by clause (not accepted), the errors
