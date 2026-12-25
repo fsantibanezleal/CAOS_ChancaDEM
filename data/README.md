@@ -51,8 +51,8 @@ eight feed masses in kg, eleven product masses in g and the specific energy in J
 absent published test leaves the study unbuilt, because its protocols need all of them.
 
 Missing data: no params table, the registry's 17 cases are baked and readiness says `missing`; a rejected row drops its
-case and readiness is `partial` with the case id; no survey table, the ten real cases and the two HP500 documents are not
-baked and readiness says `missing` for those three rows. The states are the table in `docs/contracts/catalog.md`.
+case and readiness is `partial` with the case id; no survey table, the ten real cases and the five HP500 documents are not
+baked and readiness says `missing` for their rows. The states are the table in `docs/contracts/catalog.md`.
 
 ## CONTRACT 2, artifact (pipeline to web)
 

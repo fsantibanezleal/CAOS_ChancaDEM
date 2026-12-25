@@ -1455,6 +1455,11 @@
   min-width: 0;
 }
 
+/* the method's name is the longest of the three controls: it takes the row the other two leave, and a row of its own when narrow */
+.cdem-jt-control:has([data-jt-control='method']) {
+  flex: 4 1 22rem;
+}
+
 .cdem-jt-stored,
 .cdem-jt-best {
   overflow-wrap: anywhere;
