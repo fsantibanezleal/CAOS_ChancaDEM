@@ -159,7 +159,8 @@ def execute(src: Path, dest: Path, timeout: int = TIMEOUT_SECONDS) -> str | None
     for cell in nb.cells:  # a fresh run: no stale output or count survives
         if cell.cell_type == "code":
             cell.outputs, cell.execution_count = [], None
-    client = NotebookClient(nb, timeout=timeout, kernel_name=KERNEL, resources={"metadata": {"path": str(src.parent)}},
+    # nbclient waits 60 s for a kernel to answer, whatever the cells may take: a loaded disk needs longer to import it
+    client = NotebookClient(nb, timeout=timeout, startup_timeout=timeout, kernel_name=KERNEL, resources={"metadata": {"path": str(src.parent)}},
                             allow_errors=False)
     try:
         client.execute()
@@ -240,7 +241,7 @@ def main() -> int:
     ap.add_argument("--tmp", metavar="DIR", help="the temp root of --check (default: the environment variable CAOS_TEMP_ROOT)")
     ap.add_argument("--only", metavar="PATH", help="run one notebook (a path from the repository root)")
     ap.add_argument("--cell-timeout", type=int, default=TIMEOUT_SECONDS, metavar="S",
-                    help=f"seconds one cell may take (default {TIMEOUT_SECONDS})")
+                    help=f"seconds one cell may take, and a kernel to start (default {TIMEOUT_SECONDS})")
     ap.add_argument("--inner", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
 

@@ -6,7 +6,7 @@ import { formatNumber } from '@fasl-work/caos-app-shell';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { DemSeedReplicates } from '../lib/contract.types';
-import { calibrationSentence, confirmationRows, heldOutRows, matchSentence, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows, stepSentence } from './demSeedReplicatesModel';
+import { calibrationSentence, confirmationRows, heldOutRows, matchSentence, regionRows, seedPlot, seedsSentence, seedVerdict, spreadRows, stepSentence, waitedSentence } from './demSeedReplicatesModel';
 
 const doc = JSON.parse(readFileSync(new URL('../../../tests/fixtures/dem/seed-replicates-planted.json', import.meta.url), 'utf8')) as DemSeedReplicates;
 type Mutable<T> = { -readonly [K in keyof T]: Mutable<T[K]> };
@@ -153,18 +153,21 @@ describe('the verdict of the replicates (DM-068)', () => {
   });
   it('the cause of a move is said for the engine version it is known for, and only when something moves', () => {
     const cause = /The cause is the rolling resistance of crushdem 0\.11\.0/;
-    expect(doc.crushdem).toBe('0.11.0');
-    expect(stepSentence(doc, en)!.en).toMatch(cause);
-    expect(stepSentence(doc, es)!.es).toMatch(/La causa es la resistencia a la rodadura de crushdem 0\.11\.0/);
+    const known = copy();
+    known.crushdem = '0.11.0'; // the planted document carries the version that was installed when it was made
+    expect(stepSentence(known, en)!.en).toMatch(cause);
+    expect(stepSentence(known, es)!.es).toMatch(/La causa es la resistencia a la rodadura de crushdem 0\.11\.0/);
     const other = copy();
     other.crushdem = '0.12.0';
     expect(stepSentence(other, en)!.en).not.toMatch(/The cause/);
     const still = copy();
+    still.crushdem = '0.11.0';
     for (const f of still.step_check!.feeds) for (const p of f.points) p.reading = { throughput: 'holds', net_power: 'holds' };
     expect(stepSentence(still, en)!.en).not.toMatch(/The cause/);
   });
   it('adversarial: the reading, the condition and the mean at half the step are the document’s, and a feed without a reading has no number', () => {
     const d = copy();
+    d.crushdem = '0.11.0';
     const [a, b] = d.step_check!.feeds.map((f) => f.points[0]);
     a.reading = { throughput: 'holds', net_power: 'moves' };
     a.meets_on_mean = true;
@@ -234,6 +237,40 @@ describe('the spread between seeds (DM-067)', () => {
     const r = spreadRows(d, en)[1];
     expect(r.text.energy.en).toBe('– (no point with 3 runs that entered)');
     expect(r.text.throughput.en).toContain('times');
+  });
+});
+
+describe('what a stopped run only waited (DM-079)', () => {
+  const last = held(doc, 2).points[3].runs[1].last_passage!;
+  it('names the run, its last passage and the end of the run, and the factors read to that passage', () => {
+    const s = waitedSentence(doc, en)!;
+    const f = doc.feeds[2].spread_to_last_passage!;
+    expect(s.en).toContain('At 16/13.2 mm, p3 with seed 2 passed its last rock at stroke 60 and waited to stroke 100');
+    expect(s.en).toContain(`the factors are ${en(Math.exp(f.throughput!.sd), { digits: 3 })} in throughput, ${en(Math.exp(f.net_power!.sd), { digits: 3 })} in net power and ${en(Math.exp(f.energy!.sd), { digits: 3 })} in energy per kilogram`);
+    expect(waitedSentence(doc, es)!.es).toContain('A 16/13,2 mm, p3 con la semilla 2 pasó su última roca en el golpe 60 y esperó hasta el golpe 100');
+    expect(s.en).not.toContain('31.5');
+  });
+  it('says that no reading of the held-out condition changes only when none does', () => {
+    expect(waitedSentence(doc, en)!.en).toContain('No reading of the held-out condition changes.');
+    const d = copy();
+    const run = held(d, 2).points[3].runs[1];
+    run.last_passage!.ratios.throughput = run.meets ? 9 : 0.5;
+    run.last_passage!.ratios.energy = run.meets ? 0.1 : 1;
+    expect(waitedSentence(d, en)!.en).toContain('A reading of the held-out condition changes.');
+    expect(waitedSentence(d, en)!.es).toContain('Una lectura de la condición reservada cambia.');
+  });
+  it('adversarial: nothing is said of a run that passed rock to its end, of a missing record or of a document of the version before', () => {
+    const toEnd = copy();
+    held(toEnd, 2).points[3].runs[1].last_passage!.stroke = last.strokes;
+    expect(waitedSentence(toEnd, en)).toBeNull();
+    const missing = copy();
+    held(missing, 2).points[3].runs[1].last_passage = null;
+    missing.feeds[2].spread_to_last_passage = null;
+    expect(waitedSentence(missing, en)).toBeNull();
+    const before = copy();
+    delete held(before, 2).points[3].runs[1].last_passage;
+    delete before.feeds[2].spread_to_last_passage;
+    expect(waitedSentence(before, en)).toBeNull();
   });
 });
 

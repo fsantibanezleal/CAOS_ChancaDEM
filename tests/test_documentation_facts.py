@@ -145,7 +145,8 @@ def seed_table_problems(page: str, document: dict) -> list[str]:
     (point,) = document["confirmation"]["points_meeting"]
     new, half = document["confirmation"]["feeds"], document["step_check"]["feeds"]
     at_the_step = [document["calibration_check"], *(f for f in document["feeds"] if f["kind"] != "calibration")]
-    want = [[f"{math.exp(feeds[f]['spread'][q]['sd']):.3f}" for f in order] for q in ("throughput", "net_power")]
+    want = [[f"{math.exp(feeds[f].get(key, feeds[f]['spread'])[q]['sd']):.3f}" for f in order]
+            for key in ("spread", "spread_to_last_passage") for q in ("throughput", "net_power")]
     want += [[named(f, key) for f in order] for key in ("meets_on_mean", "seeds_disagree")]
     for rows_of, names in ((new, ("throughput", "energy")), (at_the_step, ("throughput", "net_power")), (half, ("throughput", "net_power"))):
         means = [of(rows_of, f, point) for f in order]
@@ -244,6 +245,13 @@ def test_adversarial_a_changed_step_check_is_reported_by_the_history_matching_ca
     document["feeds"][2]["points"][4]["seeds_disagree"] = False
     problems = seed_table_problems(read("docs/frameworks/21_history-matching/history-matching.md"), document)
     assert [p.split(":")[0] for p in problems] == ["Points whose answer changes with the seed", "p4 with half the time step, T and P"]
+
+
+def test_adversarial_a_changed_spread_to_the_last_passage_is_reported_by_the_history_matching_card():
+    document = json.loads(read("data/derived/dem/seed-replicates.json"))
+    document["feeds"][2]["spread_to_last_passage"]["net_power"]["sd"] = document["feeds"][2]["spread"]["net_power"]["sd"]
+    problems = seed_table_problems(read("docs/frameworks/21_history-matching/history-matching.md"), document)
+    assert [p.split(":")[0] for p in problems] == ["The same for the net power, stopped runs read to their last passage"]
 
 
 # --- the manuscripts (RM-019) ---------------------------------------------------------------------------------------------------------------

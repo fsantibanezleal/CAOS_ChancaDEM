@@ -108,6 +108,7 @@ FAILED_RUN_RULES = ("2026-12-08", "2026-12-12", "2026-12-12-choke-screen")   # t
 SCREEN_RULE = "2026-12-12-choke-screen"
 FAILED_RUN_RULE = FAILED_RUN_RULES[-1]
 DRAINED_SHARE = 0.99               # a stopped run whose batch passed at least this share of its mass enters as drained [dimensionless]
+PROGRESS_SHARE = 1e-3               # the share of the batch that counts as progress in the package's stall rule [dimensionless]
 PARTIAL_STATUSES = ("stalled", "max_strokes")   # the stopped runs the rule of 2026-12-12 admits
 ENTRIES = ("complete", "drained", "choked")
 OVERFLOW_ERROR = "ContactOverflowError"
@@ -531,6 +532,16 @@ def outcome_of_record(record: dict, point: P.Point, throw_m: float) -> dict:
     return {"status": sim["status"], "error": sim["error"], "throughput_whole_run_kg_h": sim["throughput_whole_run_kg_h"],
             "net_power_whole_run_kw": sim["net_power_whole_run_kw"], "strokes": sim["strokes"], "mass_fed_kg": sim["mass_fed_kg"],
             "mass_passed_kg": sim["mass_passed_kg"], "pending_kg": sim["pending_kg"]}
+
+
+def last_passage(series: Sequence[Mapping[str, Any]], batch_kg: float) -> int:
+    """The index in ``series`` of the last stroke that passed more than ``PROGRESS_SHARE`` of the batch since the last stroke that did, which
+    is what the package's stall rule counts as progress. The strokes after it only waited."""
+    seen, k = 0.0, 0
+    for i, s in enumerate(series):
+        if s["passed_kg"] > seen + PROGRESS_SHARE * batch_kg:
+            seen, k = s["passed_kg"], i
+    return k
 
 
 def passed_share(outcome: Mapping[str, Any]) -> float | None:

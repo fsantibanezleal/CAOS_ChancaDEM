@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dem-seed-replicates.schema.json",
   "title": "DemSeedReplicates",
-  "description": "Catalog row dem-seed-replicates 1.0.0: the replicates over seeds of wave 4 of the history matching of the laboratory-jaw particle simulation (crushdem), with every run their readings rest on. Written by data-pipeline/pipeline/dem/seed_document.py (python data-pipeline/run.py seed-replicates --document --space <space> --runs <folder> writes data/derived/dem/seed-replicates.json); the command reads the runs folder only and names files by file name, never by path. Every number of verdict, spread, region, confirmation and of a held-out point's condition is the reading's own. Rules the schema cannot state, checked by the contract test: every point has each seed of seeds.read once, and each confirmation point each seed of seeds.confirm once; entered counts the complete and drained runs with ratios; mean_ratios is their geometric mean and is stated only with at least thresholds.least_runs of them; meets and meets_on_mean follow thresholds.held_out; seeds_disagree follows the runs' meets; a spread is the pooled within-point variance of its own runs, variance_low <= variance <= variance_high and sd squared equals variance; points_meeting_on_mean is the intersection over the held-out feeds of the points that meet on the mean; a confirmation holds those points alone and its points_meeting is the same intersection over its new runs; accepted is true only when the result is confirmed and region.with_spread.in_box is above 0; a calibration check holds the points the confirmation confirmed and no other, each with each seed of seeds.read once, its reading follows thresholds.calibration_box on the mean, and it enters neither the result nor accepted; a step check holds the confirmed points at both held-out feeds, each with each seed of seeds.read once at half the time step of the case, its change is the mean of the natural logarithm of the ratio at half the step minus that of the point's runs at the step of the case (the point's mean ratios of the feed), its standard error that of the difference of the two means, a quantity moves when the change is larger in absolute value than both 0.05 and two standard errors, holds otherwise and has no reading with fewer than thresholds.least_runs entered runs on either side, points_meeting is the intersection over the held-out feeds of the points that meet at half the step, and it enters neither the result nor accepted; no string is a local path; no number is infinite or not a number.",
+  "description": "Catalog row dem-seed-replicates 1.1.0: the replicates over seeds of wave 4 of the history matching of the laboratory-jaw particle simulation (crushdem), with every run their readings rest on. Written by data-pipeline/pipeline/dem/seed_document.py (python data-pipeline/run.py seed-replicates --document --space <space> --runs <folder> writes data/derived/dem/seed-replicates.json); the command reads the runs folder only and names files by file name, never by path. Every number of verdict, spread, region, confirmation and of a held-out point's condition is the reading's own. Rules the schema cannot state, checked by the contract test: every point has each seed of seeds.read once, and each confirmation point each seed of seeds.confirm once; entered counts the complete and drained runs with ratios; mean_ratios is their geometric mean and is stated only with at least thresholds.least_runs of them; meets and meets_on_mean follow thresholds.held_out; seeds_disagree follows the runs' meets; a spread is the pooled within-point variance of its own runs, variance_low <= variance <= variance_high and sd squared equals variance; points_meeting_on_mean is the intersection over the held-out feeds of the points that meet on the mean; a confirmation holds those points alone and its points_meeting is the same intersection over its new runs; accepted is true only when the result is confirmed and region.with_spread.in_box is above 0; a calibration check holds the points the confirmation confirmed and no other, each with each seed of seeds.read once, its reading follows thresholds.calibration_box on the mean, and it enters neither the result nor accepted; a step check holds the confirmed points at both held-out feeds, each with each seed of seeds.read once at half the time step of the case, its change is the mean of the natural logarithm of the ratio at half the step minus that of the point's runs at the step of the case (the point's mean ratios of the feed), its standard error that of the difference of the two means, a quantity moves when the change is larger in absolute value than both 0.05 and two standard errors, holds otherwise and has no reading with fewer than thresholds.least_runs entered runs on either side, points_meeting is the intersection over the held-out feeds of the points that meet at half the step, and it enters neither the result nor accepted; no string is a local path; no number is infinite or not a number.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -768,6 +768,17 @@
               "type": "null"
             }
           ]
+        },
+        "last_passage": {
+          "description": "The run read to its last passage. Present exactly when emulator_entry is drained; null when the study's folder has no last-passages.json. It enters no rule of the document.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/last_passage"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -856,6 +867,17 @@
           "anyOf": [
             {
               "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_passage": {
+          "description": "The run read to its last passage. Present exactly when emulator_entry is drained; null when the study's folder has no last-passages.json. It enters no rule of the document.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/last_passage"
             },
             {
               "type": "null"
@@ -1290,6 +1312,17 @@
           },
           "minItems": 9,
           "maxItems": 9
+        },
+        "spread_to_last_passage": {
+          "description": "The spread of the feed with each drained run read to its last passage. Present exactly when the feed has a drained run; null when the study's folder has no last-passages.json. It enters no rule of the document: the region and the verdict use spread.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/spread"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -1327,6 +1360,17 @@
           },
           "minItems": 9,
           "maxItems": 9
+        },
+        "spread_to_last_passage": {
+          "description": "The spread of the feed with each drained run read to its last passage. Present exactly when the feed has a drained run; null when the study's folder has no last-passages.json. It enters no rule of the document: the region and the verdict use spread.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/spread"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     },
@@ -1423,6 +1467,37 @@
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "last_passage": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A run that stopped with its batch passed waited, with rock locked in the chamber, before it was called stalled, and its whole-run throughput and net power count those strokes. Here the run is read to the last stroke that passed more than a thousandth of the batch since the last one that did.",
+      "required": [
+        "stroke",
+        "strokes",
+        "held",
+        "ratios"
+      ],
+      "properties": {
+        "stroke": {
+          "type": "integer",
+          "description": "That stroke, counted from 1 [strokes].",
+          "minimum": 1
+        },
+        "strokes": {
+          "type": "integer",
+          "description": "The strokes the run made [strokes].",
+          "minimum": 1
+        },
+        "held": {
+          "type": "integer",
+          "description": "The spheres in the chamber at its end [spheres].",
+          "minimum": 0
+        },
+        "ratios": {
+          "$ref": "#/$defs/ratios"
         }
       }
     }

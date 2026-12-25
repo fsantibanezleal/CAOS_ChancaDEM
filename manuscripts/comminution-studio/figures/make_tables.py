@@ -1573,6 +1573,7 @@ def tab_lab_measured() -> None:
 # the committed document of the laboratory jaw (contract dem-run): data/derived/dem/jaw-lab.json
 # ---------------------------------------------------------------------------------------------------------------------
 DEM_DOC = DER / "dem" / "jaw-lab.json"
+STEP_REC = HERE.parent / "data" / "crushdem-rolling-step.json"      # copy of the package's record of its study of the step
 POINT_WORD = {"63-52": "Coarse", "31.5-26.5": "Mid", "16-13.2": "Fine"}
 PAIR_NAME = {"simulation_vs_measured": "particle simulation against measurement",
              "population_balance_vs_measured": "population balance against measurement",
@@ -2154,45 +2155,36 @@ def tab_dem_study() -> None:
             f"\\newcommand{{\\demStudyCommit}}{{{(rec['commit'] or 'unknown')[:7]}}}",
             f"\\newcommand{{\\demStudyBandQ}}{{{100 * rec['bands']['throughput_relative']:g}}}",
             f"\\newcommand{{\\demStudyBandP}}{{{100 * rec['bands']['net_power_relative']:g}}}"]
-    feed_rec = _feed_study()
-    mac += _dem_against_study(feed_rec["runs"] if feed_rec else [])
+    mac += _dem_against_study()
     write("numbers-dem-study", "\n".join(mac))
 
 
-def _dem_against_study(runs: list[dict]) -> list[str]:
-    """The product's nine runs set against the runs of the package's study with the same settings, feed class and seed: two
-    executions of one deterministic model through two commands (the product's stage, with the frames recorder on for its own
-    case, and the package's study command). How many pairs there are, in how many the state, the strokes and the last discharge
-    (the document's series read with the package's stall rule against the record's own number) are the same, and
-    the largest relative difference of a window throughput, a window net power or a mass passed (the document keeps six
-    significant digits, so a difference of a few parts in a million is its rounding)."""
-    if not DEM_DOC.is_file():
+def _dem_against_study() -> list[str]:
+    """The three runs of the product's case set against the runs of the package's study of the step with the same settings, feed class,
+    seed and step (the case the package calls published, with the spring): two executions of one deterministic model through two
+    commands and two versions of the package, the product's with the replay frames and the energy account kept, the study's with
+    neither. How many pairs there are, in how many the state, the strokes and the time steps are the same, and the largest relative
+    difference of the whole-run throughput, the whole-run net power and the mass passed (the document keeps six significant digits,
+    so a few parts in a million is its rounding). The other two cases are not in that study."""
+    if not DEM_DOC.is_file() or not STEP_REC.is_file():
         return []
-    d = _dem()
-    blocks = {"single_particle": "simulation", "open_side_from_product": "second_case", "fed_at_measured_rate": "third_case"}
+    d, rec = _dem(), json.loads(STEP_REC.read_text(encoding="utf-8"))
+    if d["model"]["package_settings"] != "single_particle_spring":      # a document made before the rolling spring has no run in the study
+        return []
     compared, same, worst = 0, 0, 0.0
-    exact: list[str] = []
     for p in d["points"]:
-        for case_name, block in blocks.items():
-            r = next((x for x in runs if x["case"] == case_name and x["feed_class"] == p["feed_class"] and x["seed"] == d["seed"]), None)
-            if r is None:
-                continue
-            s, a = p[block], r["analysis"] or {}
-            compared += 1
-            same += int(s["status"] == r["status"] and s["strokes"] == r["strokes"]
-                        and _last_discharge(s["series"], d["settings"]["batch_kg"]) == r["last_discharge_stroke"])
-            pairs = ((s["throughput_kg_h"], a.get("throughput_kg_h")), (s["mass_passed_kg"], a.get("mass_passed_kg")),
-                     (s["net_power_kw"], None if a.get("mean_swing_plate_power_w") is None else a["mean_swing_plate_power_w"] / 1e3))
-            for mine, theirs in pairs:
-                if mine is not None and theirs:
-                    worst = max(worst, abs(mine / theirs - 1.0))
-            if case_name == "single_particle" and p["feed_class"] == "63/52" and a.get("throughput_kg_h") and a.get("mean_swing_plate_power_w"):
-                # the coarse run of the product's case at full precision from both commands: the document keeps six significant digits
-                exact += [f"\\newcommand{{\\demCrossCoarseQdoc}}{{{s['throughput_kg_h']:.6g}}}", f"\\newcommand{{\\demCrossCoarseQrec}}{{{a['throughput_kg_h']:.10g}}}",
-                          f"\\newcommand{{\\demCrossCoarsePdoc}}{{{1e3 * s['net_power_kw']:.6g}}}",
-                          f"\\newcommand{{\\demCrossCoarsePrec}}{{{a['mean_swing_plate_power_w']:.10g}}}"]
+        r = next((x for x in rec["runs"] if (x["point"], x["law"], x["step_share"], x["feed_class"], x["seed"])
+                  == ("published", "spring", 1.0, p["feed_class"], d["seed"])), None)
+        assert r is not None, p["feed_class"]
+        s, m = p["simulation"], rec["measured"][p["feed_class"]]
+        compared += 1
+        same += int((s["status"], s["strokes"], s["steps"]) == (r["status"], r["strokes"], r["steps"]))
+        for mine, theirs in ((s["mass_passed_kg"], r["passed_kg"]), (s["throughput_whole_run_kg_h"], r["throughput_ratio"] * m["throughput_kg_h"]),
+                             (s["net_power_whole_run_kw"], r["net_power_ratio"] * m["net_power_kw"])):
+            worst = max(worst, abs(mine / theirs - 1.0))
     return [f"\\newcommand{{\\demCrossRuns}}{{{compared}}}", f"\\newcommand{{\\demCrossSame}}{{{same}}}",
-            f"\\newcommand{{\\demCrossWorst}}{{{_sci_math_up(worst) if worst > 0 else '0'}}}", *exact]
+            f"\\newcommand{{\\demCrossWorst}}{{{_sci_math_up(worst) if worst > 0 else '0'}}}",
+            f"\\newcommand{{\\demCrossRecordVersion}}{{{'/'.join(sorted({r['crushdem_version'] for r in rec['runs'] if (r['point'], r['law'], r['step_share'], r['seed']) == ('published', 'spring', 1.0, d['seed'])}))}}}"]
 
 
 def _paper(p: dict, key: str) -> float | None:

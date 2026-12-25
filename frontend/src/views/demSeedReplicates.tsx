@@ -24,6 +24,7 @@ import {
   seedsSentence,
   seedVerdict,
   spreadRows,
+  waitedSentence,
   type SeedHeldRow,
   type SeedPlot,
   type SeedQuantity,
@@ -282,6 +283,7 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
   const calibration = calibrationSentence(doc, num);
   const step = stepSentence(doc, num);
   const spread = spreadRows(doc, num);
+  const waited = waitedSentence(doc, num);
   const region = regionRows(doc, num);
   const confirm = confirmationRows(doc, num);
   const spreadHead = [t('Feed', 'Alimentación'), ...SEED_QUANTITIES.map((q) => pick(QUANTITY_NAME[q], lang)), t('Points', 'Puntos'), t('Runs', 'Corridas'), t('Degrees of freedom', 'Grados de libertad')];
@@ -376,6 +378,11 @@ export function SeedReplicatesCard({ doc, initialFeed }: { doc: DemSeedReplicate
               </tbody>
             </table>
           </div>
+          {waited !== null && (
+            <p className="caos-plot-note" data-seeds-waited="">
+              {pick(waited, lang)}
+            </p>
+          )}
           <p className="caos-plot-note" data-seeds-region="">
             {t('Calibration region: ', 'Región de calibración: ')}
             {region.map((r, i) => (

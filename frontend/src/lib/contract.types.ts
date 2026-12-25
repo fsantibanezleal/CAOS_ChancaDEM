@@ -1242,6 +1242,8 @@ export type DemHistoryMatch = Of<{ readonly object: typeof DEM_HISTORY_MATCH }>;
 
 /** Every way `value` departs from `kind`, with its path; empty when it conforms. Booleans are not numbers. */
 const SR_RATIOS_OR_NULL = { nullable: HM_RATIOS } as const;
+// dem-seed-replicates 1.1.0: a drained run read to its last passage; null when its raw record was not at hand
+const SR_LAST_PASSAGE = { optional: { nullable: { object: { stroke: 'integer', strokes: 'integer', held: 'integer', ratios: HM_RATIOS } } } } as const;
 const SR_RUN_MEMBERS = {
   seed: 'integer',
   origin: { enum: ['wave', 'ran', 'loaded'] },
@@ -1254,7 +1256,7 @@ const SR_HELD_POINT = {
   object: {
     id: 'string',
     values: HM_VALUES,
-    runs: { array: { object: { ...SR_RUN_MEMBERS, meets: { nullable: 'boolean' } } } },
+    runs: { array: { object: { ...SR_RUN_MEMBERS, last_passage: SR_LAST_PASSAGE, meets: { nullable: 'boolean' } } } },
     entered: 'integer',
     mean_ratios: SR_RATIOS_OR_NULL,
     meets_on_mean: { nullable: 'boolean' },
@@ -1277,6 +1279,7 @@ const SR_STEP_POINT = {
 } as const;
 const SR_QUANTITY = { nullable: { object: { variance: 'number', sd: 'number', variance_low: 'number', variance_high: 'number' } } } as const;
 const SR_SPREAD = { object: { points: 'integer', runs: 'integer', degrees_of_freedom: 'integer', throughput: SR_QUANTITY, net_power: SR_QUANTITY, energy: SR_QUANTITY } } as const;
+const SR_SPREAD_TO_LAST_PASSAGE = { optional: { nullable: SR_SPREAD } } as const;
 const SR_REGION = {
   object: {
     candidates: NULLABLE_INTEGER,
@@ -1319,8 +1322,8 @@ export const DEM_SEED_REPLICATES = {
   feeds: {
     array: {
       union: [
-        { object: { feed_class: { enum: ['63/52'] }, kind: { enum: ['calibration'] }, spread: SR_SPREAD, points: { array: { object: { id: 'string', values: HM_VALUES, runs: { array: { object: SR_RUN_MEMBERS } } } } } } },
-        { object: { feed_class: HM_FEEDS, kind: { enum: ['held_out'] }, spread: SR_SPREAD, points: { array: SR_HELD_POINT } } },
+        { object: { feed_class: { enum: ['63/52'] }, kind: { enum: ['calibration'] }, spread: SR_SPREAD, spread_to_last_passage: SR_SPREAD_TO_LAST_PASSAGE, points: { array: { object: { id: 'string', values: HM_VALUES, runs: { array: { object: { ...SR_RUN_MEMBERS, last_passage: SR_LAST_PASSAGE } } } } } } } },
+        { object: { feed_class: HM_FEEDS, kind: { enum: ['held_out'] }, spread: SR_SPREAD, spread_to_last_passage: SR_SPREAD_TO_LAST_PASSAGE, points: { array: SR_HELD_POINT } } },
       ],
     },
   },

@@ -1,0 +1,95 @@
+{
+ "progress_share": 0.001,
+ "runs": [
+  {
+   "study": "history-match",
+   "feed": "16/13.2",
+   "id": "p0",
+   "seed": 1,
+   "held_out": true,
+   "strokes": 157,
+   "last_passage": 117,
+   "held": 1,
+   "whole_run": {
+    "throughput": 0.6757505511104188,
+    "net_power": 0.294289167287172
+   },
+   "to_last_passage": {
+    "throughput": 0.9067763805498782,
+    "net_power": 0.37744681514472217
+   }
+  },
+  {
+   "study": "history-match",
+   "feed": "63/52",
+   "id": "w01-p6",
+   "seed": 1,
+   "held_out": false,
+   "strokes": 395,
+   "last_passage": 355,
+   "held": 2,
+   "whole_run": {
+    "throughput": 0.41313227674493364,
+    "net_power": 0.6036964363215962
+   },
+   "to_last_passage": {
+    "throughput": 0.45968239243450365,
+    "net_power": 0.6613111401219233
+   }
+  },
+  {
+   "study": "history-match-size-law",
+   "feed": "31.5/26.5",
+   "id": "p7",
+   "seed": 1,
+   "held_out": true,
+   "strokes": 388,
+   "last_passage": 348,
+   "held": 2,
+   "whole_run": {
+    "throughput": 0.3553066676850515,
+    "net_power": 1.0016468361021078
+   },
+   "to_last_passage": {
+    "throughput": 0.39614651454540223,
+    "net_power": 1.1037796544601135
+   }
+  },
+  {
+   "study": "seed-replicates",
+   "feed": "16/13.2",
+   "id": "p2",
+   "seed": 3,
+   "held_out": true,
+   "strokes": 124,
+   "last_passage": 84,
+   "held": 1,
+   "whole_run": {
+    "throughput": 0.8554060348547495,
+    "net_power": 0.2635909335373184
+   },
+   "to_last_passage": {
+    "throughput": 1.261902117453484,
+    "net_power": 0.38804469109522327
+   }
+  },
+  {
+   "study": "seed-replicates",
+   "feed": "31.5/26.5",
+   "id": "p7",
+   "seed": 3,
+   "held_out": true,
+   "strokes": 400,
+   "last_passage": 400,
+   "held": 4,
+   "whole_run": {
+    "throughput": 0.34289477031065313,
+    "net_power": 1.0918656152476425
+   },
+   "to_last_passage": {
+    "throughput": 0.34289477031065313,
+    "net_power": 1.0918656152476425
+   }
+  }
+ ]
+}

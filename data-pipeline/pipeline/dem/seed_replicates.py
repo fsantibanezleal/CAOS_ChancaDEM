@@ -404,7 +404,8 @@ def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, me
     """``run.py seed-replicates [--space seven|size-law] --wave N --seeds 2,3 --runs <folder> [--feed F ...] [--jobs 9] [--threads 1]``,
     ``run.py seed-replicates [--space ...] --confirm --runs <folder> [--jobs 9] [--threads 1]``,
     ``run.py seed-replicates [--space ...] --calibration-check --runs <folder> [--jobs 9] [--threads 1]``,
-    ``run.py seed-replicates [--space ...] --step-check --runs <folder> [--jobs 9] [--threads 1]``, or
+    ``run.py seed-replicates [--space ...] --step-check --runs <folder> [--jobs 9] [--threads 1]``,
+    ``run.py seed-replicates [--space ...] --last-passages --runs <folder> [--records <folder> ...]`` (DM-079: reads raw records, runs nothing), or
     ``run.py seed-replicates [--space ...] --document --runs <folder> [--output <root>]`` (DM-064: reads the folder, runs nothing)."""
     ap = argparse.ArgumentParser(prog="run.py seed-replicates", description=__doc__.split("\n\n")[0])
     ap.add_argument("--space", choices=hm.SPACES, default="seven", help="the parameter space of the runs folder")
@@ -413,9 +414,13 @@ def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, me
                     help="run the confirmed points at the calibration feed; takes no wave, seed or feed")
     ap.add_argument("--step-check", action="store_true", dest="step",
                     help="run the confirmed points at both held-out feeds at half the time step; takes no wave, seed or feed")
+    ap.add_argument("--last-passages", action="store_true", dest="passages",
+                    help="write last-passages.json in the folder: the stopped runs read to the last stroke that passed rock, from their raw records")
     ap.add_argument("--document", action="store_true",
                     help="build dem/seed-replicates.json from the folder; takes no wave, seed, feed or other command")
     ap.add_argument("--output", type=Path, help="--document: the root the document is written under (default data/derived of the repository)")
+    ap.add_argument("--records", type=Path, action="append", default=[],
+                    help="--last-passages: a further folder with raw records of the runs, where the wave's own are kept; repeat it for several")
     ap.add_argument("--wave", type=int, help="the analysed wave whose points run again")
     ap.add_argument("--seeds", help=f"the seeds, separated by commas (never {P.SEED}, the wave's own)")
     ap.add_argument("--runs", type=Path, required=True, help="the folder of the raw run records and the wave files")
@@ -423,15 +428,18 @@ def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, me
     ap.add_argument("--jobs", type=int, default=hm.WAVE_SIZE, help=f"the runs in parallel, one process each (default {hm.WAVE_SIZE})")
     ap.add_argument("--threads", type=int, default=1, help="the threads each run may use (default 1)")
     args = ap.parse_args(argv)
-    commands = [name for name, asked in (("--confirm", args.confirm), ("--calibration-check", args.check), ("--step-check", args.step)) if asked]
+    commands = [name for name, asked in (("--confirm", args.confirm), ("--calibration-check", args.check), ("--step-check", args.step),
+                                    ("--last-passages", args.passages)) if asked]
     if len(commands) > 1:
         ap.error(f"{' and '.join(commands)} are different commands: give one of them")
     if commands and (args.wave is not None or args.seeds or args.feed):
         ap.error(f"{commands[0]} takes its wave, points, feeds and seeds from the rules: --wave, --seeds and --feed do not apply")
     if args.document and (commands or args.wave is not None or args.seeds is not None or args.feed):
-        ap.error("--document reads the folder: --confirm, --calibration-check, --step-check, --wave, --seeds and --feed do not apply")
+        ap.error("--document reads the folder: --confirm, --calibration-check, --step-check, --last-passages, --wave, --seeds and --feed do not apply")
     if args.output is not None and not args.document:
         ap.error("--output goes with --document")
+    if args.records and not args.passages:
+        ap.error("--records goes with --last-passages")
     if not args.document and not commands and (args.wave is None or not args.seeds):
         ap.error("--wave and --seeds are required")
     try:
@@ -443,6 +451,9 @@ def main(argv: Sequence[str] | None = None, *, space: hm.Space | None = None, me
         space = space or hm.parameter_space(kind=args.space)
         if args.document:
             return _document_command(args.runs, args.output, space)
+        if args.passages:
+            from . import last_passages
+            return last_passages.command(args.runs, args.records, space)
         hm.check_folder(args.runs, space)
         runner = runner or SeedRunner(args.runs, args.jobs, args.threads)
         if args.confirm:

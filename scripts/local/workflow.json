@@ -28,7 +28,10 @@
     "data/examples/history-match-size-law/confirmation-wave-04-16-13.2.json",
     "data/examples/history-match-size-law/calibration-check-wave-04.json",
     "data/examples/history-match-size-law/step-check-wave-04-31.5-26.5.json",
-    "data/examples/history-match-size-law/step-check-wave-04-16-13.2.json"
+    "data/examples/history-match-size-law/step-check-wave-04-16-13.2.json",
+    "data/examples/history-match-size-law/last-passages.json",
+    "data/examples/drawn-chamber/runs.json",
+    "data/examples/drawn-chamber/least-energy.json"
   ],
   "stage_engine_versions": {},
   "readiness_exceptions": {"api": "missing"},
@@ -163,6 +166,14 @@
         "size-law",
         "--runs",
         "data/examples/history-match-size-law",
+        "--output",
+        "{derived}"
+      ]
+    },
+    {
+      "script": "data-pipeline/run.py",
+      "args": [
+        "drawn-chamber",
         "--output",
         "{derived}"
       ]

@@ -314,6 +314,8 @@ def numbers(doc: dict) -> list[str]:
             _mac(m, f"hmsFactor{stem}{s}", f"{c:.2f}")
             _mac(m, f"hmsFactor{stem}{s}Lo", f"{lo:.2f}")
             _mac(m, f"hmsFactor{stem}{s}Hi", f"{hi:.2f}")
+            if f.get("spread_to_last_passage"):              # the same with each drained run read to its last passage
+                _mac(m, f"hmsFactor{stem}{s}Last", f"{factor(f['spread_to_last_passage'][q])[0]:.2f}")
     for f in held(doc):
         s = FEED_STEM[f["feed_class"]]
         _mac(m, f"hmsMeetMean{s}", _names([p["id"] for p in f["points"] if p["meets_on_mean"]]))

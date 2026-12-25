@@ -210,6 +210,14 @@ The folder holds the wave files; the runs are stored in it by key, so an interru
 `replicates-wave-04.json` for the 63/52 mm feed and `replicates-wave-04-<feed>.json` for the others: every point at every seed, the wave's own run
 included, with its status, its entry under the wave's failed-run rule and its ratios to the measurement. It reads no verdict and changes no wave file.
 
+A run that locks its last rocks waits 40 strokes before it is called stalled, and its whole-run figures count them. Once the study has its runs, one
+command reads every such run to the last stroke that passed rock (requirement DM-079) and writes `last-passages.json` in the folder; the wave's own
+runs keep their records in the folder of their study, which `--records` names. The file is committed with the others, and the document is built from it:
+
+```bash
+python data-pipeline/run.py seed-replicates --last-passages --space size-law --runs <folder> --records <the size-law folder>
+```
+
 `pipeline.dem.seed_readings.read(<folder>, <space>)` reads those files with the four calibration waves (requirement DM-062): the spread between seeds
 at each feed with its interval, how many held-out readings change with the seed, the held-out condition on the geometric mean of each point's runs, and
 the calibration region with that spread as the emulators' noise and as a term of the implausibility. Its outcome is `pending`, `spread_not_carrying` or

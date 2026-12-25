@@ -10,6 +10,9 @@ open industrial data.
   that depends on the time step. The stored studies keep the case they ran. Contract `dem-run` 5.0.0.
 - Added: every run of the laboratory jaw keeps the account of its energy (#211, DM-077), and the Particle simulation view shows where the joules of a kilogram went, breaking, friction, damping, rolling
   and what was left, beside the measured energy per kilogram (DM-078). A document whose account does not close is refused.
+- Fixed: the spread between seeds at the finest feed was mostly the wait of one run (#212, DM-079). A run that stops with a rock locked in the chamber waits 40 strokes before it is called stalled, and
+  its whole-run throughput and net power count them. The document of the replicates now also states such a run to its last passage and the spread with it (contract `dem-seed-replicates` 1.1.0), the view says
+  so under its table, and the report states every such run. No reading of the held-out condition and no verdict of the three studies changes.
 - Added: the technical report reads its rule on products made from a known operator (#209): none of the eight sets would have been accepted, not even with the known product itself in
   the operator's place, and the scatter of the real tests puts the least gain that could be seen at 0.41 points (18 percent). It also says why one setting of the population balance does
   not follow the feed: above about 16 mm nearly every particle is broken again, so six of the eight classes give the same product. A true gain of 10 percent would pass the first clause

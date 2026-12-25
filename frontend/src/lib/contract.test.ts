@@ -658,7 +658,7 @@ describe('CONTRACT 2: the checker', () => {
   });
 });
 
-describe('the replicates over seeds against the descriptor (dem-seed-replicates 1.0.0, DM-065)', () => {
+describe('the replicates over seeds against the descriptor (dem-seed-replicates 1.1.0, DM-065, DM-079)', () => {
   const load = (rel: string) => JSON.parse(readFileSync(new URL(rel, import.meta.url), 'utf8')) as Record<string, unknown>;
   const planted = load('../../../tests/fixtures/dem/seed-replicates-planted.json');
   it('the planted document and the provider tree conform in both directions', () => {

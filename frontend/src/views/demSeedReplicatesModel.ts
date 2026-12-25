@@ -259,6 +259,52 @@ export function spreadRows(doc: DemSeedReplicates, num: Num): SpreadRow[] {
   });
 }
 
+/** The runs of a feed that stopped with their batch passed and waited before they were called stalled, each with what it waited. */
+function waitedRuns(feed: Feed): { id: string; seed: number; stroke: number; strokes: number; held: number }[] {
+  return feed.points.flatMap((p) => p.runs.flatMap((r) => (r.last_passage != null && r.last_passage.strokes > r.last_passage.stroke ? [{ id: p.id, seed: r.seed, stroke: r.last_passage.stroke, strokes: r.last_passage.strokes, held: r.last_passage.held }] : [])));
+}
+
+/** Whether a run or a point keeps its reading of the held-out condition when its drained runs are read to their last passage. */
+function heldReadingsKept(doc: DemSeedReplicates): boolean {
+  const { throughput_max: q, energy_min: e } = doc.thresholds.held_out;
+  const meets = (x: { throughput: number; energy: number }) => x.throughput <= q && x.energy >= e;
+  return heldFeeds(doc).every((f) =>
+    f.points.every((p) => {
+      const entered = p.runs.filter((r) => r.emulator_entry === 'complete' || r.emulator_entry === 'drained').map((r) => ({ meets: r.meets, ratios: r.last_passage?.ratios ?? r.ratios! }));
+      const mean = (k: 'throughput' | 'energy') => Math.exp(entered.reduce((a, r) => a + Math.log(r.ratios[k]), 0) / entered.length);
+      return entered.every((r) => r.meets === meets(r.ratios)) && (p.meets_on_mean === null || p.meets_on_mean === meets({ throughput: mean('throughput'), energy: mean('energy') }));
+    }),
+  );
+}
+
+/** What the spread owes to runs that only waited at their end: one sentence per feed with the runs, the strokes and the factors read to the
+ *  last stroke that passed rock, and one on the held-out condition. None when no run waited or its record was not at hand. */
+export function waitedSentence(doc: DemSeedReplicates, num: Num): Text | null {
+  const feeds = doc.feeds.flatMap((f) => (f.spread_to_last_passage != null && waitedRuns(f).length > 0 ? [{ feed: f, runs: waitedRuns(f), spread: f.spread_to_last_passage }] : []));
+  if (feeds.length === 0) return null;
+  const list = (feed: (typeof feeds)[number], lang: 'en' | 'es') =>
+    join(
+      feed.runs.map((r) =>
+        lang === 'en'
+          ? `${r.id} with seed ${whole(r.seed, num)} passed its last rock at stroke ${whole(r.stroke, num)} and waited to stroke ${whole(r.strokes, num)}`
+          : `${r.id} con la semilla ${whole(r.seed, num)} pasó su última roca en el golpe ${whole(r.stroke, num)} y esperó hasta el golpe ${whole(r.strokes, num)}`,
+      ),
+      lang === 'en' ? 'and' : 'y',
+    );
+  const factor = (x: { sd: number } | null) => (x === null ? DASH : num(Math.exp(x.sd), { digits: 3 }));
+  const one = (f: (typeof feeds)[number]): Text =>
+    both(
+      `At ${feedClassText(f.feed.feed_class, num)} mm, ${list(f, 'en')}; without that wait the factors are ${factor(f.spread.throughput)} in throughput, ${factor(f.spread.net_power)} in net power and ${factor(f.spread.energy)} in energy per kilogram.`,
+      `A ${feedClassText(f.feed.feed_class, num)} mm, ${list(f, 'es')}; sin esa espera los factores son ${factor(f.spread.throughput)} en flujo, ${factor(f.spread.net_power)} en potencia neta y ${factor(f.spread.energy)} en energía por kilogramo.`,
+    );
+  const kept = heldReadingsKept(doc);
+  const parts = feeds.map(one);
+  return both(
+    `The table counts the strokes that a stopped run only waited, with rock locked in the chamber. ${parts.map((p) => p.en).join(' ')} ${kept ? 'No reading of the held-out condition changes.' : 'A reading of the held-out condition changes.'}`,
+    `La tabla cuenta los golpes en que una corrida detenida solo esperó, con roca trabada en la cámara. ${parts.map((p) => p.es).join(' ')} ${kept ? 'Ninguna lectura de la condición reservada cambia.' : 'Una lectura de la condición reservada cambia.'}`,
+  );
+}
+
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Every point at every seed.
 // ---------------------------------------------------------------------------------------------------------------------------------

@@ -12,6 +12,10 @@ The rules it states, which ``seed_readings`` applies:
 * A held-out point meets the condition on the mean when at least ``least_runs`` runs entered and the geometric means of their ratios keep
   the throughput ratio at most ``throughput_max`` and the energy ratio at least ``energy_min``. It counts when it meets at both held-out
   feeds.
+* A run that entered as ``drained`` waited, with a rock or two locked in the chamber, before it was called stalled, and its whole-run
+  throughput and net power count those strokes. ``last_passage`` states its ratios read to the last stroke that passed rock, from the
+  folder's ``last-passages.json`` (``last_passages``), and ``spread_to_last_passage`` the spread of the feed with them
+  (CAOS_ChancaDEM#212). They enter no rule: the readings and the verdict are of the whole-run figures, for which the rules were written.
 * The region is the calibration region as the study read it and again with the variance between seeds of the calibration feed.
 * The points that meet were chosen by their runs, so they are only to confirm; new seeds alone confirm or refuse them, and the setting
   is accepted only when it is confirmed and the region with the spread holds a candidate in the acceptance box.
@@ -32,6 +36,7 @@ from typing import Any, Mapping, Sequence
 from ..io.formats import write_json
 from . import history_match as hm
 from . import hm_document as hd
+from . import last_passages as lp
 from . import seed_readings as rd
 from . import seed_replicates as sr
 
@@ -51,7 +56,24 @@ def _number(point_id: str) -> int:
     return int(point_id[1:])
 
 
-def _points(space: hm.Space, doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]] | None) -> list[dict]:
+def _to_last_passage(run: Mapping[str, Any], doc: Mapping[str, Any], passages: Mapping[str, dict] | None) -> dict | None:
+    """The ratios of a stopped run read to the last stroke that passed rock, from the folder's file of them; None when the folder has none.
+    ``ValueError`` when the file is there and does not state the run."""
+    if passages is None:
+        return None
+    if (x := passages.get(run["key"])) is None:
+        raise ValueError(f"{lp.NAME} does not state {run['id']} with seed {run['seed']}, which entered as drained: write it again with --last-passages")
+    return {**{k: x[k] for k in ("stroke", "strokes", "held")}, "ratios": sr._ratios(x["throughput_kgph"], x["net_power_kw"], doc["measured"])}
+
+
+def _spread_to_last_passage(points: Sequence[Mapping[str, Any]]) -> dict | None:
+    """The spread of a feed with each drained run at its figures to the last passage; None when those of one are missing."""
+    runs = [{"id": p["id"], **r, "ratios": (r["last_passage"] or {}).get("ratios") if "last_passage" in r else r["ratios"]} for p in points for r in p["runs"]]
+    return None if any("last_passage" in r and r["last_passage"] is None for r in runs) else rd.spread({"runs": runs})
+
+
+def _points(space: hm.Space, doc: Mapping[str, Any], rows: Sequence[Mapping[str, Any]] | None,
+            passages: Mapping[str, dict] | None) -> list[dict]:
     """The points of a file of runs, in point order and each point's runs in seed order; ``rows`` are the readings' rows of a held-out
     feed (None for a file of the calibration feed, which has no held-out condition)."""
     by: dict[str, list[dict]] = {}
@@ -63,6 +85,9 @@ def _points(space: hm.Space, doc: Mapping[str, Any], rows: Sequence[Mapping[str,
         runs = sorted(by[pid], key=lambda r: r["seed"])
         point = {"id": pid, "values": {n: float(runs[0]["values"][n]) for n in space.names},
                  "runs": [{k: r[k] for k in RUN_FIELDS} for r in runs]}
+        for run, r in zip(point["runs"], runs):
+            if r["emulator_entry"] == "drained":
+                run["last_passage"] = _to_last_passage(r, doc, passages)
         if read is not None:
             for run in point["runs"]:
                 run["meets"] = read[pid]["meets_by_seed"][str(run["seed"])]
@@ -82,20 +107,23 @@ def build(runs_dir: str | Path, space: hm.Space, version: str) -> dict:
     try:
         for f, d in present.items():     # the readings check a file only beside its wave file; the space is checked of every file
             hm._check_space(d, space, sr.replicates_path(folder, rd.WAVE, f))
-        doc = _document(folder, space, version, present, rd.read(folder, space))
+        doc = _document(folder, space, version, present, rd.read(folder, space), lp.read(folder))
     except (KeyError, TypeError) as exc:
         raise ValueError(f"a file of the folder is not as the runs are written: {type(exc).__name__} {exc}") from exc
     hd.check_no_local_path(doc)
     return doc
 
 
-def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str, dict], reading: Mapping[str, Any]) -> dict:
+def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str, dict], reading: Mapping[str, Any],
+              passages: Mapping[str, dict] | None) -> dict:
     pending = reading["outcome"] == "pending"
     feeds = []
     for f, d in present.items():
         held = f in hd.HELD_OUT_FEEDS
+        points = _points(space, d, reading["held_out"][f] if held else None, passages)
+        waited = any("last_passage" in r for p in points for r in p["runs"])
         feeds.append({"feed_class": f, "kind": hm.kind_of(f), "spread": reading["spread"][f],
-                      "points": _points(space, d, reading["held_out"][f] if held else None)})
+                      **({"spread_to_last_passage": _spread_to_last_passage(points)} if waited else {}), "points": points})
     confirmation, confirmation_files = None, []
     if reading["confirmation"] is not None:
         read = reading["confirmation"]
@@ -103,7 +131,7 @@ def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str,
         for f in hd.HELD_OUT_FEEDS:
             path = sr.confirmation_path(folder, rd.WAVE, f)
             confirmation_files.append(path.name)
-            confirmation["feeds"].append({"feed_class": f, "points": _points(space, hm.read_wave(path), read["held_out"][f])})
+            confirmation["feeds"].append({"feed_class": f, "points": _points(space, hm.read_wave(path), read["held_out"][f], passages)})
     check, check_files = None, []
     if reading["calibration_check"] is not None:
         read = reading["calibration_check"]
@@ -111,7 +139,7 @@ def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str,
         rows = {r["id"]: r for r in read["points"]}
         check_files.append(path.name)
         check = {"feed_class": read["feed_class"], "seeds": read["seeds"],
-                 "points": [{**p, **{k: rows[p["id"]][k] for k in CHECK_FIELDS}} for p in _points(space, hm.read_wave(path), None)]}
+                 "points": [{**p, **{k: rows[p["id"]][k] for k in CHECK_FIELDS}} for p in _points(space, hm.read_wave(path), None, passages)]}
     step, step_files = None, None
     if reading["step_check"] is not None:
         read = reading["step_check"]
@@ -120,7 +148,7 @@ def _document(folder: Path, space: hm.Space, version: str, present: Mapping[str,
         for f in hd.HELD_OUT_FEEDS:
             path = sr.path_of_step_check(folder, rd.WAVE, f)
             step_files.append(path.name)
-            runs = {p["id"]: p["runs"] for p in _points(space, hm.read_wave(path), None)}
+            runs = {p["id"]: p["runs"] for p in _points(space, hm.read_wave(path), None, passages)}
             step["feeds"].append({"feed_class": f, "points": [{"id": r["id"], "runs": runs[r["id"]], **{k: r[k] for k in STEP_FIELDS}}
                                                               for r in read["feeds"][f]]})
     waves = [hm.wave_path(folder, w, hm.CALIBRATION_FEED) for w in hd.CALIBRATION_WAVES]

@@ -118,12 +118,19 @@ is run at both finer feeds with half the time step, with the same seeds. A quant
 |---|---|---|---|
 | Spread of the throughput between seeds, as a factor | 1.045 | 1.049 | 1.082 |
 | Spread of the net power between seeds, as a factor | 1.036 | 1.063 | 1.091 |
+| The same for the throughput, stopped runs read to their last passage | 1.045 | 1.053 | 1.035 |
+| The same for the net power, stopped runs read to their last passage | 1.036 | 1.058 | 1.041 |
 | Points that meet clause 2 on the mean | not read | p3, p4, p7 | p0, p4, p5, p6 |
 | Points whose answer changes with the seed | not read | p0, p6 | p4 |
 | p4 on its three new seeds, T and E | not read | 1.36, 2.09 | 1.44, 0.60 |
 | p4 on the seeds of the replicates, T and P | 1.63, 1.64 | 1.35, 2.75 | 1.46, 0.84 |
 | p4 with half the time step, T and P | not read | 1.63, 3.13 | 1.51, 1.34 |
 
+- **The larger spread at 16/13.2 mm is one run that waited.** A run that locks its last rocks goes on for 40 strokes without a passage before
+  the package calls it stalled, and the throughput and the net power of the whole run count them. Seed 3 of p2 passed its last rock on stroke
+  84 of 124: its throughput ratio is 0.855 over the whole run and 1.262 to that stroke, and its energy per kilogram is 0.308 both ways. The
+  document states both readings of every such run (`last_passage`) and the spread with them (`spread_to_last_passage`). The rules were
+  written for the whole run and keep it, so no answer of the study changes; requirement DM-079.
 - **One point meets the condition at both finer feeds, and new seeds confirm it.** By the rule written before the replicates the outcome is
   `confirmed`, and the size-law study keeps its own result, `killed`.
 - **It does not stand.** p4 is outside the box at the calibration feed, and with half the time step it fails the condition at 31.5/26.5 mm (1.63

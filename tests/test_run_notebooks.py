@@ -244,6 +244,27 @@ def test_adversarial_check_writes_only_under_the_temp_root_and_removes_it(produc
     assert set(Path(tempfile.gettempdir()).glob("run-notebooks-*")) == system_before, "never the system temp folder"
 
 
+def test_adversarial_a_kernel_may_take_as_long_to_start_as_a_cell_to_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """nbclient gives a kernel 60 s to answer whatever a cell may take, and on a loaded disk its imports alone take longer (2026-12-25: a
+    notebook run failed before its first cell). The limit handed over is the caller's for both."""
+    asked: dict = {}
+
+    class Client:
+        def __init__(self, nb, **kw):
+            asked.update(kw)
+
+        def execute(self) -> None:
+            raise RuntimeError("Kernel didn't respond")
+
+    client, errors, nbformat = types.ModuleType("nbclient"), types.ModuleType("nbclient.exceptions"), types.ModuleType("nbformat")
+    client.NotebookClient, errors.CellExecutionError = Client, type("CellExecutionError", (Exception,), {})
+    nbformat.read = lambda src, as_version: types.SimpleNamespace(cells=[])
+    for name, module in (("nbclient", client), ("nbclient.exceptions", errors), ("nbformat", nbformat)):
+        monkeypatch.setitem(sys.modules, name, module)
+    assert RUNNER.execute(tmp_path / "a.ipynb", tmp_path / "b.ipynb", 1800) == "RuntimeError: Kernel didn't respond"
+    assert (asked["timeout"], asked["startup_timeout"]) == (1800, 1800) and not (tmp_path / "b.ipynb").exists()
+
+
 def test_adversarial_the_cell_timeout_reaches_every_execution_and_defaults_to_600_s(product: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """--cell-timeout is handed to each notebook's execution (a loaded machine runs the live cells slower); without it the limit is
     TIMEOUT_SECONDS, 600 s, as before the option existed."""

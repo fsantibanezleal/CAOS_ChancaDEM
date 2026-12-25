@@ -75,9 +75,9 @@
     "sha256": "8faed3abf06eaf7c4fe151509877f8976f2ddff853ed75f1ef044eea4528ec52"
   },
   "dem-seed-replicates": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "schema": "docs/contracts/schemas/dem-seed-replicates.schema.json",
-    "sha256": "e5af5f6ec0a7431acada1008fb43aac6bc15f80bfa971e03286371b37ad04032"
+    "sha256": "fdc93c95acd67355c416851e41ffb5c25a5e61b765bb843b26fd732d144aa104"
   },
   "jaw-test": {
     "version": "1.0.0",

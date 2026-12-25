@@ -1,4 +1,4 @@
-"""Contract dem-seed-replicates 1.0.0: the replicates over seeds of the history matching with every run their readings rest on
+"""Contract dem-seed-replicates 1.1.0: the replicates over seeds of the history matching with every run their readings rest on
 (data/derived/dem/seed-replicates.json, written by data-pipeline/pipeline/dem/seed_document.py; DM-064, DM-065).
 
 Producer side: the document of the provider tree and the planted one validate against the schema and obey the rules the schema cannot state,
@@ -6,7 +6,7 @@ and the builder applied to the planted study gives the planted document. Consume
 points and their runs from a document. Adversarial: planted documents that break the schema or each cross-field rule are rejected.
 
 The planted document (tests/fixtures/dem/seed-replicates-planted.json) is made by ``build_fixture`` below from the planted study of
-tests/test_seed_readings.py (seven parameters, a confirmed point, one choked run and one run without a reading); the provider tree holds a
+tests/test_seed_readings.py (seven parameters, a confirmed point, one choked run, one drained run with its raw record and one run without a reading); the provider tree holds a
 copy of it until a release bakes the real document, which then takes its place there. Rebuild it after a deliberate change with::
 
     REBUILD_SEED_FIXTURE=1 python -m pytest tests/contracts/test_dem_seed_replicates.py -k rebuilt
@@ -14,6 +14,7 @@ copy of it until a release bakes the real document, which then takes its place t
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import math
 import os
@@ -26,6 +27,8 @@ from test_history_match import FEED, HELD_OUT, VERSION, _measured_for, _space, c
 from test_seed_readings import study  # noqa: F401  (a fixture)
 
 from pipeline.dem import history_match as hm
+from pipeline.dem import last_passages as lp
+from pipeline.dem import points, runs
 from pipeline.dem import seed_document as sd
 from pipeline.dem import seed_readings as rd
 from pipeline.dem import seed_replicates as sr
@@ -38,13 +41,31 @@ ENTERING = ("complete", "drained")
 TABLE = {(f, 4, s): (0.3, 1.0) for f in HELD_OUT for s in (2, 3, 4, 5, 6)}
 TABLE |= {(FEED, 4, 1): (1.5, 0.9), (FEED, 4, 2): (1.4, 0.8), (FEED, 4, 3): (1.6, 0.9)}      # and it lies outside the box at the calibration feed
 CHOKED = (HELD_OUT[0], 0, 2)            # (feed, point, seed): stalled with half of its batch passed
+DRAINED = (HELD_OUT[1], 3, 2)           # stalled with a rock locked: 99.5 percent passed by stroke 60 of 100
 NO_READING = (HELD_OUT[1], 1, 3)        # a worker error: no ratios
 # at half the step p4 passes far more at one held-out feed (it moves and no longer meets) and the same at the other (it holds)
 HALF = {(HELD_OUT[0], 4, s): (12.0, 0.08) for s in (1, 2, 3)}
 
 
+def _drained_record(folder, key) -> dict:
+    """The raw record of the drained run, in the folder: 0.0995 kg and 400 W in each of 60 strokes, then 40 strokes with one rock locked and
+    no power. Returns the whole-run figures the package gives for it."""
+    series = [{"t_s": (i + 1) / 6.0, "passed_kg": 0.0995 * min(i + 1, 60), "swing_plate_w": 400.0 if i < 60 else 0.0, "n_hold": 1} for i in range(100)]
+    record = {"mass_requested_kg": 6.0, "final_attempt": 0, "attempts": [{"status": "stalled", "series": series}]}
+    runs.save_raw(folder, runs.RawRun(point=hm.point_for(DRAINED[0]), case=points.STUDIED_CASE, record=record, frames=None, key=key, wall_s=1.0, origin="ran"))
+    return {"throughput_whole_run_kg_h": 3600.0 * 5.97 / (100 / 6.0), "net_power_whole_run_kw": 0.24}
+
+
 class _Rough(planted._Seeds):
-    """The planted study's run function with one choked run and one run without a reading."""
+    """The planted study's run function with one choked run, one drained run and one run without a reading."""
+
+    def __init__(self, folder, *args, **kwargs):
+        super().__init__(folder, *args, **kwargs)
+        self.folder = folder
+
+    def key(self, job):
+        """A digest, as the real key is: a raw record is a file with it in its name."""
+        return hashlib.sha256(super().key(job).encode()).hexdigest()
 
     def run(self, jobs):
         out = super().run(jobs)
@@ -53,6 +74,8 @@ class _Rough(planted._Seeds):
             oc.update(mass_fed_kg=6.0, mass_passed_kg=6.0, pending_kg=0.0)
             if where == CHOKED:
                 oc.update(status="stalled", mass_passed_kg=3.0)
+            elif where == DRAINED and job.step_share == 1.0:
+                oc.update(status="stalled", mass_passed_kg=5.97, **_drained_record(self.folder, self.key(job)))
             elif where == NO_READING:
                 oc.update(status="worker_error", error="RuntimeError: stopped", throughput_whole_run_kg_h=None, net_power_whole_run_kw=None,
                           mass_fed_kg=None, mass_passed_kg=None, pending_kg=None)
@@ -66,6 +89,7 @@ def build_fixture(folder, monkeypatch) -> dict:
     for run in (sr.run_confirmation, sr.run_calibration_check):
         run(folder, _Rough(folder, TABLE), space=_space(), measured_for=_measured_for, log=lambda s: None)
     sr.run_step_check(folder, _Rough(folder, TABLE, half=HALF), space=_space(), measured_for=_measured_for, log=lambda s: None)
+    lp.write(lp.build(folder), folder)
     return sd.build(folder, _space(), VERSION)
 
 
@@ -153,6 +177,40 @@ def _mean_errors(where: str, point: dict, thresholds: dict) -> list[str]:
     return found
 
 
+def _last_passage_errors(feed: dict) -> list[str]:
+    """The reading to the last passage is given of the drained runs and of no other, passes no more slowly than the whole run, and the
+    feed's second spread is the spread of the runs so read."""
+    found, drained = [], []
+    for p in feed["points"]:
+        for r in p["runs"]:
+            where = f"{feed['feed_class']} {p['id']} seed {r['seed']}"
+            if ("last_passage" in r) != (r["emulator_entry"] == "drained"):
+                found.append(f"{where}: a reading to the last passage belongs to a drained run and to no other")
+            if (x := r.get("last_passage")) is None:
+                drained += [None] if "last_passage" in r else []
+                continue
+            drained.append(x)
+            if x["stroke"] > x["strokes"]:
+                found.append(f"{where}: the last passage is after the end of the run")
+            if x["ratios"]["throughput"] < r["ratios"]["throughput"] * 0.998 or not _close(x["ratios"]["energy"], x["ratios"]["net_power"] / x["ratios"]["throughput"]):
+                found.append(f"{where}: the ratios to the last passage do not follow from the run")
+    if ("spread_to_last_passage" in feed) != bool(drained):
+        return [*found, f"{feed['feed_class']}: a second spread is given exactly when a run drained"]
+    if not drained:
+        return found
+    if (feed["spread_to_last_passage"] is None) != (None in drained):
+        return [*found, f"{feed['feed_class']}: the second spread is null exactly when a record was missing"]
+    if feed["spread_to_last_passage"] is None:
+        return found
+    read = copy.deepcopy(feed)
+    read["spread"] = feed["spread_to_last_passage"]
+    for p in read["points"]:
+        for r in p["runs"]:
+            if "last_passage" in r:
+                r["ratios"] = r["last_passage"]["ratios"]
+    return found + [f"to the last passage, {e}" for e in _spread_errors(read)]
+
+
 def _spread_errors(feed: dict) -> list[str]:
     found, spread = [], feed["spread"]
     groups = [g for g in (_entered(p) for p in feed["points"]) if len(g) >= 2]
@@ -193,7 +251,7 @@ def cross_field_errors(doc: dict) -> list[str]:
             found += _point_errors(f"{feed['feed_class']}/{p['id']}", p, is_held, doc["seeds"]["read"], th)
             if ("size_exponent" in p["values"]) != (doc["study"] == "size-law"):
                 found.append(f"{feed['feed_class']}/{p['id']}: the parameters are not those of the study")
-        found += _spread_errors(feed)
+        found += _spread_errors(feed) + _last_passage_errors(feed)
     pending = v["result"] == "pending"
     if pending != bool(doc["files"]["missing"]) or pending != (v["pending_reason"] is not None):
         found.append("result, pending_reason and files.missing disagree")
@@ -313,6 +371,11 @@ def test_the_fixture_holds_every_shape() -> None:
     runs = [r for f in doc["feeds"] for p in f["points"] for r in p["runs"]]
     assert doc["verdict"]["result"] == "confirmed" and doc["confirmation"]["points_meeting"]
     assert any(r["emulator_entry"] == "choked" for r in runs) and any(r["ratios"] is None for r in runs)
+    waited, = (r for r in runs if r["emulator_entry"] == "drained")
+    assert (waited["last_passage"]["stroke"], waited["last_passage"]["strokes"], waited["last_passage"]["held"]) == (60, 100, 1)
+    for q in ("throughput", "net_power"):        # 40 of 100 strokes only waited
+        assert waited["last_passage"]["ratios"][q] == pytest.approx(waited["ratios"][q] / 0.6, rel=1e-9)
+    assert waited["last_passage"]["ratios"]["energy"] == pytest.approx(waited["ratios"]["energy"], rel=1e-9)
     assert [p["reading"] for p in doc["calibration_check"]["points"]] == ["outside"]
     assert [p["reading"]["throughput"] for f in doc["step_check"]["feeds"] for p in f["points"]] == ["moves", "holds"]
     assert doc["step_check"]["points_meeting"] == []
@@ -337,6 +400,14 @@ def test_the_fixture_is_the_builder_applied_to_the_planted_study_and_can_be_rebu
         FIXTURE.write_bytes(sd.write(doc, tmp_path).read_bytes())
     # the planted study is run on whatever package is installed, and says which: the fixture keeps the one of the day it was built
     _same(json.loads(json.dumps(doc)), {**_fixture(), "engine_version": VERSION, "crushdem": hm.installed_crushdem_version()})
+
+
+def _drained_run(doc: dict) -> dict:
+    return next(r for f in doc["feeds"] for p in f["points"] for r in p["runs"] if r["emulator_entry"] == "drained")
+
+
+def _waited(doc: dict) -> dict:
+    return _drained_run(doc)["last_passage"]
 
 
 def _first(doc: dict, feed: int = 1, point: int = 4) -> dict:
@@ -383,6 +454,13 @@ def test_adversarial_a_document_that_breaks_a_rule_the_schema_cannot_state_is_re
             variance_high=d["feeds"][0]["spread"]["energy"]["variance_high"] * 2.0),
         "an sd whose square is not the variance": lambda d: d["feeds"][0]["spread"]["throughput"].update(
             sd=d["feeds"][0]["spread"]["throughput"]["sd"] * 1.1),
+        "a last passage of a run that completed": lambda d: _first(d)["runs"][1].update(last_passage=_waited(d)),
+        "a drained run without its last passage": lambda d: _drained_run(d).pop("last_passage"),
+        "a last passage after the end of the run": lambda d: _waited(d).update(stroke=101),
+        "a run that passes less when its waiting is left out": lambda d: _waited(d)["ratios"].update(throughput=_drained_run(d)["ratios"]["throughput"] * 0.9),
+        "no second spread beside a drained run": lambda d: d["feeds"][2].pop("spread_to_last_passage"),
+        "a second spread that is the first": lambda d: d["feeds"][2].update(spread_to_last_passage=d["feeds"][2]["spread"]),
+        "a second spread stated although a record is missing": lambda d: _drained_run(d).update(last_passage=None),
         "a seed missing": lambda d: _first(d, 0)["runs"].pop(),
         "a seed twice": lambda d: _first(d, 0)["runs"][2].update(seed=2),
         "a confirmation seed missing": lambda d: d["confirmation"]["feeds"][0]["points"][0]["runs"].pop(),
@@ -441,3 +519,49 @@ def test_a_share_is_one_to_the_rounding_of_its_masses_and_never_more() -> None:
         for feed in (0, 1):
             doc = _mut(good, lambda d, s=share, f=feed: _first(d, f)["runs"][0].update(passed_share=s))
             assert (cs.errors("dem-seed-replicates", doc) == []) is accepted, (share, feed)
+
+
+def test_adversarial_without_the_file_of_last_passages_the_reading_is_null_and_a_file_that_lacks_the_run_is_refused(study, monkeypatch) -> None:  # noqa: F811
+    """No file: nothing is made up and no reading or verdict changes. A file without the run, or read with another rule of what a passage is, is
+    an error: a document that leaves out one run of several would state a spread of two kinds of figures."""
+    given = build_fixture(study, monkeypatch)
+    path = study / lp.NAME
+    stated = json.loads(path.read_text(encoding="utf-8"))
+    assert _waited(given)["stroke"] == 60 and cross_field_errors(json.loads(json.dumps(given))) == []
+    for edit in ({"runs": []}, {"progress_share": 0.01}, {"schema": "another"}):
+        path.write_text(json.dumps({**stated, **edit}), encoding="utf-8")
+        with pytest.raises(ValueError, match="--last-passages"):
+            sd.build(study, _space(), VERSION)
+    path.unlink()
+    without = sd.build(study, _space(), VERSION)
+    assert _drained_run(without)["last_passage"] is None and without["feeds"][2]["spread_to_last_passage"] is None
+    assert without["verdict"] == given["verdict"] and without["feeds"][2]["spread"] == given["feeds"][2]["spread"]
+
+
+def test_adversarial_the_file_of_last_passages_needs_the_record_of_every_stopped_run(study, monkeypatch, tmp_path, capsys) -> None:  # noqa: F811
+    """The wave's own runs keep their records in another folder: the command refuses without it, writes nothing, and names the run; with it given
+    it writes the same file. The document then needs no record at all."""
+    given = build_fixture(study, monkeypatch)
+    path, elsewhere = study / lp.NAME, tmp_path / "records"
+    first = path.read_bytes()
+    path.unlink()
+    elsewhere.mkdir()
+    assert [p.rename(elsewhere / p.name) for p in study.glob(f"{points.STUDIED_CASE}-*.json")]
+    ask = ["--last-passages", "--runs", str(study)]
+    with pytest.raises(SystemExit, match=f"p{DRAINED[1]} with seed {DRAINED[2]} is in none of the folders"):
+        sr.main(ask, space=_space())
+    assert not path.exists()
+    assert sr.main([*ask, "--records", str(elsewhere)], space=_space()) == 0 and "1 stopped runs" in capsys.readouterr().out
+    assert path.read_bytes() == first
+    assert sd.build(study, _space(), VERSION) == given
+    for wrong in (["--document", "--runs", str(study), "--records", str(elsewhere)], [*ask, "--wave", "4"], [*ask, "--document"]):
+        with pytest.raises(SystemExit):
+            sr.main(wrong, space=_space())
+
+
+def test_adversarial_crumbs_are_no_passage_until_they_add_up_to_what_the_stall_rule_counts() -> None:
+    """More than a thousandth of the batch counts; crumbs that add up to it count at the stroke where they do; a run that passed to its end has no wait."""
+    passed = lambda *kg: [{"passed_kg": x} for x in kg]                                                                             # noqa: E731
+    assert hm.last_passage(passed(1.0, 2.0, 2.0, 2.0), 6.0) == 1
+    assert hm.last_passage(passed(1.0, 2.0, 2.004, 2.005), 6.0) == 1 and hm.last_passage(passed(1.0, 2.0, 2.004, 2.0061), 6.0) == 3
+    assert hm.last_passage(passed(1.0, 2.0, 3.0), 6.0) == 2 and hm.last_passage(passed(0.0, 0.0), 6.0) == 0
