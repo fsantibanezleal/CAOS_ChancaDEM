@@ -15,7 +15,7 @@ open industrial data.
 - Fixed: the table of the predictive bands on the Benchmark page was wider than the page in Spanish at 1280 px and its caption was cut; its column names now wrap.
 - Added: notebook `07-learned-models/04` (English and Spanish), the feed-dependent breakage operator on the open jaw tests worked by hand and held out,
   and the reason the operator is not accepted; `notebooks/coverage.json` maps the three jaw contracts to it. Made-up operators of known strength, at the noise of the real tests, show that
-  even a model without error would pass the rule in 4 of ten studies of this size when the interaction is as spread as the linear effect; a table of your own is held out with two simple rivals.
+  even a model without error meets the two clauses of one test out in only 4 of ten studies of this size when the interaction is as spread as the linear effect; a table of your own is held out with two simple rivals.
 - Added: the Benchmark page shows the jaw tests with a varied feed (JT-011, JT-012): the outcome of the written rule clause by clause (not accepted), the errors
   of every method under both protocols, the comparison, the ablations and the left-out test apart, and the predicted against the measured product of any test.
 - Added: the hold-out study of 23 open laboratory jaw tests with a varied feed (Bortnowski, Ozdoba and Krol 2026, CC BY 4.0): the table and contracts
