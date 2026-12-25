@@ -1,7 +1,7 @@
 // The jaw-test section of the Benchmark (JT-011, JT-012), rendered as static markup on the committed document jaw-tests/study.json and on documents
 // planted from it, in both languages. The charts' props are recorded as the real ones render; the controls are driven by calling their handlers
 // during the server render, which re-renders the component with the new choice as the browser would.
-import { CitationsProvider, useLangStore } from '@fasl-work/caos-app-shell';
+import { CitationsProvider, formatNumber, useLangStore } from '@fasl-work/caos-app-shell';
 import { readFileSync } from 'node:fs';
 import { isValidElement, useRef, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -168,12 +168,12 @@ describe('the jaw-test section on the committed document', () => {
     expect(read()[0].values).toEqual(first.passing);
     expect(textOf(block(byTest, 'data-jt-test-line'))).toContain(first.name);
     const i = doc.tests.indexOf(first);
-    expect(textOf(block(byTest, 'data-jt-test-line'))).toContain(by('feed_operator').protocols.one_out.errors[i].toFixed(2));
+    expect(textOf(block(byTest, 'data-jt-test-line'))).toContain(formatNumber(by('feed_operator').protocols.one_out.errors[i], 'en', { decimals: 2 }));
     const def = by('feed_operator').protocols.one_out.errors;
     const worst = def.indexOf(Math.max(...def));
     const byMethod = choose('method', 'tabpfn');
     expect(read()[1].values).toEqual(by('tabpfn').protocols.one_out.predictions[worst]);
-    expect(textOf(block(byMethod, 'data-jt-test-line'))).toContain(by('tabpfn').protocols.one_out.errors[worst].toFixed(2));
+    expect(textOf(block(byMethod, 'data-jt-test-line'))).toContain(formatNumber(by('tabpfn').protocols.one_out.errors[worst], 'en', { decimals: 2 }));
     expect(textOf(block(byMethod, 'data-jt-test-line'))).toContain('Stored predictions');
     choose('protocol', 'mixture_out');
     expect(read()[1].values).toEqual(by('feed_operator').protocols.mixture_out.predictions[worst]);
@@ -187,7 +187,7 @@ describe('the jaw-test section on the committed document', () => {
     }
     setLang('es');
     const text = textOf(render(ready(doc)));
-    expect(text).toContain(by('ridge').protocols.one_out.mean_error.toFixed(2).replace('.', ','));
+    expect(text).toContain(formatNumber(by('ridge').protocols.one_out.mean_error, 'es', { decimals: 2 }));
     expect(text).toContain('No aceptado'.toLowerCase());
     expect(text).not.toContain('not accepted');
   });

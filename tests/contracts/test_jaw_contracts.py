@@ -206,7 +206,7 @@ def test_a_stale_study_is_stale_in_readiness(tmp_path) -> None:
     derived = tmp_path / "derived"
     (derived / "jaw-tests").mkdir(parents=True)
     shutil.copyfile(COMMITTED, derived / "jaw-tests" / "study.json")
-    cs.edit(derived / "jaw-tests" / "study.json", lambda d: d.update(engine_version="0.00.001"))
+    cs.edit(derived / "jaw-tests" / "study.json", lambda d: d.update(engine_version=d["engine_version"] + "-other"))
     ready = readiness.compute(repo_root=cs.ROOT, derived_root=derived, models_dir=tmp_path / "models")
     assert next(r for r in ready["contracts"] if r["id"] == "jaw-tests-study")["state"] == "stale"
 
